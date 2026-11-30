@@ -8,7 +8,7 @@ tags: [api, generated, engineering]
 # API Inventory And Performance Contracts
 
 Generated from checked-in handlers by `node scripts/generate-api-inventory.mjs`.
-Route count: **257**.
+Route count: **258**.
 
 All business routes require server-side authorization unless explicitly documented as an internal-secret route. Initial reads use Nuxt `useFetch`; imperative reads and mutations use `apiFetch` with a 15-second timeout, request ID, no automatic mutation retry, and normalized server envelopes.
 
@@ -168,6 +168,7 @@ All business routes require server-side authorization unless explicitly document
 | POST | `/api/internal/contracts/amendments/apply-due` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | POST | `/api/internal/invoice-email/dispatch` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | POST | `/api/internal/operations-report/auto-close` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| POST | `/api/internal/tenant-notifications/dispatch` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/invoices` | bounded | request/DTO policy | p95 ≤ 400ms |
 | PATCH | `/api/meter-readings/[id]` | n/a | no long cache | p95 ≤ 250ms |
 | GET | `/api/meter-readings/bulk` | n/a | no long cache | p95 ≤ 250ms |

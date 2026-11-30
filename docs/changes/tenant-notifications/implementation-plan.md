@@ -135,10 +135,10 @@ DTO/validators/mappers, portal header/pages/composables và migrations/verificat
   qua postMessage không thay thế hiển thị. Payload parse lỗi có generic fallback. Test lỗi gửi
   message/client enumeration không ngăn showNotification; không toast trùng hoặc tự đánh dấu đọc.
   Xử lý `pushsubscriptionchange`: gửi subscription mới khi phiên hợp lệ, nếu không để endpoint cũ hết hạn.
-- [ ] **2.5 Delivery adapter và queue:** VAPID server-only, expand delivery idempotent có checkpoint,
+- [x] **2.5 Delivery adapter và queue** (V1b: `server/services/tenant-notifications/{dispatcher,web-push,push-policy}.ts`, repository `server/repositories/tenant-notifications/push-deliveries.ts`, RPC trong `20261203090000_tenant_push_dispatch.sql`; `push_enabled_at` chặn gửi bù khi bật tòa; batch mặc định 50 cần chỉnh sau load test pilot)**:** VAPID server-only, expand delivery idempotent có checkpoint,
   claim/lease/time budget/concurrency, retry/backoff/expiry, dừng endpoint hỏng. Hạn chế bản ghi trùng
   bằng unique và notification tag; ghi rõ có thể lặp alert sau crash provider-accepted/DB-not-saved.
-- [ ] **2.6 Cấu hình vận hành:** Cron private endpoint, secret riêng, flag dispatch, allowlist pilot,
+- [x] **2.6 Cấu hình vận hành** (V1b: `POST /api/internal/tenant-notifications/dispatch`, Cron `tenant-notifications-dispatch`, Vault `tenant_notifications_dispatch_secret`, env và runbook trong [verification.md](./verification.md); chưa áp dụng cloud)**:** Cron private endpoint, secret riêng, flag dispatch, allowlist pilot,
   theo dõi oldest job/backlog/accepted/failed/expired. Fan-out và retry kiểm tra thời điểm binding
   có hiệu lực; kiểm thử bật lại và A→B→A không phát lại các push cũ. Scheduler Supabase mỗi 60 giây;
   SQL có index kiểm tra việc đến hạn/lease hết hạn trước khi gọi pg_net, queue rỗng không gọi Nitro.

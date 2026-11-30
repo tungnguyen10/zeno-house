@@ -45,6 +45,11 @@ export default defineNuxtConfig({
     resendReplyTo: process.env.NUXT_RESEND_REPLY_TO || "", // NUXT_RESEND_REPLY_TO
     resendWebhookSecret: process.env.NUXT_RESEND_WEBHOOK_SECRET || "", // NUXT_RESEND_WEBHOOK_SECRET
     invoiceEmailDispatchSecret: process.env.NUXT_INVOICE_EMAIL_DISPATCH_SECRET || "", // NUXT_INVOICE_EMAIL_DISPATCH_SECRET
+    vapidPrivateKey: process.env.NUXT_VAPID_PRIVATE_KEY || "", // NUXT_VAPID_PRIVATE_KEY; pairs with NUXT_PUBLIC_VAPID_PUBLIC_KEY
+    vapidSubject: process.env.NUXT_VAPID_SUBJECT || "", // NUXT_VAPID_SUBJECT; mailto: contact sent to push services
+    tenantNotificationsDispatchSecret: process.env.NUXT_TENANT_NOTIFICATIONS_DISPATCH_SECRET || "", // NUXT_TENANT_NOTIFICATIONS_DISPATCH_SECRET; same value as Vault tenant_notifications_dispatch_secret
+    tenantPushDispatchEnabled: process.env.NUXT_TENANT_PUSH_DISPATCH_ENABLED === "true", // NUXT_TENANT_PUSH_DISPATCH_ENABLED; global Web Push kill switch, off by default
+    tenantPushDispatchBatchSize: Number(process.env.NUXT_TENANT_PUSH_DISPATCH_BATCH_SIZE) || 50, // NUXT_TENANT_PUSH_DISPATCH_BATCH_SIZE; deliveries per claim, tune after the pilot load test
     contractAmendmentsApplySecret: process.env.NUXT_CONTRACT_AMENDMENTS_APPLY_SECRET || "", // NUXT_CONTRACT_AMENDMENTS_APPLY_SECRET
     contractDocumentsCleanupSecret: process.env.NUXT_CONTRACT_DOCUMENTS_CLEANUP_SECRET || "", // NUXT_CONTRACT_DOCUMENTS_CLEANUP_SECRET
     tenantLinkSecret: process.env.NUXT_TENANT_LINK_SECRET || "", // NUXT_TENANT_LINK_SECRET; >= 32 chars, cross-owner tenant linking is off without it

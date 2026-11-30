@@ -21,6 +21,7 @@ Quyết định đã chốt:
 
 - [Thiết kế và phạm vi bản đầu](./design.md)
 - [Kế hoạch triển khai, ước lượng và nghiệm thu](./implementation-plan.md)
+- [Runbook và kiểm chứng Web Push dispatch (V1b)](./verification.md)
 
 Baseline: `feat/tenant-portal-production-pwa`, commit `c4341010597e86e1e3fd6960644117f7fb548778`.
 Trước khi ghi kế hoạch, branch đã được cập nhật tới `373a289e81d905b8d18b70b44d440f915d99e7fc`,
