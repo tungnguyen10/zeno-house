@@ -93,7 +93,7 @@ chiếu trạng thái merge của branch hiện tại để chọn base đúng, 
   thiết bị pilot; mục tiêu ≥95% accepted ≤120 giây và foreground refresh 30 giây.
 - [ ] **1.2 Viết kiểm thử quyền trước:** own/cross-tenant read và mark-read, liên kết disabled,
   account/role/onboarding, người đã chuyển đi, primary→roommate, không đủ quyền invoice.
-- [ ] **1.3 Migration bổ sung:** bốn bảng ở design, FK/index/unique/lease/checkpoint, RLS/grants,
+- [ ] **1.3 Migration bổ sung** (V1a: xong phần inbox — `20261201090000_tenant_notifications_inbox.sql`; bảng thiết bị/delivery còn ở V1b)**:** bốn bảng ở design, FK/index/unique/lease/checkpoint, RLS/grants,
   service-role RPC tối thiểu và gate tạo thông báo ngay trong DB/RPC, mặc định tắt theo tòa;
   transaction và timeout có giới hạn. Job pg_cron retention hằng ngày chạy thuần SQL (inbox/sự kiện
   12 tháng, delivery 90 ngày, xóa theo batch). Bảng thiết bị/delivery có thể tạo ở V1b. Không sửa
@@ -155,16 +155,16 @@ repository/RPC queue, runtime env và Cron/Vault configuration.
 
 ## 3. Tự động theo hóa đơn — 12–18 giờ (V1a)
 
-- [ ] **3.1 Kiểm thử các đường phát hành:** tính nháp, issue, issue-and-pay, hóa đơn AI, hóa đơn
+- [ ] **3.1 Kiểm thử các đường phát hành** (V1a SQL: xong kiểm thử tĩnh trigger và kịch bản rollback trong `supabase/verification/tenant_notifications_inbox.sql`; chưa chạy trên cloud)**:** tính nháp, issue, issue-and-pay, hóa đơn AI, hóa đơn
   chốt trả phòng, reissue, void trước dispatch, rollback, gọi lặp và không có recipient/thiết bị.
-- [ ] **3.1a Hàm quyền SQL dùng chung:** `tenant_can_read_invoice(tenant, invoice, as_of)` và biến thể
+- [x] **3.1a Hàm quyền SQL dùng chung:** `tenant_can_read_invoice(tenant, invoice, as_of)` và biến thể
   liệt kê người nhận theo invoice, dùng cho snapshot, recheck khi gửi và kiểm tra khi mở. Parity test
   với `resolveTenantInvoiceScope` trên cùng fixture (primary, roommate, chuyển đi, chưa tới ngày vào,
   primary→roommate nơi khác); lệch kết quả chặn merge. Không đổi đường đọc hóa đơn hiện có.
-- [ ] **3.2 Gắn sự kiện nguyên tử:** source hook bao phủ invoice insertion hợp lệ từ các RPC hiện
+- [x] **3.2 Gắn sự kiện nguyên tử:** source hook bao phủ invoice insertion hợp lệ từ các RPC hiện
   có, gồm hóa đơn chốt trả phòng; loại draft/import không đủ điều kiện. Chỉ ghi ý định và recipient nhỏ trong transaction,
   không gọi mạng hoặc fan-out thiết bị trong billing transaction.
-- [ ] **3.3 Lọc người nhận:** người đứng tên + roommate hiện tại đủ quyền, active account/link +
+- [ ] **3.3 Lọc người nhận** (V1a SQL: xong snapshot người nhận và skip reason; recheck khi gửi/mở thuộc N2/V1b)**:** người đứng tên + roommate hiện tại đủ quyền, active account/link +
   live invoice scope; snapshot tập người nhận tại sự kiện và recheck khi gửi/mở. Loại trùng tenant.
   Riêng nhánh roommate: loại người thuộc phòng/hợp đồng khác, đã chuyển đi, chưa tới ngày chuyển
   vào hoặc gia nhập sau sự kiện. Người đứng tên đã kết thúc cư trú vẫn theo quyền đọc hóa đơn
@@ -172,7 +172,7 @@ repository/RPC queue, runtime env và Cron/Vault configuration.
   ghi skipped reason an toàn để hỗ trợ vận hành. Test người đứng tên và nhiều roommate đều có
   inbox, opt-in push độc lập; một người đọc không thay đổi read state của người khác, nhiều thiết
   bị của cùng người không tạo thêm mục inbox hoặc hóa đơn.
-- [ ] **3.4 Nội dung và liên kết:** thông báo trung tính, dùng ID mới cho reissue, đọc trạng thái
+- [ ] **3.4 Nội dung và liên kết** (V1a SQL: xong khóa chống trùng theo ID hóa đơn mới và chỉ tác động sự kiện mới)**:** thông báo trung tính, dùng ID mới cho reissue, đọc trạng thái
   hiện tại khi mở; paid không bị yêu cầu trả tiền. Bật theo tòa chỉ tác động sự kiện mới.
 
 **Nghiệm thu:** một lần issue thành công có một mục inbox riêng cho từng người đứng tên/roommate
