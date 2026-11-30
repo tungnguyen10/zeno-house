@@ -8,6 +8,8 @@
 
 - [local-production-write-guard](./local-production-write-guard/index.md) — change tiên quyết của tenant notifications: dự án chỉ có production và local dùng chung DB production; chặn phía server việc app local phát hành hóa đơn/gửi nội dung tới cư dân thật, trừ tòa QA tạo khi QA (đã chốt); 9–13 giờ, chưa triển khai.
 
+- [qa-building-clone](./qa-building-clone/index.md) — clone một tòa thật thành tòa QA (`is_qa`) với người thuê giả, gồm cấu hình, phòng, hợp đồng, chỉ số và lịch sử hóa đơn; admin hoặc owner tòa gốc; guard local tự cho phép tòa QA; đang triển khai.
+
 - [contract-handover-editor](./contract-handover-editor/implementation-plan.md) — edit handover inventory and preview current room inventory; focused tests/typecheck/lint passed; full-suite verification affected by concurrent Settings changes, browser/deployment verification pending.
 
 - [Building other income](./operations-other-income/implementation-plan.md) — report receipts allocated to reserves or profit, with billing duplicate checks.
