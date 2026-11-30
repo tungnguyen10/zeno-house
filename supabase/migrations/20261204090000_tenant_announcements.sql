@@ -393,7 +393,10 @@ begin
   select v_notification_id,
          resolved.tenant_id,
          case when resolved.has_portal_account then null else 'no_portal_account' end
-    from pg_catalog.unnest(v_resolved, v_has_account) resolved(tenant_id, has_portal_account);
+    -- ROWS FROM, not a schema-qualified two-array unnest: that form is not rewritten by
+    -- the parser and fails with 42883.
+    from rows from (pg_catalog.unnest(v_resolved), pg_catalog.unnest(v_has_account))
+      as resolved(tenant_id, has_portal_account);
 
   select pg_catalog.count(*)::integer into v_in_portal_count
     from pg_catalog.unnest(v_has_account) account(healthy)
