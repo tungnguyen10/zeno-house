@@ -133,7 +133,9 @@ describe('portal invoices page — states', () => {
     expect(wrapper.text()).not.toContain('Sao kê')
     expect(wrapper.find('h1').exists()).toBe(false)
     expect(wrapper.text()).toContain('2 hóa đơn')
-    expect(wrapper.html()).not.toContain('portal-type-title')
+    // D11: the month numeral uses the shared title role, not ad-hoc sizes.
+    expect(wrapper.findAll('[data-invoice-row] .portal-type-title')).toHaveLength(2)
+    expect(wrapper.html()).not.toContain('text-xl')
     expect(wrapper.html()).not.toContain('opacity-')
     expect(wrapper.text()).toContain('Hạn thanh toán 15/7/2026')
     expect(wrapper.findAll('.badge')).toHaveLength(2)

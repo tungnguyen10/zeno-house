@@ -84,7 +84,7 @@ The tenant portal SHALL use a customer-facing visual identity distinct from the 
 ---
 
 ### Requirement: Consistent portal type scale and spacing rhythm
-The portal SHALL apply an explicit, reused type scale (display, heading, label, body, caption) and a consistent spacing rhythm, card padding, radius, and elevation across all portal pages and shared components, rather than per-page ad-hoc sizes. Cards SHALL use one standard padding and radius, controls one radius, and no more than two elevation levels.
+The portal SHALL apply an explicit, reused type scale (display, title, heading, label, body, caption) and a consistent spacing rhythm, card padding, radius, and elevation across all portal pages and shared components, rather than per-page ad-hoc sizes. Cards SHALL use one standard padding and radius, controls one radius, and no more than two elevation levels.
 
 #### Scenario: Headings follow the type scale
 - **WHEN** a portal page renders titles, section headings, and captions
@@ -97,15 +97,16 @@ The portal SHALL apply an explicit, reused type scale (display, heading, label, 
 ---
 
 ### Requirement: Money statement treatment as signature element
-The portal SHALL present monetary amounts (invoice balances and totals) with a consistent statement treatment using tabular numerals and a currency unit rendered distinctly from the figure, and the amount SHALL be colored by payment status. The invoice statement surfaces (home overview, invoices list, invoice detail) SHALL carry a thin status-colored accent indicating paid, due, or overdue.
+The portal SHALL present monetary amounts (invoice balances and totals) with a consistent statement treatment using tabular numerals and a currency unit rendered distinctly from the figure, and the amount SHALL be colored by payment status. The invoice statement surfaces (home overview, invoices list, invoice detail) SHALL indicate paid, due, or overdue through the status-colored amount and the shared status badge; cards SHALL NOT carry a decorative status side-stripe.
 
 #### Scenario: Amounts use tabular numerals and unit styling
 - **WHEN** a monetary amount is displayed in the portal
 - **THEN** it uses tabular numerals with the currency unit styled distinctly from the figure
 
-#### Scenario: Status accent reflects payment state
+#### Scenario: Status reflects payment state
 - **WHEN** an invoice statement surface renders
-- **THEN** a status-colored accent indicates whether the invoice is paid, due, or overdue
+- **THEN** the amount color and status badge indicate whether the invoice is paid, due, or overdue
+- **AND** the card has no status-colored side-stripe
 
 ---
 

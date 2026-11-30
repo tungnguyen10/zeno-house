@@ -109,7 +109,7 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
               <div class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)_auto] md:items-center md:gap-x-5">
                 <div class="self-start md:self-center">
                   <p class="portal-type-caption uppercase tracking-wider text-portal-muted">Tháng</p>
-                  <p class="mt-0.5 text-xl font-semibold leading-7 tabular-nums text-portal-title">
+                  <p class="portal-type-title mt-0.5 tabular-nums text-portal-title">
                     {{ String(invoice.periodMonth).padStart(2, '0') }}
                   </p>
                 </div>

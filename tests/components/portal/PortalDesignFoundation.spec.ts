@@ -135,7 +135,11 @@ describe('tenant portal design foundation', () => {
     ])
   })
 
-  it.each(['display', 'heading', 'label', 'body', 'caption'])(
+  it('defines the title role between display and heading (D11)', () => {
+    expect(scss).toMatch(/\.portal-shell \.portal-type-title\s*\{\s*font-size:\s*1\.25rem;\s*font-weight:\s*600;\s*line-height:\s*1\.75rem;/)
+  })
+
+  it.each(['display', 'title', 'heading', 'label', 'body', 'caption'])(
     'defines the %s type role',
     role => expect(scss).toContain(`.portal-type-${role}`),
   )

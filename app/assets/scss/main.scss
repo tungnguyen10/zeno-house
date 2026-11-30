@@ -376,6 +376,13 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
   letter-spacing: -0.025em;
 }
 
+.portal-shell .portal-type-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  letter-spacing: -0.015em;
+}
+
 .portal-shell .portal-type-heading {
   font-size: 1rem;
   font-weight: 600;

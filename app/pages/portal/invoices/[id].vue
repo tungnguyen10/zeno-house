@@ -133,7 +133,7 @@ function chargeLineUnit(chargeType: string): string | null {
         </div>
         <div class="mt-3">
           <div>
-            <h2 class="min-w-0 text-xl font-semibold leading-7 tabular-nums text-portal-title [overflow-wrap:anywhere]">Kỳ {{ String(invoice.periodMonth).padStart(2, '0') }}/{{ invoice.periodYear }}</h2>
+            <h2 class="portal-type-title min-w-0 tabular-nums text-portal-title [overflow-wrap:anywhere]">Kỳ {{ String(invoice.periodMonth).padStart(2, '0') }}/{{ invoice.periodYear }}</h2>
             <p class="portal-type-caption mt-0.5 text-portal-body">{{ invoice.invoiceCode }}</p>
           </div>
         </div>

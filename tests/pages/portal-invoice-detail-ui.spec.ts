@@ -13,6 +13,11 @@ describe('portal invoice detail refreshed UI', () => {
     expect(page).toContain('PortalStatusBadge')
   })
 
+  it('titles the statement with the shared title role (D11)', () => {
+    expect(page).toMatch(/<h2 class="[^"]*portal-type-title[^"]*">Kỳ \{\{/)
+    expect(page).not.toContain('text-xl font-semibold')
+  })
+
   it('renders an accessible payment progress rail and compact totals', () => {
     expect(page).toContain('tenantInvoicePaymentProgress')
     expect(page).toContain('const paymentProgress = computed')
