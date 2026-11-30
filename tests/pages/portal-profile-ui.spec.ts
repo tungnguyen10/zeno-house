@@ -54,7 +54,7 @@ describe('portal profile refreshed UI', () => {
   })
 
   it('keeps document removal and logout keyboard-visible', () => {
-    expect(viewPage).toContain('aria-label="Xóa tài liệu"')
+    expect(viewPage).toContain(':aria-label="`Xóa tài liệu ${document.name}`"')
     expect(viewPage).toContain('focus-visible:ring-2')
     expect(viewPage).toContain('@click="onLogout"')
   })

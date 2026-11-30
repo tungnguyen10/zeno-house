@@ -33,6 +33,7 @@ const stubs = {
   },
   PortalStatusBadge: { props: ['status'], template: '<span class="badge">{{ status }}</span>' },
   IconChevronRight: { template: '<span class="chevron" />' },
+  NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
 }
 
 function invoice(overrides: Partial<TenantInvoiceListItem> = {}): TenantInvoiceListItem {
@@ -140,15 +141,14 @@ describe('portal invoices page — states', () => {
     expect(wrapper.text()).toContain('Đã trả 250.000 ₫')
   })
 
-  it('makes the whole ledger row the only interactive control', async () => {
+  it('makes the whole ledger row a single link to the invoice', async () => {
     invoicesState.invoices.value = [invoice()]
     const wrapper = mountPage()
     const row = wrapper.get('[data-invoice-row="inv-1"]')
 
-    expect(row.element.tagName).toBe('BUTTON')
-    expect(row.findAll('button')).toHaveLength(0)
-    await row.trigger('click')
-    expect(navigateToMock).toHaveBeenCalledWith('/portal/invoices/inv-1')
+    expect(row.element.tagName).toBe('A')
+    expect(row.attributes('href')).toBe('/portal/invoices/inv-1')
+    expect(row.findAll('button, a')).toHaveLength(0)
   })
 
   it('never asks to pay a void invoice that retains a historical balance', () => {

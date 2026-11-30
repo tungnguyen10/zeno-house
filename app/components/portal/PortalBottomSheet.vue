@@ -200,7 +200,7 @@ const sheetStyle = computed(() => ({
           <h2 :id="titleId" class="text-lg font-semibold text-title">{{ title }}</h2>
           <button
             type="button"
-            class="flex h-11 w-11 items-center justify-center rounded-full text-body hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+            class="flex h-11 w-11 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
             aria-label="Đóng"
             @click="close"
           >

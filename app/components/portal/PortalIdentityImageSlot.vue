@@ -20,6 +20,8 @@ const emit = defineEmits<{
 }>()
 
 const inputRef = ref<HTMLInputElement | null>(null)
+const sideLabel = computed(() => props.label.toLocaleLowerCase('vi-VN'))
+const imageAlt = computed(() => `Ảnh CCCD ${sideLabel.value}`)
 const imageFailed = ref(false)
 watch(() => props.signedUrl, () => { imageFailed.value = false })
 
@@ -49,14 +51,22 @@ function onChange(event: Event) {
   <div class="space-y-1.5 sm:space-y-2">
     <p class="portal-type-label text-title">{{ label }}</p>
     <div class="relative aspect-[3/2] overflow-hidden rounded-2xl border border-border-light bg-smoke">
-      <img
+      <a
         v-if="signedUrl && !imageFailed"
-        :src="signedUrl"
-        :alt="label"
-        class="h-full w-full object-contain"
-        loading="lazy"
-        @error="imageFailed = true"
+        :href="signedUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme"
+        :aria-label="`Mở ảnh CCCD ${sideLabel} cỡ lớn`"
       >
+        <img
+          :src="signedUrl"
+          :alt="imageAlt"
+          class="h-full w-full object-contain"
+          loading="lazy"
+          @error="imageFailed = true"
+        >
+      </a>
       <div v-else-if="imageFailed" class="flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
         <p class="portal-type-caption text-body">Ảnh chưa tải được hoặc liên kết đã hết hạn.</p>
         <PortalButton variant="secondary" size="sm" @click="emit('retry')">Tải lại ảnh</PortalButton>
@@ -64,7 +74,7 @@ function onChange(event: Event) {
       <button
         v-else-if="editable"
         type="button"
-        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center text-body transition-colors hover:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40 sm:gap-2"
+        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center text-body transition-colors [@media(hover:hover)]:hover:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme sm:gap-2"
         @click="pick"
       >
         <IconPhoto class="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />

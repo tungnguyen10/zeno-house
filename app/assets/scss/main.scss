@@ -251,6 +251,7 @@ input[type='number'] {
   min-height: 100dvh;
   background: var(--portal-backdrop);
   color: var(--portal-title);
+  -webkit-tap-highlight-color: transparent;
 
   /* Safe-area insets exposed as variables for header/tab-bar padding. */
   --sat: env(safe-area-inset-top);
@@ -446,6 +447,12 @@ input[type='number'] {
   background: var(--portal-accent);
 }
 
+/* Taps act immediately (no double-tap zoom delay); custom active states replace
+   the iOS grey tap flash. */
+.portal-shell :is(a, button, label, summary, [role='button'], [role='switch'], input, select, textarea) {
+  touch-action: manipulation;
+}
+
 /* Safe-area padding helpers (Tailwind cannot express env() insets cleanly). */
 .portal-safe-top { padding-top: env(safe-area-inset-top); }
 .portal-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
@@ -503,6 +510,15 @@ input[type='number'] {
 .portal-shell .text-portal-danger,
 .portal-shell .text-portal-danger-ink { color: var(--portal-danger-ink); }
 
+/* Hover is gated to real hover devices so a tap never leaves a sticky tint. */
+@media (hover: hover) {
+  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:bg-smoke:hover { background-color: var(--portal-surface-muted); }
+  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:bg-smoke-blue:hover { background-color: var(--portal-accent-soft); }
+  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:bg-theme\/90:hover { background-color: var(--portal-accent-hover); }
+  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:text-title:hover { color: var(--portal-title); }
+  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:text-portal-danger:hover { color: var(--portal-danger-ink); }
+}
+
 /* Borders / dividers */
 .portal-shell .border-border-light { border-color: var(--portal-border); }
 .portal-shell .divide-border-light > :not([hidden]) ~ :not([hidden]) { border-color: var(--portal-border); }
@@ -513,10 +529,16 @@ input[type='number'] {
 .portal-shell .border-theme\/40,
 .portal-shell .hover\:border-theme\/40:hover { border-color: color-mix(in srgb, var(--portal-accent) 40%, transparent); }
 
-/* Focus rings */
-.portal-shell .focus-visible\:ring-theme\/40:focus-visible { --tw-ring-color: color-mix(in srgb, var(--portal-accent) 40%, transparent); }
-.portal-shell .focus-visible\:ring-theme\/20:focus-visible,
-.portal-shell .focus-within\:ring-theme\/20:focus-within { --tw-ring-color: color-mix(in srgb, var(--portal-accent) 20%, transparent); }
+/* Focus rings: solid accent (≥3:1 on every portal surface), never translucent. */
+.portal-shell .focus-visible\:ring-theme:focus-visible,
+.portal-shell .focus-within\:ring-theme:focus-within { --tw-ring-color: var(--portal-accent); }
+.portal-shell .focus-visible\:ring-portal-danger:focus-visible,
+.portal-shell .focus-within\:ring-portal-danger:focus-within { --tw-ring-color: var(--portal-danger-ink); }
+
+/* Status stripes follow the active theme instead of the static Tailwind hex. */
+.portal-shell .border-l-portal-positive { border-left-color: var(--portal-positive); }
+.portal-shell .border-l-portal-warning { border-left-color: var(--portal-warning); }
+.portal-shell .border-l-portal-danger { border-left-color: var(--portal-danger); }
 
 /* ──────────────────────────────────────────────────────────────
    Shared admin form primitives (UiInput / UiTextarea / UiSelect) reused
@@ -542,7 +564,7 @@ input[type='number'] {
 .portal-shell .ui-field .focus\:border-cyan\/70:focus,
 .portal-shell .ui-field .focus-within\:border-cyan\/70:focus-within { border-color: var(--portal-accent); }
 .portal-shell .ui-field .focus\:ring-cyan\/30:focus,
-.portal-shell .ui-field .focus-within\:ring-cyan\/30:focus-within { --tw-ring-color: color-mix(in srgb, var(--portal-accent) 30%, transparent); }
+.portal-shell .ui-field .focus-within\:ring-cyan\/30:focus-within { --tw-ring-color: var(--portal-accent); }
 .portal-shell .ui-field .hover\:border-dark-border\/80:hover { border-color: var(--portal-border); }
 
 /* Error state (admin red → portal danger) */

@@ -16,9 +16,5 @@ const skeletonClass = computed(() => clsx(
 </script>
 
 <template>
-  <div
-    :class="skeletonClass"
-    role="status"
-    aria-label="Đang tải"
-  />
+  <div :class="skeletonClass" aria-hidden="true" />
 </template>

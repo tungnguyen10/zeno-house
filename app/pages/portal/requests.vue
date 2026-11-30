@@ -8,6 +8,7 @@ import type { TenantSupportRequestInvoiceContext } from '~/types/tenant-support-
 import { tenantSupportRequestInvoiceQuerySchema } from '~/utils/validators/tenant-support-requests'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { formatCurrencyNumber } from '~/utils/format/currency'
+import { focusFirstInvalid } from '~/utils/dom/focus-first-invalid'
 
 definePageMeta({
   layout: 'tenant',
@@ -35,6 +36,7 @@ const toast = usePortalToast()
 
 const mode = ref<'list' | 'create'>('list')
 const attachmentInput = ref<HTMLInputElement | null>(null)
+const formRef = ref<HTMLFormElement | null>(null)
 const attachment = ref<File | null>(null)
 const form = reactive({ title: '', description: '', transferAmount: '', transferTime: '' })
 const formErrors = reactive({ title: '', description: '', transferAmount: '' })
@@ -251,7 +253,10 @@ async function onSubmit() {
   ) {
     formErrors.transferAmount = 'Bổ sung số tiền, thời gian chuyển hoặc chọn minh chứng để ban quản lý đối chiếu.'
   }
-  if (formErrors.title || formErrors.description || formErrors.transferAmount || attachmentError.value) return
+  if (formErrors.title || formErrors.description || formErrors.transferAmount || attachmentError.value) {
+    await focusFirstInvalid(formRef.value)
+    return
+  }
 
   const version = invoiceContextVersion
   const key = sessionKey.value
@@ -287,9 +292,14 @@ async function onSubmit() {
     <!-- List mode -->
     <PortalPullToRefresh v-if="mode === 'list'" :on-refresh="refresh">
       <div class="px-4 py-5 lg:px-8 lg:py-8">
-        <div v-if="status === 'pending' && !requests.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <PortalSkeleton v-for="n in 6" :key="n" variant="card" />
-        </div>
+        <PortalCard v-if="status === 'pending' && !requests.length" :padded="false" class="overflow-hidden" aria-busy="true">
+          <p class="sr-only" role="status">Đang tải yêu cầu…</p>
+          <div v-for="n in 4" :key="n" data-request-skeleton class="space-y-2 border-b border-border-light px-4 py-4 last:border-b-0 md:px-5">
+            <PortalSkeleton class="h-5 w-24 rounded-full" />
+            <PortalSkeleton class="h-4 w-2/3 rounded-md" />
+            <PortalSkeleton class="h-3 w-1/3 rounded-md" />
+          </div>
+        </PortalCard>
 
         <PortalEmptyState
           v-else-if="error"
@@ -312,22 +322,31 @@ async function onSubmit() {
           </template>
         </PortalEmptyState>
 
-        <div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <PortalCard v-for="request in requests" :key="request.id" interactive :aria-label="`Xem yêu cầu: ${request.title}`" @click="openDetail(request)">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="portal-type-heading line-clamp-2 break-words text-title">{{ request.title }}</p>
-                <p class="portal-type-body mt-1 line-clamp-2 text-body">{{ request.description }}</p>
-                <p v-if="request.invoiceCode" class="portal-type-caption mt-2 break-words text-body">Hóa đơn {{ request.invoiceCode }}</p>
-                <p v-if="request.publicResponse" class="portal-type-caption mt-2 font-medium text-theme">Ban quản lý đã phản hồi</p>
-                <p class="portal-type-caption mt-2 text-body">{{ dateLabel(request.createdAt) }}</p>
-                <span class="portal-type-label mt-3 inline-flex items-center gap-1 text-theme">Xem chi tiết <IconChevronRight class="h-4 w-4" aria-hidden="true" /></span>
-              </div>
-              <PortalStatusBadge :status="request.status" />
-            </div>
-          </PortalCard>
-        </div>
-        <div v-if="hasMore || loadMoreError" class="mt-5 space-y-3">
+        <PortalCard v-else :padded="false" class="overflow-hidden">
+          <ul>
+            <li v-for="request in requests" :key="request.id" class="border-b border-border-light last:border-b-0">
+              <button
+                type="button"
+                :data-request-row="request.id"
+                class="group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
+                @click="openDetail(request)"
+              >
+                <span class="min-w-0 flex-1">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <PortalStatusBadge :status="request.status" />
+                    <span v-if="request.publicResponse" class="portal-type-caption font-semibold text-title">Đã phản hồi</span>
+                  </span>
+                  <span class="portal-type-body mt-2 line-clamp-2 block break-words font-semibold text-title">{{ request.title }}</span>
+                  <span class="portal-type-caption mt-1 block break-words text-body">
+                    {{ dateLabel(request.createdAt) }}<template v-if="request.invoiceCode"> · Hóa đơn {{ request.invoiceCode }}</template>
+                  </span>
+                </span>
+                <IconChevronRight class="mt-1 size-4 shrink-0 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </PortalCard>
+        <div v-if="requests.length && (hasMore || loadMoreError)" class="mt-5 space-y-3">
           <p v-if="loadMoreError" role="alert" class="portal-type-body text-portal-danger">{{ loadMoreError }}</p>
           <PortalButton variant="secondary" block :loading="loadingMore" @click="loadMore">Xem yêu cầu cũ hơn</PortalButton>
         </div>
@@ -349,7 +368,7 @@ async function onSubmit() {
         />
         <PortalButton variant="secondary" block class="mt-4" @click="cancelCreate">Quay lại yêu cầu</PortalButton>
       </div>
-      <div v-else-if="!isPaymentReport && !contract && (housingStatus === 'pending' || housingStatus === 'idle')" class="mx-auto max-w-2xl px-4 py-5 lg:px-8 lg:py-8">
+      <div v-else-if="!isPaymentReport && !contract && (housingStatus === 'pending' || housingStatus === 'idle')" class="mx-auto max-w-2xl px-4 py-5 lg:px-8 lg:py-8" role="status" aria-label="Đang xác định nơi tiếp nhận">
         <PortalSkeleton variant="card" />
       </div>
       <PortalEmptyState
@@ -367,7 +386,7 @@ async function onSubmit() {
         action-label="Quay lại yêu cầu"
         @action="cancelCreate"
       />
-      <form v-else class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8" @submit.prevent="onSubmit">
+      <form v-else ref="formRef" class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8" novalidate @submit.prevent="onSubmit">
       <p v-if="isProfileCorrection" class="px-1 portal-type-body text-body">
         Mô tả thông tin cần chỉnh sửa để ban quản lý đối chiếu. Thông tin hồ sơ chỉ thay đổi sau khi ban quản lý đối chiếu và cập nhật.
       </p>
@@ -378,7 +397,7 @@ async function onSubmit() {
         <p class="portal-type-body break-words text-body">Nơi tiếp nhận: {{ invoiceContext.buildingName || 'Ban quản lý của hóa đơn' }}<span v-if="invoiceContext.roomNumber"> · Phòng {{ invoiceContext.roomNumber }}</span></p>
       </PortalCard>
       <section class="space-y-3">
-        <h3 class="portal-type-heading px-1 text-title">Thông tin yêu cầu</h3>
+        <h2 class="portal-type-heading px-1 text-title">Thông tin yêu cầu</h2>
         <PortalCard class="space-y-4">
           <PortalInput
             v-model="form.title"
@@ -423,15 +442,15 @@ async function onSubmit() {
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading px-1 text-title">Tệp đính kèm</h3>
+        <h2 class="portal-type-heading px-1 text-title">Tệp đính kèm</h2>
         <PortalCard>
           <p class="mb-3 portal-type-caption text-body">
             Một tệp JPEG, PNG, WebP hoặc PDF, tối đa 5MB. Tài liệu hai mặt có thể gộp thành một tệp PDF.
           </p>
           <label
-            class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border-light px-3 py-2 portal-type-body text-body focus-within:ring-2 focus-within:ring-theme/30"
+            class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border-light px-3 py-2 portal-type-body text-body focus-within:ring-2 focus-within:ring-theme"
             :class="attachmentError
-              ? 'border-portal-danger text-portal-danger focus-within:ring-portal-danger/30'
+              ? 'border-portal-danger text-portal-danger focus-within:ring-portal-danger'
               : 'focus-within:border-theme/70'"
           >
             <IconDocumentText class="h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
@@ -492,7 +511,7 @@ async function onSubmit() {
           </template>
           <p v-else class="portal-type-body text-body">Chưa có phản hồi. Bạn có thể quay lại đây để xem cập nhật.</p>
         </section>
-        <a v-if="selected.attachmentSignedUrl" :href="selected.attachmentSignedUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center gap-2 rounded-xl portal-type-label text-theme underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"><IconDocumentText class="h-4 w-4 shrink-0" aria-hidden="true" />Mở tệp đính kèm</a>
+        <a v-if="selected.attachmentSignedUrl" :href="selected.attachmentSignedUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center gap-2 rounded-xl portal-type-label text-theme underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"><IconDocumentText class="h-4 w-4 shrink-0" aria-hidden="true" />Mở tệp đính kèm</a>
         <p v-else-if="selected.attachmentUnavailable" class="portal-type-body text-body">Chưa mở được tệp đính kèm. Thử tải lại cập nhật; nội dung yêu cầu vẫn được lưu.</p>
         <p v-if="detailError" role="alert" class="portal-type-body text-portal-danger">{{ detailError }}</p>
         <PortalButton variant="secondary" block :loading="detailLoading" @click="refreshDetail">Tải lại cập nhật</PortalButton>

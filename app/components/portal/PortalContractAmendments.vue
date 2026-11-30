@@ -45,8 +45,8 @@ const STATUS_CLASS = {
             >
               <dt class="portal-type-body text-body">{{ row.label }}</dt>
               <dd class="text-right">
-                <span class="portal-type-caption block text-body line-through">{{ row.before }}</span>
-                <span class="portal-type-body font-semibold text-title">{{ row.after }}</span>
+                <span class="portal-type-caption block text-body line-through"><span class="sr-only">Trước: </span>{{ row.before }}</span>
+                <span class="portal-type-body font-semibold text-title"><span class="sr-only">Sau: </span>{{ row.after }}</span>
               </dd>
             </div>
           </dl>

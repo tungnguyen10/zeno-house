@@ -11,6 +11,8 @@ const { setChrome } = usePortalChrome()
 setChrome({ title: 'Đổi mật khẩu', back: '/portal/profile' })
 
 const toast = usePortalToast()
+const supabaseUser = useSupabaseUser()
+const accountEmail = computed(() => (supabaseUser.value as { email?: string } | null)?.email ?? '')
 const {
   change,
   saving,
@@ -78,22 +80,25 @@ async function onSubmit() {
 <template>
   <div class="mx-auto w-full max-w-2xl px-4 py-5 lg:px-8 lg:py-8">
     <form class="space-y-5" @submit.prevent="onSubmit">
+      <!-- Lets password managers store the new password against the signed-in account. -->
+      <input
+        type="text"
+        name="username"
+        autocomplete="username"
+        :value="accountEmail"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        readonly
+      >
       <PortalCard class="space-y-4">
-        <div class="flex items-start gap-3">
-          <span
-            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
-            aria-hidden="true"
-          >
-            <IconLock class="h-5 w-5" />
-          </span>
-          <div class="min-w-0">
-            <h1 class="portal-type-heading text-title">
-              Bảo vệ tài khoản
-            </h1>
-            <p class="mt-1 portal-type-caption text-body">
-              Xác nhận mật khẩu hiện tại trước khi tạo mật khẩu mới.
-            </p>
-          </div>
+        <div>
+          <h2 class="portal-type-heading text-title">
+            Bảo vệ tài khoản
+          </h2>
+          <p class="mt-1 portal-type-caption text-body">
+            Xác nhận mật khẩu hiện tại trước khi tạo mật khẩu mới.
+          </p>
         </div>
 
         <PortalInput

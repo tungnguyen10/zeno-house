@@ -94,6 +94,7 @@ function chargeLineUnit(chargeType: string): string | null {
   <div class="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
     <!-- Loading -->
     <template v-if="status === 'pending' && !invoice">
+      <p class="sr-only" role="status">Đang tải hóa đơn…</p>
       <PortalSkeleton variant="statement" />
       <PortalSkeleton variant="card" class="h-48" />
     </template>

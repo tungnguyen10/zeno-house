@@ -79,7 +79,7 @@ async function onInstall() {
             <PortalButton size="sm" class="whitespace-nowrap" @click="onInstall">Cài đặt</PortalButton>
             <button
               type="button"
-              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
               aria-label="Bỏ qua"
               @click="dismiss"
             >

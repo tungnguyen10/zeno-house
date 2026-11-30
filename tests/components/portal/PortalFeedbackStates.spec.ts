@@ -39,6 +39,8 @@ describe('portal feedback states', () => {
   ] as const)('provides a %s skeleton shape', (variant, shapeClass) => {
     const wrapper = mount(PortalSkeleton, { props: { variant } })
     expect(wrapper.classes()).toContain(shapeClass)
-    expect(wrapper.attributes('aria-label')).toBe('Đang tải')
+    // Decorative: the loading region announces once instead of every placeholder.
+    expect(wrapper.attributes('aria-hidden')).toBe('true')
+    expect(wrapper.attributes('role')).toBeUndefined()
   })
 })

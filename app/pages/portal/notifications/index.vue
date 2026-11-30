@@ -86,7 +86,7 @@ async function onMarkAllRead() {
       </header>
 
       <!-- Loading -->
-      <PortalCard v-if="status === 'pending' && !items.length" :padded="false" class="overflow-hidden">
+      <PortalCard v-if="status === 'pending' && !items.length" :padded="false" class="overflow-hidden" role="status" aria-label="Đang tải thông báo">
         <div v-for="n in 4" :key="n" class="flex items-center gap-3 border-b border-border-light p-4 last:border-b-0">
           <PortalSkeleton class="size-10 shrink-0 rounded-xl" />
           <div class="flex-1 space-y-2">
@@ -142,7 +142,7 @@ async function onMarkAllRead() {
                 :to="`/portal/notifications/${entry.id}`"
                 data-notification-row
                 :data-unread="String(!entry.isRead)"
-                class="group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-smoke active:bg-smoke focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40 motion-reduce:transition-none md:px-5"
+                class="group flex items-center gap-3 px-4 py-4 transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
               >
                 <span
                   class="flex size-10 shrink-0 items-center justify-center rounded-xl"

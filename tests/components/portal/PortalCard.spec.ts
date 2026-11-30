@@ -37,4 +37,16 @@ describe('PortalCard', () => {
       'motion-reduce:transition-none',
     ]))
   })
+
+  it('renders navigation cards as real links so they prefetch and open in a new tab', () => {
+    const wrapper = mount(PortalCard, {
+      props: { to: '/portal/room' },
+      global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+    })
+
+    expect(wrapper.element.tagName).toBe('A')
+    expect(wrapper.attributes('href')).toBe('/portal/room')
+    expect(wrapper.attributes('type')).toBeUndefined()
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['block', 'focus-visible:ring-2', 'active:scale-[0.99]']))
+  })
 })

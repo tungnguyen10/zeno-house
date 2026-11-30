@@ -10,7 +10,7 @@ const label = computed(() => (unreadCount.value > 0 ? `Thông báo, ${unreadCoun
 <template>
   <NuxtLink
     to="/portal/notifications"
-    class="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 motion-reduce:transition-none"
+    class="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors [@media(hover:hover)]:hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme motion-reduce:transition-none"
     :class="{ 'bg-[color:var(--portal-chrome-active)]': active }"
     :aria-label="label"
     :aria-current="active ? 'page' : undefined"

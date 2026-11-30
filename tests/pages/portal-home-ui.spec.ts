@@ -41,7 +41,7 @@ describe('portal home refreshed statement UI', () => {
     )
     expect(roomTitle).toBeGreaterThan(-1)
     expect(identityGreeting).toBeGreaterThan(roomTitle)
-    expect(page).toContain("navigateTo('/portal/room')")
+    expect(page).toContain(":to=\"contract ? '/portal/room' : undefined\"")
     expect(page).toContain('Chưa có nơi ở đang hoạt động.')
     expect(page).not.toContain('formattedDate')
   })

@@ -113,7 +113,7 @@ async function onLogout() {
 <template>
   <div>
     <div class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
-      <div v-if="profileStatus === 'pending' && !profile" class="space-y-5">
+      <div v-if="profileStatus === 'pending' && !profile" class="space-y-5" role="status" aria-label="Đang tải hồ sơ">
         <PortalSkeleton variant="statement" class="h-40" />
         <PortalSkeleton variant="card" class="h-64" />
         <PortalSkeleton variant="card" class="h-32" />
@@ -182,7 +182,7 @@ async function onLogout() {
           <PortalCard :padded="false">
             <NuxtLink
               to="/portal/profile/password"
-              class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40 motion-reduce:transition-none"
+              class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none"
             >
               <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
@@ -289,7 +289,7 @@ async function onLogout() {
                 <div class="min-w-0 flex-1">
                   <button
                     type="button"
-                    class="block min-h-11 w-full min-w-0 rounded-md text-left transition-colors hover:bg-smoke active:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
+                    class="block min-h-11 w-full min-w-0 rounded-md text-left transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
                     :disabled="docs.opening.value !== null"
                     :aria-busy="docs.opening.value === document.id"
                     :aria-label="`${document.signedUrl === null || docs.openErrors.value[document.id] ? 'Thử mở lại' : 'Mở'} ${document.name}`"
@@ -322,8 +322,8 @@ async function onLogout() {
                 </div>
                 <button
                   type="button"
-                  class="flex size-11 shrink-0 items-center justify-center rounded-full text-body transition-colors hover:bg-portal-danger/10 hover:text-portal-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-danger/40 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-                  aria-label="Xóa tài liệu"
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full text-body transition-colors [@media(hover:hover)]:hover:bg-portal-danger/10 [@media(hover:hover)]:hover:text-portal-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-danger disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                  :aria-label="`Xóa tài liệu ${document.name}`"
                   :disabled="docs.opening.value === document.id || docs.removing.value.includes(document.id)"
                   @click="documentToRemove = { id: document.id, name: document.name }"
                 >
@@ -345,12 +345,10 @@ async function onLogout() {
       </template>
 
         <div class="pt-1">
-          <div class="rounded-xl bg-smoke-blue">
-            <PortalButton variant="ghost" block :loading="loggingOut" @click="onLogout">
-              <IconLogOut class="h-4 w-4" aria-hidden="true" />
-              Đăng xuất
-            </PortalButton>
-          </div>
+          <PortalButton variant="secondary" block :loading="loggingOut" @click="onLogout">
+            <IconLogOut v-if="!loggingOut" class="h-4 w-4" aria-hidden="true" />
+            Đăng xuất
+          </PortalButton>
         </div>
     </div>
     <PortalBottomSheet

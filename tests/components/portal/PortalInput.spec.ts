@@ -13,11 +13,23 @@ describe('PortalInput', () => {
     })
 
     const input = wrapper.find('input')
-    const feedback = wrapper.find('[role="alert"]')
+    const feedback = wrapper.find('[data-feedback]')
 
+    // Errors are reached through focus + aria-describedby; several simultaneous alerts would talk over each other.
+    expect(feedback.attributes('role')).toBeUndefined()
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(input.attributes('aria-describedby')).toBe(feedback.attributes('id'))
     expect(feedback.text()).toBe('Số điện thoại không hợp lệ.')
+  })
+
+  it('marks required fields visibly without changing the accessible name', () => {
+    const wrapper = mount(PortalInput, {
+      props: { modelValue: '', label: 'Số điện thoại', required: true },
+    })
+
+    expect(wrapper.get('label').text()).toContain('*')
+    expect(wrapper.get('[data-required-marker]').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('input').attributes('required')).toBeDefined()
   })
 
   it('emits the changed value and exposes disabled state', async () => {

@@ -172,14 +172,14 @@ describe('profile recovery stays available', () => {
       { id: 'current', name: 'Tệp hiện tại.pdf', mimeType: 'application/pdf', size: 3, createdAt: '', signedUrl: null },
     ]
     const wrapper = mount(ProfilePage, { global: { stubs } })
-    await wrapper.findAll('button[aria-label="Xóa tài liệu"]')[0]!.trigger('click')
+    await wrapper.findAll('button[aria-label^="Xóa tài liệu "]')[0]!.trigger('click')
     await wrapper.get('[data-test="document-removal"]').findAll('button')[1]!.trigger('click')
     sessionKey.value = 'portal-tenant-b-profile-actions'
     await wrapper.vm.$nextTick()
     sessionKey.value = 'portal-tenant-a-profile-actions'
     await wrapper.vm.$nextTick()
 
-    await wrapper.findAll('button[aria-label="Xóa tài liệu"]')[1]!.trigger('click')
+    await wrapper.findAll('button[aria-label^="Xóa tài liệu "]')[1]!.trigger('click')
     await wrapper.get('[data-test="document-removal"]').findAll('button')[1]!.trigger('click')
     expect(removeDocument.mock.calls).toEqual([['first'], ['current']])
     firstRemoval.reject(new DOMException('Cancelled', 'AbortError'))
@@ -227,7 +227,7 @@ describe('profile recovery stays available', () => {
     removeDocument.mockReturnValueOnce(removal.promise)
     documents.value = [{ id: 'old', name: 'Tài liệu.pdf', mimeType: 'application/pdf', size: 3, createdAt: '', signedUrl: null }]
     const wrapper = mount(ProfilePage, { global: { stubs } })
-    await wrapper.get('button[aria-label="Xóa tài liệu"]').trigger('click')
+    await wrapper.get('button[aria-label^="Xóa tài liệu "]').trigger('click')
     await wrapper.get('[data-test="document-removal"]').findAll('button')[1]!.trigger('click')
     wrapper.unmount()
 

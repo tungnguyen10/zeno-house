@@ -32,8 +32,8 @@ const chipClass = computed(() =>
     props.interactive && [
       'cursor-pointer transition-colors',
       '[transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)]',
-      'hover:bg-smoke active:scale-[0.98]',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 focus-visible:ring-offset-2',
+      '[@media(hover:hover)]:hover:bg-smoke active:scale-[0.98]',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme focus-visible:ring-offset-2',
       'motion-reduce:transition-none motion-reduce:active:scale-100',
     ],
     props.selected && 'border-theme bg-smoke-blue text-theme',

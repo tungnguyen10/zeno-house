@@ -45,7 +45,7 @@ function containerClass(severity: PortalToastSeverity) {
           <p class="min-w-0 flex-1 break-words text-sm font-medium text-title">{{ toast.message }}</p>
           <button
             type="button"
-            class="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+            class="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
             aria-label="Đóng thông báo"
             @click="dismiss(toast.id)"
           >

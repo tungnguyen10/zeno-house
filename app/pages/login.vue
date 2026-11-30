@@ -99,7 +99,7 @@ async function handleGoogleLogin() {
         />
 
         <div class="flex justify-end">
-          <NuxtLink to="/forgot-password" class="text-xs font-medium text-cyan hover:text-cyan/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan/40">
+          <NuxtLink to="/forgot-password" class="-mr-2 inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-cyan hover:text-cyan/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan/40">
             Quên mật khẩu?
           </NuxtLink>
         </div>

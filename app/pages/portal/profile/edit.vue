@@ -121,7 +121,7 @@ function cancelEdit() {
     <form v-else class="space-y-5 pb-2" @submit.prevent="onSave">
       <p class="px-1 portal-type-body text-body">
         Bạn có thể cập nhật thông tin liên hệ tại đây. Thông tin định danh được ban quản lý đối chiếu trước khi cập nhật.
-        <NuxtLink to="/portal/requests?intent=profile-correction" class="inline-flex min-h-11 items-center rounded-md text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40">
+        <NuxtLink to="/portal/requests?intent=profile-correction" class="inline-flex min-h-11 items-center rounded-md text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme">
           Yêu cầu chỉnh sửa hồ sơ
         </NuxtLink>
       </p>

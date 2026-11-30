@@ -64,9 +64,9 @@ const fieldClass = computed(() =>
   clsx(
     'w-full rounded-xl border bg-white px-3.5 text-base lg:text-sm text-title transition-colors motion-reduce:transition-none',
     'placeholder:text-portal-muted focus:outline-none focus:border-theme',
-    'focus-visible:ring-2 focus-visible:ring-theme/20',
+    'focus-visible:ring-2 focus-visible:ring-theme',
     props.error
-      ? 'border-portal-danger focus:border-portal-danger focus-visible:ring-portal-danger/20'
+      ? 'border-portal-danger focus:border-portal-danger focus-visible:ring-portal-danger'
       : 'border-border-light',
     props.disabled && 'cursor-not-allowed bg-smoke text-portal-muted opacity-70',
   ),
@@ -79,7 +79,9 @@ const fieldClass = computed(() =>
     :data-invalid="error ? '' : undefined"
     :data-disabled="disabled ? '' : undefined"
   >
-    <label :for="fieldId" class="block text-sm font-medium text-title">{{ label }}</label>
+    <label :for="fieldId" class="block text-sm font-medium text-title">
+      {{ label }}<span v-if="required && !readonly" data-required-marker class="ml-0.5 text-portal-danger-ink" aria-hidden="true">*</span>
+    </label>
     <textarea
       v-if="textarea"
       :id="fieldId"
@@ -119,7 +121,7 @@ const fieldClass = computed(() =>
       <button
         v-if="canRevealPassword"
         type="button"
-        class="absolute inset-y-0 right-0 flex size-11 items-center justify-center rounded-xl text-body transition-colors hover:text-title focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40 motion-reduce:transition-none"
+        class="absolute inset-y-0 right-0 flex size-11 items-center justify-center rounded-xl text-body transition-colors [@media(hover:hover)]:hover:text-title focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none"
         :aria-label="passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
         :aria-controls="fieldId"
         :aria-pressed="passwordVisible"
@@ -133,7 +135,6 @@ const fieldClass = computed(() =>
     <p
       :id="feedbackId"
       data-feedback
-      :role="error ? 'alert' : undefined"
       :aria-hidden="!error && !hint ? 'true' : undefined"
       class="min-h-[1rem] text-xs"
       :class="error ? 'text-portal-danger' : 'text-body'"

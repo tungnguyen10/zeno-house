@@ -34,6 +34,7 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
   <PortalPullToRefresh :on-refresh="refresh">
     <div class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
       <template v-if="status === 'pending' && !contract">
+        <p class="sr-only" role="status">Đang tải thông tin phòng…</p>
         <PortalSkeleton variant="statement" />
         <PortalSkeleton variant="card" class="h-40" />
       </template>
@@ -59,12 +60,9 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
       <template v-else>
         <PortalCard>
           <div class="flex items-center gap-3">
-            <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-smoke-blue text-theme">
-              <IconDoor class="h-6 w-6" aria-hidden="true" />
-            </span>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <p class="portal-type-heading text-title">Phòng {{ contract.roomNumber }}</p>
+                <h2 class="portal-type-heading text-title">Phòng {{ contract.roomNumber }}</h2>
                 <span
                   v-if="contract.assignmentRole === 'roommate'"
                   class="rounded-full bg-theme/10 px-2 py-0.5 portal-type-caption font-semibold text-theme"
@@ -94,7 +92,7 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
 
         <PortalCard :padded="false">
           <div class="px-4 pb-2 pt-4">
-            <p class="portal-type-heading text-title">Điều khoản hiện tại</p>
+            <h2 class="portal-type-heading text-title">Điều khoản hiện tại</h2>
             <p class="portal-type-caption mt-0.5 text-body">Các điều khoản đang được áp dụng cho phòng của bạn</p>
           </div>
           <dl class="divide-y divide-border-light">
@@ -139,7 +137,7 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
           :padded="false"
         >
           <div class="px-4 pb-2 pt-4">
-            <p class="portal-type-heading text-title">Điều chỉnh hợp đồng</p>
+            <h2 class="portal-type-heading text-title">Điều chỉnh hợp đồng</h2>
           </div>
           <dl class="divide-y divide-border-light">
             <div v-if="contract.discountAmount !== 0" class="flex items-center justify-between gap-4 px-4 py-3">
@@ -163,7 +161,9 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
         />
         <section v-if="contract.assignmentRole === 'primary'" aria-labelledby="portal-official-contract-heading" class="space-y-3">
           <h2 id="portal-official-contract-heading" class="portal-type-heading text-title">Hợp đồng của bạn</h2>
-          <PortalSkeleton v-if="officialDocs.status.value === 'pending'" variant="card" />
+          <div v-if="officialDocs.status.value === 'pending'" role="status" aria-label="Đang tải tài liệu hợp đồng">
+            <PortalSkeleton variant="card" />
+          </div>
           <PortalEmptyState v-else-if="officialDocs.error.value" tone="error" title="Không tải được tài liệu hợp đồng" action-label="Thử lại" @action="officialDocs.refresh" />
           <PortalCard v-else-if="officialDocs.documents.value.length === 0">
             <p class="portal-type-body text-body">Chưa có bản hợp đồng được phát hành. Quản lý sẽ cung cấp tại đây sau khi hoàn tất.</p>

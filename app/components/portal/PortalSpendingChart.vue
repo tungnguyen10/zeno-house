@@ -95,17 +95,22 @@ const chartSummary = computed(() => {
       <div aria-hidden="true" :style="{ height: heightPx }">
         <Bar :data="chartData" :options="chartOptions" />
       </div>
-      <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t border-border-light pt-3">
-        <span class="portal-type-caption inline-flex items-center gap-2 text-body">
-          <span class="h-4 w-1.5 rounded-sm bg-theme" aria-hidden="true" />
-          Tổng hóa đơn theo tháng
-        </span>
-      </div>
-      <p data-test="chart-summary" class="sr-only">{{ chartSummary }}</p>
+      <table class="sr-only">
+        <caption data-test="chart-summary">{{ chartSummary }}</caption>
+        <thead>
+          <tr><th scope="col">Tháng</th><th scope="col">Tổng hóa đơn</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="(label, index) in overview.labels" :key="label" data-test="chart-row">
+            <th scope="row">{{ label }}</th>
+            <td>{{ formatCurrency(overview.totalAmounts[index] ?? 0) }}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <p v-else class="portal-type-caption py-4 text-center text-body">Chưa có dữ liệu</p>
     <template #fallback>
-      <div class="w-full animate-pulse rounded-xl bg-border-light/50" :style="{ height: heightPx }" />
+      <div class="w-full animate-pulse rounded-xl bg-smoke-card motion-reduce:animate-none" aria-hidden="true" :style="{ height: heightPx }" />
     </template>
   </ClientOnly>
 </template>

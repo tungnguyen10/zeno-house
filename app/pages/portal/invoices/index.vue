@@ -28,10 +28,6 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
   ...group,
   invoices: group.invoices.map(invoice => ({ ...invoice, displayState: portalInvoiceState(invoice) })),
 })))
-
-function openInvoice(invoiceId: string) {
-  return navigateTo(`/portal/invoices/${invoiceId}`)
-}
 </script>
 
 <template>
@@ -97,13 +93,12 @@ function openInvoice(invoiceId: string) {
         >
           <h2 class="portal-type-heading px-1 text-title">{{ group.year }}</h2>
           <PortalCard :padded="false" class="overflow-hidden">
-            <button
+            <NuxtLink
               v-for="invoice in group.invoices"
               :key="invoice.id"
               :data-invoice-row="invoice.id"
-              type="button"
-              class="group block w-full border-b border-border-light px-4 py-4 text-left transition-colors last:border-b-0 hover:bg-smoke active:bg-smoke focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan motion-reduce:transition-none md:px-5"
-              @click="openInvoice(invoice.id)"
+              :to="`/portal/invoices/${invoice.id}`"
+              class="group block w-full border-b border-border-light px-4 py-4 text-left transition-colors last:border-b-0 [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
             >
               <div class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)_auto] md:items-center md:gap-x-5">
                 <div class="self-start md:self-center">
@@ -149,7 +144,7 @@ function openInvoice(invoiceId: string) {
                   />
                 </div>
               </div>
-            </button>
+            </NuxtLink>
           </PortalCard>
         </section>
 

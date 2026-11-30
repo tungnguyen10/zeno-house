@@ -29,7 +29,7 @@ const initials = computed(() => {
   >
     <NuxtLink
       to="/portal"
-      class="flex h-16 items-center px-5 text-[color:var(--portal-chrome-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40"
+      class="flex h-16 items-center px-5 text-[color:var(--portal-chrome-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme"
     >
       <IconLogoSidebar class="h-7 w-auto text-[color:var(--portal-chrome-ink)]" aria-label="Zeno House" />
     </NuxtLink>
@@ -39,10 +39,10 @@ const initials = computed(() => {
         v-for="item in items"
         :key="item.key"
         :to="item.to"
-        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40"
+        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme"
         :class="isActive(item)
           ? 'bg-[color:var(--portal-chrome-active)] text-[color:var(--portal-chrome-ink)]'
-          : 'text-[color:var(--portal-chrome-muted)] hover:bg-[color:var(--portal-chrome-active)] hover:text-[color:var(--portal-chrome-ink)]'"
+          : 'text-[color:var(--portal-chrome-muted)] [@media(hover:hover)]:hover:bg-[color:var(--portal-chrome-active)] [@media(hover:hover)]:hover:text-[color:var(--portal-chrome-ink)]'"
         :aria-current="isActive(item) ? 'page' : undefined"
       >
         <span class="flex h-5 w-5 shrink-0 items-center justify-center">
@@ -54,7 +54,7 @@ const initials = computed(() => {
 
     <NuxtLink
       to="/portal/profile"
-      class="mx-3 mb-3 flex items-center gap-3 rounded-2xl border border-[color:var(--portal-border)] p-2.5 transition-colors hover:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40"
+      class="mx-3 mb-3 flex items-center gap-3 rounded-2xl border border-[color:var(--portal-border)] p-2.5 transition-colors [@media(hover:hover)]:hover:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme"
     >
       <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-smoke-blue portal-type-label text-sm font-semibold normal-case tracking-normal text-theme">
         {{ initials }}

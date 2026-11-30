@@ -126,7 +126,7 @@ const emergencyRows = computed<DossierRow[]>(() => [
 
       <NuxtLink
         to="/portal/profile/edit"
-        class="flex min-h-14 items-center gap-3 border-t border-border-light px-4 py-3 transition-colors hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40 motion-reduce:transition-none"
+        class="flex min-h-14 items-center gap-3 border-t border-border-light px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none"
       >
         <span
           class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
@@ -206,7 +206,7 @@ const emergencyRows = computed<DossierRow[]>(() => [
         </p>
         <NuxtLink
           to="/portal/requests?intent=profile-correction"
-          class="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 portal-type-label text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+          class="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 portal-type-label text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
         >
           Yêu cầu chỉnh sửa
           <IconChevronRight class="h-4 w-4 shrink-0" aria-hidden="true" />

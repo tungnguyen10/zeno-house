@@ -14,7 +14,7 @@ describe('portal requests refreshed UI', () => {
   it('uses the shared page rhythm, list status badge, and card skeletons', () => {
     expect(page).toContain('px-4 py-5 lg:px-8 lg:py-8')
     expect(page).toContain('<PortalStatusBadge :status="request.status" />')
-    expect(page).toContain('variant="card"')
+    expect(page).toContain('data-request-skeleton')
     expect(page).toContain('portal-type-heading')
     expect(page).toContain('portal-type-caption')
   })
@@ -56,7 +56,7 @@ const hasMore = ref(false)
 const loadMore = vi.fn()
 const loadMoreError = ref<string | null>(null)
 const sessionKey = ref('portal-tenant-a-requests')
-const fieldStub = { props: ['modelValue', 'label', 'error', 'readonly', 'disabled', 'maxlength'], emits: ['update:modelValue'], template: '<label>{{label}}<input :data-label="label" :value="modelValue" :readonly="readonly" :disabled="disabled" :maxlength="maxlength" @input="$emit(\'update:modelValue\', $event.target.value)" /><span>{{error}}</span></label>' }
+const fieldStub = { props: ['modelValue', 'label', 'error', 'readonly', 'disabled', 'maxlength'], emits: ['update:modelValue'], template: '<label>{{label}}<input :data-label="label" :value="modelValue" :readonly="readonly" :disabled="disabled" :maxlength="maxlength" :aria-invalid="error ? \'true\' : undefined" @input="$emit(\'update:modelValue\', $event.target.value)" /><span>{{error}}</span></label>' }
 const stubs = {
   Teleport: true,
   IconPlus: true, IconMessageCircle: true, IconDocumentText: true, IconChevronRight: true, PortalSkeleton: true, PortalStatusBadge: true,
@@ -203,7 +203,7 @@ describe('support detail and safe draft workflow', () => {
     requests.value = [request]
     loadDetail.mockResolvedValue({ ...request, publicResponse: 'The latest public response.' })
     const wrapper = mount(RequestsPage, { global: { stubs } })
-    await wrapper.get('[aria-label="Xem yêu cầu: A complete long request title"]').trigger('click')
+    await wrapper.get('[data-request-row="request-1"]').trigger('click')
     await flushPromises()
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.text()).toContain(request.title)
@@ -287,6 +287,16 @@ describe('support detail and safe draft workflow', () => {
       attachment: undefined,
       invoiceId,
     })
+    wrapper.unmount()
+  })
+
+  it('moves focus to the first invalid field when submission is blocked', async () => {
+    route.query = { intent: 'payment-report', invoiceId }
+    const wrapper = mount(RequestsPage, { global: { stubs }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-label="Số tiền đã chuyển"]').element)
     wrapper.unmount()
   })
 
@@ -392,7 +402,7 @@ describe('support detail and safe draft workflow', () => {
   it('closes locally retained request details immediately when the account changes', async () => {
     requests.value = [request]
     const wrapper = mount(RequestsPage, { global: { stubs } })
-    await wrapper.get('[aria-label="Xem yêu cầu: A complete long request title"]').trigger('click')
+    await wrapper.get('[data-request-row="request-1"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
     requests.value = []
     sessionKey.value = 'portal-tenant-b-requests'

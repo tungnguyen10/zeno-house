@@ -53,7 +53,7 @@ async function toggle() {
         aria-labelledby="portal-push-device-title"
         aria-describedby="portal-push-device-description"
         :disabled="busy || state === 'checking'"
-        class="group -my-1 -mr-1 flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 disabled:cursor-not-allowed"
+        class="group -my-1 -mr-1 flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme disabled:cursor-not-allowed"
         @click="toggle"
       >
         <span
@@ -62,7 +62,7 @@ async function toggle() {
           aria-hidden="true"
         >
           <span
-            class="size-6 rounded-full bg-white shadow-[var(--portal-elevation-resting)] transition-transform [transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)] motion-reduce:transition-none"
+            class="size-6 rounded-full bg-ui-knob shadow-[var(--portal-elevation-resting)] transition-transform [transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)] motion-reduce:transition-none"
             :class="checked ? 'translate-x-5' : 'translate-x-0'"
           />
         </span>
@@ -73,7 +73,7 @@ async function toggle() {
       <NuxtLink
         v-else
         to="/portal/notifications"
-        class="inline-flex min-h-11 items-center rounded-xl px-1 portal-type-label text-theme hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+        class="inline-flex min-h-11 items-center rounded-xl px-1 portal-type-label text-theme [@media(hover:hover)]:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
       >
         Mở mục Thông báo
       </NuxtLink>

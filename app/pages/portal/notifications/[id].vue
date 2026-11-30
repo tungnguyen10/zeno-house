@@ -32,7 +32,7 @@ function openInvoice(invoiceId: string) {
 <template>
   <div class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
     <!-- Loading -->
-    <PortalCard v-if="status === 'pending' && !notification" class="space-y-4">
+    <PortalCard v-if="status === 'pending' && !notification" class="space-y-4" role="status" aria-label="Đang tải thông báo">
       <div class="flex items-center gap-3">
         <PortalSkeleton class="size-11 shrink-0 rounded-xl" />
         <div class="flex-1 space-y-2">

@@ -24,7 +24,7 @@ function onBack() {
       <button
         v-if="chrome.back"
         type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+        class="flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors [@media(hover:hover)]:hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
         aria-label="Quay lại"
         @click="onBack"
       >
@@ -33,7 +33,7 @@ function onBack() {
       <NuxtLink
         v-else
         to="/portal"
-        class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 lg:hidden"
+        class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors [@media(hover:hover)]:hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme lg:hidden"
         aria-label="Zeno House — trang chủ"
       >
         <IconLogoMini class="h-7 w-auto" aria-hidden="true" />
@@ -44,7 +44,7 @@ function onBack() {
       <PortalNotificationBell />
       <button
         type="button"
-        class="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
+        class="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors [@media(hover:hover)]:hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
         :aria-label="themeActionLabel"
         @click="toggleTheme"
       >

@@ -31,7 +31,7 @@ const buttonClass = computed(() =>
     'inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold rounded-xl transition-transform select-none',
     '[transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)]',
     'active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-theme/40',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-theme',
     props.block && 'w-full',
     !props.iconOnly && {
       'px-3 min-h-[44px] text-sm': props.size === 'sm',
@@ -44,11 +44,11 @@ const buttonClass = computed(() =>
       'size-[52px] text-base': props.size === 'lg',
     },
     {
-      'bg-theme text-[color:var(--portal-bg)] hover:bg-theme/90 active:bg-theme/95': props.variant === 'primary',
-      'bg-white text-title border border-border-light hover:bg-smoke active:bg-smoke':
+      'bg-theme text-[color:var(--portal-bg)] [@media(hover:hover)]:hover:bg-theme/90 active:bg-theme/95': props.variant === 'primary',
+      'bg-white text-title border border-border-light [@media(hover:hover)]:hover:bg-smoke active:bg-smoke':
         props.variant === 'secondary',
-      'bg-transparent text-theme hover:bg-smoke-blue active:bg-smoke-blue': props.variant === 'ghost',
-      'bg-error text-white hover:bg-error/90 active:bg-error/95': props.variant === 'danger',
+      'bg-transparent text-theme [@media(hover:hover)]:hover:bg-smoke-blue active:bg-smoke-blue': props.variant === 'ghost',
+      'bg-error text-white [@media(hover:hover)]:hover:bg-error/90 active:bg-error/95': props.variant === 'danger',
     },
     {
       'opacity-50 cursor-not-allowed pointer-events-none': props.disabled || props.loading,

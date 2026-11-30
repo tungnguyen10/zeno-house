@@ -11,7 +11,7 @@ describe('PortalButton', () => {
       'bg-theme',
       'active:scale-[0.98]',
       'focus-visible:ring-2',
-      'focus-visible:ring-theme/40',
+      'focus-visible:ring-theme',
       'motion-reduce:transition-none',
     ]))
   })
