@@ -6,14 +6,14 @@ const { toasts, dismiss } = usePortalToast()
 const { resolvedTheme } = usePortalTheme()
 
 const toneClass: Record<PortalToastSeverity, string> = {
-  success: 'border-portal-positive/30 text-portal-positive',
-  error: 'border-portal-danger/30 text-portal-danger',
-  info: 'border-theme/30 text-theme',
+  success: 'border-portal-positive/30 text-portal-positive-ink',
+  error: 'border-portal-danger/30 text-portal-danger-ink',
+  info: 'border-portal-accent/30 text-portal-accent',
 }
 
 function containerClass(severity: PortalToastSeverity) {
   return clsx(
-    'pointer-events-none flex w-full max-w-lg items-center gap-3 rounded-2xl border bg-white py-2 pl-4 pr-2 shadow-lg',
+    'pointer-events-none flex w-full max-w-lg items-center gap-3 rounded-2xl border bg-portal-surface py-2 pl-4 pr-2 shadow-lg',
     toneClass[severity],
   )
 }
@@ -42,10 +42,10 @@ function containerClass(severity: PortalToastSeverity) {
           <IconCheckCircle v-if="toast.severity === 'success'" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <IconAlertCircle v-else-if="toast.severity === 'error'" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <IconInfoCircle v-else class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <p class="min-w-0 flex-1 break-words text-sm font-medium text-title">{{ toast.message }}</p>
+          <p class="min-w-0 flex-1 break-words text-sm font-medium text-portal-title">{{ toast.message }}</p>
           <button
             type="button"
-            class="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+            class="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-portal-body [@media(hover:hover)]:hover:bg-portal-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"
             aria-label="Đóng thông báo"
             @click="dismiss(toast.id)"
           >

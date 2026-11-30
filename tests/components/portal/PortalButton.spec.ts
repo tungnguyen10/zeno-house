@@ -8,10 +8,10 @@ describe('PortalButton', () => {
   it('uses the refreshed primary and visible focus treatment', () => {
     const wrapper = mount(PortalButton, { global: { stubs } })
     expect(wrapper.classes()).toEqual(expect.arrayContaining([
-      'bg-theme',
+      'bg-portal-accent',
       'active:scale-[0.98]',
       'focus-visible:ring-2',
-      'focus-visible:ring-theme',
+      'focus-visible:ring-portal-accent',
       'motion-reduce:transition-none',
     ]))
   })

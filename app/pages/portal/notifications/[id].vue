@@ -55,13 +55,13 @@ function openInvoice(invoiceId: string) {
 
     <PortalCard v-else>
       <div class="flex items-start gap-3">
-        <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-portal-accent-soft text-portal-accent">
           <IconBell v-if="notification.kind === 'announcement.published'" class="size-5" aria-hidden="true" />
           <IconReceipt v-else class="size-5" aria-hidden="true" />
         </span>
         <div class="min-w-0">
-          <h2 class="portal-type-heading text-title [overflow-wrap:anywhere]">{{ notification.title }}</h2>
-          <p class="portal-type-caption mt-0.5 text-body">{{ receivedAt }}</p>
+          <h2 class="portal-type-heading text-portal-title [overflow-wrap:anywhere]">{{ notification.title }}</h2>
+          <p class="portal-type-caption mt-0.5 text-portal-body">{{ receivedAt }}</p>
         </div>
       </div>
 
@@ -76,29 +76,29 @@ function openInvoice(invoiceId: string) {
       <template v-if="notification.kind === 'announcement.published'">
         <p
           v-if="notification.announcement"
-          class="portal-type-body mt-4 whitespace-pre-line border-t border-border-light pt-4 text-title [overflow-wrap:anywhere]"
+          class="portal-type-body mt-4 whitespace-pre-line border-t border-portal-border pt-4 text-portal-title [overflow-wrap:anywhere]"
         >{{ notification.announcement.body }}</p>
       </template>
 
       <template v-else-if="notification.invoiceAvailable && notification.invoice">
-        <p class="portal-type-body mt-4 text-body">Quản lý đã phát hành hóa đơn kỳ {{ notification.invoice.periodLabel }}.</p>
-        <dl class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-border-light pt-4">
+        <p class="portal-type-body mt-4 text-portal-body">Quản lý đã phát hành hóa đơn kỳ {{ notification.invoice.periodLabel }}.</p>
+        <dl class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-portal-border pt-4">
           <div>
-            <dt class="portal-type-caption text-body">Kỳ hóa đơn</dt>
-            <dd class="portal-type-body mt-0.5 font-medium text-title">{{ notification.invoice.periodLabel }}</dd>
+            <dt class="portal-type-caption text-portal-body">Kỳ hóa đơn</dt>
+            <dd class="portal-type-body mt-0.5 font-medium text-portal-title">{{ notification.invoice.periodLabel }}</dd>
           </div>
           <div>
-            <dt class="portal-type-caption text-body">Mã hóa đơn</dt>
-            <dd class="portal-type-body mt-0.5 font-medium text-title [overflow-wrap:anywhere]">{{ notification.invoice.invoiceCode }}</dd>
+            <dt class="portal-type-caption text-portal-body">Mã hóa đơn</dt>
+            <dd class="portal-type-body mt-0.5 font-medium text-portal-title [overflow-wrap:anywhere]">{{ notification.invoice.invoiceCode }}</dd>
           </div>
           <div>
-            <dt class="portal-type-caption text-body">Tổng hóa đơn</dt>
-            <dd class="portal-money mt-0.5 text-lg font-bold leading-6 text-title">
+            <dt class="portal-type-caption text-portal-body">Tổng hóa đơn</dt>
+            <dd class="portal-money mt-0.5 text-lg font-bold leading-6 text-portal-title">
               <span>{{ formatCurrencyNumber(notification.invoice.totalAmount) }}</span><span class="portal-money-unit">₫</span>
             </dd>
           </div>
           <div>
-            <dt class="portal-type-caption text-body">Trạng thái</dt>
+            <dt class="portal-type-caption text-portal-body">Trạng thái</dt>
             <dd class="mt-1"><PortalStatusBadge :status="notification.invoice.status" /></dd>
           </div>
         </dl>
@@ -107,12 +107,12 @@ function openInvoice(invoiceId: string) {
         </PortalButton>
       </template>
 
-      <div v-else class="mt-4 rounded-xl border border-border-light bg-smoke px-4 py-3">
-        <p class="portal-type-body font-semibold text-title">Hóa đơn không còn khả dụng</p>
-        <p class="portal-type-caption mt-1 text-body">Nếu cần thêm thông tin về hóa đơn này, hãy gửi yêu cầu cho ban quản lý.</p>
+      <div v-else class="mt-4 rounded-xl border border-portal-border bg-portal-surface-muted px-4 py-3">
+        <p class="portal-type-body font-semibold text-portal-title">Hóa đơn không còn khả dụng</p>
+        <p class="portal-type-caption mt-1 text-portal-body">Nếu cần thêm thông tin về hóa đơn này, hãy gửi yêu cầu cho ban quản lý.</p>
         <NuxtLink
           to="/portal/requests?compose=1"
-          class="mt-2 inline-flex min-h-11 items-center gap-1 rounded-md px-1 portal-type-label text-title underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+          class="mt-2 inline-flex min-h-11 items-center gap-1 rounded-md px-1 portal-type-label text-portal-title underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"
         >
           Tạo yêu cầu<IconChevronRight class="size-4" aria-hidden="true" />
         </NuxtLink>

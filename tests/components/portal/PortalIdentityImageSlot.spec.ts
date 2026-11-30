@@ -18,7 +18,7 @@ describe('PortalIdentityImageSlot', () => {
     })
     expect(wrapper.get('button').classes()).toEqual(expect.arrayContaining([
       'focus-visible:ring-2',
-      'focus-visible:ring-theme',
+      'focus-visible:ring-portal-accent',
     ]))
   })
 

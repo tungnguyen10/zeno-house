@@ -13,7 +13,7 @@ describe('portal room refreshed UI', () => {
   })
 
   it('presents lease terms as clean divider-separated rows', () => {
-    expect(page).toContain('<dl class="divide-y divide-border-light">')
+    expect(page).toContain('<dl class="divide-y divide-portal-border">')
     expect(page).toContain('Điều khoản hiện tại')
     expect(page).toContain('portal-money')
     expect(page).toContain('Tiền thuê hàng tháng')

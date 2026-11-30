@@ -49,14 +49,14 @@ function onChange(event: Event) {
 
 <template>
   <div class="space-y-1.5 sm:space-y-2">
-    <p class="portal-type-label text-title">{{ label }}</p>
-    <div class="relative aspect-[3/2] overflow-hidden rounded-2xl border border-border-light bg-smoke">
+    <p class="portal-type-label text-portal-title">{{ label }}</p>
+    <div class="relative aspect-[3/2] overflow-hidden rounded-2xl border border-portal-border bg-portal-surface-muted">
       <a
         v-if="signedUrl && !imageFailed"
         :href="signedUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme"
+        class="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent"
         :aria-label="`Mở ảnh CCCD ${sideLabel} cỡ lớn`"
       >
         <img
@@ -68,13 +68,13 @@ function onChange(event: Event) {
         >
       </a>
       <div v-else-if="imageFailed" class="flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
-        <p class="portal-type-caption text-body">Ảnh chưa tải được hoặc liên kết đã hết hạn.</p>
+        <p class="portal-type-caption text-portal-body">Ảnh chưa tải được hoặc liên kết đã hết hạn.</p>
         <PortalButton variant="secondary" size="sm" @click="emit('retry')">Tải lại ảnh</PortalButton>
       </div>
       <button
         v-else-if="editable"
         type="button"
-        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center text-body transition-colors [@media(hover:hover)]:hover:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme sm:gap-2"
+        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center text-portal-body transition-colors [@media(hover:hover)]:hover:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent sm:gap-2"
         @click="pick"
       >
         <IconPhoto class="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
@@ -82,7 +82,7 @@ function onChange(event: Event) {
       </button>
       <div
         v-else
-        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center text-body sm:gap-2"
+        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center text-portal-body sm:gap-2"
       >
         <IconPhoto class="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
         <span class="text-[11px] font-medium leading-4 sm:text-xs">Chưa có ảnh</span>
@@ -90,10 +90,10 @@ function onChange(event: Event) {
 
       <div
         v-if="editable && uploading"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-portal-surface/80"
       >
-        <IconSpinner class="h-6 w-6 animate-spin text-theme motion-reduce:animate-none" aria-hidden="true" />
-        <span class="portal-type-caption font-medium text-title">Đang tải {{ progress }}%</span>
+        <IconSpinner class="h-6 w-6 animate-spin text-portal-accent motion-reduce:animate-none" aria-hidden="true" />
+        <span class="portal-type-caption font-medium text-portal-title">Đang tải {{ progress }}%</span>
         <progress class="portal-progress max-w-32" :value="progress" max="100">
           {{ progress }}%
         </progress>

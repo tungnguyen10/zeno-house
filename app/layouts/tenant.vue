@@ -45,11 +45,11 @@ onBeforeUnmount(() => { if (splashTimer) clearTimeout(splashTimer) })
 
 <template>
   <div class="portal-shell flex h-[100dvh] justify-center overflow-hidden font-inter" :data-theme="themeReady ? resolvedTheme : undefined" :style="viewportStyle">
-    <div class="flex h-full w-full max-w-7xl overflow-hidden bg-[color:var(--portal-bg)] lg:border-x lg:border-border-light lg:shadow-[var(--portal-elevation-raised)]">
+    <div class="flex h-full w-full max-w-7xl overflow-hidden bg-portal-canvas lg:border-x lg:border-portal-border lg:shadow-[var(--portal-elevation-raised)]">
       <PortalSidebar />
       <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <PortalHeader />
-        <div v-if="!online || reconnected" role="status" aria-live="polite" class="shrink-0 border-b border-border-light bg-smoke-blue px-4 py-2 portal-type-caption text-title">
+        <div v-if="!online || reconnected" role="status" aria-live="polite" class="shrink-0 border-b border-portal-border bg-portal-accent-soft px-4 py-2 portal-type-caption text-portal-title">
           <template v-if="!online">Đang ngoại tuyến. Thông tin có thể chưa mới; cần kết nối để gửi yêu cầu hoặc kiểm tra thanh toán.</template>
           <template v-else>Đã có kết nối. Đang kiểm tra lại thông tin mới nhất.</template>
         </div>

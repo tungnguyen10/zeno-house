@@ -40,7 +40,7 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
   <PortalPullToRefresh :on-refresh="pullRefresh">
     <div class="space-y-6 px-4 py-5 lg:px-8 lg:py-8">
       <div class="flex min-h-11 items-center justify-between gap-3">
-        <p class="portal-type-body min-w-0 text-body" aria-live="polite">
+        <p class="portal-type-body min-w-0 text-portal-body" aria-live="polite">
           <template v-if="status === 'pending' && !invoices.length">Đang tải hóa đơn…</template>
           <template v-else-if="!error">
             {{ total }} hóa đơn<template v-if="invoices.length < total"> · đang hiển thị {{ invoices.length }}</template>
@@ -57,7 +57,7 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
           v-for="n in 6"
           :key="n"
           data-ledger-skeleton
-          class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 border-b border-border-light px-4 py-4 last:border-b-0 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)] md:items-center md:gap-x-5 md:px-5"
+          class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 border-b border-portal-border px-4 py-4 last:border-b-0 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)] md:items-center md:gap-x-5 md:px-5"
         >
           <div class="space-y-1.5">
             <PortalSkeleton class="h-3 w-8 rounded-md" />
@@ -97,43 +97,43 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
           :data-invoice-year="group.year"
           class="space-y-2"
         >
-          <h2 class="portal-type-heading px-1 text-title">{{ group.year }}</h2>
+          <h2 class="portal-type-heading px-1 text-portal-title">{{ group.year }}</h2>
           <PortalCard :padded="false" class="overflow-hidden">
             <NuxtLink
               v-for="invoice in group.invoices"
               :key="invoice.id"
               :data-invoice-row="invoice.id"
               :to="`/portal/invoices/${invoice.id}`"
-              class="group block w-full border-b border-border-light px-4 py-4 text-left transition-colors last:border-b-0 [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
+              class="group block w-full border-b border-portal-border px-4 py-4 text-left transition-colors last:border-b-0 [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none md:px-5"
             >
               <div class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)_auto] md:items-center md:gap-x-5">
                 <div class="self-start md:self-center">
                   <p class="portal-type-caption uppercase tracking-wider text-portal-muted">Tháng</p>
-                  <p class="mt-0.5 text-xl font-semibold leading-7 tabular-nums text-title">
+                  <p class="mt-0.5 text-xl font-semibold leading-7 tabular-nums text-portal-title">
                     {{ String(invoice.periodMonth).padStart(2, '0') }}
                   </p>
                 </div>
 
                 <div class="min-w-0">
-                  <p class="portal-type-label truncate text-title">{{ invoice.invoiceCode }}</p>
-                  <p v-if="invoice.dueDate" class="portal-type-caption mt-1 text-body">
+                  <p class="portal-type-label truncate text-portal-title">{{ invoice.invoiceCode }}</p>
+                  <p v-if="invoice.dueDate" class="portal-type-caption mt-1 text-portal-body">
                     Hạn thanh toán {{ formatViDate(invoice.dueDate) }}
                   </p>
-                  <p v-else class="portal-type-caption mt-1 text-body">{{ invoice.displayState.dueLabel }}</p>
-                  <p class="portal-type-caption mt-1 text-body">
+                  <p v-else class="portal-type-caption mt-1 text-portal-body">{{ invoice.displayState.dueLabel }}</p>
+                  <p class="portal-type-caption mt-1 text-portal-body">
                     Tổng {{ formatCurrency(invoice.totalAmount) }}
                     <span aria-hidden="true"> · </span>
                     Đã trả {{ formatCurrency(invoice.paidAmount) }}
                   </p>
                 </div>
 
-                <div class="col-span-2 row-start-3 mt-3 flex items-end justify-between gap-3 border-t border-border-light pt-3 md:col-span-1 md:col-start-auto md:row-start-auto md:mt-0 md:block md:border-0 md:pt-0 md:text-right">
-                  <p class="portal-type-caption text-body">
+                <div class="col-span-2 row-start-3 mt-3 flex items-end justify-between gap-3 border-t border-portal-border pt-3 md:col-span-1 md:col-start-auto md:row-start-auto md:mt-0 md:block md:border-0 md:pt-0 md:text-right">
+                  <p class="portal-type-caption text-portal-body">
                     {{ invoice.status === 'void' ? 'Giá trị trước khi hủy' : invoice.displayState.outstanding ? 'Còn phải thanh toán' : 'Tổng hóa đơn' }}
                   </p>
                   <p
                     class="portal-money text-lg font-bold leading-6 md:mt-0.5"
-                    :class="invoice.status === 'void' ? 'text-body' : `portal-money--${invoice.displayState.overdue ? 'overdue' : portalInvoiceStatementAccent(invoice.status)}`"
+                    :class="invoice.status === 'void' ? 'text-portal-body' : `portal-money--${invoice.displayState.overdue ? 'overdue' : portalInvoiceStatementAccent(invoice.status)}`"
                   >
                     <span>{{ formatCurrencyNumber(invoice.displayState.outstanding ? invoice.balanceAmount : invoice.totalAmount) }}</span><span class="portal-money-unit">₫</span>
                   </p>
@@ -157,7 +157,7 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
         <p
           v-if="loadMoreError"
           role="alert"
-          class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 text-center portal-type-body text-portal-danger"
+          class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 text-center portal-type-body text-portal-danger-ink"
         >
           {{ loadMoreError }}
         </p>

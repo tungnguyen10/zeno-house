@@ -25,7 +25,7 @@ describe('PortalHeader', () => {
     expect(button.attributes('aria-label')).toBe('Quay lại')
     expect(button.classes()).toEqual(expect.arrayContaining([
       'focus-visible:ring-2',
-      'focus-visible:ring-theme',
+      'focus-visible:ring-portal-chrome-ink',
     ]))
   })
 

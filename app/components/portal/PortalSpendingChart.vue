@@ -108,9 +108,9 @@ const chartSummary = computed(() => {
         </tbody>
       </table>
     </div>
-    <p v-else class="portal-type-caption py-4 text-center text-body">Chưa có dữ liệu</p>
+    <p v-else class="portal-type-caption py-4 text-center text-portal-body">Chưa có dữ liệu</p>
     <template #fallback>
-      <div class="w-full animate-pulse rounded-xl bg-smoke-card motion-reduce:animate-none" aria-hidden="true" :style="{ height: heightPx }" />
+      <div class="w-full animate-pulse rounded-xl bg-portal-surface-muted motion-reduce:animate-none" aria-hidden="true" :style="{ height: heightPx }" />
     </template>
   </ClientOnly>
 </template>

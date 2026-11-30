@@ -67,18 +67,18 @@ function goToOverview() {
           <button
             type="button"
             data-update-pill
-            class="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-light bg-white px-4 portal-type-label text-title shadow-[var(--portal-elevation-raised)] [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+            class="inline-flex min-h-11 items-center gap-2 rounded-full border border-portal-border bg-portal-surface px-4 portal-type-label text-portal-title shadow-[var(--portal-elevation-raised)] [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"
             aria-describedby="portal-update-pill-hint"
             @click="expanded = true"
           >
-            <span class="size-2 rounded-full bg-theme" aria-hidden="true" />
+            <span class="size-2 rounded-full bg-portal-accent" aria-hidden="true" />
             <span id="portal-update-title">Có phiên bản Zeno mới</span>
-            <span id="portal-update-pill-hint" class="text-body">· Xem</span>
+            <span id="portal-update-pill-hint" class="text-portal-body">· Xem</span>
           </button>
         </div>
-        <div v-else class="mx-auto max-w-lg rounded-2xl border border-border-light bg-white p-4 shadow-[var(--portal-elevation-raised)]">
-          <h2 id="portal-update-title" class="portal-type-label text-title">Có phiên bản Zeno mới</h2>
-          <p class="portal-type-caption mt-1 text-body" aria-live="polite">{{ guidance }}</p>
+        <div v-else class="mx-auto max-w-lg rounded-2xl border border-portal-border bg-portal-surface p-4 shadow-[var(--portal-elevation-raised)]">
+          <h2 id="portal-update-title" class="portal-type-label text-portal-title">Có phiên bản Zeno mới</h2>
+          <p class="portal-type-caption mt-1 text-portal-body" aria-live="polite">{{ guidance }}</p>
           <p v-if="error" role="alert" class="portal-type-caption mt-2 text-portal-danger-ink">{{ error }}</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <PortalButton size="sm" :disabled="blocked" :loading="updating" @click="app.$pwaUpdate?.apply()">Cập nhật</PortalButton>

@@ -42,9 +42,9 @@ describe('portal profile refreshed UI', () => {
       expect(viewPage).not.toContain(`<${icon}`)
     }
     expect(dossier).not.toContain('animate-ping')
-    expect(dossier).not.toContain('bg-smoke px-3.5')
-    expect(dossier).toContain('divide-y divide-border-light')
-    expect(dossier).toContain('border-border-light')
+    expect(dossier).not.toContain('bg-portal-surface-muted px-3.5')
+    expect(dossier).toContain('divide-y divide-portal-border')
+    expect(dossier).toContain('border-portal-border')
     expect(`${viewPage}\n${dossier}`).not.toMatch(/#[0-9a-f]{3,8}/i)
   })
 

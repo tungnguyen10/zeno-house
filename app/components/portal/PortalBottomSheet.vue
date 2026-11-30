@@ -186,7 +186,7 @@ const sheetStyle = computed(() => ({
       <div
         v-if="modelValue"
         ref="dialogRef"
-        class="portal-shell portal-bottom-sheet portal-safe-bottom fixed inset-x-0 bottom-0 z-[76] mx-auto flex w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl"
+        class="portal-shell portal-bottom-sheet portal-safe-bottom fixed inset-x-0 bottom-0 z-[76] mx-auto flex w-full max-w-2xl flex-col rounded-t-3xl bg-portal-surface shadow-2xl"
         :data-theme="effectiveTheme"
         :class="{ 'transition-transform duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none': !dragging }"
         :style="sheetStyle"
@@ -206,14 +206,14 @@ const sheetStyle = computed(() => ({
           @pointercancel="onPointerUp"
         >
           <div class="flex justify-center pt-3">
-            <span class="h-1.5 w-10 rounded-full bg-smoke" aria-hidden="true" />
+            <span class="h-1.5 w-10 rounded-full bg-portal-surface-muted" aria-hidden="true" />
           </div>
           <div class="flex items-center justify-between gap-3 px-5 pb-1 pt-2">
-            <h2 v-if="title" :id="titleId" class="min-w-0 text-lg font-semibold text-title">{{ title }}</h2>
+            <h2 v-if="title" :id="titleId" class="min-w-0 text-lg font-semibold text-portal-title">{{ title }}</h2>
             <span v-else aria-hidden="true" />
             <button
               type="button"
-              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-portal-body [@media(hover:hover)]:hover:bg-portal-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"
               aria-label="Đóng"
               @click="close"
             >

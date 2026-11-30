@@ -14,8 +14,9 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain('portal-type-caption')
   })
 
-  it('renders the latest invoice as a status-accented money statement', () => {
-    expect(page).toContain(':accent="portalInvoiceStatementAccent(latestState.displayStatus)"')
+  it('renders the latest invoice as a status-coloured money statement without a side-stripe', () => {
+    expect(page).not.toContain(':accent=')
+    expect(page).toContain('`portal-money--${portalInvoiceStatementAccent(latestState.displayStatus)}`')
     expect(page).toContain('portal-money')
     expect(page).toContain('formatCurrencyNumber(latest.totalAmount)')
     expect(page).toContain('class="portal-money-unit"')
@@ -56,7 +57,7 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain('Bình quân mỗi tháng')
     expect(page).toContain('Tỷ lệ đã thanh toán')
     expect(page).toContain('grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')
-    expect(page).toContain('text-[color:var(--portal-positive-ink)]')
+    expect(page).toContain('text-portal-positive-ink')
     expect(page).toContain('<!-- Integrated finance metrics -->')
     expect(page).not.toContain('<!-- Quick actions -->')
     expect(page).not.toContain("navigateTo('/portal/requests')")

@@ -72,7 +72,7 @@ async function onMarkAllRead() {
     <div class="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
       <header class="space-y-3">
         <div class="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h2 class="portal-type-heading min-w-0 text-title" aria-live="polite">{{ summary }}</h2>
+          <h2 class="portal-type-heading min-w-0 text-portal-title" aria-live="polite">{{ summary }}</h2>
           <PortalButton
             v-if="items.length"
             variant="ghost"
@@ -100,7 +100,7 @@ async function onMarkAllRead() {
 
       <!-- Loading -->
       <PortalCard v-if="status === 'pending' && !items.length" :padded="false" class="overflow-hidden" role="status" aria-label="Đang tải thông báo">
-        <div v-for="n in 4" :key="n" class="flex items-center gap-3 border-b border-border-light p-4 last:border-b-0">
+        <div v-for="n in 4" :key="n" class="flex items-center gap-3 border-b border-portal-border p-4 last:border-b-0">
           <PortalSkeleton class="size-10 shrink-0 rounded-xl" />
           <div class="flex-1 space-y-2">
             <PortalSkeleton variant="line" class="w-1/3" />
@@ -155,19 +155,19 @@ async function onMarkAllRead() {
           :aria-labelledby="`notification-group-${group.key}`"
           class="space-y-2"
         >
-          <h3 :id="`notification-group-${group.key}`" class="portal-type-label px-1 text-body">{{ group.label }}</h3>
+          <h3 :id="`notification-group-${group.key}`" class="portal-type-label px-1 text-portal-body">{{ group.label }}</h3>
           <PortalCard :padded="false" class="overflow-hidden">
             <ul>
-              <li v-for="entry in group.entries" :key="entry.id" class="border-b border-border-light last:border-b-0">
+              <li v-for="entry in group.entries" :key="entry.id" class="border-b border-portal-border last:border-b-0">
                 <NuxtLink
                   :to="`/portal/notifications/${entry.id}`"
                   data-notification-row
                   :data-unread="String(!entry.isRead)"
-                  class="group flex items-center gap-3 px-4 py-4 transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
+                  class="group flex items-center gap-3 px-4 py-4 transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none md:px-5"
                 >
                   <span
                     class="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                    :class="entry.isRead ? 'bg-smoke text-body' : 'bg-smoke-blue text-theme'"
+                    :class="entry.isRead ? 'bg-portal-surface-muted text-portal-body' : 'bg-portal-accent-soft text-portal-accent'"
                   >
                     <IconBell v-if="entry.kind === 'announcement.published'" class="size-5" aria-hidden="true" />
                     <IconReceipt v-else class="size-5" aria-hidden="true" />
@@ -175,12 +175,12 @@ async function onMarkAllRead() {
                   <span class="min-w-0 flex-1">
                     <span
                       class="portal-type-body block truncate"
-                      :class="entry.isRead ? 'text-body' : 'font-semibold text-title'"
+                      :class="entry.isRead ? 'text-portal-body' : 'font-semibold text-portal-title'"
                     >{{ entry.title }}</span>
-                    <span class="portal-type-caption mt-0.5 block text-body">{{ receivedAt(entry.createdAt) }}</span>
+                    <span class="portal-type-caption mt-0.5 block text-portal-body">{{ receivedAt(entry.createdAt) }}</span>
                   </span>
                   <span v-if="!entry.isRead" class="flex shrink-0 items-center">
-                    <span class="size-2 rounded-full bg-theme" aria-hidden="true" />
+                    <span class="size-2 rounded-full bg-portal-accent" aria-hidden="true" />
                     <span class="sr-only">Chưa đọc</span>
                   </span>
                   <IconChevronRight
@@ -196,7 +196,7 @@ async function onMarkAllRead() {
         <p
           v-if="loadMoreError"
           role="alert"
-          class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 text-center portal-type-body text-portal-danger"
+          class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 text-center portal-type-body text-portal-danger-ink"
         >
           {{ loadMoreError }}
         </p>

@@ -107,8 +107,8 @@ describe('PortalSpendingChart', () => {
   })
 
   it('drops the redundant single-series legend and keeps a theme-aware loading block', () => {
-    expect(source).not.toContain('h-4 w-1.5 rounded-sm bg-theme')
+    expect(source).not.toContain('h-4 w-1.5 rounded-sm bg-portal-accent')
     expect(source).not.toContain('bg-border-light/50')
-    expect(source).toContain('bg-smoke-card')
+    expect(source).toContain('bg-portal-surface-muted')
   })
 })

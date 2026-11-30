@@ -50,43 +50,43 @@ async function refreshDemo() {
   <PortalPullToRefresh :on-refresh="refreshDemo">
     <div class="space-y-8 px-4 py-6 lg:px-8">
       <section class="space-y-2">
-        <p class="portal-type-label text-theme">Development only</p>
-        <h2 class="portal-type-display text-title">Portal foundation & components</h2>
-        <p class="portal-type-body text-body">MapTrack primitives cho light/dark portal. Header, sidebar, tab bar, toast host và install prompt được render bởi tenant layout.</p>
+        <p class="portal-type-label text-portal-accent">Development only</p>
+        <h2 class="portal-type-display text-portal-title">Portal foundation & components</h2>
+        <p class="portal-type-body text-portal-body">MapTrack primitives cho light/dark portal. Header, sidebar, tab bar, toast host và install prompt được render bởi tenant layout.</p>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Color Palette</h3>
+        <h3 class="portal-type-heading text-portal-title">Color Palette</h3>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div v-for="color in palette" :key="color.token" class="portal-token-card">
             <span class="portal-swatch" :class="color.className" aria-hidden="true" />
-            <div class="min-w-0"><p class="text-sm font-semibold text-title">{{ color.name }}</p><p class="portal-type-caption text-body">{{ color.token }}</p></div>
+            <div class="min-w-0"><p class="text-sm font-semibold text-portal-title">{{ color.name }}</p><p class="portal-type-caption text-portal-body">{{ color.token }}</p></div>
           </div>
         </div>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Typography</h3>
+        <h3 class="portal-type-heading text-portal-title">Typography</h3>
         <PortalCard class="space-y-4">
-          <div class="border-b border-border-light pb-4"><p class="portal-type-caption text-body">Display · page identity</p><p class="portal-type-display text-title">A calm way home</p></div>
-          <div class="border-b border-border-light pb-4"><p class="portal-type-caption text-body">Heading · section structure</p><p class="portal-type-heading text-title">Hóa đơn tháng này</p></div>
-          <div class="border-b border-border-light pb-4"><p class="portal-type-label text-body">Label · compact metadata</p><p class="portal-type-body text-title">Thanh toán qua chuyển khoản ngân hàng.</p></div>
-          <p class="portal-type-caption text-body">Caption · hỗ trợ thao tác và thông tin thứ cấp.</p>
+          <div class="border-b border-portal-border pb-4"><p class="portal-type-caption text-portal-body">Display · page identity</p><p class="portal-type-display text-portal-title">A calm way home</p></div>
+          <div class="border-b border-portal-border pb-4"><p class="portal-type-caption text-portal-body">Heading · section structure</p><p class="portal-type-heading text-portal-title">Hóa đơn tháng này</p></div>
+          <div class="border-b border-portal-border pb-4"><p class="portal-type-label text-portal-body">Label · compact metadata</p><p class="portal-type-body text-portal-title">Thanh toán qua chuyển khoản ngân hàng.</p></div>
+          <p class="portal-type-caption text-portal-body">Caption · hỗ trợ thao tác và thông tin thứ cấp.</p>
         </PortalCard>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Spacing</h3>
+        <h3 class="portal-type-heading text-portal-title">Spacing</h3>
         <PortalCard class="space-y-3">
           <div v-for="item in spacing" :key="item.value" class="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-3">
-            <span class="portal-type-label text-title">{{ item.value }}px</span>
-            <div class="min-w-0"><div class="portal-space-bar" :class="item.className" /><p class="portal-type-caption mt-1 text-body">{{ item.label }}</p></div>
+            <span class="portal-type-label text-portal-title">{{ item.value }}px</span>
+            <div class="min-w-0"><div class="portal-space-bar" :class="item.className" /><p class="portal-type-caption mt-1 text-portal-body">{{ item.label }}</p></div>
           </div>
         </PortalCard>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Inputs</h3>
+        <h3 class="portal-type-heading text-portal-title">Inputs</h3>
         <PortalCard class="space-y-4">
           <div class="flex flex-wrap gap-3">
             <PortalButton @click="success('Thao tác demo thành công.')">Primary</PortalButton>
@@ -106,15 +106,15 @@ async function refreshDemo() {
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Elevation & Depth</h3>
+        <h3 class="portal-type-heading text-portal-title">Elevation & Depth</h3>
         <div class="grid gap-4 sm:grid-cols-2">
-          <div class="portal-depth-sample portal-elevation-resting"><p class="text-sm font-semibold text-title">Resting surface</p><p class="portal-type-caption text-body">Card và content panel</p></div>
-          <div class="portal-depth-sample portal-elevation-raised"><p class="text-sm font-semibold text-title">Raised overlay</p><p class="portal-type-caption text-body">Bottom sheet và modal</p></div>
+          <div class="portal-depth-sample portal-elevation-resting"><p class="text-sm font-semibold text-portal-title">Resting surface</p><p class="portal-type-caption text-portal-body">Card và content panel</p></div>
+          <div class="portal-depth-sample portal-elevation-raised"><p class="text-sm font-semibold text-portal-title">Raised overlay</p><p class="portal-type-caption text-portal-body">Bottom sheet và modal</p></div>
         </div>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Chips</h3>
+        <h3 class="portal-type-heading text-portal-title">Chips</h3>
         <PortalCard class="space-y-3">
           <div class="flex flex-wrap gap-2">
             <PortalChip>Phòng A101</PortalChip>
@@ -132,27 +132,27 @@ async function refreshDemo() {
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Information</h3>
+        <h3 class="portal-type-heading text-portal-title">Information</h3>
         <div class="grid gap-3 sm:grid-cols-2">
-          <PortalCard accent="paid" class="flex items-center justify-between gap-3"><div><p class="portal-type-label text-body">Đã thanh toán</p><p class="portal-money text-lg font-semibold text-title">3.200.000₫</p></div><PortalStatusBadge status="paid" /></PortalCard>
-          <PortalCard accent="due" class="flex items-center justify-between gap-3"><div><p class="portal-type-label text-body">Còn phải trả</p><p class="portal-money text-lg font-semibold text-title">2.100.000₫</p></div><PortalPaymentRing :paid-amount="1200000" :total-amount="3300000" accent="due" /></PortalCard>
+          <PortalCard class="flex items-center justify-between gap-3"><div><p class="portal-type-label text-portal-body">Đã thanh toán</p><p class="portal-money text-lg font-semibold text-portal-title">3.200.000₫</p></div><PortalStatusBadge status="paid" /></PortalCard>
+          <PortalCard class="flex items-center justify-between gap-3"><div><p class="portal-type-label text-portal-body">Còn phải trả</p><p class="portal-money text-lg font-semibold text-portal-title">2.100.000₫</p></div><PortalPaymentRing :paid-amount="1200000" :total-amount="3300000" accent="due" /></PortalCard>
         </div>
         <PortalCard><PortalIdentityImageSlot label="Ảnh định danh" :signed-url="null" @select="info('Đã chọn ảnh demo.')" @remove="info('Đã xóa ảnh demo.')" @error="info" /></PortalCard>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Feedback & data</h3>
+        <h3 class="portal-type-heading text-portal-title">Feedback & data</h3>
         <div class="grid gap-3 sm:grid-cols-2"><PortalSkeleton variant="statement" /><PortalSkeleton variant="avatar" /></div>
         <PortalCard><PortalSpendingChart :invoices="invoices" /></PortalCard>
         <PortalCard><PortalEmptyState title="Chưa có yêu cầu" description="Đây là trạng thái rỗng của portal." action-label="Tạo yêu cầu" @action="info('Đã kích hoạt action demo.')" /></PortalCard>
       </section>
 
       <section class="space-y-3">
-        <h3 class="portal-type-heading text-title">Overlays & installation</h3>
-        <PortalCard class="flex flex-wrap gap-3"><PortalButton @click="sheetOpen = true">Mở bottom sheet</PortalButton><PortalButton variant="secondary" @click="info('Thông báo portal demo.')">Hiện toast</PortalButton><p class="portal-type-caption self-center text-body">PortalInstallPrompt được mount ở app scope và chỉ hiện sau đăng nhập.</p></PortalCard>
+        <h3 class="portal-type-heading text-portal-title">Overlays & installation</h3>
+        <PortalCard class="flex flex-wrap gap-3"><PortalButton @click="sheetOpen = true">Mở bottom sheet</PortalButton><PortalButton variant="secondary" @click="info('Thông báo portal demo.')">Hiện toast</PortalButton><p class="portal-type-caption self-center text-portal-body">PortalInstallPrompt được mount ở app scope và chỉ hiện sau đăng nhập.</p></PortalCard>
       </section>
     </div>
   </PortalPullToRefresh>
 
-  <PortalBottomSheet v-model="sheetOpen" title="Bottom sheet demo"><p class="text-sm text-body">Overlay dùng cùng token light/dark với portal.</p><PortalButton block class="mt-4" @click="sheetOpen = false">Đóng</PortalButton></PortalBottomSheet>
+  <PortalBottomSheet v-model="sheetOpen" title="Bottom sheet demo"><p class="text-sm text-portal-body">Overlay dùng cùng token light/dark với portal.</p><PortalButton block class="mt-4" @click="sheetOpen = false">Đóng</PortalButton></PortalBottomSheet>
 </template>

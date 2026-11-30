@@ -93,10 +93,10 @@ async function onSubmit() {
       >
       <PortalCard class="space-y-4">
         <div>
-          <h2 class="portal-type-heading text-title">
+          <h2 class="portal-type-heading text-portal-title">
             Bảo vệ tài khoản
           </h2>
-          <p class="mt-1 portal-type-caption text-body">
+          <p class="mt-1 portal-type-caption text-portal-body">
             Xác nhận mật khẩu hiện tại trước khi tạo mật khẩu mới.
           </p>
         </div>
@@ -113,7 +113,7 @@ async function onSubmit() {
           @blur="touchField('current_password')"
         />
 
-        <div class="border-t border-border-light pt-4">
+        <div class="border-t border-portal-border pt-4">
           <PortalInput
             v-model="form.password"
             label="Mật khẩu mới"
@@ -145,7 +145,7 @@ async function onSubmit() {
       <p
         v-if="apiError"
         role="alert"
-        class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 portal-type-body text-portal-danger"
+        class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 portal-type-body text-portal-danger-ink"
       >
         {{ apiError }}
       </p>
@@ -160,10 +160,10 @@ async function onSubmit() {
       </PortalButton>
     </form>
     <PortalBottomSheet :model-value="guard.discardOpen.value" title="Bỏ thay đổi?" @update:model-value="guard.onDiscardSheetUpdate">
-      <p class="portal-type-body text-body">Mật khẩu vừa nhập chưa được lưu.</p>
+      <p class="portal-type-body text-portal-body">Mật khẩu vừa nhập chưa được lưu.</p>
       <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <PortalButton block data-autofocus @click="guard.keepEditing">Tiếp tục chỉnh sửa</PortalButton>
-        <PortalButton variant="secondary" block class="!text-[color:var(--portal-danger-ink)]" @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
+        <PortalButton variant="secondary" block class="!text-portal-danger-ink" @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

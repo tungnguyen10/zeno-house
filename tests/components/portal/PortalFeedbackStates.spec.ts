@@ -18,7 +18,7 @@ describe('portal feedback states', () => {
     expect(wrapper.attributes('role')).toBe('alert')
     expect(wrapper.get('[data-icon]').classes()).toEqual(expect.arrayContaining([
       'bg-portal-danger/10',
-      'text-portal-danger',
+      'text-portal-danger-ink',
     ]))
   })
 
@@ -39,7 +39,7 @@ describe('portal feedback states', () => {
       slots: { icon: '<span data-test="bell" />' },
       global: { stubs: emptyStubs },
     })
-    expect(wrapper.get('[data-icon]').classes()).toContain('bg-smoke-blue')
+    expect(wrapper.get('[data-icon]').classes()).toContain('bg-portal-accent-soft')
     expect(wrapper.find('[data-test="bell"]').exists()).toBe(true)
   })
 

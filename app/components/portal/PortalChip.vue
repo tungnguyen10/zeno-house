@@ -18,11 +18,11 @@ const emit = defineEmits<{
 }>()
 
 const toneClass = computed(() => ({
-  neutral: 'border-border-light bg-smoke text-body',
-  accent: 'border-theme/30 bg-theme/10 text-theme',
-  success: 'border-portal-positive/30 bg-portal-positive/10 text-portal-positive',
-  warning: 'border-portal-warning/30 bg-portal-warning/10 text-portal-warning',
-  danger: 'border-portal-danger/30 bg-portal-danger/10 text-portal-danger',
+  neutral: 'border-portal-border bg-portal-surface-muted text-portal-body',
+  accent: 'border-portal-accent/30 bg-portal-accent-soft text-portal-accent',
+  success: 'border-portal-positive/30 bg-portal-positive/10 text-portal-positive-ink',
+  warning: 'border-portal-warning/30 bg-portal-warning/10 text-portal-warning-ink',
+  danger: 'border-portal-danger/30 bg-portal-danger/10 text-portal-danger-ink',
 }[props.tone]))
 
 const chipClass = computed(() =>
@@ -32,11 +32,11 @@ const chipClass = computed(() =>
     props.interactive && [
       'cursor-pointer transition-colors',
       '[transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)]',
-      '[@media(hover:hover)]:hover:bg-smoke active:scale-[0.98]',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme focus-visible:ring-offset-2',
+      '[@media(hover:hover)]:hover:bg-portal-surface-muted active:scale-[0.98]',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent focus-visible:ring-offset-2',
       'motion-reduce:transition-none motion-reduce:active:scale-100',
     ],
-    props.selected && 'border-theme bg-smoke-blue text-theme',
+    props.selected && 'border-portal-accent bg-portal-accent-soft text-portal-accent',
     props.disabled && 'cursor-not-allowed opacity-50',
   ),
 )

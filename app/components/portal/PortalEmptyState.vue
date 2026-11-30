@@ -18,8 +18,8 @@ const iconWrapperClass = computed(() =>
   clsx(
     'mb-4 flex h-14 w-14 items-center justify-center rounded-2xl',
     props.tone === 'error'
-      ? 'bg-portal-danger/10 text-portal-danger'
-      : 'bg-smoke-blue text-theme',
+      ? 'bg-portal-danger/10 text-portal-danger-ink'
+      : 'bg-portal-accent-soft text-portal-accent',
   ),
 )
 </script>
@@ -35,8 +35,8 @@ const iconWrapperClass = computed(() =>
         <IconAlertCircle class="h-6 w-6" aria-hidden="true" />
       </slot>
     </div>
-    <p class="portal-type-heading text-title">{{ title }}</p>
-    <p v-if="description" class="portal-type-body mt-1 max-w-xs text-body">{{ description }}</p>
+    <p class="portal-type-heading text-portal-title">{{ title }}</p>
+    <p v-if="description" class="portal-type-body mt-1 max-w-xs text-portal-body">{{ description }}</p>
     <PortalButton
       v-if="actionLabel"
       variant="secondary"

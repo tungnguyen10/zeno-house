@@ -43,10 +43,10 @@ async function turnOn() {
   <section v-if="visible" aria-labelledby="portal-push-opt-in-title">
     <PortalCard>
       <div class="min-w-0">
-        <h2 id="portal-push-opt-in-title" class="portal-type-label text-title">
+        <h2 id="portal-push-opt-in-title" class="portal-type-label text-portal-title">
           Nhận thông báo hóa đơn và tin từ quản lý
         </h2>
-        <p class="mt-1 portal-type-caption text-body">
+        <p class="mt-1 portal-type-caption text-portal-body">
           <template v-if="needsInstall">Trên iPhone/iPad, hãy thêm Zeno vào màn hình chính rồi mở từ đó để bật thông báo.</template>
           <template v-else>Màn hình khóa chỉ hiện “Bạn có thông báo mới”; chi tiết xem trong ứng dụng.</template>
         </p>

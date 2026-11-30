@@ -140,8 +140,8 @@ async function onLogout() {
               <PortalSkeleton variant="card" class="h-48" />
             </div>
             <div v-else-if="identity.error.value" role="alert" class="space-y-2">
-              <p class="portal-type-body font-semibold text-title">Không tải được ảnh định danh</p>
-              <p class="portal-type-caption text-body">Chưa kiểm tra được ảnh trong hồ sơ. Hãy thử tải lại.</p>
+              <p class="portal-type-body font-semibold text-portal-title">Không tải được ảnh định danh</p>
+              <p class="portal-type-caption text-portal-body">Chưa kiểm tra được ảnh trong hồ sơ. Hãy thử tải lại.</p>
               <PortalButton variant="secondary" size="sm" @click="identity.refresh">Thử lại</PortalButton>
             </div>
             <div v-else class="grid w-full gap-4 md:grid-cols-2">
@@ -162,19 +162,19 @@ async function onLogout() {
         </PortalProfileDossier>
 
         <section aria-labelledby="profile-security-heading" class="space-y-3">
-          <h2 id="profile-security-heading" class="portal-type-heading px-1 text-title">
+          <h2 id="profile-security-heading" class="portal-type-heading px-1 text-portal-title">
             Bảo mật
           </h2>
           <PortalCard :padded="false">
             <NuxtLink
               to="/portal/profile/password"
-              class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none"
+              class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
             >
               <span class="min-w-0 flex-1">
-                <span class="block portal-type-body font-semibold text-title">
+                <span class="block portal-type-body font-semibold text-portal-title">
                   Đổi mật khẩu
                 </span>
-                <span class="mt-0.5 block portal-type-caption text-body">
+                <span class="mt-0.5 block portal-type-caption text-portal-body">
                   Cập nhật mật khẩu đăng nhập của bạn.
                 </span>
               </span>
@@ -184,7 +184,7 @@ async function onLogout() {
         </section>
 
         <section aria-labelledby="profile-notifications-heading" class="space-y-3">
-          <h2 id="profile-notifications-heading" class="portal-type-heading px-1 text-title">
+          <h2 id="profile-notifications-heading" class="portal-type-heading px-1 text-portal-title">
             Thông báo
           </h2>
           <ClientOnly>
@@ -197,10 +197,10 @@ async function onLogout() {
 
         <section aria-labelledby="profile-documents-heading" class="space-y-3">
           <div class="px-1">
-            <h2 id="profile-documents-heading" class="portal-type-heading text-title">
+            <h2 id="profile-documents-heading" class="portal-type-heading text-portal-title">
               Tài liệu
             </h2>
-            <p class="mt-1 portal-type-caption text-body">
+            <p class="mt-1 portal-type-caption text-portal-body">
               JPEG, PNG, WebP hoặc PDF, tối đa 5MB.
             </p>
           </div>
@@ -214,7 +214,7 @@ async function onLogout() {
             >
               {{ docs.progress.value }}%
             </progress>
-            <p class="mt-1 portal-type-caption text-body">
+            <p class="mt-1 portal-type-caption text-portal-body">
               Đang tải lên {{ docs.progress.value }}%
             </p>
           </div>
@@ -243,19 +243,19 @@ async function onLogout() {
             @action="docs.refresh"
           />
           <PortalCard v-else-if="docs.documents.value.length === 0">
-            <p class="portal-type-body text-body">
+            <p class="portal-type-body text-portal-body">
               Chưa có tài liệu nào.
             </p>
           </PortalCard>
           <PortalCard v-else :padded="false">
-            <ul class="divide-y divide-border-light">
+            <ul class="divide-y divide-portal-border">
               <li
                 v-for="document in docs.documents.value"
                 :key="document.id"
                 class="flex min-h-16 items-center gap-3 px-4 py-3"
               >
                 <span
-                  class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-portal-accent-soft text-portal-accent"
                   aria-hidden="true"
                 >
                   <IconDocumentText class="h-5 w-5" />
@@ -263,17 +263,17 @@ async function onLogout() {
                 <div class="min-w-0 flex-1">
                   <button
                     type="button"
-                    class="block min-h-11 w-full min-w-0 rounded-md text-left transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
+                    class="block min-h-11 w-full min-w-0 rounded-md text-left transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
                     :disabled="docs.opening.value !== null"
                     :aria-busy="docs.opening.value === document.id"
                     :aria-label="`${document.signedUrl === null || docs.openErrors.value[document.id] ? 'Thử mở lại' : 'Mở'} ${document.name}`"
                     :aria-describedby="document.signedUrl === null || docs.openErrors.value[document.id] ? `document-access-${document.id}` : undefined"
                     @click="docs.open(document.id)"
                   >
-                    <span class="block truncate portal-type-body font-medium text-title" :title="document.name">
+                    <span class="block truncate portal-type-body font-medium text-portal-title" :title="document.name">
                       {{ document.name }}
                     </span>
-                    <span class="block whitespace-nowrap portal-type-caption text-body">
+                    <span class="block whitespace-nowrap portal-type-caption text-portal-body">
                       <template v-if="docs.opening.value === document.id">Đang mở…</template>
                       <template v-else>{{ formatBytes(document.size) }} · {{ document.signedUrl === null || docs.openErrors.value[document.id] ? 'Thử mở lại' : 'Mở tệp' }}</template>
                     </span>
@@ -281,7 +281,7 @@ async function onLogout() {
                   <p
                     v-if="docs.openErrors.value[document.id]"
                     :id="`document-access-${document.id}`"
-                    class="mt-1 break-words portal-type-caption text-portal-danger"
+                    class="mt-1 break-words portal-type-caption text-portal-danger-ink"
                     role="alert"
                   >
                     {{ docs.openErrors.value[document.id] }}
@@ -289,14 +289,14 @@ async function onLogout() {
                   <p
                     v-else-if="document.signedUrl === null"
                     :id="`document-access-${document.id}`"
-                    class="mt-1 portal-type-caption text-body"
+                    class="mt-1 portal-type-caption text-portal-body"
                   >
                     Tệp đã lưu, nhưng chưa mở được. Chọn tệp để thử lại.
                   </p>
                 </div>
                 <button
                   type="button"
-                  class="flex size-11 shrink-0 items-center justify-center rounded-full text-body transition-colors [@media(hover:hover)]:hover:bg-portal-danger/10 [@media(hover:hover)]:hover:text-portal-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-danger disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full text-portal-body transition-colors [@media(hover:hover)]:hover:bg-portal-danger/10 [@media(hover:hover)]:hover:text-portal-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-danger-ink disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
                   :aria-label="`Xóa tài liệu ${document.name}`"
                   :disabled="docs.opening.value === document.id || docs.removing.value.includes(document.id)"
                   @click="documentToRemove = { id: document.id, name: document.name }"
@@ -330,11 +330,11 @@ async function onLogout() {
       title="Xóa tài liệu?"
       @update:model-value="open => { if (!open && !removingDocument) documentToRemove = null }"
     >
-      <p class="portal-type-body break-words text-title">{{ documentToRemove?.name }}</p>
-      <p class="portal-type-body mt-2 text-body">Tài liệu sẽ được xóa khỏi hồ sơ. Bạn cần tải lại tệp nếu muốn sử dụng sau này.</p>
+      <p class="portal-type-body break-words text-portal-title">{{ documentToRemove?.name }}</p>
+      <p class="portal-type-body mt-2 text-portal-body">Tài liệu sẽ được xóa khỏi hồ sơ. Bạn cần tải lại tệp nếu muốn sử dụng sau này.</p>
       <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <PortalButton block data-autofocus :disabled="removingDocument" @click="documentToRemove = null">Giữ tài liệu</PortalButton>
-        <PortalButton variant="secondary" block class="!text-[color:var(--portal-danger-ink)]" :loading="removingDocument" @click="documentToRemove && onDocumentRemove(documentToRemove.id)">Xóa tài liệu</PortalButton>
+        <PortalButton variant="secondary" block class="!text-portal-danger-ink" :loading="removingDocument" @click="documentToRemove && onDocumentRemove(documentToRemove.id)">Xóa tài liệu</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

@@ -168,7 +168,7 @@ describe('portal invoices page — states', () => {
 
     expect(status.classes()).toContain('col-start-2')
     expect(status.classes()).not.toContain('absolute')
-    expect(wrapper.get('[data-invoice-row]').classes()).toContain('active:bg-smoke')
+    expect(wrapper.get('[data-invoice-row]').classes()).toContain('active:bg-portal-surface-muted')
   })
 
   it('announces a failed pull-to-refresh even though the Nuxt refresh resolves', async () => {

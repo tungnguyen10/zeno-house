@@ -70,7 +70,7 @@ const sizeClass = computed(() => SIZE_CLASS[props.size ?? 14])
       </div>
     </div>
     <template #fallback>
-      <div class="shrink-0 animate-pulse rounded-full bg-smoke-card motion-reduce:animate-none" aria-hidden="true" :class="sizeClass" />
+      <div class="shrink-0 animate-pulse rounded-full bg-portal-surface-muted motion-reduce:animate-none" aria-hidden="true" :class="sizeClass" />
     </template>
   </ClientOnly>
 </template>

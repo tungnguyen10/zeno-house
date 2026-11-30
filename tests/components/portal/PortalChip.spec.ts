@@ -9,8 +9,8 @@ describe('PortalChip', () => {
     expect(wrapper.element.tagName).toBe('SPAN')
     expect(wrapper.classes()).toEqual(expect.arrayContaining([
       'rounded-full',
-      'bg-smoke',
-      'text-body',
+      'bg-portal-surface-muted',
+      'text-portal-body',
     ]))
   })
 
@@ -34,6 +34,6 @@ describe('PortalChip', () => {
     const wrapper = mount(PortalChip, { props: { tone: 'danger' } })
 
     expect(wrapper.element.tagName).toBe('SPAN')
-    expect(wrapper.classes()).toContain('text-portal-danger')
+    expect(wrapper.classes()).toContain('text-portal-danger-ink')
   })
 })

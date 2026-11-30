@@ -102,10 +102,10 @@ onBeforeUnmount(() => {
 
 <template>
   <PortalCard v-if="profile">
-    <h2 class="portal-type-heading text-title">
+    <h2 class="portal-type-heading text-portal-title">
       {{ mode === 'outstanding' ? 'Thanh toán chuyển khoản' : 'Thông tin chuyển khoản khi phát hành' }}
     </h2>
-    <p class="portal-type-caption mt-1 text-body">
+    <p class="portal-type-caption mt-1 text-portal-body">
       {{ mode === 'outstanding'
         ? 'Dùng đúng số tiền và nội dung bên dưới để quản lý đối soát nhanh hơn.'
         : 'Thông tin được lưu cùng hóa đơn và không thay đổi theo cấu hình hiện tại.' }}
@@ -115,11 +115,11 @@ onBeforeUnmount(() => {
 
     <div
       v-if="mode === 'outstanding'"
-      class="mt-4 flex min-w-0 items-center justify-between gap-2 border-y border-border-light py-3"
+      class="mt-4 flex min-w-0 items-center justify-between gap-2 border-y border-portal-border py-3"
     >
       <div class="min-w-0">
-        <p class="portal-type-caption text-body">Số tiền cần chuyển</p>
-        <p class="portal-money portal-type-display mt-0.5 break-words text-title">
+        <p class="portal-type-caption text-portal-body">Số tiền cần chuyển</p>
+        <p class="portal-money portal-type-display mt-0.5 break-words text-portal-title">
           <span>{{ formatCurrencyNumber(amount) }}</span><span class="portal-money-unit">₫</span>
         </p>
       </div>
@@ -140,19 +140,19 @@ onBeforeUnmount(() => {
       class="mt-4 grid min-w-0 gap-5"
       :class="mode === 'outstanding' ? 'sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-start' : ''"
     >
-      <dl class="min-w-0 divide-y divide-border-light">
+      <dl class="min-w-0 divide-y divide-portal-border">
         <div class="grid min-w-0 gap-1 py-2.5 first:pt-0 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Ngân hàng</dt>
-          <dd class="portal-type-body min-w-0 break-words font-medium text-title">{{ profile.bankName }}</dd>
+          <dt class="portal-type-caption text-portal-body">Ngân hàng</dt>
+          <dd class="portal-type-body min-w-0 break-words font-medium text-portal-title">{{ profile.bankName }}</dd>
         </div>
         <div class="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Chủ tài khoản</dt>
-          <dd class="portal-type-body min-w-0 break-words font-medium text-title">{{ profile.accountHolder }}</dd>
+          <dt class="portal-type-caption text-portal-body">Chủ tài khoản</dt>
+          <dd class="portal-type-body min-w-0 break-words font-medium text-portal-title">{{ profile.accountHolder }}</dd>
         </div>
         <div class="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Số tài khoản</dt>
+          <dt class="portal-type-caption text-portal-body">Số tài khoản</dt>
           <dd class="flex min-w-0 items-center justify-between gap-2">
-            <span class="portal-money min-w-0 break-all text-base font-semibold text-title" translate="no">
+            <span class="portal-money min-w-0 break-all text-base font-semibold text-portal-title" translate="no">
               {{ profile.accountNumber }}
             </span>
             <PortalButton
@@ -170,11 +170,11 @@ onBeforeUnmount(() => {
           </dd>
         </div>
         <div class="grid min-w-0 gap-1 py-2.5 last:pb-0 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Nội dung</dt>
+          <dt class="portal-type-caption text-portal-body">Nội dung</dt>
           <dd class="flex min-w-0 items-center justify-between gap-2">
             <span
               data-transfer-content
-              class="min-w-0 break-all rounded-lg border border-border-light bg-smoke-card px-3 py-2 font-mono text-base font-semibold text-title"
+              class="min-w-0 break-all rounded-lg border border-portal-border bg-portal-surface-muted px-3 py-2 font-mono text-base font-semibold text-portal-title"
               translate="no"
             >{{ profile.transferContent }}</span>
             <PortalButton
@@ -200,16 +200,16 @@ onBeforeUnmount(() => {
           alt="Mã QR chuyển khoản"
           width="208"
           height="208"
-          class="aspect-square w-full rounded-xl border border-border-light bg-white object-contain p-2"
+          class="aspect-square w-full rounded-xl border border-portal-border bg-portal-surface object-contain p-2"
           @error="qrFailed = true"
         >
         <div
           v-else
-          class="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed border-border-light bg-smoke-card px-4 text-center portal-type-caption text-body"
+          class="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed border-portal-border bg-portal-surface-muted px-4 text-center portal-type-caption text-portal-body"
         >
           QR chưa khả dụng
         </div>
-        <figcaption class="portal-type-caption mt-2 text-center text-body">
+        <figcaption class="portal-type-caption mt-2 text-center text-portal-body">
           {{ qrAvailable ? 'Kiểm tra số tiền và nội dung trước khi chuyển.' : 'Dùng thông tin tài khoản bên cạnh.' }}
         </figcaption>
         <PortalButton
@@ -230,8 +230,8 @@ onBeforeUnmount(() => {
   </PortalCard>
 
   <PortalCard v-else>
-    <h2 class="portal-type-heading text-title">Chưa có thông tin chuyển khoản</h2>
-    <p class="portal-type-caption mt-1 leading-relaxed text-body">
+    <h2 class="portal-type-heading text-portal-title">Chưa có thông tin chuyển khoản</h2>
+    <p class="portal-type-caption mt-1 leading-relaxed text-portal-body">
       Liên hệ quản lý để xác nhận tài khoản nhận tiền của hóa đơn này.
       <template v-if="mode === 'outstanding'">Bạn cũng có thể gửi Yêu cầu đối chiếu ở bên dưới.</template>
     </p>

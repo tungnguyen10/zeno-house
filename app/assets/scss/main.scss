@@ -180,39 +180,62 @@ input[type='number'] {
 }
 
 /* ──────────────────────────────────────────────────────────────
-   Tenant portal — customer-facing native app shell.
-   Shares the internal dark operational palette (see `dark.*` + `cyan`
-   in tailwind.config.ts) but keeps a rounded, native-app feel. Tokens
-   are scoped to `.portal-shell` so they never leak into the admin app.
+   Tenant portal — customer-facing native app shell with its own palette.
+   Tokens are scoped to `.portal-shell` so they never leak into the admin
+   app; templates use the `portal.*` Tailwind colours (tailwind.config.ts),
+   which resolve through the `-rgb` channels below in either theme.
    ────────────────────────────────────────────────────────────── */
 .portal-shell {
-  /* MapTrack semantic palette. Base values are dark-first for SSR. */
-  --portal-primary: #0d9488;
-  --portal-navy: #1e3a5f;
+  /* MapTrack semantic palette. Base values are dark-first for SSR. Every colour
+     also exposes an `-rgb` channel so Tailwind `portal.*` utilities keep
+     opacity modifiers and follow the active theme (tested to stay in sync). */
   --portal-bg: #0b1624;
+  --portal-bg-rgb: 11 22 36;
   /* Desktop-only gutter behind the centered mobile app frame. */
   --portal-backdrop: #07101c;
+  --portal-backdrop-rgb: 7 16 28;
   --portal-surface: #14283d;
+  --portal-surface-rgb: 20 40 61;
   --portal-surface-muted: #1d354c;
+  --portal-surface-muted-rgb: 29 53 76;
   --portal-surface-deep: #0e2033;
+  --portal-surface-deep-rgb: 14 32 51;
   --portal-chrome: #102a46;
+  --portal-chrome-rgb: 16 42 70;
   --portal-chrome-active: #1b3a58;
+  --portal-chrome-active-rgb: 27 58 88;
   --portal-chrome-ink: #f8fafc;
+  --portal-chrome-ink-rgb: 248 250 252;
   --portal-chrome-muted: #cbd5e1;
+  --portal-chrome-muted-rgb: 203 213 225;
   --portal-accent: #2dd4bf;
+  --portal-accent-rgb: 45 212 191;
   --portal-accent-hover: #5eead4;
+  --portal-accent-hover-rgb: 94 234 212;
   --portal-accent-soft: #123c4b;
+  --portal-accent-soft-rgb: 18 60 75;
   --portal-title: #f8fafc;
+  --portal-title-rgb: 248 250 252;
   --portal-body: #cbd5e1;
+  --portal-body-rgb: 203 213 225;
   --portal-muted: #94a3b8;
+  --portal-muted-rgb: 148 163 184;
   --portal-border: #2e4960;
+  --portal-border-rgb: 46 73 96;
   --portal-border-strong: #42627e;
+  --portal-border-strong-rgb: 66 98 126;
   --portal-positive: #34d399;
+  --portal-positive-rgb: 52 211 153;
   --portal-positive-ink: #6ee7b7;
+  --portal-positive-ink-rgb: 110 231 183;
   --portal-warning: #fb923c;
+  --portal-warning-rgb: 251 146 60;
   --portal-warning-ink: #fdba74;
+  --portal-warning-ink-rgb: 253 186 116;
   --portal-danger: #f87171;
+  --portal-danger-rgb: 248 113 113;
   --portal-danger-ink: #fca5a5;
+  --portal-danger-ink-rgb: 252 165 165;
 
   /* Shared Ui* primitives resolve through the same semantic Tailwind contract. */
   --ui-canvas: 11 22 36;
@@ -273,28 +296,51 @@ input[type='number'] {
 .portal-shell[data-theme='light'],
 html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
   --portal-bg: #f8fafc;
+  --portal-bg-rgb: 248 250 252;
   --portal-backdrop: #e8f1f3;
+  --portal-backdrop-rgb: 232 241 243;
   --portal-surface: #ffffff;
+  --portal-surface-rgb: 255 255 255;
   --portal-surface-muted: #f0fdfa;
+  --portal-surface-muted-rgb: 240 253 250;
   --portal-surface-deep: #e2e8f0;
+  --portal-surface-deep-rgb: 226 232 240;
   --portal-chrome: #1e3a5f;
+  --portal-chrome-rgb: 30 58 95;
   --portal-chrome-active: #294b73;
+  --portal-chrome-active-rgb: 41 75 115;
   --portal-chrome-ink: #ffffff;
+  --portal-chrome-ink-rgb: 255 255 255;
   --portal-chrome-muted: #dbeafe;
-  --portal-accent: #0d9488;
-  --portal-accent-hover: #0f766e;
+  --portal-chrome-muted-rgb: 219 234 254;
+  --portal-accent: #0f766e;
+  --portal-accent-rgb: 15 118 110;
+  --portal-accent-hover: #115e59;
+  --portal-accent-hover-rgb: 17 94 89;
   --portal-accent-soft: #e6fffa;
+  --portal-accent-soft-rgb: 230 255 250;
   --portal-title: #102a43;
+  --portal-title-rgb: 16 42 67;
   --portal-body: #475569;
+  --portal-body-rgb: 71 85 105;
   --portal-muted: #64748b;
+  --portal-muted-rgb: 100 116 139;
   --portal-border: #dbe7e8;
+  --portal-border-rgb: 219 231 232;
   --portal-border-strong: #cbd5e1;
+  --portal-border-strong-rgb: 203 213 225;
   --portal-positive: #10b981;
+  --portal-positive-rgb: 16 185 129;
   --portal-positive-ink: #047857;
+  --portal-positive-ink-rgb: 4 120 87;
   --portal-warning: #f97316;
+  --portal-warning-rgb: 249 115 22;
   --portal-warning-ink: #c2410c;
+  --portal-warning-ink-rgb: 194 65 12;
   --portal-danger: #ef4444;
+  --portal-danger-rgb: 239 68 68;
   --portal-danger-ink: #b91c1c;
+  --portal-danger-ink-rgb: 185 28 28;
   --ui-canvas: 248 250 252;
   --ui-chrome: 30 58 95;
   --ui-surface: 255 255 255;
@@ -304,8 +350,8 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
   --ui-border-strong: 148 163 184;
   --ui-primary: 16 42 67;
   --ui-muted: 100 116 139;
-  --ui-accent: 13 148 136;
-  --ui-accent-hover: 15 118 110;
+  --ui-accent: 15 118 110;
+  --ui-accent-hover: 17 94 89;
   --ui-on-accent: 255 255 255;
   --ui-overlay: 15 23 42;
   --ui-shadow: 15 23 42;
@@ -467,81 +513,12 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
 /* Same inset for admin-shell surfaces (bottom sheets) — neutral name, no portal tokens. */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
-/* ──────────────────────────────────────────────────────────────
-   Dark-theme bridge. The portal templates were authored against light
-   Tailwind aliases (bg-white, text-title, text-theme, …). These scoped
-   rules repoint those exact utilities to the dark portal tokens so the
-   whole surface flips as one reversible change without rewriting every
-   template. Scoped to `.portal-shell`, so the admin theme is untouched.
-   ────────────────────────────────────────────────────────────── */
-
-/* Focus-ring offset gap follows the dark canvas, not white. */
+/* Focus-ring offset gap follows the portal canvas, not white. */
 .portal-shell *,
 .portal-shell *::before,
 .portal-shell *::after {
   --tw-ring-offset-color: var(--portal-bg);
 }
-
-/* Surfaces */
-.portal-shell .bg-white { background-color: var(--portal-surface); }
-.portal-shell .bg-white\/80 { background-color: color-mix(in srgb, var(--portal-surface) 80%, transparent); }
-.portal-shell .bg-smoke,
-.portal-shell .hover\:bg-smoke:hover,
-.portal-shell .active\:bg-smoke:active { background-color: var(--portal-surface-muted); }
-.portal-shell .bg-smoke-card { background-color: var(--portal-surface-muted); }
-.portal-shell .bg-smoke-blue,
-.portal-shell .hover\:bg-smoke-blue:hover,
-.portal-shell .active\:bg-smoke-blue:active { background-color: var(--portal-accent-soft); }
-.portal-shell .bg-border { background-color: var(--portal-border-strong); }
-
-/* Accent fills (cyan) */
-.portal-shell .bg-theme { background-color: var(--portal-accent); }
-.portal-shell .bg-theme\/10 { background-color: var(--portal-accent-soft); }
-.portal-shell .hover\:bg-theme\/90:hover { background-color: var(--portal-accent-hover); }
-.portal-shell .active\:bg-theme\/95:active { background-color: var(--portal-accent-hover); }
-
-/* Text */
-.portal-shell .text-title,
-.portal-shell .hover\:text-title:hover { color: var(--portal-title); }
-.portal-shell .text-body { color: var(--portal-body); }
-.portal-shell .text-theme { color: var(--portal-accent); }
-.portal-shell .text-portal-muted { color: var(--portal-muted); }
-.portal-shell .text-portal-positive,
-.portal-shell .text-portal-positive-ink { color: var(--portal-positive-ink); }
-.portal-shell .text-portal-warning,
-.portal-shell .text-portal-warning-ink { color: var(--portal-warning-ink); }
-.portal-shell .text-portal-danger,
-.portal-shell .text-portal-danger-ink { color: var(--portal-danger-ink); }
-
-/* Hover is gated to real hover devices so a tap never leaves a sticky tint. */
-@media (hover: hover) {
-  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:bg-smoke:hover { background-color: var(--portal-surface-muted); }
-  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:bg-smoke-blue:hover { background-color: var(--portal-accent-soft); }
-  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:bg-theme\/90:hover { background-color: var(--portal-accent-hover); }
-  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:text-title:hover { color: var(--portal-title); }
-  .portal-shell .\[\@media\(hover\:hover\)\]\:hover\:text-portal-danger:hover { color: var(--portal-danger-ink); }
-}
-
-/* Borders / dividers */
-.portal-shell .border-border-light { border-color: var(--portal-border); }
-.portal-shell .divide-border-light > :not([hidden]) ~ :not([hidden]) { border-color: var(--portal-border); }
-.portal-shell .border-theme,
-.portal-shell .focus\:border-theme:focus,
-.portal-shell .focus-within\:border-theme:focus-within { border-color: var(--portal-accent); }
-.portal-shell .border-theme\/30 { border-color: color-mix(in srgb, var(--portal-accent) 30%, transparent); }
-.portal-shell .border-theme\/40,
-.portal-shell .hover\:border-theme\/40:hover { border-color: color-mix(in srgb, var(--portal-accent) 40%, transparent); }
-
-/* Focus rings: solid accent (≥3:1 on every portal surface), never translucent. */
-.portal-shell .focus-visible\:ring-theme:focus-visible,
-.portal-shell .focus-within\:ring-theme:focus-within { --tw-ring-color: var(--portal-accent); }
-.portal-shell .focus-visible\:ring-portal-danger:focus-visible,
-.portal-shell .focus-within\:ring-portal-danger:focus-within { --tw-ring-color: var(--portal-danger-ink); }
-
-/* Status stripes follow the active theme instead of the static Tailwind hex. */
-.portal-shell .border-l-portal-positive { border-left-color: var(--portal-positive); }
-.portal-shell .border-l-portal-warning { border-left-color: var(--portal-warning); }
-.portal-shell .border-l-portal-danger { border-left-color: var(--portal-danger); }
 
 /* ──────────────────────────────────────────────────────────────
    Shared admin form primitives (UiInput / UiTextarea / UiSelect) reused

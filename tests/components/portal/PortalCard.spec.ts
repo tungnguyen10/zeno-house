@@ -8,20 +8,16 @@ describe('PortalCard', () => {
     expect(wrapper.classes()).toEqual(expect.arrayContaining([
       'rounded-2xl',
       'border',
-      'border-border-light',
+      'border-portal-border',
       'p-4',
       'shadow-[var(--portal-elevation-resting)]',
     ]))
   })
 
-  it.each([
-    ['paid', 'border-l-portal-positive'],
-    ['due', 'border-l-portal-warning'],
-    ['overdue', 'border-l-portal-danger'],
-  ] as const)('renders a 3px %s statement accent', (accent, colorClass) => {
-    const wrapper = mount(PortalCard, { props: { accent } })
-    expect(wrapper.classes()).toContain('border-l-[3px]')
-    expect(wrapper.classes()).toContain(colorClass)
+  it('carries no decorative status side-stripe; status lives in the amount and badge (D10)', () => {
+    const wrapper = mount(PortalCard, { attrs: { accent: 'overdue' } })
+    expect(wrapper.classes().some(name => name.startsWith('border-l-'))).toBe(false)
+    expect(Object.keys(PortalCard.props ?? {})).not.toContain('accent')
   })
 
   it('renders interactive cards as keyboard-focusable buttons with press feedback', () => {

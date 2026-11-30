@@ -114,9 +114,9 @@ const spinnerStyle = computed(() =>
       class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center"
       :style="indicatorStyle"
     >
-      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md">
+      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-portal-surface shadow-md">
         <IconRefresh
-          class="h-5 w-5 text-theme"
+          class="h-5 w-5 text-portal-accent"
           :class="refreshing ? 'animate-spin motion-reduce:animate-none' : ''"
           :style="spinnerStyle"
           aria-hidden="true"
@@ -131,7 +131,7 @@ const spinnerStyle = computed(() =>
     >
       <p
         v-if="statusMessage"
-        class="pointer-events-none absolute inset-x-0 top-2 z-10 mx-auto w-max max-w-[calc(100%-2rem)] rounded-full border border-border-light bg-white px-3 py-1 text-center portal-type-caption text-title shadow-[var(--portal-elevation-resting)]"
+        class="pointer-events-none absolute inset-x-0 top-2 z-10 mx-auto w-max max-w-[calc(100%-2rem)] rounded-full border border-portal-border bg-portal-surface px-3 py-1 text-center portal-type-caption text-portal-title shadow-[var(--portal-elevation-resting)]"
         aria-hidden="true"
       >
         {{ statusMessage }}

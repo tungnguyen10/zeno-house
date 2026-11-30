@@ -29,6 +29,6 @@ describe('portal confirmation pattern', () => {
     expect(buttons[0]!.attrs).not.toContain('variant=')
     expect(buttons[1]!.label).toContain(destructive)
     expect(buttons[1]!.attrs).toContain('variant="secondary"')
-    expect(buttons[1]!.attrs).toContain('!text-[color:var(--portal-danger-ink)]')
+    expect(buttons[1]!.attrs).toContain('!text-portal-danger-ink')
   })
 })

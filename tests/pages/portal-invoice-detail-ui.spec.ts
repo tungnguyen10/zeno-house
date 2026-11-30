@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest'
 const page = readFileSync(resolve('app/pages/portal/invoices/[id].vue'), 'utf8')
 
 describe('portal invoice detail refreshed UI', () => {
-  it('uses a status-accented statement summary with a distinct currency unit', () => {
-    expect(page).toContain(':accent="portalInvoiceStatementAccent(displayStatus)"')
+  it('colours the statement amount by status (no side-stripe) with a distinct currency unit', () => {
+    expect(page).not.toContain(':accent=')
+    expect(page).toContain(':class="`portal-money--${portalInvoiceStatementAccent(displayStatus)}`"')
     expect(page).toContain('formatCurrencyNumber(invoice.balanceAmount)')
     expect(page).toContain('class="portal-money-unit"')
     expect(page).toContain('PortalStatusBadge')

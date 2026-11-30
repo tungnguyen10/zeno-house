@@ -37,10 +37,10 @@ async function toggle() {
   <PortalCard>
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1">
-        <p id="portal-push-device-title" class="portal-type-body font-semibold text-title">
+        <p id="portal-push-device-title" class="portal-type-body font-semibold text-portal-title">
           Thông báo trên thiết bị này
         </p>
-        <p id="portal-push-device-description" class="mt-0.5 portal-type-caption text-body" aria-live="polite">
+        <p id="portal-push-device-description" class="mt-0.5 portal-type-caption text-portal-body" aria-live="polite">
           {{ busy ? 'Đang cập nhật…' : descriptions[state] }}
         </p>
       </div>
@@ -53,12 +53,12 @@ async function toggle() {
         aria-labelledby="portal-push-device-title"
         aria-describedby="portal-push-device-description"
         :disabled="busy || state === 'checking'"
-        class="group -my-1 -mr-1 flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme disabled:cursor-not-allowed"
+        class="group -my-1 -mr-1 flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent disabled:cursor-not-allowed"
         @click="toggle"
       >
         <span
           class="relative inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors [transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)] group-disabled:opacity-50 motion-reduce:transition-none"
-          :class="checked ? 'bg-theme' : 'bg-[color:var(--portal-border-strong)]'"
+          :class="checked ? 'bg-portal-accent' : 'bg-portal-border-strong'"
           aria-hidden="true"
         >
           <span
@@ -73,7 +73,7 @@ async function toggle() {
       <NuxtLink
         v-else
         to="/portal/notifications"
-        class="inline-flex min-h-11 items-center rounded-xl px-1 portal-type-label text-theme [@media(hover:hover)]:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+        class="inline-flex min-h-11 items-center rounded-xl px-1 portal-type-label text-portal-accent [@media(hover:hover)]:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"
       >
         Mở mục Thông báo
       </NuxtLink>

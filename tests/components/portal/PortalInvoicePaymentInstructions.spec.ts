@@ -154,9 +154,9 @@ describe('PortalInvoicePaymentInstructions', () => {
 
     const content = wrapper.get('[data-transfer-content]')
     expect(content.text()).toBe(profile.transferContent)
-    expect(content.classes()).toEqual(expect.arrayContaining(['text-base', 'text-title', 'break-all']))
+    expect(content.classes()).toEqual(expect.arrayContaining(['text-base', 'text-portal-title', 'break-all']))
     expect(content.classes()).not.toContain('text-xs')
-    expect(content.classes()).not.toContain('text-theme')
+    expect(content.classes()).not.toContain('text-portal-accent')
   })
 
   it('shows a larger QR with an explicit save action while keeping text details first', () => {

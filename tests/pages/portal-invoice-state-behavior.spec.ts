@@ -24,7 +24,7 @@ const summary = ref<TenantFinancialSummary>({
   outstandingAmount: 0, outstandingCount: 0, overdueAmount: 0, overdueCount: 0, nextInvoice: null,
 })
 const stubs = {
-  PortalCard: { props: ['accent'], template: '<section :data-accent="accent"><slot /></section>' },
+  PortalCard: { template: '<section><slot /></section>' },
   PortalButton: { template: '<button><slot /></button>' },
   PortalPullToRefresh: { template: '<div><slot /></div>' },
   PortalDebtSummary: { template: '<section>Toàn bộ công nợ</section>' },
@@ -69,7 +69,7 @@ describe('invoice obligations rendered across portal surfaces', () => {
   it('shows partial debt after grace as overdue without changing payment data', () => {
     const wrapper = mount(InvoiceDetail, { global: { stubs, components: { PortalStatusBadge } } })
     expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Quá hạn')
-    expect(wrapper.get('[data-accent]').attributes('data-accent')).toBe('overdue')
+    expect(wrapper.get('.portal-money.portal-type-display').classes()).toContain('portal-money--overdue')
     expect(wrapper.get('[role="progressbar"] > div').classes()).toContain('bg-portal-danger')
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('40')
     expect(wrapper.text()).toContain('Đã thanh toán')
@@ -84,7 +84,7 @@ describe('invoice obligations rendered across portal surfaces', () => {
     vi.setSystemTime(new Date('2026-11-03T03:00:00Z'))
     const wrapper = mount(InvoiceDetail, { global: { stubs, components: { PortalStatusBadge } } })
     expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Thanh toán một phần')
-    expect(wrapper.get('[data-accent]').attributes('data-accent')).toBe('due')
+    expect(wrapper.get('.portal-money.portal-type-display').classes()).toContain('portal-money--due')
     expect(wrapper.text()).toContain('Đang trong thời gian gia hạn đến')
     expect(wrapper.get('[role="progressbar"] > div').classes()).not.toContain('bg-portal-danger')
     wrapper.unmount()
@@ -114,7 +114,7 @@ describe('invoice obligations rendered across portal surfaces', () => {
   it('uses overdue treatment for a separate recent partial invoice on home', () => {
     const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
     expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Quá hạn')
-    expect(wrapper.findAll('[data-accent]').at(-1)?.attributes('data-accent')).toBe('overdue')
+    expect(wrapper.findAll('.portal-money').at(-1)?.classes()).toContain('portal-money--overdue')
     expect(wrapper.text()).toContain('Đã trả 400.000')
     wrapper.unmount()
   })
