@@ -193,7 +193,8 @@ describe('tenant portal mappers', () => {
 
   it('selects only the two contact columns from the building for the housing DTO (D7)', () => {
     const housing = readFileSync(resolve('server/repositories/tenant-portal/housing.ts'), 'utf8')
-    expect(housing).toContain('buildings!inner(name, payment_due_day, management_contact_phone, management_contact_zalo)')
+    expect(housing).toContain("buildings!inner(name, payment_due_day)")
+    expect(housing).toContain(".select('management_contact_phone, management_contact_zalo'")
   })
 
   it('maps invoice list and detail into camel-case DTOs', () => {

@@ -15,6 +15,9 @@ export interface TenantHousingContext {
 interface HousingBuildingRow {
   name: string | null
   payment_due_day: number | null
+}
+
+interface ManagementContactRow {
   management_contact_phone: string | null
   management_contact_zalo: string | null
 }
@@ -62,7 +65,7 @@ const CONTRACT_SELECT = `
   surcharge_amount,
   status,
   tenants(full_name),
-  rooms!inner(room_number, buildings!inner(name, payment_due_day, management_contact_phone, management_contact_zalo))
+  rooms!inner(room_number, buildings!inner(name, payment_due_day))
 `
 
 function one<T>(value: T | T[] | null): T | null {
@@ -88,7 +91,47 @@ function contextFromContract(
   }
 }
 
-async function resolveActiveUncached(
+// PostgREST/Postgres "unknown column": the contact migration is not applied yet.
+function isMissingContactColumn(error: { code?: string, message?: string }): boolean {
+  return error.code === '42703'
+    || error.code === 'PGRST204'
+    || (/management_contact_\w+/.test(error.message ?? '') && /does not exist|could not find/i.test(error.message ?? ''))
+}
+
+/**
+ * Reads the published management contact separately from the contract query so the portal
+ * keeps working whether or not 20261206090000_building_management_contact.sql is applied.
+ */
+async function loadManagementContact(
+  event: H3Event,
+  buildingId: string,
+): Promise<TenantContractSummary['managementContact']> {
+  const { data, error } = await db(event)
+    .from('buildings')
+    .select('management_contact_phone, management_contact_zalo' as never)
+    .eq('id', buildingId)
+    .maybeSingle()
+
+  if (error) {
+    if (isMissingContactColumn(error)) return null
+    throwDbError(error, 'tenantPortal.housing.managementContact')
+  }
+  const row = data as unknown as ManagementContactRow | null
+  const phone = row?.management_contact_phone ?? null
+  const zalo = row?.management_contact_zalo ?? null
+  return phone || zalo ? { phone, zalo } : null
+}
+
+async function withManagementContact(
+  event: H3Event,
+  context: TenantHousingContext | null,
+): Promise<TenantHousingContext | null> {
+  if (!context) return null
+  const managementContact = await loadManagementContact(event, context.buildingId)
+  return { ...context, contract: { ...context.contract, managementContact } }
+}
+
+async function resolveContractUncached(
   event: H3Event,
   tenantId: string,
   today: string,
@@ -138,7 +181,8 @@ export const TenantHousingRepository = {
     const existing = cache.get(key)
     if (existing) return existing
 
-    const lookup = resolveActiveUncached(event, tenantId, today)
+    const lookup = resolveContractUncached(event, tenantId, today)
+      .then(housing => withManagementContact(event, housing))
     cache.set(key, lookup)
     try {
       return await lookup

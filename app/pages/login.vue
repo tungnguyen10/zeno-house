@@ -13,8 +13,9 @@ const route = useRoute()
 const redirect = computed(() => (typeof route.query.redirect === 'string' ? route.query.redirect : undefined))
 
 // Tenant accounts are created by management, so self-registration is hidden when the
-// sign-in is for the portal or this device has opened the portal before. Decided after
-// mount: the device hint lives in local storage and must not cause a hydration mismatch.
+// sign-in is for the portal or this device has opened the portal before (/register stays
+// reachable directly). Decided after mount: the device hint lives in local storage and must
+// not cause a hydration mismatch; the template reserves the line so nothing shifts.
 const portalDevice = ref(true)
 onMounted(() => { portalDevice.value = isPortalDevice() })
 const showRegister = computed(() => !portalDevice.value && !redirect.value?.startsWith('/portal'))
@@ -126,9 +127,12 @@ async function handleGoogleLogin() {
     <p class="mt-6 text-center text-sm text-muted">
       Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn.
     </p>
-    <p v-if="showRegister" class="mt-2 text-center text-sm text-muted">
-      Chưa có tài khoản?
-      <NuxtLink to="/register" class="font-medium text-cyan hover:text-cyan/80">Đăng ký</NuxtLink>
+    <!-- Always laid out (one line tall) so resolving the device hint after mount never shifts the page. -->
+    <p data-register-line class="mt-2 min-h-5 text-center text-sm text-muted">
+      <template v-if="showRegister">
+        Chưa có tài khoản?
+        <NuxtLink to="/register" class="font-medium text-cyan hover:text-cyan/80">Đăng ký</NuxtLink>
+      </template>
     </p>
   </div>
 </template>

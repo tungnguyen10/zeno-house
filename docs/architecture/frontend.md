@@ -100,7 +100,8 @@ existing dark/cyan/Inter tokens and `UiInput`, `UiButton`, `UiAlert`, and relate
 new input primitive. Login puts the email/password form first and Google second; copy is
 role-neutral with a tenant hint, and the "Đăng ký" link is hidden when the redirect targets
 `/portal` or the device has opened the portal (`utils/auth/portal-device-hint.ts`, a
-non-personal localStorage flag set by the tenant layout). Auth business calls remain in `auth/useAuth`, while the pending queue uses
+non-personal localStorage flag set by the tenant layout, never cleared; `/register` stays reachable
+directly). The register line is always laid out so revealing the link after mount causes no shift. Auth business calls remain in `auth/useAuth`, while the pending queue uses
 the authenticated self-status API rather than browser-side table access.
 
 ## PWA Launch Splash
@@ -118,7 +119,11 @@ hydrating the first document) while shared bootstrap is still pending; it has no
 and fades out in 150 ms. Browser tabs, reloads with resolved data and in-app navigation (including
 sign-in) never show it. `usePortalThemeColor` replaces the app-wide keyed `theme-color` meta with
 the portal chrome colour of the active theme (media-qualified until mount); the manifest
-`theme_color` is the light portal chrome `#1e3a5f`. The `/offline` shell is role-neutral and uses
+`theme_color` is the light portal chrome `#1e3a5f`; it is product-wide, so installed dashboard users also
+see that navy in the Android launch splash/task switcher and the pre-load bar before the dashboard's own
+`theme-color` meta applies (accepted under D8). Because portal SSR resolves the bootstrap before render, the
+D5 splash rarely appears in practice; a cold launch normally goes from the native startup image straight to
+content. The `/offline` shell is role-neutral and uses
 the portal canvas palette for the system scheme. The splash and startup images contain no accent
 colour, so the D1 accent change needed no asset regeneration.
 Do not mount the portal splash in dashboard or auth layouts. If the wordmark or Apple device matrix
@@ -188,7 +193,7 @@ The app is a dense operational tool, not a marketing site.
 - Portal colours: templates use the `portal.*` Tailwind colours (`bg-portal-surface`, `text-portal-title`, `ring-portal-accent`, …), which resolve through `--portal-*-rgb` channels on `.portal-shell` so every utility and opacity variant follows the active theme. Do not use the admin/light aliases (`bg-white`, `text-title`, `bg-theme`, …) in portal code; the old alias bridge is retired. Status is carried by the coloured amount and badge, not a card side-stripe. Focus rings on the navy chrome (header, tab bar, rail) use `ring-portal-chrome-ink`.
 - Portal theme: `usePortalTheme` owns the preference (`system` by default; stored `light`/`dark` choices are kept, unreadable values are removed). Tenants change it in Tài khoản via `PortalThemeSetting`; the header has no theme toggle. Pre-paint: `PORTAL_THEME_BOOTSTRAP_SCRIPT` sets `html[data-portal-theme]` before first paint on `/portal/**`, and the tenant layout renders `data-theme` on `.portal-shell` only after mount so SSR and hydration never disagree.
 - Portal tab bar: `usePortalTabBarVisibility` hides it on routes where `portalRouteHasBack` (`app/utils/tenant-portal/chrome.ts`, route-derived so SSR agrees) is true and, on coarse pointers, while a text field has focus; the layout then renders a safe-area spacer.
-- Portal management contact: the housing DTO's `managementContact` (published building phone/Zalo only) feeds `PortalManagementContact` on Phòng, the invoice missing-snapshot state (current contract only) and the unavailable-invoice notification. Staff edit it in building settings › Nâng cao › Liên hệ cho người thuê (`ManagementContactSection`, `PUT /api/buildings/:id/management-contact`). The columns come from `20261206090000_building_management_contact.sql` and are typed locally until `database.types.ts` is regenerated.
+- Portal management contact: the housing DTO's `managementContact` (published building phone/Zalo only) feeds `PortalManagementContact` on Phòng, the invoice missing-snapshot state (current contract only) and the unavailable-invoice notification. Staff edit it in building settings › Nâng cao › Liên hệ cho người thuê (`ManagementContactSection`, `PUT /api/buildings/:id/management-contact`). The columns come from `20261206090000_building_management_contact.sql` and are typed locally until `database.types.ts` is regenerated. `TenantHousingRepository` reads them in a separate query for the contract's building and treats an unknown-column error (42703/PGRST204) as no contact, so the portal works before and after that migration.
 - Portal route motion: tab roots use `pageTransition: false`; pushed screens use the `portal-push` enter-only slide (220 ms, reduced motion = fade). Request compose is URL state (`?compose=1` or a supported `intent`).
 - Use `docs/ui-patterns/design-system.md` for component and layout rules.
 - Avoid inline styles unless there is no practical Tailwind or component alternative.

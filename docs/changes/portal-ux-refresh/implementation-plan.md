@@ -62,9 +62,11 @@ trong cùng thay đổi.
   `buildings-api`, `buildings-database` đã cập nhật trong các commit 2.1–2.6; trạng thái từng D ở
   [audit mục 6](./audit.md). Đã chạy (01/12/2026): vitest toàn bộ, `npm run typecheck`, `npm run knowledge:check`,
   ESLint (cấu hình workaround) trên file thay đổi. **Còn lại — kiểm tra tay:**
-  - Migration `20261206090000_building_management_contact.sql`: apply lên cloud **trước** khi deploy code (API
-    portal đọc hai cột mới), rồi chạy `supabase/verification/building_management_contact.sql`, regenerate
-    `app/types/database.types.ts` và bỏ type cục bộ/`as never`.
+  - **Cổng phát hành (release gate) — migration `20261206090000_building_management_contact.sql`:** (1) apply lên
+    cloud; (2) chạy `supabase/verification/building_management_contact.sql` (phải không raise); (3) regenerate
+    `app/types/database.types.ts` rồi bỏ type cục bộ/`as never`. Thứ tự deploy code không còn phụ thuộc migration:
+    portal đọc liên hệ bằng truy vấn riêng và coi lỗi “cột không tồn tại” (42703/PGRST204) là chưa có liên hệ;
+    trang cài đặt tòa đọc `select *`. Chỉ có thao tác lưu liên hệ báo lỗi cho tới khi migration được apply.
   - 320/390 px, tablet, desktop × sáng/tối/“Theo hệ thống” (đổi theme của OS khi đang mở): trang chủ (dòng danh
     tính một dòng, cắt chữ ở 320 px, link sang Phòng; công nợ ngay dưới; opt-in thông báo ở cuối), sổ hóa đơn
     (số tháng `portal-type-title`), chi tiết hóa đơn (số tiền tô màu, không còn vệt cạnh thẻ), badge
@@ -79,11 +81,14 @@ trong cùng thay đổi.
   - Thanh toán: QR đầu tiên (~208 px), nút “Lưu hoặc chia sẻ mã QR” mở share sheet (iOS standalone: “Lưu hình
     ảnh” vào Ảnh; Android: lưu/chia sẻ), trình duyệt không hỗ trợ: “Lưu mã QR” tải xuống; QR lỗi → dòng thông báo
     gọn; ≥ 640 px QR bên trái.
-  - PWA: mở app đã cài lần đầu (iOS/Android) — ảnh khởi động → nội dung (splash chỉ khi dữ liệu còn chờ, mờ dần);
-    tab trình duyệt và sau đăng nhập không có splash; thanh trạng thái/Android task switcher màu navy theo theme;
+  - PWA: mở app đã cài lần đầu (iOS/Android) — ảnh khởi động → nội dung. Vì SSR đã có bootstrap, splash portal
+    **thường không hiện**; chỉ hiện (rồi mờ 150 ms) nếu dữ liệu còn chờ sau hydrate (ví dụ mạng chậm làm SSR lỗi).
+    Tab trình duyệt và sau đăng nhập không có splash; thanh trạng thái/Android task switcher màu navy theo theme
+    (manifest `#1e3a5f` dùng chung nên app dashboard đã cài cũng thấy màu navy ở splash Android/thanh trước tải —
+    đã chấp nhận theo D8);
     tắt mạng mở trang mới → `/offline` theo màu canvas sáng/tối của hệ thống.
   - Đăng nhập: form email trước Google; từ `/login?redirect=/portal…` và trên máy đã mở portal không còn
-    “Đăng ký”; máy mới vẫn có.
+    “Đăng ký” (vẫn vào được `/register` trực tiếp); máy mới vẫn có; dòng “Đăng ký” không làm trang nhảy khi hiện.
   - Liên hệ ban quản lý: owner và manager được phân công sửa ở Cài đặt tòa › Nâng cao › Liên hệ cho người thuê
     (số sai báo lỗi tại ô, `+84…` lưu thành `0…`); manager tòa khác bị chặn; Phòng hiện “Gọi ban quản lý”/“Nhắn
     Zalo” (mở `tel:` và zalo.me) chỉ khi có số; hóa đơn thiếu thông tin chuyển khoản và thông báo hóa đơn không

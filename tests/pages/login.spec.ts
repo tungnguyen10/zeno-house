@@ -136,6 +136,13 @@ describe('login page', () => {
     expect(text).toContain('Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn.')
   })
 
+  it('reserves the register line before mount so revealing the link does not shift the page', () => {
+    window.localStorage.removeItem('zeno-portal-device')
+    const wrapper = mountLogin()
+    // Before onMounted resolves the device hint, the link is hidden but its line is already laid out.
+    expect(wrapper.get('[data-register-line]').classes()).toContain('min-h-5')
+  })
+
   it('offers self-registration on a device with no tenant context', async () => {
     window.localStorage.removeItem('zeno-portal-device')
     const wrapper = mountLogin()
@@ -155,6 +162,8 @@ describe('login page', () => {
     const wrapper = mountLogin()
     await flushPromises()
     expect(wrapper.find('a[href="/register"]').exists()).toBe(false)
+    // The line keeps its height so nothing below shifts when the link resolves after mount.
+    expect(wrapper.get('[data-register-line]').classes()).toContain('min-h-5')
     window.localStorage.removeItem('zeno-portal-device')
   })
 })
