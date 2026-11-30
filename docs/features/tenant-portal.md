@@ -219,6 +219,24 @@ mark-read refresh immediately, coalesced with no overlapping requests. Errors ke
 and back off exponentially; session changes discard stale responses. A revision change refreshes
 the open inbox. `invalidate()` is the entry point for service-worker messages in V1b.
 
+**Device push (V1b, in progress).** The worker (`app/service-worker/tenant-notifications.ts`,
+wired from `sw.ts` next to the unchanged `SKIP_WAITING` guard) always shows the neutral
+"Zeno House — Bạn có thông báo mới" for every push, even with a focused tab, tagged per
+`notificationId` and pointing at `/portal/notifications/<id>` (malformed payload → generic tag and
+the inbox). It separately posts `tenant-notifications:invalidate` to open windows; the shell maps it
+to `invalidate()` (hidden tabs refetch on return). A click accepts only same-origin inbox paths,
+focuses an open portal tab and posts `tenant-notifications:open` so the app navigates through
+`router.push` (route and unsaved-changes guards apply), otherwise opens a window.
+`pushsubscriptionchange` re-PUTs the new subscription with the session cookie; 401/403 lets the
+old endpoint expire. Home shows a one-time opt-in card (`PortalPushOptIn`) that requests permission
+only from "Bật thông báo", hides while the install banner is visible, snoozes 14 days on "Để sau"
+(localStorage timestamp only) and never shows once permission is denied; iPhone/iPad outside the
+Home Screen app open the existing install guide instead. Tài khoản has "Thông báo trên thiết bị
+này" (`PortalPushDeviceSetting`) with unsupported / not configured / install / denied (re-enable
+guidance) / on / off states. Logout first DELETEs this device's endpoint and unsubscribes (best
+effort, ≤ 2 s). `NUXT_PUBLIC_VAPID_PUBLIC_KEY` empty → push "not configured"; a rotated key makes an
+already-granted device re-subscribe on the next check.
+
 ## Session privacy and PWA behavior
 
 Portal data keys include the Auth account ID. `portal-session.client.ts` clears private async data

@@ -103,7 +103,7 @@ chiếu trạng thái merge của branch hiện tại để chọn base đúng, 
   khi count giữ nguyên; summary/list cùng quy tắc quyền, phân trang có giới hạn.
 - [x] **1.5 Giao diện** (V1a: `PortalNotificationBell` trong `PortalHeader`, `/portal/notifications`, `/portal/notifications/[id]`)**:** chuông header, `/portal/notifications`, detail, filter, tải thêm, empty/error/
   offline/retry, trạng thái đã đọc. Dùng tokens/primitives hiện hành; giữ năm tab; guard đúng session.
-- [x] **1.6 Cập nhật khi đang dùng** (V1a: `providePortalNotifications` trong `layouts/tenant.vue`, `invalidate()` công khai; worker invalidation: V1b)**:** coordinator duy nhất trong portal shell; polling summary mỗi
+- [x] **1.6 Cập nhật khi đang dùng** (V1a: `providePortalNotifications` trong `layouts/tenant.vue`, `invalidate()` công khai; V1b: `listenPortalWorkerMessages` nối message `tenant-notifications:invalidate` của worker vào `invalidate()`, tab ẩn refetch khi quay lại)**:** coordinator duy nhất trong portal shell; polling summary mỗi
   30 giây chỉ authenticated/visible/online; focus/visibility/reconnect/mark-read refresh ngay;
   worker message invalidates (V1b). Gộp burst, không request chồng, backoff và giữ count khi lỗi. Dừng/
   abort khi hidden/offline/logout/dispose, chặn kết quả A→B→A; test count không đổi nhưng list đổi.
@@ -127,9 +127,9 @@ DTO/validators/mappers, portal header/pages/composables và migrations/verificat
   account; ghi binding version và `eligible_from` mới khi bật lại/đổi account; validate endpoint/keys,
   CSRF, rate limit và hạn mức thiết bị hợp lý; không log secrets. `TenantAccountService.revoke` và
   `setStatus(disabled)` vô hiệu hóa mọi subscription của tài khoản trong cùng thao tác.
-- [ ] **2.3 UI opt-in:** nút Bật thông báo/Để sau, setting thiết bị, hướng dẫn iOS dùng install sheet
+- [x] **2.3 UI opt-in** (V1b: `PortalPushOptIn` trên trang chủ, `PortalPushDeviceSetting` trong Tài khoản, `usePortalPushSubscription`; logout gọi `releasePortalPushDevice` trước `signOut`; `NUXT_PUBLIC_VAPID_PUBLIC_KEY`)**:** nút Bật thông báo/Để sau, setting thiết bị, hướng dẫn iOS dùng install sheet
   hiện có. Không popup tự động, không chồng prompts, không tiếp tục nhắc khi đã từ chối.
-- [ ] **2.4 Worker:** nhận push, hiển thị payload trung tính, click qua route nội bộ có auth/scope,
+- [x] **2.4 Worker** (V1b: `app/service-worker/tenant-notifications.ts`, dùng chung `app/utils/pwa/tenant-push.ts`; test `tests/pwa/tenant-push-worker.test.ts`)**:** nhận push, hiển thị payload trung tính, click qua route nội bộ có auth/scope,
   xử lý app đang mở/nền/đóng và form chưa lưu; giữ nguyên một registration và explicit update guard.
   Dùng event.waitUntil, luôn gọi showNotification cho push hợp lệ cả khi tab focus; invalidation
   qua postMessage không thay thế hiển thị. Payload parse lỗi có generic fallback. Test lỗi gửi

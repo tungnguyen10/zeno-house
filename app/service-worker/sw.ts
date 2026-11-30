@@ -6,6 +6,15 @@
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { NetworkOnly } from 'workbox-strategies'
+import {
+  handleTenantNotificationClick,
+  handleTenantPush,
+  handleTenantPushSubscriptionChange,
+  type TenantNotificationClickEventLike,
+  type TenantPushEventLike,
+  type TenantPushSubscriptionChangeEventLike,
+  type TenantPushWorkerScope,
+} from './tenant-notifications'
 
 interface PrecacheEntry {
   url: string
@@ -20,14 +29,17 @@ interface MessageEventLike extends ExtendableEventLike {
   data?: { type?: string }
 }
 
-interface ServiceWorkerScope {
+interface ServiceWorkerScope extends TenantPushWorkerScope {
   // workbox-build injects the precache manifest at the literal `self.__WB_MANIFEST`.
   __WB_MANIFEST: PrecacheEntry[]
   skipWaiting: () => void
-  clients: { claim: () => Promise<void> }
+  clients: TenantPushWorkerScope['clients'] & { claim: () => Promise<void> }
   addEventListener: {
     (type: 'activate', listener: (event: ExtendableEventLike) => void): void
     (type: 'message', listener: (event: MessageEventLike) => void): void
+    (type: 'push', listener: (event: TenantPushEventLike) => void): void
+    (type: 'notificationclick', listener: (event: TenantNotificationClickEventLike) => void): void
+    (type: 'pushsubscriptionchange', listener: (event: TenantPushSubscriptionChangeEventLike) => void): void
   }
 }
 
@@ -45,6 +57,12 @@ self.addEventListener('message', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim())
 })
+
+// Tenant notifications (V1b): neutral alert + tab invalidation, guarded click target,
+// and re-registration when the browser rotates the subscription.
+self.addEventListener('push', event => handleTenantPush(event, self))
+self.addEventListener('notificationclick', event => handleTenantNotificationClick(event, self))
+self.addEventListener('pushsubscriptionchange', event => handleTenantPushSubscriptionChange(event, self))
 
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)

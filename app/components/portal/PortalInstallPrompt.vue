@@ -14,7 +14,8 @@ const {
 
 // Never surface on first paint — wait a few seconds after mount.
 const ready = ref(false)
-const iosSheetOpen = ref(false)
+// Shared so the push opt-in and device setting can open the same iOS guide.
+const iosSheetOpen = useState<boolean>('portal-install-ios-sheet-open', () => false)
 let readyTimer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => {
@@ -37,6 +38,10 @@ const isPortalRoute = computed(() => route.path.startsWith('/portal'))
 // Admin dashboard also has a floating mobile tab bar now — sit above it too.
 const isDashboardRoute = computed(() => route.path.startsWith('/dashboard'))
 const installTheme = computed(() => isPortalRoute.value ? resolvedTheme.value : 'dark')
+// The push opt-in card stays hidden while this banner is on screen.
+const bannerVisible = useState<boolean>('portal-install-banner-visible', () => false)
+watch(showBanner, (value) => { bannerVisible.value = value }, { immediate: true })
+onBeforeUnmount(() => { bannerVisible.value = false })
 
 async function onInstall() {
   if (isAppleMobile.value) {

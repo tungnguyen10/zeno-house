@@ -52,6 +52,7 @@ Public runtime values:
 - `NUXT_PUBLIC_GA_ID`
 - `NUXT_PUBLIC_TURNSTILE_SITE_KEY`
 - `NUXT_PUBLIC_INVOICE_EMAIL_ENABLED` (default `false`)
+- `NUXT_PUBLIC_VAPID_PUBLIC_KEY` (tenant Web Push public key; empty shows device push as not configured, the inbox still works)
 
 Supabase values are consumed by `@nuxtjs/supabase`; keep service-role or secret keys out of browser-exposed variables.
 For invoice email, use a verified Resend sender in `NUXT_RESEND_FROM`, point the Resend webhook

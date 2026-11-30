@@ -12,6 +12,8 @@ const signOut = vi.fn()
 const clearNuxtData = vi.fn()
 const apiFetch = vi.fn()
 const currentUser = ref<Record<string, unknown> | null>(null)
+const { releasePortalPushDevice } = vi.hoisted(() => ({ releasePortalPushDevice: vi.fn(async () => {}) }))
+vi.mock('../../app/composables/tenant-portal/usePortalPushSubscription', () => ({ releasePortalPushDevice }))
 
 vi.stubGlobal('navigateTo', navigateTo)
 vi.stubGlobal('apiFetch', apiFetch)
@@ -151,6 +153,16 @@ describe('auth landing routes', () => {
     expect(predicate('portal-tenant-b-requests')).toBe(true)
     expect(predicate('dashboard-buildings')).toBe(false)
     expect(navigateTo).toHaveBeenCalledWith('/login')
+  })
+
+  it('releases this device push subscription before signing out', async () => {
+    const order: string[] = []
+    releasePortalPushDevice.mockImplementationOnce(async () => { order.push('release') })
+    signOut.mockImplementationOnce(async () => { order.push('signOut'); return { error: null } })
+
+    await useAuth().logout()
+
+    expect(order).toEqual(['release', 'signOut'])
   })
 
   it('surfaces a sign-out failure without pretending the session ended', async () => {

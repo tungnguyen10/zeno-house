@@ -167,6 +167,15 @@ describe('service worker — no authenticated personal data is cached', () => {
     expect(sw).not.toMatch(/registerRoute\(\s*\/\^\\\/api/)
   })
 
+  it('adds tenant push handlers without changing the explicit update guard', () => {
+    expect(sw).toMatch(/addEventListener\('push'/)
+    expect(sw).toMatch(/addEventListener\('notificationclick'/)
+    expect(sw).toMatch(/addEventListener\('pushsubscriptionchange'/)
+    expect(sw.match(/skipWaiting\(/g)).toHaveLength(1)
+    expect(sw).toContain("event.data?.type === 'SKIP_WAITING'")
+    expect(config).toMatch(/vapidPublicKey:\s*process\.env\.NUXT_PUBLIC_VAPID_PUBLIC_KEY \|\| ""/)
+  })
+
   it('denylists /api navigations and falls back to a non-sensitive offline shell', () => {
     expect(sw).toContain("OFFLINE_URL = '/offline'")
     expect(sw).toMatch(/denylist:\s*\[[^\]]*\/\^\\\/api/)

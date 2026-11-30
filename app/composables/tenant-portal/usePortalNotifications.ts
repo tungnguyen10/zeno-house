@@ -3,6 +3,11 @@ import { getCurrentScope, onScopeDispose } from 'vue'
 import type { ApiSuccess } from '~/types/api'
 import type { TenantNotificationSummary } from '~/types/tenant-notifications'
 import { portalSessionIdentity } from '~/utils/tenant-portal/session'
+import {
+  TENANT_PUSH_INVALIDATE_MESSAGE,
+  TENANT_PUSH_OPEN_MESSAGE,
+  resolveTenantNotificationPath,
+} from '~/utils/pwa/tenant-push'
 
 /** Target cadence for a visible, online tab; browsers may throttle or suspend it. */
 export const PORTAL_NOTIFICATION_POLL_MS = 30_000
@@ -197,6 +202,29 @@ export function createPortalNotificationCoordinator(
   }
 }
 
+export interface PortalWorkerMessageHandlers {
+  invalidate: () => void
+  /** Navigate through the router so route and unsaved-changes guards still apply. */
+  open: (path: string) => void
+  origin: string
+}
+
+/**
+ * Listen to tenant-notification messages from the service worker. An invalidation
+ * maps to `coordinator.invalidate()`, which is a no-op while hidden; the coordinator
+ * already refetches when the tab becomes visible again.
+ */
+export function listenPortalWorkerMessages(target: EventTarget, handlers: PortalWorkerMessageHandlers): () => void {
+  function onMessage(event: Event) {
+    const data = (event as MessageEvent).data as { type?: unknown; url?: unknown } | null
+    if (!data || typeof data !== 'object') return
+    if (data.type === TENANT_PUSH_INVALIDATE_MESSAGE) handlers.invalidate()
+    else if (data.type === TENANT_PUSH_OPEN_MESSAGE) handlers.open(resolveTenantNotificationPath(data.url, handlers.origin))
+  }
+  target.addEventListener('message', onMessage)
+  return () => target.removeEventListener('message', onMessage)
+}
+
 const PORTAL_NOTIFICATIONS_KEY: InjectionKey<PortalNotificationCoordinator> = Symbol('portal-notifications')
 
 /**
@@ -216,8 +244,21 @@ export function providePortalNotifications(online: MaybeRefOrGetter<boolean>): P
     )).data,
   })
   provide(PORTAL_NOTIFICATIONS_KEY, coordinator)
-  onMounted(coordinator.start)
-  onBeforeUnmount(coordinator.dispose)
+  const router = useRouter()
+  let stopWorkerMessages = () => {}
+  onMounted(() => {
+    coordinator.start()
+    if (!('serviceWorker' in navigator)) return
+    stopWorkerMessages = listenPortalWorkerMessages(navigator.serviceWorker, {
+      invalidate: coordinator.invalidate,
+      open: path => { void router.push(path).catch(() => undefined) },
+      origin: window.location.origin,
+    })
+  })
+  onBeforeUnmount(() => {
+    stopWorkerMessages()
+    coordinator.dispose()
+  })
   return coordinator
 }
 

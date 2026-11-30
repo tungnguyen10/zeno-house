@@ -154,6 +154,10 @@ async function refreshAll() {
       />
       <PortalSkeleton v-else-if="loading" variant="statement" />
 
+      <ClientOnly>
+        <PortalPushOptIn v-if="!loading" />
+      </ClientOnly>
+
       <!-- Latest history is secondary to unresolved balances across all periods. -->
       <section v-if="!loading && (showLatest || !latest)" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">

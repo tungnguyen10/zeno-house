@@ -2,6 +2,7 @@ import { getRedirectByRole } from '~/utils/auth-redirect'
 import type { AuthRegistrationInput } from '~/utils/validators/access-requests'
 import { requiresTenantOnboarding } from '~/utils/tenant-onboarding'
 import { isPortalDataKey } from '~/utils/tenant-portal/session'
+import { releasePortalPushDevice } from '~/composables/tenant-portal/usePortalPushSubscription'
 
 export function useAuth() {
   const supabase = useSupabaseClient()
@@ -72,6 +73,8 @@ export function useAuth() {
   }
 
   async function logout() {
+    // While the session cookie is still valid; bounded so sign-out never waits long.
+    await releasePortalPushDevice()
     const { error } = await supabase.auth.signOut()
     if (error) throw error
     clearNuxtData(isPortalDataKey)

@@ -4,6 +4,7 @@ import { effectScope, ref } from 'vue'
 import {
   PORTAL_NOTIFICATION_POLL_MS,
   createPortalNotificationCoordinator,
+  listenPortalWorkerMessages,
 } from '~/composables/tenant-portal/usePortalNotifications'
 import type { TenantNotificationSummary } from '~/types/tenant-notifications'
 
@@ -252,5 +253,68 @@ describe('portal notification coordinator', () => {
     coordinator.invalidate()
     await vi.advanceTimersByTimeAsync(PORTAL_NOTIFICATION_POLL_MS * 2)
     expect(fetchSummary).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('service-worker messages', () => {
+  const origin = 'https://zeno.example'
+
+  function workerTarget() {
+    const target = new EventTarget()
+    const post = (data: unknown) => target.dispatchEvent(Object.assign(new Event('message'), { data }))
+    return { target, post }
+  }
+
+  it('invalidates the coordinator exactly once per worker invalidation message', async () => {
+    const { coordinator } = setup()
+    await flushPromises()
+    await settle(0, { unreadCount: 0, revision: 'r0' })
+    const { target, post } = workerTarget()
+    const open = vi.fn()
+    const invalidate = vi.fn(coordinator.invalidate)
+    listenPortalWorkerMessages(target, { invalidate, open, origin })
+
+    post({ type: 'tenant-notifications:invalidate' })
+    await flushPromises()
+
+    expect(invalidate).toHaveBeenCalledOnce()
+    expect(fetchSummary).toHaveBeenCalledTimes(2)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('defers a worker invalidation received while hidden until the tab is visible again', async () => {
+    const { coordinator } = setup()
+    await flushPromises()
+    await settle(0, { unreadCount: 0, revision: 'r0' })
+    const { target, post } = workerTarget()
+    listenPortalWorkerMessages(target, { invalidate: coordinator.invalidate, open: vi.fn(), origin })
+
+    visibility('hidden')
+    post({ type: 'tenant-notifications:invalidate' })
+    await flushPromises()
+    expect(fetchSummary).toHaveBeenCalledOnce()
+
+    visibility('visible')
+    await flushPromises()
+    expect(fetchSummary).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens only sanitized inbox paths, ignores unknown messages, and stops after cleanup', () => {
+    const { target, post } = workerTarget()
+    const invalidate = vi.fn()
+    const open = vi.fn()
+    const stop = listenPortalWorkerMessages(target, { invalidate, open, origin })
+
+    post({ type: 'tenant-notifications:open', url: '/portal/notifications/n_7' })
+    post({ type: 'tenant-notifications:open', url: 'https://evil.example/x' })
+    post({ type: 'SKIP_WAITING' })
+    post('tenant-notifications:invalidate')
+    post(null)
+    expect(open.mock.calls).toEqual([['/portal/notifications/n_7'], ['/portal/notifications']])
+    expect(invalidate).not.toHaveBeenCalled()
+
+    stop()
+    post({ type: 'tenant-notifications:invalidate' })
+    expect(invalidate).not.toHaveBeenCalled()
   })
 })

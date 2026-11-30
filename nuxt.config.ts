@@ -105,6 +105,7 @@ export default defineNuxtConfig({
       // the client can gate the row action; default off until staging-verified.
       billingAutoIssueEnabled: process.env.NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED === "true", // NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED
       invoiceEmailEnabled: process.env.NUXT_PUBLIC_INVOICE_EMAIL_ENABLED === "true", // NUXT_PUBLIC_INVOICE_EMAIL_ENABLED
+      vapidPublicKey: process.env.NUXT_PUBLIC_VAPID_PUBLIC_KEY || "", // NUXT_PUBLIC_VAPID_PUBLIC_KEY; empty → device push shows "not configured", inbox still works
     },
   },
 

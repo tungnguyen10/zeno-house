@@ -203,6 +203,21 @@ async function onLogout() {
           </PortalCard>
         </section>
 
+        <section aria-labelledby="profile-notifications-heading" class="space-y-3">
+          <div class="flex items-center gap-2 px-1">
+            <IconBell class="h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
+            <h2 id="profile-notifications-heading" class="portal-type-heading text-title">
+              Thông báo
+            </h2>
+          </div>
+          <ClientOnly>
+            <PortalPushDeviceSetting />
+            <template #fallback>
+              <PortalSkeleton variant="card" class="h-20" />
+            </template>
+          </ClientOnly>
+        </section>
+
         <section aria-labelledby="profile-documents-heading" class="space-y-3">
           <div class="flex items-start gap-2 px-1">
             <IconDocument class="mt-0.5 h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
