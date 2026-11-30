@@ -22,34 +22,19 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain('class="portal-money-unit"')
   })
 
-  it('keeps the room keycard compact so the debt summary stays near the top', () => {
-    expect(page).toContain('<PortalSkeleton v-if="loading" variant="card" />')
-    expect(page).not.toContain('Nơi ở hiện tại')
+  it('leads with a one-line identity and puts the debt summary first (D3)', () => {
+    expect(page).toContain('<!-- Identity line -->')
+    expect(page).toContain('data-portal-identity')
+    expect(page).not.toContain('<!-- Identity hero')
+    expect(page).not.toContain('Room keycard')
     expect(page).not.toContain('contract.monthlyRent')
-    expect(page).not.toContain('IconDoor')
-    expect(page.indexOf('<!-- Identity hero')).toBeLessThan(page.indexOf('<PortalDebtSummary'))
+    expect(page).not.toContain('Người đứng hợp đồng')
+    expect(page.indexOf('<!-- Identity line -->')).toBeLessThan(page.indexOf('<PortalDebtSummary'))
+    expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hóa đơn gần đây'))
   })
 
-  it('labels roommate access and names the primary tenant', () => {
-    expect(page).toContain("contract.assignmentRole === 'roommate'")
-    expect(page).toContain('Người ở cùng')
-    expect(page).toContain('Người đứng hợp đồng: {{ contract.primaryTenantName }}')
-  })
-
-  it('makes the room the hero anchor and moves identity into the footer', () => {
-    const roomTitle = page.indexOf('Phòng {{ contract.roomNumber }}')
-    const identityGreeting = page.indexOf('{{ greeting }}')
-
-    expect(page).toContain('<!-- Room keycard header -->')
-    expect(page).toContain('<!-- Room keycard identity footer -->')
-    expect(page).toContain(
-      'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]',
-    )
-    expect(roomTitle).toBeGreaterThan(-1)
-    expect(identityGreeting).toBeGreaterThan(roomTitle)
-    expect(page).toContain(":to=\"contract ? '/portal/room' : undefined\"")
-    expect(page).toContain('Chưa có nơi ở đang hoạt động.')
-    expect(page).not.toContain('formattedDate')
+  it('moves the push opt-in below the money flow (F24)', () => {
+    expect(page.indexOf('<PortalPushOptIn')).toBeGreaterThan(page.indexOf('<!-- Financial overview -->'))
   })
 
   it('integrates the financial overview and metrics into one card', () => {
@@ -76,7 +61,7 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain('v-if="!loading && bootstrapError"')
     expect(page).toContain('title="Không tải được trang chủ"')
     expect(page).toContain('action-label="Thử lại"')
-    expect(page.indexOf('v-if="!loading && bootstrapError"')).toBeLessThan(page.indexOf('<!-- Identity hero'))
+    expect(page.indexOf('v-if="!loading && bootstrapError"')).toBeLessThan(page.indexOf('<!-- Identity line -->'))
   })
 
   it('uses semantic second-level headings for home sections', () => {

@@ -11,9 +11,6 @@ const navigate = vi.fn()
 vi.stubGlobal('useRouter', () => ({ back: routerBack }))
 vi.stubGlobal('navigateTo', navigate)
 
-const resolvedTheme = ref<'light' | 'dark'>('dark')
-const toggleTheme = vi.fn()
-vi.stubGlobal('usePortalTheme', () => ({ resolvedTheme, toggleTheme }))
 
 describe('PortalHeader', () => {
   it('keeps safe-area padding and gives the back control an accessible focus state', () => {
@@ -36,21 +33,13 @@ describe('PortalHeader', () => {
     expect(wrapper.get('h1').classes()).toContain('portal-type-heading')
   })
 
-  it('provides a labelled theme control that requests the opposite appearance', async () => {
+  it('leaves appearance to the account setting instead of a header toggle (D9)', () => {
     const wrapper = mount(PortalHeader, {
-      global: { stubs: { IconArrowLeft: true, IconSun: true, IconMoon: true } },
+      global: { stubs: { IconArrowLeft: true, PortalNotificationBell: true } },
     })
 
-    const control = wrapper.get('[aria-label="Chuyển sang giao diện sáng"]')
-    await control.trigger('click')
-
-    expect(toggleTheme).toHaveBeenCalledOnce()
-    expect(control.classes()).toEqual(expect.arrayContaining([
-      'min-h-[44px]',
-      'min-w-[44px]',
-      'focus-visible:ring-2',
-    ]))
-    expect(wrapper.find('icon-sun-stub').exists()).toBe(true)
+    expect(wrapper.find('[aria-label*="giao diện"]').exists()).toBe(false)
+    expect(wrapper.findAll('button')).toHaveLength(1)
   })
 
   it('places the notification bell in the header chrome on every width', () => {

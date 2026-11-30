@@ -149,4 +149,21 @@ describe('invoice obligations rendered across portal surfaces', () => {
     expect(wrapper.text()).toContain('Hóa đơn sẽ xuất hiện tại đây khi được phát hành.')
     wrapper.unmount()
   })
+
+  it('renders the identity as one line above the debt summary, before history (D3)', () => {
+    vi.stubGlobal('usePortalContract', () => ({
+      contract: ref({ roomNumber: '101', buildingName: 'Tòa A', assignmentRole: 'primary' }),
+      status: ref('success'),
+    }))
+    const wrapper = mount(Home, { global: { stubs: { ...stubs, ClientOnly: { template: '<div><slot /></div>' }, PortalPushOptIn: { template: '<aside>Bật thông báo</aside>' } } } })
+    const identity = wrapper.get('[data-portal-identity]')
+    expect(identity.text()).toMatch(/^Phòng 101 · Tòa A · Chào buổi \S+, Khách giả lập$/)
+    expect(identity.attributes('href')).toBe('/portal/room')
+    const text = wrapper.text()
+    expect(text.indexOf('Phòng 101')).toBeLessThan(text.indexOf('Toàn bộ công nợ'))
+    expect(text.indexOf('Toàn bộ công nợ')).toBeLessThan(text.indexOf('Hóa đơn gần đây'))
+    expect(text.indexOf('Hóa đơn gần đây')).toBeLessThan(text.indexOf('Bật thông báo'))
+    wrapper.unmount()
+  })
 })
+

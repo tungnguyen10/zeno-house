@@ -15,6 +15,11 @@ describe('portal profile refreshed UI', () => {
     expect(viewPage).toContain('variant="card"')
   })
 
+  it('hosts the three-way appearance setting in the account screen (D9)', () => {
+    expect(viewPage).toContain('<PortalThemeSetting />')
+    expect(viewPage.indexOf('<PortalThemeSetting />')).toBeLessThan(viewPage.indexOf('Đăng xuất'))
+  })
+
   it('renders the dossier and routes editing to a dedicated screen', () => {
     expect(viewPage).toContain('<PortalProfileDossier')
     expect(viewPage).toContain(':profile="profile"')

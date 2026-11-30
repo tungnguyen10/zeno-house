@@ -195,6 +195,13 @@ async function onLogout() {
           </ClientOnly>
         </section>
 
+        <section aria-labelledby="profile-appearance-heading" class="space-y-3">
+          <h2 id="profile-appearance-heading" class="portal-type-heading px-1 text-portal-title">
+            Hiển thị
+          </h2>
+          <PortalThemeSetting />
+        </section>
+
         <section aria-labelledby="profile-documents-heading" class="space-y-3">
           <div class="px-1">
             <h2 id="profile-documents-heading" class="portal-type-heading text-portal-title">

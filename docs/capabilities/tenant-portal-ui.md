@@ -29,7 +29,7 @@ The system SHALL provide a tenant-only mobile layout under `/portal` that does n
 ---
 
 ### Requirement: Native-like app shell
-The tenant portal SHALL present a native-like app shell rather than a scrolling web page. It SHALL set `viewport-fit=cover` and apply `env(safe-area-inset-*)` padding so a fixed mobile bottom tab bar and a sticky header respect the device notch and home indicator. Mobile primary navigation SHALL have touch targets of at least 44px and an active indicator; desktop MAY use the portal's own navigation rail. Content SHALL be the only scrolling region, and route changes SHALL use page transitions that respect `prefers-reduced-motion`.
+The tenant portal SHALL present a native-like app shell rather than a scrolling web page. It SHALL set `viewport-fit=cover` and apply `env(safe-area-inset-*)` padding so a fixed mobile bottom tab bar and a sticky header respect the device notch and home indicator. Mobile primary navigation SHALL have touch targets of at least 44px and an active indicator; desktop MAY use the portal's own navigation rail. The mobile tab bar SHALL show on primary-navigation roots and SHALL be hidden on pushed screens that show a header back control (detail, edit, password and request compose) and, on touch devices, while a text field has focus; the bottom safe-area inset SHALL be kept when it is hidden. Content SHALL be the only scrolling region. Switching between tab roots SHALL be instant; pushed screens SHALL use a short enter transition, and all route motion SHALL respect `prefers-reduced-motion`.
 
 #### Scenario: Safe areas respected
 - **WHEN** the portal renders on a device with a notch or home indicator
@@ -39,9 +39,22 @@ The tenant portal SHALL present a native-like app shell rather than a scrolling 
 - **WHEN** a tenant navigates the portal on a mobile viewport
 - **THEN** a fixed bottom tab bar provides primary navigation with ≥44px targets and an active indicator, and no desktop sidebar is shown
 
+#### Scenario: Pushed screen or typing hides the tab bar
+- **WHEN** a tenant opens a screen with a header back control, or focuses a text field on a touch device
+- **THEN** the tab bar is hidden, the home-indicator inset is preserved, and the tab bar returns on a tab root once typing ends
+
+#### Scenario: Tab switches are instant
+- **WHEN** a tenant switches between tab roots
+- **THEN** the new root appears without a route animation, while pushed screens keep a short enter transition
+
 #### Scenario: Reduced motion respected
 - **WHEN** the user prefers reduced motion
 - **THEN** route transitions are minimized or disabled
+
+#### Scenario: Appearance follows the tenant's choice
+- **WHEN** a tenant opens Tài khoản
+- **THEN** a "Giao diện" setting offers "Theo hệ thống", "Sáng" and "Tối", applies the choice immediately and persists it on the device
+- **AND** a tenant who never chose follows the operating-system scheme, an earlier explicit light or dark choice is kept, and the header carries no appearance toggle
 
 ---
 
@@ -226,7 +239,7 @@ The portal home SHALL summarize recent invoice activity from the invoices alread
 ---
 
 ### Requirement: Action-first portal home
-The portal home SHALL keep the active room as its primary identity surface, then show the server-owned complete-scope `financialSummary`: outstanding amount/count, overdue amount/count and the prioritized `nextInvoice` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. Recent invoice history SHALL remain secondary, and the loaded-history chart SHALL be presented as one coherent region with its supporting metrics. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data.
+The portal home SHALL open with a single-line identity (room, building and greeting, linking to Phòng; room and contract details live on Phòng), then show the server-owned complete-scope `financialSummary` as the first content region: outstanding amount/count, overdue amount/count and the prioritized `nextInvoice` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. Recent invoice history SHALL remain secondary, and the loaded-history chart SHALL be presented as one coherent region with its supporting metrics. Device-notification opt-in SHALL follow the money regions rather than interrupt them. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data.
 
 #### Scenario: An older obligation remains unpaid
 - **WHEN** an older authorized invoice has payable debt, even beyond the loaded page or while the latest invoice is paid

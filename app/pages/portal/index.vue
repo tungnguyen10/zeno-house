@@ -58,46 +58,19 @@ async function refreshAll() {
 
       <template v-else>
       <p v-if="loading" class="sr-only" role="status">Đang tải trang chủ…</p>
-      <!-- Identity hero: compact room keycard (room, building, greeting) -->
-      <section>
-        <PortalSkeleton v-if="loading" variant="card" />
-        <PortalCard
-          v-else
-          :to="contract ? '/portal/room' : undefined"
-          class="flex items-center gap-3"
-        >
-          <div class="min-w-0 flex-1">
-            <!-- Room keycard header -->
-            <div v-if="contract" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <p class="min-w-0 break-words text-xl font-semibold leading-7 text-portal-title">
-                Phòng {{ contract.roomNumber }}
-              </p>
-              <span
-                v-if="contract.assignmentRole === 'roommate'"
-                class="rounded-full bg-portal-accent-soft px-2 py-0.5 portal-type-caption font-semibold text-portal-accent"
-              >
-                Người ở cùng
-              </span>
-            </div>
-            <p v-else class="portal-type-body font-semibold text-portal-title">Chưa có nơi ở đang hoạt động.</p>
-            <!-- Room keycard identity footer -->
-            <p class="portal-type-caption mt-0.5 truncate text-portal-body">
-              <template v-if="contract">{{ contract.buildingName }} · </template>{{ greeting }}, {{ profile?.fullName ?? 'Người thuê' }}
-            </p>
-            <p
-              v-if="contract?.assignmentRole === 'roommate' && contract.primaryTenantName"
-              class="portal-type-caption mt-0.5 truncate text-portal-body"
-            >
-              Người đứng hợp đồng: {{ contract.primaryTenantName }}
-            </p>
-          </div>
-          <IconChevronRight
-            v-if="contract"
-            class="h-4 w-4 shrink-0 text-portal-muted"
-            aria-hidden="true"
-          />
-        </PortalCard>
-      </section>
+      <!-- Identity line -->
+      <div v-if="loading" class="flex min-h-11 items-center">
+        <PortalSkeleton variant="line" class="max-w-64" />
+      </div>
+      <NuxtLink
+        v-else-if="contract"
+        to="/portal/room"
+        data-portal-identity
+        class="-mx-1 flex min-h-11 min-w-0 items-center gap-1 rounded-xl px-1 text-portal-body transition-colors [@media(hover:hover)]:hover:text-portal-title focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent motion-reduce:transition-none"
+      ><span class="min-w-0 flex-1 truncate portal-type-body"><span class="font-semibold text-portal-title">Phòng {{ contract.roomNumber }}</span> · {{ contract.buildingName }} · {{ greeting }}, {{ profile?.fullName ?? 'Người thuê' }}</span><IconChevronRight class="size-4 shrink-0 text-portal-muted" aria-hidden="true" /></NuxtLink>
+      <p v-else data-portal-identity class="flex min-h-11 min-w-0 items-center portal-type-body text-portal-body">
+        <span class="truncate">{{ greeting }}, {{ profile?.fullName ?? 'Người thuê' }} · Chưa có nơi ở đang hoạt động.</span>
+      </p>
 
       <PortalDebtSummary
         v-if="!loading && financialSummary"
@@ -106,10 +79,6 @@ async function refreshAll() {
         @open-history="navigateTo('/portal/invoices')"
       />
       <PortalSkeleton v-else-if="loading" variant="statement" />
-
-      <ClientOnly>
-        <PortalPushOptIn v-if="!loading" />
-      </ClientOnly>
 
       <!-- Latest history is secondary to unresolved balances across all periods. -->
       <section v-if="!loading && (showLatest || !latest)" class="space-y-3">
@@ -131,7 +100,7 @@ async function refreshAll() {
             <PortalStatusBadge :status="latestState.displayStatus" />
           </div>
           <p
-            class="portal-money mt-3 text-xl font-semibold"
+            class="portal-money portal-type-title mt-3"
             :class="latest.status === 'void' ? 'text-portal-body' : `portal-money--${portalInvoiceStatementAccent(latestState.displayStatus)}`"
           ><span>{{ formatCurrencyNumber(latest.totalAmount) }}</span><span class="portal-money-unit">₫</span></p>
           <p class="portal-type-caption mt-1 text-portal-body">Đã trả {{ formatCurrency(latest.paidAmount) }}</p>
@@ -166,6 +135,11 @@ async function refreshAll() {
           </div>
         </PortalCard>
       </section>
+
+      <!-- Device notifications come after the money flow so they never interrupt it. -->
+      <ClientOnly>
+        <PortalPushOptIn v-if="!loading" />
+      </ClientOnly>
       </template>
     </div>
   </PortalPullToRefresh>

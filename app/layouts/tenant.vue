@@ -31,6 +31,7 @@ const { online, reconnected } = usePortalConnection()
 // Single notification coordinator for the shell; the header bell and inbox read it.
 providePortalNotifications(online)
 const viewport = usePortalViewport()
+const { hidden: tabBarHidden } = usePortalTabBarVisibility()
 const viewportStyle = computed(() => viewport.height.value ? { height: `${viewport.height.value}px`, minHeight: '0' } : undefined)
 usePortalRefreshOnReturn(refresh, usePortalSessionKey('shell-return'))
 let splashTimer: ReturnType<typeof setTimeout> | undefined
@@ -58,7 +59,9 @@ onBeforeUnmount(() => { if (splashTimer) clearTimeout(splashTimer) })
             <slot />
           </div>
         </main>
-        <PortalTabBar />
+        <PortalTabBar v-if="!tabBarHidden" />
+        <!-- Pushed screens and on-screen typing hide the tab bar; keep the home-indicator inset. -->
+        <div v-else data-portal-safe-spacer class="portal-safe-bottom shrink-0 lg:hidden" aria-hidden="true" />
       </div>
     </div>
     <PortalToastHost />

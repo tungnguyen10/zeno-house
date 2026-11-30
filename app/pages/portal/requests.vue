@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPortalComposeQuery } from '~/utils/tenant-portal/chrome'
 import {
   TENANT_DOCUMENT_MAX_BYTES,
   TENANT_DOCUMENT_MIME_TYPES,
@@ -20,11 +21,6 @@ const { setChrome } = usePortalChrome()
 const route = useRoute()
 const router = useRouter()
 const REQUESTS_PATH = '/portal/requests'
-const COMPOSE_INTENTS = ['profile-correction', 'payment-report']
-// Compose lives in the URL so header back, OS back and deep links behave like a pushed screen.
-function isComposeQuery(query: Record<string, unknown>): boolean {
-  return query.compose === '1' || COMPOSE_INTENTS.includes(String(query.intent))
-}
 const initialIntent = route.query.intent
 const isProfileCorrection = ref(false)
 const isPaymentReport = ref(false)
@@ -82,7 +78,7 @@ function composedDescription(): string {
 const guard = usePortalUnsavedChanges(dirty)
 onBeforeRouteLeave(guard.guardRouteLeave)
 onBeforeRouteUpdate((to) => {
-  if (mode.value !== 'create' || isComposeQuery(to.query)) return true
+  if (mode.value !== 'create' || isPortalComposeQuery(to.query)) return true
   return guard.guardRouteLeave()
 })
 onMounted(() => window.addEventListener('beforeunload', guard.onBeforeUnload))
@@ -246,7 +242,7 @@ async function cancelCreate() {
   await leaveCompose()
 }
 
-watch(() => isComposeQuery(route.query), (open, wasOpen) => {
+watch(() => isPortalComposeQuery(route.query), (open, wasOpen) => {
   if (!open && mode.value === 'create') closeCreate()
   else if (open && !wasOpen && mode.value === 'list') openCreate(route.query.intent)
 })

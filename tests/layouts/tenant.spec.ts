@@ -17,6 +17,8 @@ vi.stubGlobal('usePortalViewport', () => ({ height: ref(null), bottom: ref(0) })
 vi.stubGlobal('usePortalRefreshOnReturn', vi.fn())
 vi.stubGlobal('usePortalSessionKey', () => ref('portal-tenant-fixture-shell'))
 vi.stubGlobal('useRoute', () => ({ path: '/portal' }))
+const tabBarHidden = ref(false)
+vi.stubGlobal('usePortalTabBarVisibility', () => ({ hidden: tabBarHidden }))
 
 function mountTenantLayout() {
   return mount(TenantLayout, {
@@ -25,7 +27,7 @@ function mountTenantLayout() {
       stubs: {
         PortalSidebar: true,
         PortalHeader: true,
-        PortalTabBar: true,
+        PortalTabBar: { template: '<nav data-test="tab-bar" />' },
         PortalToastHost: true,
         PortalSplash: { template: '<div data-test="portal-splash" />' },
         Transition: false,
@@ -35,6 +37,7 @@ function mountTenantLayout() {
 }
 
 afterEach(() => {
+  tabBarHidden.value = false
   bootstrapStatus.value = 'success'
   vi.useRealTimers()
   vi.clearAllMocks()
@@ -46,6 +49,17 @@ describe('tenant layout', () => {
 
     expect(providePortalNotifications).toHaveBeenCalledOnce()
     expect(providePortalNotifications).toHaveBeenCalledWith(shellOnline)
+  })
+
+  it('swaps the tab bar for a safe-area spacer when the visibility rule hides it (D4)', async () => {
+    const wrapper = mountTenantLayout()
+    expect(wrapper.find('[data-test="tab-bar"]').exists()).toBe(true)
+    expect(wrapper.find('[data-portal-safe-spacer]').exists()).toBe(false)
+
+    tabBarHidden.value = true
+    await nextTick()
+    expect(wrapper.find('[data-test="tab-bar"]').exists()).toBe(false)
+    expect(wrapper.get('[data-portal-safe-spacer]').classes()).toEqual(expect.arrayContaining(['portal-safe-bottom', 'lg:hidden']))
   })
 
   it('applies the resolved appearance only to the portal shell after mount', async () => {

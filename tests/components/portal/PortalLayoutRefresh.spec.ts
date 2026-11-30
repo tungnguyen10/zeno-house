@@ -13,6 +13,7 @@ vi.stubGlobal('usePortalViewport', () => ({ height: ref(null), bottom: ref(0) })
 vi.stubGlobal('usePortalRefreshOnReturn', vi.fn())
 vi.stubGlobal('usePortalSessionKey', () => ref('portal-tenant-a-shell'))
 vi.stubGlobal('useRoute', () => route)
+vi.stubGlobal('usePortalTabBarVisibility', () => ({ hidden: ref(false) }))
 afterEach(() => vi.useRealTimers())
 
 describe('tenant layout initial loading', () => {
