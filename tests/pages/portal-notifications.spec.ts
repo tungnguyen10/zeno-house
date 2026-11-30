@@ -76,7 +76,7 @@ function item(id: string, isRead = false): TenantNotificationListItem {
 }
 
 function detail(overrides: Partial<TenantNotificationDetail> = {}): TenantNotificationDetail {
-  return { ...item('n1'), invoiceAvailable: false, invoice: null, ...overrides }
+  return { ...item('n1'), invoiceAvailable: false, invoice: null, announcement: null, ...overrides }
 }
 
 beforeEach(() => {
@@ -201,6 +201,20 @@ describe('portal notification detail page', () => {
     const open = wrapper.findAll('.portal-button').find(button => button.text() === 'Xem hóa đơn')!
     await open.trigger('click')
     expect(navigateToMock).toHaveBeenCalledWith('/portal/invoices/inv-9')
+  })
+
+  it('shows a manager announcement body without any invoice link or invoice fallback', () => {
+    detailState.notification.value = detail({
+      kind: 'announcement.published',
+      title: 'Cúp nước sáng thứ Bảy',
+      announcement: { title: 'Cúp nước sáng thứ Bảy', body: 'Dòng 1\nDòng 2' },
+    })
+    const wrapper = mount(DetailPage, { global: { stubs } })
+    expect(wrapper.get('h2').text()).toBe('Cúp nước sáng thứ Bảy')
+    expect(wrapper.text()).toContain('Quản lý tòa nhà')
+    expect(wrapper.find('.whitespace-pre-line').text()).toBe('Dòng 1\nDòng 2')
+    expect(wrapper.text()).not.toContain('Hóa đơn không còn khả dụng')
+    expect(wrapper.findAll('.portal-button').some(button => button.text() === 'Xem hóa đơn')).toBe(false)
   })
 
   it('explains when the invoice is no longer available', () => {

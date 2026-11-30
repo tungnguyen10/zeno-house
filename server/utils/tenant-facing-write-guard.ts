@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 
 /**
  * Local development and production share one Supabase database, so any write that issues
- * invoices or sends tenant-facing content from a non-production app reaches real tenants.
+ * invoices or sends tenant-facing content (email, announcements) from a non-production app reaches real tenants.
  * Only `deploymentEnv === 'production'` bypasses this guard (fail-closed); elsewhere only
  * buildings listed in `nonprodWriteBuildingIds` (QA buildings) are writable.
  */
@@ -14,6 +14,7 @@ export type TenantFacingWriteAction =
   | 'checkout.confirm'
   | 'invoice_email.enqueue'
   | 'invoice_email.resend'
+  | 'announcement.publish'
 
 export const NONPROD_WRITE_BLOCKED = 'NONPROD_WRITE_BLOCKED'
 
@@ -22,6 +23,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const EMAIL_ACTIONS = new Set<TenantFacingWriteAction>(['invoice_email.enqueue', 'invoice_email.resend'])
 
 function blockedMessage(action: TenantFacingWriteAction): string {
+  if (action === 'announcement.publish') {
+    return 'Môi trường phát triển không được gửi thông báo cho người thuê của tòa nhà thật.'
+  }
   return EMAIL_ACTIONS.has(action)
     ? 'Môi trường phát triển không được gửi email hóa đơn cho tòa nhà thật.'
     : 'Môi trường phát triển không được phát hành hóa đơn cho tòa nhà thật.'

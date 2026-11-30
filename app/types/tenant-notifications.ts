@@ -1,6 +1,6 @@
 import type { InvoiceStatus } from '~/utils/constants/billing'
 
-export type TenantNotificationKind = 'invoice.issued'
+export type TenantNotificationKind = 'invoice.issued' | 'announcement.published'
 
 export type TenantNotificationFilter = 'all' | 'unread'
 
@@ -25,9 +25,16 @@ export interface TenantNotificationInvoice {
   status: InvoiceStatus
 }
 
+/** Manager announcement content; plain text, immutable after publishing. */
+export interface TenantNotificationAnnouncement {
+  title: string
+  body: string
+}
+
 export interface TenantNotificationDetail extends TenantNotificationListItem {
   invoiceAvailable: boolean
   invoice: TenantNotificationInvoice | null
+  announcement: TenantNotificationAnnouncement | null
 }
 
 export interface TenantNotificationSummary {

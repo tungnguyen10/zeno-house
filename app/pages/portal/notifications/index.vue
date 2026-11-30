@@ -148,7 +148,8 @@ async function onMarkAllRead() {
                   class="flex size-10 shrink-0 items-center justify-center rounded-xl"
                   :class="entry.isRead ? 'bg-smoke text-body' : 'bg-smoke-blue text-theme'"
                 >
-                  <IconReceipt class="size-5" aria-hidden="true" />
+                  <IconBell v-if="entry.kind === 'announcement.published'" class="size-5" aria-hidden="true" />
+                  <IconReceipt v-else class="size-5" aria-hidden="true" />
                 </span>
                 <span class="min-w-0 flex-1">
                   <span

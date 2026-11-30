@@ -15,6 +15,7 @@ const GUARDED_RPCS = [
   'contract_checkout_confirm',
   'enqueue_invoice_email_delivery',
   'resend_invoice_email_delivery',
+  'publish_tenant_announcement',
 ] as const
 
 const GUARD_CALL = 'assertTenantFacingWriteAllowed('
@@ -84,6 +85,7 @@ describe('tenant-facing write guard coverage', () => {
       'CheckoutRepository.confirm',
       'InvoiceEmailDeliveryRepository.enqueue',
       'InvoiceEmailDeliveryRepository.resend',
+      'TenantAnnouncementRepository.publish',
     ]))
   })
 
@@ -99,7 +101,7 @@ describe('tenant-facing write guard coverage', () => {
       }
     }
     expect(unguarded).toEqual([])
-    expect(checked).toBeGreaterThanOrEqual(6)
+    expect(checked).toBeGreaterThanOrEqual(7)
   })
 
   it('guards every direct guarded RPC call outside repositories', () => {

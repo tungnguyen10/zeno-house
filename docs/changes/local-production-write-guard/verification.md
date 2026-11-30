@@ -26,6 +26,7 @@ sau `assertBuildingScope`.
 | `contract_checkout_confirm` | `CheckoutRepository.confirm` | `CheckoutService.confirm` | hợp đồng | `checkout.confirm` |
 | `enqueue_invoice_email_delivery` | `InvoiceEmailDeliveryRepository.enqueue` | `InvoiceEmailDeliveryService.enqueue` (theo từng hóa đơn) | kỳ của hóa đơn | `invoice_email.enqueue` |
 | `resend_invoice_email_delivery` | `InvoiceEmailDeliveryRepository.resend` | `InvoiceEmailDeliveryService.resend` | kỳ của hóa đơn | `invoice_email.resend` |
+| `publish_tenant_announcement` | `TenantAnnouncementRepository.publish` | `TenantAnnouncementService.publish` | tòa nhà trong URL (đã resolve phía server) | `announcement.publish` |
 
 Đường AI (gián tiếp, đi qua service đã có guard):
 

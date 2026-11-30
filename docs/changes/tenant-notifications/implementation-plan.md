@@ -185,15 +185,15 @@ shared invoice-scope resolver, billing/portal regression tests và SQL rollback 
 
 ## 4. Gửi thông báo của quản lý — 8–12 giờ (V1c)
 
-- [ ] **4.1 Kiểm thử scope và audience:** admin/owner/manager, sai tòa, phòng ngoài scope,
+- [x] **4.1 Kiểm thử scope và audience** (V1c: `tests/server/tenant-notifications/announcements-{service,repository,api,sql}.test.ts`, verification `supabase/verification/tenant_announcements.sql`; SQL chưa chạy trên cloud)**:** admin/owner/manager, sai tòa, phòng ngoài scope,
   primary+roommate trùng, chuyển đi/tới trong tương lai, account thiếu/disabled, audience thay đổi.
-- [ ] **4.2 Preview người nhận:** derive server-side từ tòa/phòng/người, số người nhận trong portal,
+- [x] **4.2 Preview người nhận** (V1c: `POST /api/buildings/[id]/announcements/preview`, RPC `preview_tenant_announcement_audience`)**:** derive server-side từ tòa/phòng/người, số người nhận trong portal,
   số người có push và số chưa có tài khoản; không trả dữ liệu thiết bị nhạy cảm.
-- [ ] **4.3 Publish:** capability riêng, validate text, recheck snapshot/scope, idempotency key,
+- [x] **4.3 Publish** (V1c: capability `tenant_announcements.publish`, write guard `announcement.publish`, RPC `publish_tenant_announcement` trong `20261204090000_tenant_announcements.sql`; `AUDIENCE_CHANGED` khi tập người nhận khác preview; push recheck `not_resident`)**:** capability riêng, validate text, recheck snapshot/scope, idempotency key,
   content + recipients + audit + send intent cùng transaction. Click lặp không tạo hai đợt gửi.
-- [ ] **4.4 UI:** form ngắn trong phạm vi tòa, preview thật, nút gửi có tổng số người, loading/error,
+- [x] **4.4 UI** (V1c: `/dashboard/buildings/[id]/announcements/new`, liên kết từ trang tòa nhà; portal hiển thị tiêu đề/nội dung; QA giao diện trên trình duyệt còn chờ)**:** form ngắn trong phạm vi tòa, preview thật, nút gửi có tổng số người, loading/error,
   guard bản nháp. Nội dung gửi rồi bất biến; đính chính là thông báo mới.
-- [ ] **4.5 Lịch sử và kết quả:** đối chiếu inbox recipients, push-eligible people/devices,
+- [x] **4.5 Lịch sử và kết quả** (V1c: `/dashboard/buildings/[id]/announcements` và `/[announcementId]`, RPC `tenant_announcement_stats`)**:** đối chiếu inbox recipients, push-eligible people/devices,
   accepted/failed/skipped và opened/read; copy rõ ràng, không hứa phát thành công 100%.
 
 **Nghiệm thu:** gửi đúng tập cư dân đã xem trước; chuyển tòa hoặc sửa ID trên client không vượt

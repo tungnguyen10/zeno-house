@@ -152,3 +152,9 @@ select d.status, d.return_message, d.start_time
 - [ ] Vercel Functions runtime Node chạy được `web-push`; max duration ≥ ~35 giây; đo thời gian mỗi lần dispatch.
 - [ ] Load test pilot để chỉnh `NUXT_TENANT_PUSH_DISPATCH_BATCH_SIZE`.
 - [ ] Push trên thiết bị thử mở đúng nội dung được phép; A→B→A không nhận lại push cũ.
+- [ ] Chạy `supabase/verification/tenant_announcements.sql` sau khi áp dụng
+  `20261204090000_tenant_announcements.sql` (rollback cuối script; cần ít nhất một `auth.users` làm actor).
+- [ ] Môi trường không phải production chỉ gửi thông báo của quản lý cho tòa có trong
+  `NUXT_NONPROD_WRITE_BUILDING_IDS` (guard `announcement.publish`).
+- [ ] QA giao diện tạo/lịch sử/kết quả thông báo ở 375 px và desktop, cả light/dark; portal hiển thị
+  tiêu đề và nội dung, không có liên kết hóa đơn.

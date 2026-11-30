@@ -49,6 +49,23 @@ function recipient(overrides: Record<string, unknown> = {}) {
   }
 }
 
+function announcementRecipient() {
+  return {
+    notification_id: '33333333-3333-4333-8333-333333333333',
+    read_at: null,
+    created_at: '2026-12-04T01:00:00Z',
+    updated_at: '2026-12-04T01:00:00Z',
+    tenant_notifications: {
+      id: '33333333-3333-4333-8333-333333333333',
+      kind: 'announcement.published',
+      invoice_id: null,
+      announcement_id: 'announcement-1',
+      created_at: '2026-12-04T01:00:00Z',
+      tenant_announcements: { title: 'Cúp nước sáng thứ Bảy', body: 'Tạm ngừng cấp nước từ 8:00 đến 11:00.' },
+    },
+  }
+}
+
 function invoiceRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'invoice-1',
@@ -190,6 +207,40 @@ describe('TenantNotificationService', () => {
       .rejects.toMatchObject({ statusCode: 404 })
     expect(mocks.findVisible).toHaveBeenCalledWith(event, 'tenant-1', '22222222-2222-4222-8222-222222222222')
     expect(mocks.markRead).not.toHaveBeenCalled()
+  })
+
+  it('titles announcement inbox rows with the announcement title and no body', async () => {
+    mocks.list.mockResolvedValue({ items: [announcementRecipient()], total: 1 })
+    const result = await (await service()).list(event, tenantUser, { filter: 'all', page: 1, limit: 20 })
+    expect(result.data[0]).toEqual({
+      id: '33333333-3333-4333-8333-333333333333',
+      kind: 'announcement.published',
+      title: 'Cúp nước sáng thứ Bảy',
+      createdAt: '2026-12-04T01:00:00Z',
+      readAt: null,
+      isRead: false,
+    })
+    expect(JSON.stringify(result.data)).not.toContain('8:00')
+  })
+
+  it('shows announcement title and body to a recipient without any invoice lookup', async () => {
+    mocks.findVisible.mockResolvedValue(announcementRecipient())
+    const detail = await (await service()).getDetail(event, tenantUser, '33333333-3333-4333-8333-333333333333', today)
+    expect(detail).toMatchObject({
+      kind: 'announcement.published',
+      title: 'Cúp nước sáng thứ Bảy',
+      announcement: { title: 'Cúp nước sáng thứ Bảy', body: 'Tạm ngừng cấp nước từ 8:00 đến 11:00.' },
+      invoiceAvailable: false,
+      invoice: null,
+    })
+    expect(mocks.findInvoiceSummary).not.toHaveBeenCalled()
+    expect(mocks.resolveHousing).not.toHaveBeenCalled()
+  })
+
+  it('hides announcement content from a tenant who is not a recipient', async () => {
+    mocks.findVisible.mockResolvedValue(null)
+    await expect((await service()).getDetail(event, tenantUser, '33333333-3333-4333-8333-333333333333', today))
+      .rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('returns not found for malformed ids without querying', async () => {

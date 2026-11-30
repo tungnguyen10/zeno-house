@@ -75,6 +75,9 @@ export const OWNER_CAPABILITIES = [
   // Tenant portal account provisioning for existing tenants (owner is scoped to
   // assigned buildings; the service layer enforces the scope).
   'tenant.account.provision',
+  // Manager announcements to current residents (scoped to assigned buildings by the service).
+  'tenant_announcements.read',
+  'tenant_announcements.publish',
   // Self-service account profile (display name, avatar, password) — every
   // internal role manages their own account.
   'account.profile.update',
@@ -149,6 +152,8 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly string[]> = {
     'building-other-incomes.read',
     'building-other-incomes.write',
     'recurring-expenses.read',
+    'tenant_announcements.read',
+    'tenant_announcements.publish',
     'account.profile.update',
   ],
   [ROLES.TENANT]: TENANT_CAPABILITIES,

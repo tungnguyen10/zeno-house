@@ -288,7 +288,7 @@ const waterLabel = computed(() => {
           <UiDefinitionItem label="Số ngày gia hạn" :value="building.gracePeriodDays" />
         </UiDefinitionList>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-ui-border">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4 border-t border-ui-border">
           <NuxtLink
             :to="`/dashboard/rooms?building=${building.slug}`"
             class="rounded-lg border border-ui-border bg-ui-deep/40 px-4 py-3 text-sm text-ui-primary hover:border-ui-accent/40 transition-colors"
@@ -318,6 +318,17 @@ const waterLabel = computed(() => {
               Đọc đồng hồ tháng này
             </div>
             <p class="mt-1 text-xs text-ui-muted">Nhập chỉ số điện, nước</p>
+          </NuxtLink>
+          <NuxtLink
+            v-if="authStore.can('tenant_announcements.read')"
+            :to="`/dashboard/buildings/${building.slug}/announcements`"
+            class="rounded-lg border border-ui-border bg-ui-deep/40 px-4 py-3 text-sm text-ui-primary hover:border-ui-accent/40 transition-colors"
+          >
+            <div class="flex items-center gap-2">
+              <IconBell class="h-4 w-4 text-ui-accent" aria-hidden="true" />
+              Thông báo cho người thuê
+            </div>
+            <p class="mt-1 text-xs text-ui-muted">Gửi tin tới cư dân đang ở</p>
           </NuxtLink>
         </div>
       </UiSurfacePanel>

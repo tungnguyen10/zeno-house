@@ -5,7 +5,10 @@ import { db } from '../../utils/db'
 
 // Not yet in generated database types (migration 20261201090000); casts stay local to this file.
 const RECIPIENTS = 'tenant_notification_recipients' as never
-const RECIPIENT_SELECT = 'notification_id, read_at, created_at, updated_at, tenant_notifications!inner(id, kind, invoice_id, created_at)'
+const RECIPIENT_COLUMNS = 'notification_id, read_at, created_at, updated_at'
+// The list only needs the announcement title; the body is loaded for the detail of one row.
+const RECIPIENT_SELECT = `${RECIPIENT_COLUMNS}, tenant_notifications!inner(id, kind, invoice_id, announcement_id, created_at, tenant_announcements(title))`
+const RECIPIENT_DETAIL_SELECT = `${RECIPIENT_COLUMNS}, tenant_notifications!inner(id, kind, invoice_id, announcement_id, created_at, tenant_announcements(title, body))`
 
 export interface TenantNotificationStats {
   visibleCount: number
@@ -69,7 +72,7 @@ export const TenantNotificationRepository = {
   ): Promise<TenantNotificationRecipientRow | null> {
     const { data, error } = await db(event)
       .from(RECIPIENTS)
-      .select(RECIPIENT_SELECT)
+      .select(RECIPIENT_DETAIL_SELECT)
       .eq('tenant_id' as never, tenantId as never)
       .eq('notification_id' as never, notificationId as never)
       .is('skip_reason' as never, null as never)

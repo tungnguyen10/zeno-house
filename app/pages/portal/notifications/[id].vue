@@ -15,9 +15,11 @@ setChrome({ title: 'Thông báo', back: '/portal/notifications' })
 
 const { notification, status, error, refresh } = usePortalNotificationDetail(id)
 
-const receivedAt = computed(() => notification.value
-  ? `${formatTimeHHmm(notification.value.createdAt)} · ${formatViDate(notification.value.createdAt)}`
-  : '')
+const receivedAt = computed(() => {
+  if (!notification.value) return ''
+  const time = `${formatTimeHHmm(notification.value.createdAt)} · ${formatViDate(notification.value.createdAt)}`
+  return notification.value.kind === 'announcement.published' ? `Quản lý tòa nhà · ${time}` : time
+})
 
 function openInvoice(invoiceId: string) {
   return navigateTo(`/portal/invoices/${invoiceId}`)
@@ -51,7 +53,8 @@ function openInvoice(invoiceId: string) {
     <PortalCard v-else>
       <div class="flex items-start gap-3">
         <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme">
-          <IconReceipt class="size-5" aria-hidden="true" />
+          <IconBell v-if="notification.kind === 'announcement.published'" class="size-5" aria-hidden="true" />
+          <IconReceipt v-else class="size-5" aria-hidden="true" />
         </span>
         <div class="min-w-0">
           <h2 class="portal-type-heading text-title [overflow-wrap:anywhere]">{{ notification.title }}</h2>
@@ -67,7 +70,14 @@ function openInvoice(invoiceId: string) {
         Chưa cập nhật được thông báo. Thông tin bên dưới có thể chưa mới.
       </div>
 
-      <template v-if="notification.invoiceAvailable && notification.invoice">
+      <template v-if="notification.kind === 'announcement.published'">
+        <p
+          v-if="notification.announcement"
+          class="portal-type-body mt-4 whitespace-pre-line border-t border-border-light pt-4 text-title [overflow-wrap:anywhere]"
+        >{{ notification.announcement.body }}</p>
+      </template>
+
+      <template v-else-if="notification.invoiceAvailable && notification.invoice">
         <p class="portal-type-body mt-4 text-body">Quản lý đã phát hành hóa đơn kỳ {{ notification.invoice.periodLabel }}.</p>
         <dl class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-border-light pt-4">
           <div>
