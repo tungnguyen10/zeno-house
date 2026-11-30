@@ -11,6 +11,7 @@ import { InvoiceRepository } from '../../repositories/billing/invoices'
 import { BillingPeriodRepository } from '../../repositories/billing/periods'
 import { InvoiceEmailDeliveryRepository } from '../../repositories/invoice-email-deliveries'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertTenantFacingWriteAllowed, tenantFacingWriteBlockedMessage } from '../../utils/tenant-facing-write-guard'
 
 function featureEnabled(event: H3Event): boolean {
   return useRuntimeConfig(event).public.invoiceEmailEnabled === true
@@ -73,6 +74,7 @@ export const InvoiceEmailDeliveryService = {
 
       try {
         await assertBuildingScope(event, user, period.buildingId, 'write')
+        assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice_email.enqueue')
         const { row, reused } = await InvoiceEmailDeliveryRepository.enqueue(event, {
           invoiceId: invoice.id,
           actorId: user.id,
@@ -88,8 +90,12 @@ export const InvoiceEmailDeliveryService = {
           reason: row.skip_reason,
         })
       }
-      catch {
-        results.push(failed(identifier, invoice.id, 'Không thể xếp hàng gửi hoá đơn này'))
+      catch (error) {
+        results.push(failed(
+          identifier,
+          invoice.id,
+          tenantFacingWriteBlockedMessage(error) ?? 'Không thể xếp hàng gửi hoá đơn này',
+        ))
       }
     }
 
@@ -116,6 +122,7 @@ export const InvoiceEmailDeliveryService = {
     const period = await BillingPeriodRepository.findById(event, invoice.billingPeriodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
+    assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice_email.resend')
 
     return mapInvoiceEmailDelivery(await InvoiceEmailDeliveryRepository.resend(event, {
       invoiceId: invoice.id,

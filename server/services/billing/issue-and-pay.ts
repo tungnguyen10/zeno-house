@@ -10,6 +10,7 @@ import { BillingPeriodRepository } from '../../repositories/billing/periods'
 import { BillingDraftService } from './drafts'
 import { BillingDisplayResolver } from './display'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertTenantFacingWriteAllowed } from '../../utils/tenant-facing-write-guard'
 import { BuildingRepository } from '../../repositories/buildings'
 import { calculationDateInHoChiMinh, resolveInvoiceDueSchedule } from './invoice-due-policy'
 
@@ -51,6 +52,7 @@ export const IssueAndPayService = {
     const period = await BillingPeriodRepository.findById(event, periodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
+    assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice.issue_and_pay')
     if (period.status === 'closed') throwConflict('Kỳ đã chốt — không thể phát hành hoá đơn')
 
     const draftResp = await BillingDraftService.calculateDraft(event, user, periodId)

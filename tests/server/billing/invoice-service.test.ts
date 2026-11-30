@@ -27,6 +27,15 @@ const findBuildingById = vi.fn()
 const assignmentRepoMocks = vi.hoisted(() => ({
   findBuildingIdsByUser: vi.fn(),
 }))
+const writeGuard = vi.hoisted(() => vi.fn())
+const nonprodBlocked = () => Object.assign(new Error('blocked'), {
+  statusCode: 403,
+  data: { error: { code: 'NONPROD_WRITE_BLOCKED', message: 'blocked' } },
+})
+
+vi.mock('../../../server/utils/tenant-facing-write-guard', () => ({
+  assertTenantFacingWriteAllowed: writeGuard,
+}))
 
 vi.mock('../../../server/repositories/billing/invoices', () => ({
   InvoiceRepository: {
@@ -505,6 +514,30 @@ describe('InvoiceService invoice lifecycle methods', () => {
   // function aborts the whole transaction. The service only sees an error
   // envelope; no invoices are returned, no `invoices.issued` audit fires from
   // TS, and the issuable count is preserved for retry.
+  it('blocks issuing outside production before drafting, auditing, or calling issue_period_invoices', async () => {
+    writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() })
+    const { InvoiceService } = await import('../../../server/services/billing/invoices')
+
+    await expect(InvoiceService.issueInvoices(event(), makeUser(), 'period-1', {}))
+      .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice.issue')
+    expect(calculateDraft).not.toHaveBeenCalled()
+    expect(append).not.toHaveBeenCalled()
+    expect(issuePeriodWithAudit).not.toHaveBeenCalled()
+  })
+
+  it('blocks reissuing outside production before calling reissue_invoice_with_audit', async () => {
+    findInvoiceByIdentifier.mockResolvedValue(buildInvoice({ id: 'invoice-old', status: 'void' }))
+    writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() })
+    const { InvoiceService } = await import('../../../server/services/billing/invoices')
+
+    await expect(InvoiceService.reissueInvoice(event(), makeUser(), 'invoice-old', {
+      reason: 'wrong reading fixed', expected_updated_at: '2026-07-14T00:00:00.000Z',
+    })).rejects.toMatchObject({ statusCode: 403 })
+    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice.reissue')
+    expect(reissueWithAudit).not.toHaveBeenCalled()
+  })
+
   it('aborts the whole batch and writes no success audit when issue_period_invoices fails', async () => {
     findPeriodById.mockResolvedValue(buildPeriod({ id: 'period-1', status: 'review' }))
     const buildDraft = (contractId: string, totalAmount: number) => ({

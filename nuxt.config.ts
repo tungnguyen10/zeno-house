@@ -36,6 +36,8 @@ export default defineNuxtConfig({
 
   // Runtime config — NUXT_* env vars are auto-mapped
   runtimeConfig: {
+    deploymentEnv: process.env.NUXT_DEPLOYMENT_ENV || process.env.VERCEL_ENV || "", // NUXT_DEPLOYMENT_ENV (fallback VERCEL_ENV); only "production" may issue invoices/send tenant content to any building
+    nonprodWriteBuildingIds: process.env.NUXT_NONPROD_WRITE_BUILDING_IDS || "", // NUXT_NONPROD_WRITE_BUILDING_IDS; comma-separated QA building UUIDs writable outside production
     checkoutEnabled: process.env.NUXT_CHECKOUT_ENABLED === "true", // NUXT_CHECKOUT_ENABLED; opt-in after cloud verification
     checkoutBuildingIds: process.env.NUXT_CHECKOUT_BUILDING_IDS || "", // NUXT_CHECKOUT_BUILDING_IDS; comma-separated UUIDs
     resendApiKey: process.env.NUXT_RESEND_API_KEY || "", // NUXT_RESEND_API_KEY

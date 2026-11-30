@@ -5,6 +5,7 @@ import type { CheckoutChargeInput, CheckoutChargeModesInput, CheckoutConfirmInpu
 import { CheckoutRepository } from '../repositories/checkout'
 import { ContractRepository } from '../repositories/contracts'
 import { assertBuildingScope } from '../utils/scope'
+import { assertTenantFacingWriteAllowed } from '../utils/tenant-facing-write-guard'
 import { requireCapability } from '../utils/permissions'
 import { checkoutEnabledForBuilding } from '../utils/checkout-feature'
 import { vietnamDateISO } from '../utils/date'
@@ -32,6 +33,7 @@ export const CheckoutService = {
   },
   async issueFinal(event: H3Event, user: AuthUser, identifier: string, input: CheckoutConfirmInput) {
     const contract = await writable(event, user, identifier, 'billing.write')
+    assertTenantFacingWriteAllowed(event, contract.buildingId, 'checkout.issue_final')
     const result = await CheckoutRepository.issueFinal(event, contract.id, user.id, input)
     invalidateOperationsReport(contract.buildingId)
     return enabled(result, checkoutEnabledForBuilding(event, contract.buildingId))
@@ -67,6 +69,7 @@ export const CheckoutService = {
   async confirm(event: H3Event, user: AuthUser, identifier: string, input: CheckoutConfirmInput) {
     const contract = await writable(event, user, identifier, 'contracts.settle')
     if (!checkoutEnabledForBuilding(event, contract.buildingId)) throwConflict('Quyết toán cọc chỉ được bật cho tòa nhà thí điểm')
+    assertTenantFacingWriteAllowed(event, contract.buildingId, 'checkout.confirm')
     const result = await CheckoutRepository.confirm(event, contract.id, user.id, input)
     invalidateOperationsReport(contract.buildingId)
     return enabled(result, checkoutEnabledForBuilding(event, contract.buildingId))
