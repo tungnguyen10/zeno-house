@@ -18,6 +18,7 @@ import { TenantAccountLinkRepository } from '../../repositories/tenant-portal/ac
 import { UserRepository } from '../../repositories/users'
 import { TenantAuthorizationService } from '../tenants/authorization'
 import { AuditService } from '../audit'
+import { TenantPushSubscriptionService } from './push-subscriptions'
 
 const PROVISION_CAPABILITY = 'tenant.account.provision'
 
@@ -181,6 +182,10 @@ export const TenantAccountService = {
     if (!link) throwNotFound('Không tìm thấy tài khoản người thuê')
 
     const updated = await TenantAccountLinkRepository.updateStatus(event, tenantId, input.status)
+    // Re-enabling does not reactivate devices: the tenant opts in again, creating a new binding.
+    if (input.status === 'disabled') {
+      await TenantPushSubscriptionService.disableForTenant(event, tenantId, 'account_disabled')
+    }
     await AuditService.append(event, actor, {
       building_id: null,
       action: input.status === 'disabled'
@@ -244,6 +249,8 @@ export const TenantAccountService = {
     if (link.status !== 'disabled') {
       await TenantAccountLinkRepository.updateStatus(event, tenantId, 'disabled')
     }
+    // Explicit, not via the auth.users cascade: a soft-deleted Auth user keeps its row.
+    await TenantPushSubscriptionService.disableForTenant(event, tenantId, 'account_revoked')
 
     const account = await UserRepository.getAuthAccount(event, link.authUserId)
     const outcome = account && !account.deletedAt

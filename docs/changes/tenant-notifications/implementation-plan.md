@@ -93,7 +93,7 @@ chiếu trạng thái merge của branch hiện tại để chọn base đúng, 
   thiết bị pilot; mục tiêu ≥95% accepted ≤120 giây và foreground refresh 30 giây.
 - [x] **1.2 Viết kiểm thử quyền trước** (V1a: `tests/server/tenant-notifications/{service,repository,api}.test.ts`)**:** own/cross-tenant read và mark-read, liên kết disabled,
   account/role/onboarding, người đã chuyển đi, primary→roommate, không đủ quyền invoice.
-- [ ] **1.3 Migration bổ sung** (V1a: xong phần inbox — `20261201090000_tenant_notifications_inbox.sql`; bảng thiết bị/delivery còn ở V1b)**:** bốn bảng ở design, FK/index/unique/lease/checkpoint, RLS/grants,
+- [x] **1.3 Migration bổ sung** (V1a: phần inbox — `20261201090000_tenant_notifications_inbox.sql`; V1b: bảng thiết bị/delivery, checkpoint fan-out `push_fanout_state`, cờ gửi `push_enabled` theo tòa và retention delivery 90 ngày — `20261202090000_tenant_push_subscriptions.sql`)**:** bốn bảng ở design, FK/index/unique/lease/checkpoint, RLS/grants,
   service-role RPC tối thiểu và gate tạo thông báo ngay trong DB/RPC, mặc định tắt theo tòa;
   transaction và timeout có giới hạn. Job pg_cron retention hằng ngày chạy thuần SQL (inbox/sự kiện
   12 tháng, delivery 90 ngày, xóa theo batch). Bảng thiết bị/delivery có thể tạo ở V1b. Không sửa
@@ -120,10 +120,10 @@ DTO/validators/mappers, portal header/pages/composables và migrations/verificat
 
 ## 2. Đăng ký thiết bị và Web Push — 16–22 giờ (V1b)
 
-- [ ] **2.1 Kiểm thử vòng đời:** subscribe/unsubscribe, nhiều thiết bị, endpoint trùng, binding
+- [x] **2.1 Kiểm thử vòng đời** (V1b server: `tests/server/tenant-notifications/push-{subscriptions,api,sql}.test.ts`, `tests/server/tenant-portal/accounts.test.ts`; denied/unsupported và logout khi request đang chờ phía client kiểm thử cùng 2.3/2.4)**:** subscribe/unsubscribe, nhiều thiết bị, endpoint trùng, binding
   version, A→B→A, account disable, revoke sau chốt trả phòng (hard và soft delete), denied/unsupported
   và logout khi request đang chờ.
-- [ ] **2.2 API thiết bị:** upsert/delete theo user/tenant server xác định; một installation một
+- [x] **2.2 API thiết bị** (V1b: `PUT/DELETE/GET /api/tenant/push-subscriptions`, tối đa 10 thiết bị active mỗi tenant; client gọi `DELETE` trước khi đăng xuất; CSRF dựa vào PUT/DELETE JSON + cookie SameSite=Lax như các mutation `/api/tenant` khác; chưa có rate limiter dùng chung nên chưa giới hạn tần suất)**:** upsert/delete theo user/tenant server xác định; một installation một
   account; ghi binding version và `eligible_from` mới khi bật lại/đổi account; validate endpoint/keys,
   CSRF, rate limit và hạn mức thiết bị hợp lý; không log secrets. `TenantAccountService.revoke` và
   `setStatus(disabled)` vô hiệu hóa mọi subscription của tài khoản trong cùng thao tác.
