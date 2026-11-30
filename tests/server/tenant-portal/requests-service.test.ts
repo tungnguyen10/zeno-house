@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getVisibleBuildingIds: vi.fn(),
   listByTenantId: vi.fn(),
   findByTenantId: vi.fn(),
+  findInvoiceContext: vi.fn(),
   resolveHousing: vi.fn(),
   create: vi.fn(),
   listByBuildingIds: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../../../server/repositories/tenant-portal/requests', () => ({
   TenantSupportRequestRepository: {
     listByTenantId: mocks.listByTenantId,
     findByTenantId: mocks.findByTenantId,
+    findInvoiceContext: mocks.findInvoiceContext,
     create: mocks.create,
     listByBuildingIds: mocks.listByBuildingIds,
   },
@@ -68,6 +70,7 @@ beforeEach(() => {
   mocks.getVisibleBuildingIds.mockResolvedValue(['building-1'])
   mocks.listByTenantId.mockResolvedValue({ rows: [stored], total: 1 })
   mocks.findByTenantId.mockResolvedValue(stored)
+  mocks.findInvoiceContext.mockResolvedValue(null)
   mocks.resolveHousing.mockResolvedValue({
     contractId: 'contract-1',
     buildingId: 'building-1',
@@ -85,6 +88,73 @@ beforeEach(() => {
   mocks.createSignedUrl.mockResolvedValue('https://signed.test/attachment')
   mocks.remove.mockResolvedValue(undefined)
   mocks.auditAppend.mockResolvedValue(undefined)
+})
+
+describe('invoice-linked tenant reconciliation', () => {
+  const invoiceId = '10000000-0000-4000-8000-000000000001'
+  const invoice = {
+    id: invoiceId, invoice_code: 'INV-A-001', tenant_id: 'tenant-1',
+    building_id: 'building-A', contract_id: 'old-contract', building_name: 'Building A', room_number: 'A101',
+    period: { building_id: 'building-A' },
+  }
+  const input = { title: 'Đối chiếu thanh toán', description: 'Tôi đã chuyển khoản, nhờ kiểm tra.', invoiceId }
+
+  it.each([null, { assignmentRole: 'primary', contractId: 'new-contract', buildingId: 'building-B' }])('routes an authorized historical invoice to its original building, with housing %j', async (housing) => {
+    mocks.resolveHousing.mockResolvedValue(housing)
+    mocks.findInvoiceContext.mockResolvedValue(invoice)
+    mocks.create.mockImplementation((_event, record) => Promise.resolve({ ...stored, ...record, invoice }))
+
+    const result = await (await service()).create({} as never, tenant, input, '2026-11-30')
+
+    expect(mocks.findInvoiceContext).toHaveBeenCalledWith(expect.anything(), { tenantId: 'tenant-1' }, invoiceId)
+    expect(mocks.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      tenant_id: 'tenant-1', building_id: 'building-A', contract_id: 'old-contract', invoice_id: invoiceId,
+    }))
+    expect(result).toMatchObject({ invoiceId, invoiceCode: 'INV-A-001' })
+    expect(mocks.auditAppend).toHaveBeenCalledWith(expect.anything(), tenant, expect.objectContaining({
+      building_id: 'building-A', after_data: expect.objectContaining({ invoice_id: invoiceId }),
+    }))
+  })
+
+  it('keeps a current roommate scoped to the shared contract, without requiring invoice ownership', async () => {
+    mocks.findInvoiceContext.mockResolvedValue({ ...invoice, tenant_id: 'tenant-primary', building_id: 'building-1', contract_id: 'contract-1' })
+    await (await service()).create({} as never, tenant, input)
+    expect(mocks.findInvoiceContext).toHaveBeenCalledWith(expect.anything(), { contractId: 'contract-1' }, invoiceId)
+    expect(mocks.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ tenant_id: 'tenant-1', invoice_id: invoiceId, contract_id: 'contract-1' }))
+  })
+
+  it.each([null, { ...invoice, contract_id: 'foreign-contract' }])('rejects foreign current-roommate invoices before upload or persistence', async (row) => {
+    mocks.findInvoiceContext.mockResolvedValue(row)
+    await expect((await service()).create({} as never, tenant, { ...input, attachment: { name: 'proof.pdf', mimeType: 'application/pdf', data: Buffer.from('proof') } }))
+      .rejects.toMatchObject({ statusCode: 404 })
+    expect(mocks.upload).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('does not grant a former roommate access to the primary tenant historical invoice', async () => {
+    mocks.resolveHousing.mockResolvedValue(null)
+    mocks.findInvoiceContext.mockResolvedValue({ ...invoice, tenant_id: 'tenant-primary' })
+    await expect((await service()).create({} as never, tenant, input)).rejects.toMatchObject({ statusCode: 404 })
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('previews only an authorized invoice reference and checks it again on submission', async () => {
+    mocks.resolveHousing.mockResolvedValue(null)
+    mocks.findInvoiceContext.mockResolvedValueOnce(invoice).mockResolvedValueOnce(null)
+    const svc = await service()
+    await expect(svc.invoiceContext({} as never, tenant, invoiceId)).resolves.toEqual({
+      invoiceId, invoiceCode: 'INV-A-001', buildingName: 'Building A', roomNumber: 'A101',
+    })
+    await expect(svc.create({} as never, tenant, input)).rejects.toMatchObject({ statusCode: 404 })
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.createSignedUrl).not.toHaveBeenCalled()
+  })
+
+  it('rejects malformed invoice references before housing or file work', async () => {
+    await expect((await service()).create({} as never, tenant, { ...input, invoiceId: '../untrusted' })).rejects.toMatchObject({ statusCode: 422 })
+    expect(mocks.resolveHousing).not.toHaveBeenCalled()
+    expect(mocks.findInvoiceContext).not.toHaveBeenCalled()
+  })
 })
 
 describe('TenantSupportRequestService tenant scope', () => {
@@ -179,6 +249,7 @@ describe('TenantSupportRequestService tenant scope', () => {
       tenant_id: 'tenant-1',
       building_id: 'building-1',
       contract_id: 'contract-1',
+      invoice_id: null,
       title: 'Leaking tap',
       description: 'Water is leaking.',
       attachment_path: null,
@@ -266,6 +337,7 @@ describe('TenantSupportRequestService tenant scope', () => {
         tenant_id: 'tenant-1',
         building_id: 'building-1',
         contract_id: 'contract-1',
+        invoice_id: null,
         status: 'new',
         created_at: '2026-07-17T10:00:00.000Z',
         has_attachment: true,

@@ -4,9 +4,13 @@ import { throwConflict, throwNotFound, throwValidationError } from '../../utils/
 import type { H3Event } from 'h3'
 import type { TablesInsert } from '~/types/database.types'
 import type { TenantSupportRequestRow } from '~/utils/mappers/tenant-portal'
+import type { TenantSupportRequestInvoiceRow } from '~/utils/mappers/tenant-support-requests'
+import type { TenantInvoiceScope } from './invoices'
+import { CrossPeriodInvoiceRepository } from '../invoices'
 import { db } from '../../utils/db'
 
-const COLUMNS = 'id, tenant_id, building_id, contract_id, title, description, status, attachment_path, public_response, responded_at, created_at, updated_at'
+const INVOICE_CONTEXT_COLUMNS = 'invoice_id, invoice:invoices!support_requests_invoice_id_fkey(id, invoice_code, contract_id, period:billing_periods!inner(building_id))'
+const COLUMNS = `id, tenant_id, building_id, contract_id, ${INVOICE_CONTEXT_COLUMNS}, title, description, status, attachment_path, public_response, responded_at, created_at, updated_at`
 
 // Remove this narrow adapter after regenerating types from the migrated cloud DB.
 type UpdateSupportRequestRpc = (name: 'update_tenant_support_request_status_with_audit', args: {
@@ -18,12 +22,22 @@ type UpdateSupportRequestRpc = (name: 'update_tenant_support_request_status_with
   p_public_response: string | null
 }) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
 
-export type TenantSupportRequestCandidate = Pick<TenantSupportRequestRow, 'id' | 'tenant_id' | 'building_id' | 'contract_id' | 'status' | 'created_at'>
-const CANDIDATE_COLUMNS = 'id, tenant_id, building_id, contract_id, status, created_at'
+export type TenantSupportRequestCandidate = Pick<TenantSupportRequestRow, 'id' | 'tenant_id' | 'building_id' | 'contract_id' | 'invoice_id' | 'invoice' | 'status' | 'created_at'>
+const CANDIDATE_COLUMNS = `id, tenant_id, building_id, contract_id, ${INVOICE_CONTEXT_COLUMNS}, status, created_at`
 
-export type TenantSupportRequestCreateRecord = TablesInsert<'support_requests'>
+export type TenantSupportRequestCreateRecord = TablesInsert<'support_requests'> & { invoice_id?: string | null }
 
 export const TenantSupportRequestRepository = {
+  async findInvoiceContext(event: H3Event, scope: TenantInvoiceScope, invoiceId: string): Promise<TenantSupportRequestInvoiceRow | null> {
+    // Reuse the invoice-detail header lookup, without loading payments or signing QR/logo assets.
+    const row = await CrossPeriodInvoiceRepository.findCrossPeriodById(event, invoiceId, scope)
+    return row ? {
+      id: row.id, invoice_code: row.invoice_code, tenant_id: row.tenant_id,
+      contract_id: row.contract_id, building_id: row.building_id,
+      building_name: row.building_name, room_number: row.room_number,
+    } : null
+  },
+
   async listOperatorCandidates(event: H3Event, buildingIds: string[] | null, status?: TenantSupportRequestStatus): Promise<TenantSupportRequestCandidate[]> {
     if (buildingIds?.length === 0) return []
     const rows: TenantSupportRequestCandidate[] = []
@@ -35,7 +49,7 @@ export const TenantSupportRequestRepository = {
       if (status) query = query.eq('status', status)
       const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + batchSize - 1)
       if (error) throwDbError(error, 'tenantPortal.requests.operatorCandidates')
-      rows.push(...(data ?? []))
+      rows.push(...(data ?? []) as unknown as TenantSupportRequestCandidate[])
       if ((data?.length ?? 0) < batchSize) return rows
     }
   },
@@ -43,7 +57,7 @@ export const TenantSupportRequestRepository = {
   async findOperatorCandidate(event: H3Event, id: string): Promise<TenantSupportRequestCandidate | null> {
     const { data, error } = await db(event).from('support_requests').select(CANDIDATE_COLUMNS).eq('id', id).maybeSingle()
     if (error) throwDbError(error, 'tenantPortal.requests.operatorCandidate')
-    return data
+    return data as unknown as TenantSupportRequestCandidate | null
   },
 
   async findByIds(event: H3Event, ids: string[]): Promise<TenantSupportRequestRow[]> {
@@ -100,9 +114,13 @@ export const TenantSupportRequestRepository = {
     event: H3Event,
     input: TenantSupportRequestCreateRecord,
   ): Promise<TenantSupportRequestRow> {
-    const { data, error } = await db(event)
-      .from('support_requests')
-      .insert(input)
+    const table = db(event).from('support_requests')
+    // The deployed additive column is represented at this boundary until cloud
+    // types are regenerated. Preserve the typed builder and the exact input;
+    // the legacy client's excess-property check cannot know invoice_id yet.
+    const insert = table.insert.bind(table) as unknown as
+      (record: TenantSupportRequestCreateRecord) => ReturnType<typeof table.insert>
+    const { data, error } = await insert(input)
       .select(COLUMNS)
       .single()
 

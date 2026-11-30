@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { userPasswordChangeSchema, type UserPasswordChangeInput } from '~/utils/validators/users'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 const toast = useToast()
 const { change, saving, fieldErrors: serverFieldErrors } = useUserPassword()
@@ -34,6 +35,7 @@ const clientFieldErrors = computed<Record<string, string[]>>(() => (
   validation.value.success ? {} : validation.value.error.flatten().fieldErrors as Record<string, string[]>
 ))
 const canSubmit = computed(() => validation.value.success && !saving.value)
+const pwa = usePwaWorkGuard({ dirty: () => Object.values(form).some(Boolean), busy: saving })
 
 function touchField(field: keyof UserPasswordChangeInput) {
   touched[field] = true
@@ -46,9 +48,10 @@ function visibleError(field: keyof UserPasswordChangeInput): string | undefined 
 
 async function onSubmit() {
   submitted.value = true
-  if (!validation.value.success) return
+  const parsed = validation.value
+  if (!parsed.success) return
 
-  const changed = await change(validation.value.data)
+  const changed = await pwa.trackOperation(() => change(parsed.data))
   if (!changed) return
 
   form.current_password = ''

@@ -5,6 +5,7 @@ import { tenantProfileUpdateSchema } from '~/utils/validators/tenant-portal'
 import { getTenantApiError } from '~/utils/tenant-api-error'
 import { usePortalBootstrap } from './usePortalBootstrap'
 import { getCurrentScope, onScopeDispose } from 'vue'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 /** Maps the snake_case whitelist input onto the camelCase profile DTO for optimistic display. */
 function applyOptimistic(profile: TenantProfile, input: TenantProfileUpdateInput): TenantProfile {
@@ -27,6 +28,7 @@ export function usePortalProfile() {
 
   const profile = computed(() => data.value?.data.profile ?? null)
   const saving = ref(false)
+  const pwa = usePwaWorkGuard({ busy: saving })
   const fieldErrors = ref<Record<string, string[]>>({})
   const apiError = ref<string | null>(null)
   let generation = 0
@@ -81,6 +83,7 @@ export function usePortalProfile() {
     const optimisticProfile = data.value?.data.profile
 
     saving.value = true
+    const finish = pwa.beginOperation()
     try {
       const res = await apiFetch<ApiSuccess<TenantProfile>>('/api/tenant/me', {
         method: 'PATCH',
@@ -106,6 +109,7 @@ export function usePortalProfile() {
       return false
     }
     finally {
+      finish()
       if (isCurrent()) {
         saving.value = false
         saveController = null

@@ -1,6 +1,8 @@
 import type { TenantPasswordChangeInput } from '~/utils/validators/tenant-portal'
 import { tenantPasswordChangeSchema } from '~/utils/validators/tenant-portal'
 import { getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
+import { getCurrentScope, onScopeDispose } from 'vue'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 interface ValidationDetails {
   fieldErrors?: Record<string, string[]>
@@ -11,17 +13,23 @@ export function usePortalPassword() {
   const saving = ref(false)
   const fieldErrors = ref<Record<string, string[]>>({})
   const apiError = ref<string | null>(null)
+  const pwa = usePwaWorkGuard({ busy: saving })
   let activeRequest: AbortController | null = null
-  watch(sessionKey, () => {
+  let generation = 0
+  let disposed = false
+  function invalidate() {
+    generation++
     activeRequest?.abort()
     activeRequest = null
     saving.value = false
     fieldErrors.value = {}
     apiError.value = null
-  }, { flush: 'sync' })
+  }
+  watch(sessionKey, invalidate, { flush: 'sync' })
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; invalidate() })
 
   async function change(input: TenantPasswordChangeInput): Promise<boolean> {
-    if (saving.value) return false
+    if (disposed || saving.value) return false
     const actor = sessionKey.value
     fieldErrors.value = {}
     apiError.value = null
@@ -35,7 +43,10 @@ export function usePortalPassword() {
     saving.value = true
     const controller = new AbortController()
     activeRequest = controller
-    const isCurrent = () => actor === sessionKey.value && activeRequest === controller
+    const version = ++generation
+    const finish = pwa.beginOperation()
+    const isCurrent = () => !disposed && version === generation && actor === sessionKey.value
+      && activeRequest === controller && !controller.signal.aborted
     try {
       await apiFetch('/api/tenant/password', {
         method: 'POST',
@@ -52,6 +63,7 @@ export function usePortalPassword() {
       return false
     }
     finally {
+      finish()
       if (isCurrent()) {
         saving.value = false
         activeRequest = null

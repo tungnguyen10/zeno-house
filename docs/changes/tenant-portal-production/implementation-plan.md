@@ -10,9 +10,12 @@ tags: [tenant, portal, implementation]
 Updated: 2026-11-30. Review reference: `820c7b81366380bf8a8f3f19c8ca68ffb55582a2` on
 `feat/tenant-portal-production-pwa`.
 
-The first implementation batch and its local checks are recorded below. The follow-up review found
-five remaining work packages; production completion is still open. This is the single execution
-checklist for this change. The new work is planned, not implemented by this document update.
+The follow-up source implementation is on the same feature branch, following planning commit
+`53a68fa902053703c910f7726f448fc60f06b038`. Packages 1–3 and package 4's functional changes have
+been implemented with focused regression coverage. Fresh rendered visual QA, cloud SQL/types,
+authenticated staging and physical-device evidence remain open. This is the single execution
+checklist; production completion is still open. See [verification](./verification.md) for the exact
+checks, independent review findings and current environment blockers.
 
 Read with the [design](./design.md), [verification evidence](./verification.md),
 [tenant API requirements](../../capabilities/tenant-portal-api.md),
@@ -21,7 +24,7 @@ Read with the [design](./design.md), [verification evidence](./verification.md),
 
 ## Effort and delivery estimate
 
-These are engineering estimates based on the reviewed source, not measured implementation times.
+These are the original engineering estimates based on the reviewed source, not measured implementation times.
 Hours include implementation, directly related regression tests and review. Package 5 covers the
 combined release checks; it does not charge again for the focused tests in packages 1–4.
 
@@ -76,38 +79,39 @@ production release automation remains the promotion path.
 
 ## 1. Historical invoice reconciliation — 9–14 hours
 
-### Proposed behavior and scope
+### Implemented behavior and scope
 
-The current report link passes an invoice code as text, while request creation resolves current
-housing. Moving from building A to B can therefore route an invoice-A report to B. A former tenant
-cannot submit that report without active housing. Operator list/update also require full tenant
-access, so changing only the stored building would still leave former-building staff unable to act.
+The reviewed report link passed an invoice code as text while creation resolved current housing.
+That could route an invoice-A report to B after moving, prevent a former tenant's submission and
+deny handling by former-building staff whose tenant-profile access was no longer full.
 
 Introduce an explicit invoice-linked report, using the existing authorized invoice scope. Generic
-requests retain current housing and full-tenant operator rules. This is a proposed, narrow exception
-to the accepted support creation/operator requirements; reconcile the capability after implementation
-and verification. It must not expand canonical tenant-profile or identity permissions.
+requests retain current housing and full-tenant operator rules. The narrow invoice exception is
+reconciled in the support capability against source/service/component tests. It does not expand
+canonical tenant-profile or identity permissions; live staging evidence remains in package 5.
 
 ### Execution checklist
 
-- [ ] **1.1 Reproduce and specify:** add regression cases for A→B, no current housing, unrelated
+- [x] **1.1 Reproduce and specify:** add regression cases for A→B, no current housing, unrelated
   invoice IDs, current roommates, and staff with only basic access to the moved/former tenant.
-- [ ] **1.2 Persist the association:** add nullable `support_requests.invoice_id`, an appropriate FK
+- [x] **1.2 Prepare the association:** add nullable `support_requests.invoice_id`, an appropriate FK
   and index through an additive migration. Old/generic requests keep null; never infer links from
   historical free text. Require the privacy migration first and preserve its denial of direct browser
-  support writes. Update validators, DTOs, mappers and repository types through the standard layers;
-  generate database types from the migrated cloud schema rather than hand-editing the generated file.
-- [ ] **1.3 Authorize creation:** accept an invoice ID in both JSON and multipart flows; resolve the
+  support writes. Update validators, DTOs, mappers and narrow repository adapters through the standard
+  layers. Migration application and cloud-generated database types remain explicitly open in 5.2;
+  `database.types.ts` is not hand-edited.
+- [x] **1.3 Authorize creation:** accept an invoice ID in both JSON and multipart flows; resolve the
   caller, authorize the invoice through the same scope as invoice detail, and derive contract/building
   from the invoice. Recheck on submission. Do not trust client-supplied housing or equate invoice
   primary-tenant ownership with a current roommate's personal request ownership.
-- [ ] **1.4 Authorize the receiving queue:** allow list/count/detail/attachment and status/reply only
+- [x] **1.4 Authorize the receiving queue:** allow list/count/detail/attachment and status/reply only
   for the linked request's validated invoice/building scope and the operator's existing action
   capabilities. Keep generic-request authorization and full-profile access unchanged. Preserve atomic
   reply/status/audit handling, timestamp conflict detection and legacy RPC compatibility.
-- [ ] **1.5 Connect and verify the UI:** pass a stable invoice ID, show its safe reference on the
-  draft/detail, and support authorized reports without current housing. Recheck the complete
-  tenant-report → original-building operator reply → tenant-read journey.
+- [x] **1.5 Connect and verify source behavior:** pass a stable invoice ID, show its safe reference
+  on the draft/detail, and support authorized reports without current housing. Service/component/SSR
+  regressions cover authorization, navigation, draft context and safe reply DTOs. The real
+  tenant-report → original-building operator reply → tenant-read journey remains in 5.4.
 
 **Acceptance:** A→B reports for invoice A reach A; staff outside A cannot read or act. Former tenants
 can report invoices they remain authorized to view. Invalid/foreign invoice IDs fail without leaking
@@ -123,21 +127,21 @@ and the additive SQL migration/verification.
 
 ### Execution checklist
 
-- [ ] **2.1 Renew access on demand:** reproduce a personal-document link expiring after five minutes;
+- [x] **2.1 Renew access on demand:** reproduce a stale personal-document URL in automated tests;
   add an authenticated open/download endpoint that resolves the tenant and owned object by ID before
   signing a fresh URL. Use the existing official-contract download pattern. Include account/disposal
   guards and explicit open/retry states; extending the cached URL lifetime is not the fix.
-- [ ] **2.2 Isolate per-file failures:** return safe metadata with an unavailable-link state if signing
+- [x] **2.2 Isolate per-file failures:** return safe metadata with an unavailable-link state if signing
   one document fails. One bad file must not reject the entire list. Update the DTO and UI consistently.
-- [ ] **2.3 Preserve successful uploads:** separate persisted upload success from optional signed-link
+- [x] **2.3 Preserve successful uploads:** separate persisted upload success from optional signed-link
   availability. A signing failure after storage success must still produce the upload audit and a
   saved-file result. Retrying access signs again instead of uploading another object. Do not claim
   full idempotency for arbitrary lost POST responses without a separate idempotency design.
-- [ ] **2.4 Degrade optional invoice assets:** resolve QR and logo failures independently. Preserve
+- [x] **2.4 Degrade optional invoice assets:** resolve QR and logo failures independently. Preserve
   charges, recorded payments and immutable bank text when an optional signing operation fails;
   authorization and invoice-data failures must still fail normally. Review the shared resolver's
   non-portal callers and keep current building banking data out of historical snapshots.
-- [ ] **2.5 Verify recovery and isolation:** cover expired links, foreign document IDs, account switch,
+- [x] **2.5 Verify recovery and isolation in tests:** cover expired links, foreign document IDs, account switch,
   one broken file among valid files, storage-success/signing-failure, and QR-only/logo-only/both failures.
 
 **Acceptance:** opening a document after the old link expired obtains fresh authorized access. A
@@ -152,27 +156,27 @@ Broken QR/logo assets leave valid invoice numbers and snapshotted bank instructi
 
 ### Execution checklist
 
-- [ ] **3.1 Reconnect for the current identity:** replace the refresh helper's fixed original-session
+- [x] **3.1 Reconnect for the current identity:** replace the refresh helper's fixed original-session
   comparison with current identity/generation tracking. Reset throttling and in-flight bookkeeping
   appropriately; discard old-account results while allowing the new account's subsequent reconnect
   and return events. Test A→B and A→B→A without relying on a full layout remount.
-- [ ] **3.2 Dispose password work safely:** invalidate and abort local handling on scope disposal or
+- [x] **3.2 Dispose password work safely:** invalidate and abort local handling on scope disposal or
   identity change. A late result must not toast, redirect or clear another view's dirty state. While a
   mutation is pending, navigation copy and behavior must not imply that discarding a draft reverses
   a password update already accepted by the server.
-- [ ] **3.3 Register dirty and busy state explicitly:** replace reliance on one global native-input
+- [x] **3.3 Register dirty and busy state explicitly:** replace reliance on one global native-input
   latch with lifecycle-owned reactive registrations. Multiple editors must not clear each other's
   state. Track in-flight mutations to settlement/abort even if their editor closes. Recheck safety
   before activation and before reload; store no private draft values or signed URLs in this registry.
-- [ ] **3.4 Integrate the release surfaces:** wire portal contact/password/request/documents,
+- [x] **3.4 Integrate the release surfaces:** wire portal contact/password/request/documents,
   operator support reply, dashboard profile/avatar and user editor, plus existing shared guard
   consumers. Reuse existing dirty/busy refs, including custom-select state; do not introduce local
   persistence for portal drafts. Save/cancel on the same route must release only that editor's guard.
-- [ ] **3.5 Bound unaudited dashboard behavior:** defer in-place updates on editable routes whose
+- [x] **3.5 Bound unaudited dashboard behavior:** defer in-place updates on editable routes whose
   dirty/busy state is not reliable. Offer a clear way to save/close work and reach a verified safe
   route; do not auto-navigate or discard work. Inventory affected routes so there is no unclassified
   editor silently treated as safe merely because a DOM selector found no active form.
-- [ ] **3.6 Exercise races:** test select-only changes, upload outside a form, two editors, disposal
+- [x] **3.6 Exercise races:** test select-only changes, upload outside a form, two editors, disposal
   before a late response, dirty/busy appearing during activation, external-tab activation, and two
   consecutive worker releases. Preserve one registration and explicit user activation.
 
@@ -192,16 +196,21 @@ It is outside this estimate; conservative deferral is the release behavior for t
 
 ### Execution checklist
 
-- [ ] **4.1 Align derived display:** use the existing overdue-date/grace and remaining-balance
+- [x] **4.1 Align derived display:** use the existing overdue-date/grace and remaining-balance
   semantics consistently in home recent cards, invoice list and detail badges/accent/progress copy.
   A part-paid invoice after grace is visibly overdue while still showing paid and remaining amounts;
   do not change its stored financial status to achieve the display.
-- [ ] **4.2 Make the recent section useful:** render its header only with meaningful content or an
+- [x] **4.2 Make the recent section useful:** render its header only with meaningful content or an
   intentional empty state when the latest invoice is already the prioritized debt action.
-- [ ] **4.3 Verify affected states:** cover partial after grace, partial within grace, paid, void,
+- [x] **4.3 Verify affected states in mounted component/helper tests:** cover partial after grace, partial within grace, paid, void,
   missing due date, a single unpaid invoice, and a latest paid invoice with older outstanding debt.
-  Apply the repository UI polish workflow at narrow scope; inspect 320/390-pixel and desktop layouts,
+- [ ] **4.4 Inspect rendered changes:** apply the repository UI polish workflow at narrow scope;
+  inspect 320/390-pixel and desktop layouts,
   light/dark themes, status wrapping, tap targets and long Vietnamese content.
+
+Current blocker: the local Chromium executable is unavailable; the cloud browser could not reach
+the local preview and its error page was denied by browser URL policy. No new screenshot or device
+pass is claimed. The 2026-11-27 visual evidence is historical, before these follow-up changes.
 
 **Acceptance:** the same invoice has consistent overdue meaning across the three surfaces, numbers
 remain unchanged, and the home page has no stranded empty section heading or mobile overflow.
@@ -230,6 +239,10 @@ invoice display helpers, relevant home/detail component tests and the affected v
   feature PR against the intended integration branch so configured CI runs on the exact candidate;
   a feature push alone does not trigger the current CI. Record candidate SHA, migration versions and
   deployment URL. The existing coverage percentage covers billing services, not the whole portal.
+  **Local portion passed:** 552 files / 3,652 tests, typecheck, lint (one existing warning), production
+  build, knowledge validation and diff check. Published SHA/CI belong to the feature PR; no deployed
+  candidate URL or schema evidence is available yet. The new entry-bundle warning and measured build
+  size delta are recorded in verification, without claiming measured mobile performance.
 - [ ] **5.4 Exercise real scoped journeys:** verify old A invoices while living at B, former tenants,
   primary/roommate restrictions, public replies/conflicts, expired file access and optional asset
   failures against real staging accounts. Verify private/no-store headers including auth errors,
@@ -254,8 +267,9 @@ unexecuted SQL or untested device behavior leaves the corresponding gate open.
 
 ## Completion milestones
 
-- **Source ready for review:** packages 1–4 implemented, focused tests pass and the combined local
-  gates are green. This is a code-review milestone, not production readiness.
+- **Source ready for review:** packages 1–4 source changes implemented, focused tests pass and the
+  combined local gates are green. Unexecuted visual/cloud/device checks remain explicit; this is a
+  code-review milestone, not production readiness.
 - **Release candidate verified:** all package 5 staging, SQL, permission and required device evidence
   is recorded; no release-blocking findings remain. Approval and external wait time remain separate.
 - **Production release complete:** the approved candidate and required migrations are promoted

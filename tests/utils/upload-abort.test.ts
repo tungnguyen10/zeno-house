@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { uploadWithProgress } from '~/utils/upload'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
+
+const originalXhr = globalThis.XMLHttpRequest
 
 class FakeXhr extends EventTarget {
   static instances: FakeXhr[] = []
@@ -18,9 +21,10 @@ class FakeXhr extends EventTarget {
 beforeEach(() => {
   FakeXhr.instances = []
   FakeXhr.send = () => {}
+  useState('pwa-work').value = { sequence: 0, editors: {}, operations: {} }
   vi.stubGlobal('XMLHttpRequest', FakeXhr)
 })
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { vi.stubGlobal('XMLHttpRequest', originalXhr) })
 
 describe('multipart upload cancellation', () => {
   it('never starts an XHR for a previously aborted session', async () => {
@@ -44,11 +48,13 @@ describe('multipart upload cancellation', () => {
     const controller = new AbortController()
     const remove = vi.spyOn(controller.signal, 'removeEventListener')
     const upload = uploadWithProgress('/upload', new FormData(), { signal: controller.signal })
+    expect(usePwaWorkStatus().busy.value).toBe(true)
     controller.abort()
     await expect(upload).rejects.toMatchObject({ retriable: false })
     expect(FakeXhr.instances[0]!.abort).toHaveBeenCalledTimes(1)
     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function))
     expect(FakeXhr.instances).toHaveLength(1)
+    expect(usePwaWorkStatus().busy.value).toBe(false)
   })
 
   it('reports actual bytes and releases the abort listener on completion', async () => {

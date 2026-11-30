@@ -30,10 +30,13 @@ const loggingOut = ref(false)
 const documentToRemove = ref<{ id: string; name: string } | null>(null)
 const removingDocument = ref(false)
 const sessionKey = usePortalSessionKey('profile-actions')
+let documentActionVersion = 0
 watch(sessionKey, () => {
+  documentActionVersion++
   documentToRemove.value = null
   removingDocument.value = false
 }, { flush: 'sync' })
+onBeforeUnmount(() => { documentActionVersion++ })
 
 function isCancelled(error: unknown) {
   return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
@@ -49,6 +52,8 @@ async function onDocumentChange(event: Event) {
   target.value = ''
   if (!file) return
   const actor = sessionKey.value
+  const version = documentActionVersion
+  const isCurrent = () => actor === sessionKey.value && version === documentActionVersion
 
   if (!TENANT_DOCUMENT_MIME_TYPES.includes(file.type as (typeof TENANT_DOCUMENT_MIME_TYPES)[number])) {
     toast.error('Tài liệu phải là JPEG, PNG, WebP hoặc PDF.')
@@ -60,28 +65,34 @@ async function onDocumentChange(event: Event) {
   }
 
   try {
-    await docs.upload(file)
-    if (actor === sessionKey.value) toast.success('Đã tải tài liệu lên.')
+    const document = await docs.upload(file)
+    if (isCurrent()) {
+      toast.success(document.signedUrl
+        ? 'Đã tải tài liệu lên.'
+        : 'Đã lưu tài liệu. Chọn tệp trong danh sách để thử mở lại.')
+    }
   }
   catch (error) {
-    if (actor === sessionKey.value && !isCancelled(error)) toast.error(getApiErrorMessage(error))
+    if (isCurrent() && !isCancelled(error)) toast.error(getApiErrorMessage(error))
   }
 }
 
 async function onDocumentRemove(id: string) {
   if (removingDocument.value) return
   const actor = sessionKey.value
+  const version = documentActionVersion
+  const isCurrent = () => actor === sessionKey.value && version === documentActionVersion
   removingDocument.value = true
   try {
     await docs.remove(id)
-    if (actor !== sessionKey.value) return
+    if (!isCurrent()) return
     documentToRemove.value = null
     toast.success('Đã xóa tài liệu.')
   }
   catch (error) {
-    if (actor === sessionKey.value && !isCancelled(error)) toast.error(getApiErrorMessage(error))
+    if (isCurrent() && !isCancelled(error)) toast.error(getApiErrorMessage(error))
   }
-  finally { if (actor === sessionKey.value) removingDocument.value = false }
+  finally { if (isCurrent()) removingDocument.value = false }
 }
 
 function formatBytes(bytes: number): string {
@@ -209,6 +220,7 @@ async function onLogout() {
             <progress
               class="portal-progress"
               :value="docs.progress.value"
+              aria-label="Đang tải tài liệu"
               max="100"
             >
               {{ docs.progress.value }}%
@@ -259,23 +271,45 @@ async function onLogout() {
                 >
                   <IconDocumentText class="h-5 w-5" />
                 </span>
-                <a
-                  :href="document.signedUrl"
-                  target="_blank"
-                  rel="noopener"
-                  class="min-w-0 flex-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
-                >
-                  <p class="truncate portal-type-body font-medium text-title">
-                    {{ document.name }}
+                <div class="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    class="block min-h-11 w-full min-w-0 rounded-md text-left transition-colors hover:bg-smoke active:bg-smoke-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
+                    :disabled="docs.opening.value !== null"
+                    :aria-busy="docs.opening.value === document.id"
+                    :aria-label="`${document.signedUrl === null || docs.openErrors.value[document.id] ? 'Thử mở lại' : 'Mở'} ${document.name}`"
+                    :aria-describedby="document.signedUrl === null || docs.openErrors.value[document.id] ? `document-access-${document.id}` : undefined"
+                    @click="docs.open(document.id)"
+                  >
+                    <span class="block truncate portal-type-body font-medium text-title" :title="document.name">
+                      {{ document.name }}
+                    </span>
+                    <span class="block whitespace-nowrap portal-type-caption text-body">
+                      <template v-if="docs.opening.value === document.id">Đang mở…</template>
+                      <template v-else>{{ formatBytes(document.size) }} · {{ document.signedUrl === null || docs.openErrors.value[document.id] ? 'Thử mở lại' : 'Mở tệp' }}</template>
+                    </span>
+                  </button>
+                  <p
+                    v-if="docs.openErrors.value[document.id]"
+                    :id="`document-access-${document.id}`"
+                    class="mt-1 break-words portal-type-caption text-portal-danger"
+                    role="alert"
+                  >
+                    {{ docs.openErrors.value[document.id] }}
                   </p>
-                  <p class="portal-type-caption text-body">
-                    {{ formatBytes(document.size) }}
+                  <p
+                    v-else-if="document.signedUrl === null"
+                    :id="`document-access-${document.id}`"
+                    class="mt-1 portal-type-caption text-body"
+                  >
+                    Tệp đã lưu, nhưng chưa mở được. Chọn tệp để thử lại.
                   </p>
-                </a>
+                </div>
                 <button
                   type="button"
-                  class="flex size-11 shrink-0 items-center justify-center rounded-full text-body transition-colors hover:bg-portal-danger/10 hover:text-portal-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-danger/40"
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full text-body transition-colors hover:bg-portal-danger/10 hover:text-portal-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-danger/40 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
                   aria-label="Xóa tài liệu"
+                  :disabled="docs.opening.value === document.id || docs.removing.value.includes(document.id)"
                   @click="documentToRemove = { id: document.id, name: document.name }"
                 >
                   <IconTrash class="h-4 w-4" aria-hidden="true" />

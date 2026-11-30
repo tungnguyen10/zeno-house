@@ -144,13 +144,13 @@ The portal SHALL provide overview, paginated invoice list, invoice detail, room/
 ---
 
 ### Requirement: Complete tenant profile dossier and guarded editing
-The portal SHALL present `/portal/profile` as the complete personal dossier for the authenticated tenant without duplicating room, building, contract, or occupancy information. Self-service editing SHALL use `/portal/profile/edit`, expose only whitelisted fields, submit only normalized changed values, and protect dirty values from accidental navigation.
+The portal SHALL present `/portal/profile` as the complete personal dossier for the authenticated tenant with a compact current room/building label. Detailed contract terms and occupancy information SHALL remain on the room page. Self-service editing SHALL use `/portal/profile/edit`, expose only whitelisted fields, submit only normalized changed values, and protect dirty values from accidental navigation.
 
 #### Scenario: Complete personal dossier
 - **WHEN** a tenant opens `/portal/profile`
 - **THEN** the portal shows the safe own-profile DTO, read-only identity images, and tenant documents, with no internal-notes section
 - **AND** missing optional values are identified as not yet updated
-- **AND** room, building, contract, and occupancy details are not duplicated
+- **AND** the compact housing label does not duplicate contract terms or occupancy details
 
 #### Scenario: Dedicated self-service edit screen
 - **WHEN** a tenant chooses `Chỉnh sửa`
@@ -177,7 +177,7 @@ The portal SHALL present `/portal/profile` as the complete personal dossier for 
 ---
 
 ### Requirement: Read-only identity and personal documents bound to agreed storage
-The portal document UI SHALL consume the archived storage convention and SHALL NOT invent paths or buckets. Canonical identity previews SHALL use `GET /api/tenant/id-images` against the shared private bucket; tenant POST/DELETE are forbidden. Proposed evidence uses a private support request attachment and never writes canonical slots. Free-form documents SHALL use `GET/POST /api/tenant/documents` and `DELETE /api/tenant/documents/[id]` against the `tenant-documents` bucket. The UI SHALL render only the server-returned short-lived signed URLs and SHALL rely on the server for path/bucket selection and mime/size validation.
+The portal document UI SHALL consume the archived storage convention and SHALL NOT invent paths or buckets. Canonical identity previews SHALL use `GET /api/tenant/id-images` against the shared private bucket; tenant POST/DELETE are forbidden. Proposed evidence uses a private support request attachment and never writes canonical slots. Free-form documents SHALL use `GET/POST /api/tenant/documents` and `DELETE /api/tenant/documents/[id]` against the `tenant-documents` bucket. Opening a personal document SHALL request a fresh authorized URL from `GET /api/tenant/documents/[id]/download`, with per-file loading/error/retry states. The UI SHALL render only server-returned short-lived signed URLs and SHALL rely on the server for path/bucket selection and mime/size validation.
 
 #### Scenario: Evidence pending manual handling
 - **WHEN** a tenant supplies evidence for an identity correction
@@ -186,7 +186,8 @@ The portal document UI SHALL consume the archived storage convention and SHALL N
 
 #### Scenario: Free-form document upload
 - **WHEN** a tenant uploads a document
-- **THEN** the UI calls `POST /api/tenant/documents` and lists it via the returned signed URL
+- **THEN** the UI calls `POST /api/tenant/documents` and lists the saved metadata
+- **AND** optional signing failure explains that the file was saved and offers access retry without repeating the upload
 
 #### Scenario: Upload UX on flaky network
 - **WHEN** a tenant uploads on a flaky mobile network
@@ -235,6 +236,11 @@ The portal home SHALL keep the active room as its primary identity surface, then
 - **WHEN** the server reports no outstanding invoices
 - **THEN** the debt region shows that state and the latest invoice remains available as history
 
+#### Scenario: The only recent invoice is already the debt action
+- **WHEN** the latest invoice is the same invoice shown as the prioritized debt action
+- **THEN** the home omits the duplicate recent card and its stranded section heading
+- **AND** a genuinely empty history still has an intentional empty state
+
 #### Scenario: Bootstrap fails
 - **WHEN** the portal bootstrap request fails
 - **THEN** the home shows a failure explanation and `Thử lại`
@@ -282,7 +288,8 @@ The portal invoice detail SHALL present transfer instructions only from the immu
 
 #### Scenario: Tenant wants a transfer checked
 - **WHEN** a tenant follows the invoice's payment-report action
-- **THEN** the portal opens `/portal/requests?intent=payment-report&invoice=<invoiceCode>` with neutral reconciliation copy
+- **THEN** the portal opens `/portal/requests?intent=payment-report&invoiceId=<invoiceId>` and loads an authorized invoice reference with neutral reconciliation copy
+- **AND** the draft/detail identifies the referenced invoice and original building without trusting route text for authorization
 - **AND** it explains that sending evidence does not itself confirm payment or update the balance
 
 ---
@@ -351,6 +358,11 @@ Tenant invoice detail and latest-outstanding surfaces SHALL display the invoice 
 #### Scenario: Grace has ended
 - **WHEN** today is after `overdueDate`
 - **THEN** the portal uses the existing overdue status treatment and does not describe the invoice as still in grace
+
+#### Scenario: Part-paid debt passes grace
+- **WHEN** a partial invoice retains a positive balance after its overdue date
+- **THEN** home recent cards, invoice list and detail use the derived overdue badge/accent
+- **AND** paid, remaining and total amounts remain unchanged, with no write to its stored financial status
 
 #### Scenario: Legacy due date is missing
 - **WHEN** an invoice has no due date

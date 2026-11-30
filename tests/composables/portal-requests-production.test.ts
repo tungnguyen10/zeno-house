@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { usePortalRequests } from '~/composables/tenant-portal/usePortalRequests'
 import { usePortalSessionKey } from '~/composables/tenant-portal/usePortalSessionKey'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
 import type { TenantSupportRequestPage } from '~/types/tenant-support-requests'
 
@@ -13,6 +14,7 @@ const refreshPage = vi.fn(async () => {})
 const session = ref({ id: 'tenant-a' })
 const request: TenantSupportRequest = {
   id: 'request-1', tenantId: 'tenant-a', buildingId: 'building-1', contractId: 'contract-1',
+  invoiceId: null, invoiceCode: null,
   title: 'Help', description: 'Details', status: 'new', attachmentSignedUrl: null, attachmentUnavailable: false,
   publicResponse: null, respondedAt: null, createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z',
 }
@@ -95,6 +97,29 @@ describe('tenant request pagination and session isolation', () => {
 })
 
 describe('tenant request evidence submission', () => {
+  it.each([false, true])('sends a stable invoice ID with JSON or evidence (attachment=%s)', async (withAttachment) => {
+    const invoiceId = '10000000-0000-4000-8000-000000000001'
+    fetchApi.mockResolvedValue({ data: request })
+    upload.mockResolvedValue({ data: request })
+    const state = setup()
+    await expect(state.submit({ title: 'Check payment', description: 'Details', invoiceId,
+      ...(withAttachment ? { attachment: new File(['proof'], 'proof.pdf', { type: 'application/pdf' }) } : {}),
+    })).resolves.toBe(true)
+    if (withAttachment) expect((upload.mock.calls[0]![1] as FormData).get('invoiceId')).toBe(invoiceId)
+    else expect(fetchApi).toHaveBeenCalledWith('/api/tenant/requests', expect.objectContaining({ body: { title: 'Check payment', description: 'Details', invoiceId } }))
+  })
+
+  it('loads invoice context through the authenticated API and discards an old account result', async () => {
+    let finish!: (value: unknown) => void
+    fetchApi.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    const state = setup()
+    const pending = state.loadInvoiceContext('10000000-0000-4000-8000-000000000001')
+    expect(fetchApi).toHaveBeenCalledWith('/api/tenant/requests/invoice-context', { query: { invoiceId: '10000000-0000-4000-8000-000000000001' } })
+    session.value = { id: 'tenant-b' }
+    finish({ data: { invoiceId: '10000000-0000-4000-8000-000000000001', invoiceCode: 'INV-A', buildingName: 'A', roomNumber: 'A101' } })
+    await expect(pending).resolves.toBeNull()
+  })
+
   it('uses measured progress, disables retries and prevents concurrent duplicate creates', async () => {
     let finish!: (value: unknown) => void
     upload.mockImplementation((_url, _form, options) => {
@@ -135,12 +160,16 @@ describe('tenant request evidence submission', () => {
     upload.mockImplementation(() => new Promise(resolve => { finish = resolve }))
     const state = setup()
     const pending = state.submit({ title: 'Private request', description: 'Details', attachment: new File(['proof'], 'proof.pdf', { type: 'application/pdf' }) })
+    const work = usePwaWorkStatus()
+    expect(work.busy.value).toBe(true)
     const signal = upload.mock.calls[0]![2].signal as AbortSignal
     wrapper!.unmount()
     wrapper = undefined
     expect(signal.aborted).toBe(true)
+    expect(work.busy.value).toBe(true)
     finish({ data: request })
     await expect(pending).resolves.toBe(false)
+    expect(work.busy.value).toBe(false)
     await nextTick()
     expect(refreshPage).not.toHaveBeenCalled()
   })

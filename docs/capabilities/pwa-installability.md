@@ -31,7 +31,9 @@ The app SHALL be installable as a single Progressive Web App for the whole produ
 - **THEN** `getRedirectByRole` routes them to `/portal` or `/dashboard`
 
 ### Requirement: Safe explicit worker activation
-Worker activation SHALL require an explicit update request. The active tab SHALL reload only after it requested that update and remains safe to reload; another tab's activation SHALL NOT reload it. Offline state, unsaved form input, and detected busy form work SHALL block application of the update. The app SHALL recheck those conditions when activation completes, surface failure/timeout recovery, and allow deferral.
+Worker activation SHALL require an explicit update request. The active tab SHALL reload only after it requested that update and remains safe to reload; another tab's activation SHALL NOT reload it. Offline state, independently registered dirty/busy editors, and tracked mutations or document-open operations SHALL block application of the update. Operation tokens SHALL remain active until settlement/abort even if their initiating editor is disposed. The registry SHALL store only flags/counters, never form values, credentials or signed URLs. The app SHALL recheck those conditions before sending `SKIP_WAITING` and when activation completes, surface failure/timeout recovery, and allow deferral.
+
+In-place updates SHALL be allowed only on explicitly audited routes. Other routes SHALL defer and offer a user-initiated return to the overview through normal guarded navigation. The prompt SHALL NOT automatically navigate, discard work or bypass route-leave checks.
 
 #### Scenario: Unsaved input exists or arrives during activation
 - **WHEN** a form is dirty before applying an update or becomes dirty while activation is pending
@@ -40,6 +42,16 @@ Worker activation SHALL require an explicit update request. The active tab SHALL
 #### Scenario: Another tab updates the worker
 - **WHEN** another open tab activates a new worker
 - **THEN** the current tab keeps its form and waits for its own update choice
+
+#### Scenario: Multiple editors or a closed upload surface
+- **WHEN** one editor saves/cancels while another remains dirty, or an initiating editor closes before its operation settles
+- **THEN** update blocking remains active for the other editor or operation
+- **AND** same-route save/cancel releases only the corresponding editor's dirty state
+
+#### Scenario: An unaudited editor is open
+- **WHEN** an update is available on a route outside the audited allowlist
+- **THEN** in-place activation remains deferred even if no native form input appears dirty
+- **AND** the user can save/close work and explicitly navigate to the overview
 
 ---
 
@@ -102,4 +114,9 @@ The custom `injectManifest` worker SHALL use `NetworkOnly` for navigations and f
 
 #### Scenario: Connection returns
 - **WHEN** the mounted portal observes a transition back online
-- **THEN** it attempts a refresh only for the same authenticated session, without claiming that an earlier payment or request was completed offline
+- **THEN** it attempts a refresh for the current authenticated identity/generation, without claiming that an earlier payment or request was completed offline
+
+#### Scenario: Identity changes without layout remount
+- **WHEN** the account changes A→B or A→B→A while earlier return/reconnect work is pending
+- **THEN** throttling and in-flight state reset for the new generation
+- **AND** obsolete completion cannot suppress recovery or mutate the current account's state

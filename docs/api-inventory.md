@@ -8,7 +8,7 @@ tags: [api, generated, engineering]
 # API Inventory And Performance Contracts
 
 Generated from checked-in handlers by `node scripts/generate-api-inventory.mjs`.
-Route count: **247**.
+Route count: **249**.
 
 All business routes require server-side authorization unless explicitly documented as an internal-secret route. Initial reads use Nuxt `useFetch`; imperative reads and mutations use `apiFetch` with a 15-second timeout, request ID, no automatic mutation retry, and normalized server envelopes.
 
@@ -221,6 +221,7 @@ All business routes require server-side authorization unless explicitly document
 | GET | `/api/tenant/contract-documents` | domain-bounded | no-store | p95 ≤ 400ms |
 | GET | `/api/tenant/contract` | n/a | no-store | p95 ≤ 250ms |
 | DELETE | `/api/tenant/documents/[id]` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/documents/[id]/download` | n/a | no-store | p95 ≤ 250ms |
 | GET | `/api/tenant/documents` | domain-bounded | no-store | p95 ≤ 400ms |
 | POST | `/api/tenant/documents` | n/a | no-store | p95 ≤ 250ms |
 | DELETE | `/api/tenant/id-images/[side]` | n/a | no-store | p95 ≤ 250ms |
@@ -234,6 +235,7 @@ All business routes require server-side authorization unless explicitly document
 | GET | `/api/tenant/requests/[id]` | n/a | no-store | p95 ≤ 250ms |
 | GET | `/api/tenant/requests` | bounded | no-store | p95 ≤ 400ms |
 | POST | `/api/tenant/requests` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/requests/invoice-context` | n/a | no-store | p95 ≤ 250ms |
 | DELETE | `/api/tenants/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/tenants/[id]` | n/a | request/DTO policy | p95 ≤ 250ms |
 | PATCH | `/api/tenants/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |

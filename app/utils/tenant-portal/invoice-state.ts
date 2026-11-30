@@ -17,7 +17,9 @@ export function portalInvoiceState(invoice: InvoiceStateInput, today = portalTod
   const inGrace = outstanding && Boolean(
     invoice.dueDate && invoice.overdueDate && invoice.dueDate < today && today <= invoice.overdueDate,
   )
+  const displayStatus: TenantInvoiceListItem['status'] = overdue ? 'overdue' : invoice.status
   return {
+    displayStatus,
     outstanding,
     overdue,
     inGrace,

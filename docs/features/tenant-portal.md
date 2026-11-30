@@ -72,8 +72,9 @@ shared contract.
 - Primary tenants read invoices by `tenant_id`, preserving their invoice history.
 - Active roommates read all invoices for the current shared `contract_id`, including invoices
   issued before their move-in date. Invoice detail uses the same server-derived scope.
-- Support requests keep the sender's own `tenant_id` and personal timeline, while the active
-  housing context supplies `contract_id` and `building_id`.
+- Support requests keep the sender's own `tenant_id` and personal timeline. Generic requests derive
+  contract/building from active housing; explicit invoice reports derive them from an invoice that
+  passes the same invoice scope, preserving the original building for moved/former tenants.
 - `move_out_date`, contract termination, or contract expiry removes shared contract and invoice
   access immediately. The portal account remains available for personal profile access.
 
@@ -113,6 +114,13 @@ the issued charge metadata, with an adjustment indicator. Missing snapshot value
 current readings are never substituted. Transfer instructions continue to use the immutable
 invoice payment-profile snapshot and are hidden for void invoices.
 
+Home recent cards, invoice list and detail derive overdue presentation from positive remaining debt
+and the stored overdue/grace schedule. A partial invoice after grace keeps its stored status and
+amounts while displaying overdue treatment. If the latest invoice is already the prioritized debt
+action, home omits its duplicate recent card and heading. Optional QR/logo signing failures are
+isolated in the shared display resolver, so tenant detail, internal detail and print retain immutable
+bank text and valid invoice data. Authorization or invoice-data failures still fail normally.
+
 ## Official contract documents
 
 The room page uses `/api/tenant/contract-documents` for issued/signed document metadata on the
@@ -122,11 +130,13 @@ primary relationship, document contract/building/state and canonical storage pat
 60-second signed URL. Pending/failed/voided or foreign files share the same not-found outcome.
 The portal does not issue or regenerate contract documents, and this read path does not introduce
 appendix issuance. See [API requirements](../capabilities/tenant-portal-api.md).
+Client download handling aborts/invalidates on account change or disposal and closes its temporary
+blank tab; the operation blocks PWA updates until it settles.
 
 ## Profile experience
 
-`/portal/profile` is the tenant's complete personal dossier and does not repeat housing or contract
-data. It presents every field already exposed by `TenantProfile`, followed by identity data,
+`/portal/profile` is the tenant's complete personal dossier, with a compact current room/building
+label. Contract terms remain on the room page. It presents every field already exposed by `TenantProfile`, followed by identity data,
 read-only identity-image previews, documents, a security action, and logout.
 
 The tenant edits exactly four contact fields on `/portal/profile/edit`: phone, occupation,
@@ -135,6 +145,13 @@ legal identity, email, account status and tenant code remain read-only. Canonica
 images are read-only previews; their tenant POST/DELETE endpoints return 403. Corrections use
 private support evidence and do not replace the original slots. Free-form personal documents remain
 uploadable/deletable through their own APIs.
+
+Personal documents open through `GET /api/tenant/documents/[id]/download`; each click rechecks
+ownership and signs a fresh 300-second URL. The client does not rely on a list URL remaining valid.
+List signing is isolated per file, and a stored/audited upload remains successful when optional
+signing fails. Safe metadata remains visible with per-file unavailable/retry state and no extra
+upload. Account-generation and disposal guards prevent late access from opening an old account's
+file. No raw storage paths are returned in the document DTO.
 
 The client normalizes optional blank contact values to `null` and sends only changed allowed fields
 through `PATCH /api/tenant/me`. Mixed forbidden keys reject the whole payload. In-app navigation
@@ -156,14 +173,27 @@ The portal correction action pre-fills only a literal intent and neutral title. 
 The timeline appends older pages; `/api/tenant/requests/[id]` provides full self-scoped description,
 status, latest `publicResponse`/`respondedAt` and renewed attachment access. Missing or unsignable
 evidence leaves the request readable with `attachmentUnavailable`, rather than encouraging a
-duplicate submission. Historical reads remain available without current housing; new submissions
-require current primary or roommate housing and derive all context on the server.
+duplicate submission. Historical reads remain available without current housing; generic new
+submissions require current primary or roommate housing and derive all context on the server.
 
 Submissions support a single JPEG/PNG/WebP/PDF up to 5 MB, client validation, progress and guarded
 in-memory drafts. Their non-idempotent POST is not automatically retried. The invoice action
-`/portal/requests?intent=payment-report&invoice=<invoiceCode>` prefills a reconciliation request;
-the validated code is display context, not an authorized invoice relationship. The user must supply
+`/portal/requests?intent=payment-report&invoiceId=<invoiceId>` loads safe authorized invoice context
+and prefills a neutral reconciliation request. The context GET and JSON/multipart POST share invoice
+scope with invoice detail; submission rechecks it. A moved/former primary tenant can report retained
+invoice history without active housing. Current roommates can report only their authorized current
+contract invoices, keeping their personal request ownership. The invoice determines the original
+building/contract; route text and client housing never authorize that relationship. The user supplies
 transfer information or evidence. A request or reply never changes invoice balance or records payment.
+
+Generic operator intake still requires full tenant access. A valid invoice-linked request can be
+handled by staff scoped to its original building with the existing action capabilities, even when
+tenant-profile access is only basic/none. List/count/detail/signing and reply/status use that same
+request scope. `tenantAccessLevel` preserves the separate profile boundary in the UI; this grants
+no canonical identity or account control. The additive
+`20261130090000_tenant_support_invoice_context.sql` migration adds the nullable FK/index and an
+immutable matching invoice/contract/building trigger. It checks privacy/reply prerequisites and does
+not backfill text references or reopen browser writes.
 
 Operator writes include `status`, `expected_status`, `expected_updated_at` and optional
 `public_response` (1–4,000 trimmed characters). The service-role-only RPC locks the row and commits
@@ -187,18 +217,24 @@ tenant API responses, including failures, `private, no-store, max-age=0`.
 
 The single PWA uses explicit update prompts. The current tab reloads only after its own update
 choice and a clean, online state; another tab activating a worker does not consent to reload this
-one. Dirty-input checks run before activation and again before reloading. Offline navigation uses
+one. `usePwaWorkGuard` keeps independent editor dirty/busy registrations and operation tokens through
+settlement, including after disposal. Shared mutations/uploads, document access and audited portal/
+dashboard editors participate; save/cancel releases only that editor. A route allowlist defers
+in-place updates elsewhere and offers explicit guarded navigation to the overview. Safety is
+checked before worker activation and again before reloading. Offline navigation uses
 `NetworkOnly` with a non-sensitive offline shell, never cached authenticated pages or APIs. The
 mounted portal labels offline information as potentially stale and attempts a guarded current-session
-refresh after reconnecting or returning from another app; there is no background queue for payments
-or support mutations. See [PWA requirements](../capabilities/pwa-installability.md).
+refresh after reconnecting or returning from another app. The helper follows current identity
+generations and resets throttle/in-flight state across A→B→A. Password, payment checks and document
+operations invalidate late local side effects on disposal/account change. There is no background
+queue for payments or support mutations. See [PWA requirements](../capabilities/pwa-installability.md).
 
 ## Verification and release boundaries
 
 Local regression coverage includes repository-to-service finance totals/pagination, payment and
 meter DTO privacy, contract-document scope denials, request ownership/public-response concurrency,
 deferred account-switch responses, privacy headers, worker cache configuration and update control.
-Cloud execution of the two new migrations, read-only privacy catalog verification and rollback-only
-support fixture/trigger verification, generated database types, deployed primary/roommate journeys,
+Cloud execution of the three portal migrations, read-only privacy catalog verification and rollback-only
+support reply/invoice-context fixture verification, generated database types, deployed primary/roommate journeys,
 and installed iOS/Android update/offline/keyboard
 checks remain pending until separately recorded in the [active verification record](../changes/tenant-portal-production/verification.md).

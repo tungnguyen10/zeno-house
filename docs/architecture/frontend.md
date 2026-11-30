@@ -142,15 +142,28 @@ headers complement these client safeguards; neither memory-only keys nor service
 alone protects shared HTTP caches.
 
 `pwa-update.client.ts` owns registration with `registerType: prompt` and the module registration
-plugin disabled. `PortalUpdatePrompt` offers update/defer; the controller reloads only after this
-tab requested activation and its online/dirty/busy-form checks still pass. Worker activation in
-another tab does not reload this tab. Activation failure and timeout leave a retryable prompt.
+plugin disabled. `usePwaWorkGuard` registers independent reactive dirty/busy refs and supplies
+operation tokens that remain active to settlement even when an editor unmounts. Shared client
+`apiFetch` mutations and upload transports also register tokens. The registry contains only
+flags/counters; never register draft values, credentials or URLs. Save/cancel releases the owning
+editor's state without clearing another editor's state.
+
+`PortalUpdatePrompt` offers update/defer; activation and reload both recheck online, registered
+work and the explicit route policy in `app/utils/pwa/route-policy.ts`. Audited portal routes,
+dashboard overview/settings/profile/security/managers/support are eligible; all other routes
+defer in-place updates. The explicit overview action uses normal guarded navigation, never automatic
+navigation or draft discard. Worker activation in another tab does not reload this tab. The plugin
+sends `SKIP_WAITING` only to the current waiting worker after its safety recheck; failure and timeout
+leave a retryable prompt.
 
 The custom worker precaches only the configured offline shell/icons/favicon and serves navigations
 through `NetworkOnly`, falling back to `/offline` without caching authenticated HTML. API/auth
 navigations are excluded. The portal labels offline data as potentially stale and uses
-`usePortalRefreshOnReturn` to attempt same-session reads after reconnect, visibility return or a
-persisted page return. It does not infer that a bank transfer succeeded or replay mutations offline.
+`usePortalRefreshOnReturn` to attempt current-generation reads after reconnect, visibility return or a
+persisted page return. Identity changes reset throttle/in-flight bookkeeping, including A→B→A.
+Password, payment-check and personal/official document-open handlers invalidate local side effects
+on identity change or disposal; aborting local handling does not reverse an accepted server mutation.
+The portal does not infer that a bank transfer succeeded or replay mutations offline.
 Source/unit checks do not replace installed iOS/Android update, keyboard, safe-area and offline
 testing; those gates remain in the [active portal change](../changes/tenant-portal-production/index.md).
 

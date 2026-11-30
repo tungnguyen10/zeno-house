@@ -1,3 +1,5 @@
+import { beginPwaOperation } from '~/composables/usePwaWorkGuard'
+
 /**
  * XHR-based multipart uploader with progress + retry. `$fetch` cannot report
  * upload progress, so identity-image and document uploads use this helper.
@@ -98,18 +100,22 @@ export async function uploadWithProgress<T>(
   form: FormData,
   options: UploadOptions = {},
 ): Promise<T> {
-  const retries = options.retries ?? 1
-  let lastError: unknown
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    // Identity changes can abort between attempts; never send under new cookies.
-    if (options.signal?.aborted) throw abortedUpload()
-    try {
-      return await sendOnce<T>(url, form, options)
+  const finish = typeof window !== 'undefined' ? beginPwaOperation() : () => {}
+  try {
+    const retries = options.retries ?? 1
+    let lastError: unknown
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      // Identity changes can abort between attempts; never send under new cookies.
+      if (options.signal?.aborted) throw abortedUpload()
+      try {
+        return await sendOnce<T>(url, form, options)
+      }
+      catch (error) {
+        lastError = error
+        if (!(error as UploadFailure).retriable) throw error
+      }
     }
-    catch (error) {
-      lastError = error
-      if (!(error as UploadFailure).retriable) throw error
-    }
+    throw lastError
   }
-  throw lastError
+  finally { finish() }
 }

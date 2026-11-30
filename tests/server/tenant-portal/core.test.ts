@@ -236,6 +236,8 @@ describe('tenant portal mappers', () => {
       tenantId: 'tenant-1',
       buildingId: 'building-1',
       contractId: 'contract-1',
+      invoiceId: null,
+      invoiceCode: null,
       title: 'Leaking tap',
       description: 'Water is leaking under the sink.',
       status: 'new',

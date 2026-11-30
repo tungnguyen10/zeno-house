@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CreatableRole } from '~/utils/constants/roles'
 import { userCreateSchema, type UserCreateInput } from '~/utils/validators/users'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 const props = defineProps<{
   open: boolean
@@ -18,6 +19,11 @@ const emit = defineEmits<{
 
 const form = reactive({ email: '', password: '', full_name: '', role: props.defaultRole, building_ids: [] as string[] })
 const fieldErrors = ref<Record<string, string[]>>({})
+usePwaWorkGuard({
+  dirty: () => props.open && (Boolean(form.email || form.password || form.full_name)
+    || form.role !== props.defaultRole || form.building_ids.length > 0),
+  busy: () => props.busy,
+})
 
 watch(() => props.open, (open) => {
   if (!open) return

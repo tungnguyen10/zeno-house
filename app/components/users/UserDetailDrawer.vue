@@ -3,6 +3,7 @@ import type { ManagedUserWithAssignments } from '~/types/users'
 import { ROLES, type CreatableRole } from '~/utils/constants/roles'
 import { userUpdateSchema, type UserUpdateInput } from '~/utils/validators/users'
 import { managedRoleLabel, userInitials } from '~/utils/users/display'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 const props = defineProps<{
   row: ManagedUserWithAssignments | null
@@ -29,6 +30,15 @@ const confirmingDelete = ref(false)
 const cancelDeleteRef = ref<{ $el?: HTMLElement } | null>(null)
 const infoSection = ref<HTMLElement | null>(null)
 const dangerSection = ref<HTMLElement | null>(null)
+usePwaWorkGuard({
+  dirty: () => Boolean(props.row && (buildingToAssign.value || (editing.value && (
+    form.email !== (props.row.user.email ?? '')
+    || form.full_name !== (props.row.user.name ?? '')
+    || Boolean(form.password)
+    || (props.canEditRole && form.role !== props.row.user.role)
+  )))),
+  busy: () => props.busyKeys.size > 0,
+})
 
 // Keep the last row so the leave animation doesn't show an empty sheet.
 const displayRow = shallowRef(props.row)

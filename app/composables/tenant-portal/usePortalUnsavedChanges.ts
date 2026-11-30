@@ -1,11 +1,9 @@
-import { getCurrentInstance, type Ref } from 'vue'
+import { getCurrentScope, onScopeDispose, type Ref } from 'vue'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 export function usePortalUnsavedChanges(dirty: Readonly<Ref<boolean>>) {
-  const portalFormDirty = useState<boolean>('portal-form-dirty', () => false)
-  if (getCurrentInstance()) {
-    watch(dirty, value => { portalFormDirty.value = value }, { immediate: true, flush: 'sync' })
-    onBeforeUnmount(() => { portalFormDirty.value = false; resolvePending(false) })
-  }
+  usePwaWorkGuard({ dirty })
+  if (getCurrentScope()) onScopeDispose(() => { resolvePending(false) })
   const discardOpen = ref(false)
   let resolveLeave: ((allow: boolean) => void) | null = null
   let pendingLeave: Promise<boolean> | null = null
@@ -44,7 +42,6 @@ export function usePortalUnsavedChanges(dirty: Readonly<Ref<boolean>>) {
 
   function allowNextLeave() {
     bypassOnce = true
-    portalFormDirty.value = false
   }
 
   function onDiscardSheetUpdate(open: boolean) {

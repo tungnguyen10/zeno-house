@@ -44,11 +44,12 @@ authenticated HTML, tenant APIs and signed storage URLs must not be cached. A ne
 an explicit update action and does not reload an active form automatically. Reconnection refreshes
 read data; failed writes require explicit user retry.
 
-## Proposed follow-up decisions — 2026-11-30
+## Implemented follow-up decisions — 2026-11-30
 
 The review at `820c7b81366380bf8a8f3f19c8ca68ffb55582a2` found remaining work tracked in the
-[single implementation plan](./implementation-plan.md). These decisions are proposed remediation,
-not claims of implemented or accepted behavior.
+[single implementation plan](./implementation-plan.md). These decisions are now implemented in
+source with focused regression coverage. Cloud SQL, deployed journeys, fresh visual inspection and
+installed-device evidence remain open gates in the [verification record](./verification.md).
 
 ### Invoice-linked reconciliation
 
@@ -58,8 +59,8 @@ authorized historical reports without requiring a current housing assignment. Ge
 their active-housing requirement and old requests are not backfilled from untrusted free text.
 
 For invoice-linked requests only, authorize scoped operator handling against the validated invoice
-and building, with the existing action capabilities. This is a narrow proposed exception to the
-accepted support rule requiring full tenant access: the old-building operator may handle this
+and building, with the existing action capabilities. This is a narrow exception to the
+generic support rule requiring full tenant access: the old-building operator may handle this
 request and its evidence without gaining full canonical tenant-profile access. Generic requests keep
 their existing full-access rule. Apply the existing privacy migration first and preserve its denial
 of direct browser writes; a foreign key alone is not authorization.

@@ -1,18 +1,28 @@
-import type { MaybeRefOrGetter } from 'vue'
+import { getCurrentScope, onScopeDispose, type MaybeRefOrGetter } from 'vue'
 
 /** Refresh server-owned data after returning from a bank app; never change payment state locally. */
 export function usePortalRefreshOnReturn(
   refresh: () => Promise<unknown>,
   sessionKey: MaybeRefOrGetter<string>,
 ) {
-  const originalSession = toValue(sessionKey)
-  let lastRefresh = 0
+  let generation = 0
+  let disposed = false
+  let lastRefresh = -Infinity
   let refreshing = false
   let leftPage = false
 
+  watch(() => toValue(sessionKey), () => {
+    generation++
+    lastRefresh = -Infinity
+    refreshing = false
+    // A return started by A is not a return for B. B's subsequent events work.
+    leftPage = false
+  }, { flush: 'sync' })
+
   async function refreshIfCurrent() {
-    if (refreshing || document.visibilityState === 'hidden' || !navigator.onLine) return
-    if (toValue(sessionKey) !== originalSession || Date.now() - lastRefresh < 3_000) return
+    if (disposed || refreshing || document.visibilityState === 'hidden' || !navigator.onLine) return
+    if (Date.now() - lastRefresh < 3_000) return
+    const version = generation
     refreshing = true
     lastRefresh = Date.now()
     try {
@@ -22,7 +32,7 @@ export function usePortalRefreshOnReturn(
       // The consumer renders its useFetch error and an explicit retry action.
     }
     finally {
-      refreshing = false
+      if (version === generation && !disposed) refreshing = false
     }
   }
 
@@ -48,9 +58,12 @@ export function usePortalRefreshOnReturn(
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('online', onOnline)
   })
-  onBeforeUnmount(() => {
+  function dispose() {
+    disposed = true
+    generation++
     document.removeEventListener('visibilitychange', onVisibilityChange)
     window.removeEventListener('pageshow', onPageShow)
     window.removeEventListener('online', onOnline)
-  })
+  }
+  if (getCurrentScope()) onScopeDispose(dispose)
 }

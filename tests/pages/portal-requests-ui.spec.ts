@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { nextTick, reactive, ref } from 'vue'
+import { createSSRApp, nextTick, reactive, ref } from 'vue'
+import { renderToString } from '@vue/server-renderer'
 import RequestsPage from '~/pages/portal/requests.vue'
 import { usePortalUnsavedChanges } from '~/composables/tenant-portal/usePortalUnsavedChanges'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
@@ -43,9 +44,12 @@ const housingStatus = ref('success')
 const submit = vi.fn(async () => false)
 const apiError = ref<string | null>(null)
 const toastSuccess = vi.fn()
+const toastError = vi.fn()
 const setChrome = vi.fn()
 const requests = ref<TenantSupportRequest[]>([])
 const loadDetail = vi.fn()
+const loadInvoiceContext = vi.fn()
+const invoiceId = '10000000-0000-4000-8000-000000000001'
 const submitting = ref(false)
 const progress = ref(0)
 const hasMore = ref(false)
@@ -72,6 +76,7 @@ beforeEach(() => {
   submit.mockResolvedValue(false)
   requests.value = []
   loadDetail.mockResolvedValue(null)
+  loadInvoiceContext.mockResolvedValue({ invoiceId, invoiceCode: 'INV-2026-001', buildingName: 'Tòa A', roomNumber: 'A101' })
   submitting.value = false
   progress.value = 0
   hasMore.value = false
@@ -80,14 +85,30 @@ beforeEach(() => {
   vi.stubGlobal('definePageMeta', () => {})
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('usePortalChrome', () => ({ setChrome }))
-  vi.stubGlobal('usePortalToast', () => ({ success: toastSuccess, error: vi.fn() }))
+  vi.stubGlobal('usePortalToast', () => ({ success: toastSuccess, error: toastError }))
   vi.stubGlobal('usePortalUnsavedChanges', usePortalUnsavedChanges)
   vi.stubGlobal('onBeforeRouteLeave', vi.fn())
   vi.stubGlobal('usePortalContract', () => ({ contract, status: housingStatus, error: ref(null), refresh: vi.fn() }))
-  vi.stubGlobal('usePortalRequests', () => ({ sessionKey, requests, status: ref('success'), error: ref(null), refresh: vi.fn(), loadMore, hasMore, loadingMore: ref(false), loadMoreError, loadDetail, submit, submitting, progress, apiError }))
+  vi.stubGlobal('usePortalRequests', () => ({ sessionKey, requests, status: ref('success'), error: ref(null), refresh: vi.fn(), loadMore, hasMore, loadingMore: ref(false), loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }))
 })
 
 describe('profile correction request intent', () => {
+  it.each(['identity', 'disposal'])('ignores submission feedback after %s changes', async (change) => {
+    route.query = { intent: 'profile-correction' }
+    let finish!: (value: boolean) => void
+    submit.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await wrapper.get('[data-label="Mô tả"]').setValue('A pending request')
+    await wrapper.get('form').trigger('submit')
+    if (change === 'identity') sessionKey.value = 'portal-tenant-b-requests'
+    else wrapper.unmount()
+    finish(false)
+    await flushPromises()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+    if (change === 'identity') wrapper.unmount()
+  })
+
   it('opens creation with a fixed title while ignoring supplied identity query values', async () => {
     route.query = { intent: 'profile-correction', full_name: 'Do not copy', id_number: 'PRIVATE' }
     const wrapper = mount(RequestsPage, { global: { stubs } })
@@ -159,11 +180,24 @@ describe('profile correction request intent', () => {
 describe('support detail and safe draft workflow', () => {
   const request: TenantSupportRequest = {
     id: 'request-1', tenantId: 'tenant-1', buildingId: 'building-1', contractId: 'contract-1',
+    invoiceId: null, invoiceCode: null,
     title: 'A complete long request title', description: 'Full request body\nSecond line with all the details.',
     status: 'in_progress', attachmentSignedUrl: null, attachmentUnavailable: true,
     publicResponse: 'Maintenance will visit tomorrow.\nPlease be available.', respondedAt: '2026-11-26T10:00:00.000Z',
     createdAt: '2026-11-25T10:00:00.000Z', updatedAt: '2026-11-26T10:00:00.000Z',
   }
+
+  it('renders a matching pending shell on SSR without an unauthenticated imperative preview request', async () => {
+    route.query = { intent: 'payment-report', invoiceId }
+    const app = createSSRApp(RequestsPage)
+    for (const [name, component] of Object.entries(stubs)) {
+      if (name !== 'Teleport') app.component(name, component === true ? { template: '<span />' } : component)
+    }
+    const html = await renderToString(app)
+    expect(html).toContain('Đang xác định hóa đơn và nơi tiếp nhận')
+    expect(html).not.toContain('<form')
+    expect(loadInvoiceContext).not.toHaveBeenCalled()
+  })
 
   it('opens complete detail with local dates, public response and recoverable attachment failure', async () => {
     requests.value = [request]
@@ -206,39 +240,94 @@ describe('support detail and safe draft workflow', () => {
     wrapper.unmount()
   })
 
-  it('prefills payment reconciliation as neutral support text and never claims payment', async () => {
-    route.query = { intent: 'payment-report', invoice: 'INV-2026-001', paid: 'true', amount: '1000000' }
+  it('shows the authorized payment reference and never trusts query financial claims', async () => {
+    route.query = { intent: 'payment-report', invoiceId, invoice: 'FORGED-CODE', paid: 'true', amount: '1000000' }
     submit.mockResolvedValue(true)
     const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
     expect((wrapper.get('[data-label="Tiêu đề"]').element as HTMLInputElement).value).toBe('Yêu cầu đối chiếu thanh toán')
-    expect((wrapper.get('[data-label="Mô tả"]').element as HTMLInputElement).value).toContain('INV-2026-001')
+    expect(wrapper.text()).toContain('INV-2026-001')
+    expect(wrapper.text()).toContain('Tòa A')
+    expect(wrapper.text()).not.toContain('FORGED-CODE')
     expect((wrapper.get('[data-label="Mô tả"]').element as HTMLInputElement).value).not.toContain('1000000')
     expect(wrapper.text()).toContain('không tự xác nhận thanh toán')
     await wrapper.get('[data-label="Mô tả"]').setValue('Please check my transfer for INV-2026-001.')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(submit).toHaveBeenCalledWith({ title: 'Yêu cầu đối chiếu thanh toán', description: 'Please check my transfer for INV-2026-001.', attachment: undefined })
+    expect(submit).toHaveBeenCalledWith({ title: 'Yêu cầu đối chiếu thanh toán', description: 'Please check my transfer for INV-2026-001.', attachment: undefined, invoiceId })
     expect(toastSuccess).toHaveBeenCalledWith('Đã gửi yêu cầu đối chiếu. Số dư hóa đơn chưa thay đổi.')
     wrapper.unmount()
   })
 
   it('ignores an invalid invoice code and retains edits if the route query changes', async () => {
-    route.query = { intent: 'payment-report', invoice: '<private-invoice>' }
+    route.query = { intent: 'payment-report', invoiceId, invoice: '<private-invoice>' }
     const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
     expect((wrapper.get('[data-label="Mô tả"]').element as HTMLInputElement).value).not.toContain('private-invoice')
     await wrapper.get('[data-label="Mô tả"]').setValue('My unsent message')
-    route.query = { intent: 'payment-report', invoice: 'INV-OTHER' }
+    route.query = { intent: 'payment-report', invoiceId: '20000000-0000-4000-8000-000000000002', invoice: 'INV-OTHER' }
     await nextTick()
     expect((wrapper.get('[data-label="Mô tả"]').element as HTMLInputElement).value).toBe('My unsent message')
+    await wrapper.get('form').trigger('submit')
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ invoiceId }))
     wrapper.unmount()
   })
 
   it('requires payment context beyond the empty prefilled prompts', async () => {
-    route.query = { intent: 'payment-report', invoice: 'INV-2026-001' }
+    route.query = { intent: 'payment-report', invoiceId }
     const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
     await wrapper.get('form').trigger('submit')
     expect(wrapper.text()).toContain('Bổ sung số tiền, thời gian chuyển hoặc chọn minh chứng')
     expect(submit).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('allows an authorized historical report without current housing', async () => {
+    route.query = { intent: 'payment-report', invoiceId }
+    contract.value = null
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.find('form').exists()).toBe(false)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Tòa A')
+    await wrapper.get('[data-label="Mô tả"]').setValue('Đã chuyển khoản, nhờ kiểm tra.')
+    await wrapper.get('form').trigger('submit')
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ invoiceId }))
+    wrapper.unmount()
+  })
+
+  it('keeps a rejected invoice reference from falling back to the current building', async () => {
+    route.query = { intent: 'payment-report', invoiceId }
+    loadInvoiceContext.mockRejectedValueOnce({ data: { error: { message: 'Không tìm thấy hóa đơn' } } })
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Không tìm thấy hóa đơn')
+    expect(submit).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it.each([{ invoice: 'INV-OLD-CODE' }, { invoiceId: '../forged' }])('asks to select the invoice again for a missing or malformed stable reference: %j', async (query) => {
+    route.query = { intent: 'payment-report', ...query }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Chọn lại hóa đơn')
+    expect(loadInvoiceContext).not.toHaveBeenCalled()
+    expect(submit).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('does not show an obsolete invoice preview after switching accounts', async () => {
+    route.query = { intent: 'payment-report', invoiceId }
+    let finish!: (value: unknown) => void
+    loadInvoiceContext.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    sessionKey.value = 'portal-tenant-b-requests'
+    finish({ invoiceId, invoiceCode: 'PRIVATE-OLD-INVOICE', buildingName: 'OLD-BUILDING', roomNumber: 'A101' })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('PRIVATE-OLD-INVOICE')
+    expect(wrapper.find('form').exists()).toBe(false)
     wrapper.unmount()
   })
 

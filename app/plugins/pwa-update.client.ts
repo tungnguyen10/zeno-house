@@ -1,13 +1,15 @@
 import { registerSW } from 'virtual:pwa-register'
 import { createPwaUpdateController, hasPendingPwaWork, observePwaControllerChanges } from '~/utils/pwa/update-controller'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
+import { isPwaRouteGuarded } from '~/utils/pwa/route-policy'
 
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin(() => {
+  const router = useRouter()
   const ready = useState<boolean>('pwa-update-ready', () => false)
   const updating = useState<boolean>('pwa-updating', () => false)
   const error = useState<string | null>('pwa-update-error', () => null)
   const sequence = useState<number>('pwa-update-sequence', () => 0)
-  const portalDirty = useState<boolean>('portal-form-dirty', () => false)
-  const otherFormDirty = useState<boolean>('pwa-other-form-dirty', () => false)
+  const work = usePwaWorkStatus()
   let timer: ReturnType<typeof setTimeout> | undefined
   let registration: ServiceWorkerRegistration | undefined
   let announcedWorker: ServiceWorker | null = null
@@ -45,16 +47,22 @@ export default defineNuxtPlugin((nuxtApp) => {
     checkWaiting()
   }
 
-  const isBlocked = () => !navigator.onLine || portalDirty.value || otherFormDirty.value
-    || hasPendingPwaWork(document)
+  const isBlocked = () => !navigator.onLine || work.blocked.value
+    || !isPwaRouteGuarded(router.currentRoute.value.path) || hasPendingPwaWork(document)
 
   const controller = createPwaUpdateController({
     isBlocked,
-    activate: () => updateServiceWorker(true),
+    activate: async () => {
+      // Check at the message boundary, without an async registration wait that
+      // could activate after a draft or mutation started in this tab.
+      if (isBlocked()) throw new Error('PWA update is blocked')
+      if (!registration?.waiting) throw new Error('No waiting service worker')
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' })
+    },
     reload: () => window.location.reload(),
   })
 
-  const updateServiceWorker = registerSW({
+  registerSW({
     immediate: true,
     onNeedRefresh: checkWaiting,
     // Suppress Workbox's automatic reload. Native controller changes below also
@@ -84,17 +92,13 @@ export default defineNuxtPlugin((nuxtApp) => {
     stopWatchingController()
     registrationCleanup.forEach(cleanup => cleanup())
     if (timer) clearTimeout(timer)
+    document.removeEventListener('visibilitychange', checkOnReturn)
   })
 
-  // Portal forms publish their own dirty state. Other product surfaces stay conservative.
-  document.addEventListener('input', (event) => {
-    if (window.location.pathname.startsWith('/portal')) return
-    if (event.target instanceof HTMLElement && event.target.closest('form')) otherFormDirty.value = true
-  }, { capture: true })
-  nuxtApp.hook('page:finish', () => { otherFormDirty.value = false })
-  document.addEventListener('visibilitychange', () => {
+  function checkOnReturn() {
     if (document.visibilityState === 'visible' && navigator.onLine) void registration?.update().catch(() => {})
-  })
+  }
+  document.addEventListener('visibilitychange', checkOnReturn)
 
   async function applyUpdate() {
     if (updating.value) return
@@ -102,7 +106,11 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (isBlocked()) {
       error.value = !navigator.onLine
         ? 'Cần kết nối mạng để cập nhật.'
-        : 'Hãy lưu hoặc bỏ thay đổi đang nhập, rồi cập nhật.'
+        : work.busy.value || hasPendingPwaWork(document)
+          ? 'Hãy chờ thao tác đang xử lý hoàn tất, rồi cập nhật.'
+          : work.dirty.value
+            ? 'Hãy lưu hoặc bỏ thay đổi đang nhập, rồi cập nhật.'
+            : 'Hãy lưu hoặc đóng công việc, rồi về Tổng quan để cập nhật.'
       return
     }
     updating.value = true

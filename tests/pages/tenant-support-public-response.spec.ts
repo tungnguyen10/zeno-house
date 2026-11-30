@@ -9,12 +9,14 @@ const first = {
   id: 'first', title: 'First fixture', description: 'First full request', tenantLabel: 'Fixture A', tenantCode: 'A',
   createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z', status: 'new',
   publicResponse: null, respondedAt: null, attachmentSignedUrl: null, attachmentUnavailable: false,
+  invoiceId: null, invoiceCode: null, tenantAccessLevel: 'full',
 }
 const second = { ...first, id: 'second', title: 'Second fixture', tenantCode: 'B' }
 const updateStatus = vi.fn()
 const refresh = vi.fn()
 const actionError = ref<string | null>(null)
 const routeGuard = vi.fn()
+const queuedRows = ref<unknown[]>([])
 const stubs = {
   UiTable: defineComponent({ props: ['rows'], setup(props, { slots }) { return () => h('div', props.rows.map((row: unknown) => slots['cell-actions']?.({ row }))) } }),
   UiDrawer: defineComponent({ props: ['modelValue'], emits: ['update:modelValue'], setup(props, { slots, emit }) { return () => props.modelValue ? h('div', { role: 'dialog' }, [h('button', { 'data-close': '', onClick: () => emit('update:modelValue', false) }, 'Close'), slots.default?.(), slots.footer?.()]) : null } }),
@@ -28,15 +30,44 @@ const stubs = {
 beforeEach(() => {
   vi.clearAllMocks()
   actionError.value = null
+  queuedRows.value = [first, second]
   vi.stubGlobal('definePageMeta', vi.fn())
   vi.stubGlobal('onBeforeRouteLeave', routeGuard)
   vi.stubGlobal('usePortalUnsavedChanges', usePortalUnsavedChanges)
   vi.stubGlobal('useAuthStore', () => ({ can: () => true }))
   vi.stubGlobal('useTenantSupportRequestQueue', () => ({
-    selectedStatus: ref(''), page: ref(1), requests: ref([first, second]),
+    selectedStatus: ref(''), page: ref(1), requests: queuedRows,
     meta: ref({ totalPages: 1, total: 2 }), status: ref('success'), error: ref(null),
     refresh, updating: ref(false), actionError, updateStatus,
   }))
+})
+
+it('allows invoice-specific replies with basic profile access while hiding the profile editor', async () => {
+  queuedRows.value = [{ ...first, invoiceId: '10000000-0000-4000-8000-000000000001', invoiceCode: 'INV-A-001', tenantAccessLevel: 'basic' }]
+  const wrapper = mount(Page, { global: { stubs: {
+    ...stubs,
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  } } })
+  await wrapper.findAll('button').find(button => button.text() === 'Xem')!.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Hóa đơn đối chiếu: INV-A-001')
+  expect(wrapper.text()).toContain('không tự ghi nhận thanh toán')
+  expect(wrapper.text()).toContain('chỉ có quyền xem thông tin cơ bản')
+  expect(wrapper.find('textarea').exists()).toBe(true)
+  expect(wrapper.findAll('a').map(link => link.text())).toContain('Xem hồ sơ người thuê')
+  expect(wrapper.findAll('a').map(link => link.text())).not.toContain('Chỉnh sửa hồ sơ')
+  wrapper.unmount()
+})
+
+it('retains the separate profile editor for a generic request with full profile access', async () => {
+  const wrapper = mount(Page, { global: { stubs: {
+    ...stubs,
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  } } })
+  await wrapper.findAll('button').find(button => button.text() === 'Xem')!.trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('a').map(link => link.text())).toContain('Chỉnh sửa hồ sơ')
+  wrapper.unmount()
 })
 
 it('saves an explicit public reply with the displayed request version and confirms it', async () => {

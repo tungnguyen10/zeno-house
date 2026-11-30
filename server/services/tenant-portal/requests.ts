@@ -2,8 +2,9 @@ import type { H3Event } from 'h3'
 import { randomUUID } from 'node:crypto'
 import type { AuthUser } from '~/types/auth'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
-import type { TenantSupportRequestPage } from '~/types/tenant-support-requests'
-import { tenantSupportRequestListQuerySchema } from '~/utils/validators/tenant-support-requests'
+import type { TenantSupportRequestInvoiceContext, TenantSupportRequestPage } from '~/types/tenant-support-requests'
+import { tenantSupportRequestInvoiceQuerySchema, tenantSupportRequestListQuerySchema } from '~/utils/validators/tenant-support-requests'
+import { mapTenantSupportRequestInvoiceContext } from '~/utils/mappers/tenant-support-requests'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { mapTenantSupportRequest, type TenantSupportRequestRow } from '~/utils/mappers/tenant-portal'
 import type { TENANT_DOCUMENT_MIME_TYPES } from '~/utils/validators/tenant-portal'
@@ -15,6 +16,7 @@ import { throwConflict, throwForbidden, throwNotFound, throwValidationError } fr
 import { can } from '../../utils/permissions'
 import { resolveTenantId } from '../../utils/scope'
 import { AuditService } from '../audit'
+import { resolveTenantInvoiceScope } from './invoice-scope'
 
 type TenantRequestAttachment = {
   name: string
@@ -25,6 +27,7 @@ type TenantRequestAttachment = {
 export interface TenantSupportRequestSubmission {
   title: string
   description: string
+  invoiceId?: string
   attachment?: TenantRequestAttachment
 }
 
@@ -82,7 +85,25 @@ function parseSubmission(input: TenantSupportRequestSubmission) {
   return parsed.data
 }
 
+async function authorizeInvoiceContext(event: H3Event, user: AuthUser, tenantId: string, invoiceId: string, today: string) {
+  if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
+  const scope = await resolveTenantInvoiceScope(event, tenantId, today)
+  const invoice = await TenantSupportRequestRepository.findInvoiceContext(event, scope, invoiceId)
+  if (!invoice || invoice.id !== invoiceId
+    || ('contractId' in scope ? invoice.contract_id !== scope.contractId : invoice.tenant_id !== scope.tenantId)) {
+    throwNotFound('Không tìm thấy hóa đơn')
+  }
+  return invoice
+}
+
 export const TenantSupportRequestService = {
+  async invoiceContext(event: H3Event, user: AuthUser, invoiceId: string, today = todayInHoChiMinh()): Promise<TenantSupportRequestInvoiceContext> {
+    if (!can(user, 'tenant.requests.write')) throwForbidden('Không có quyền tạo yêu cầu hỗ trợ')
+    if (!tenantSupportRequestInvoiceQuerySchema.safeParse({ invoiceId }).success) throwNotFound('Không tìm thấy hóa đơn')
+    const tenantId = await resolveTenantId(event, user)
+    return mapTenantSupportRequestInvoiceContext(await authorizeInvoiceContext(event, user, tenantId, invoiceId, today))
+  },
+
   async list(event: H3Event, user: AuthUser, input: unknown = {}): Promise<TenantSupportRequestPage> {
     if (!can(user, 'tenant.requests.read')) {
       throwForbidden('Không có quyền xem yêu cầu hỗ trợ')
@@ -117,11 +138,10 @@ export const TenantSupportRequestService = {
     }
     const parsed = parseSubmission(input)
     const tenantId = await resolveTenantId(event, user)
-    const context = await TenantHousingRepository.resolveActive(
-      event,
-      tenantId,
-      today,
-    )
+    const invoice = parsed.invoiceId ? await authorizeInvoiceContext(event, user, tenantId, parsed.invoiceId, today) : null
+    const context = invoice
+      ? { buildingId: invoice.building_id, contractId: invoice.contract_id }
+      : await TenantHousingRepository.resolveActive(event, tenantId, today)
     if (!context) throwConflict('Người thuê không có hợp đồng đang hoạt động')
 
     let attachmentPath: string | null = null
@@ -142,6 +162,7 @@ export const TenantSupportRequestService = {
         tenant_id: tenantId,
         building_id: context.buildingId,
         contract_id: context.contractId,
+        invoice_id: invoice?.id ?? null,
         title: parsed.title,
         description: parsed.description,
         attachment_path: attachmentPath,
@@ -163,6 +184,7 @@ export const TenantSupportRequestService = {
         tenant_id: stored.tenant_id,
         building_id: stored.building_id,
         contract_id: stored.contract_id,
+        invoice_id: stored.invoice_id ?? null,
         status: stored.status,
         created_at: stored.created_at,
         has_attachment: Boolean(stored.attachment_path),

@@ -1,5 +1,6 @@
 import type {
   TenantContractSummary,
+  TenantDocument,
   TenantInvoiceDetail,
   TenantInvoiceListItem,
   TenantInvoiceMeterReading,
@@ -12,6 +13,20 @@ import type { InvoiceProfileDisplay } from '~/types/building-invoice-profile'
 import type { ContractStatus } from '~/types/contracts'
 import type { Tables } from '~/types/database.types'
 import type { InvoiceListItem } from '~/utils/validators/invoices'
+
+export function mapTenantDocument(
+  document: Omit<TenantDocument, 'signedUrl'>,
+  signedUrl: string | null,
+): TenantDocument {
+  return {
+    id: document.id,
+    name: document.name,
+    mimeType: document.mimeType,
+    size: document.size,
+    createdAt: document.createdAt,
+    signedUrl,
+  }
+}
 
 interface TenantProfileRow {
   id: string
@@ -112,6 +127,8 @@ function mapTenantInvoicePayment(row: TenantInvoicePaymentRow): TenantInvoicePay
 export type TenantSupportRequestRow = Tables<'support_requests'> & {
   public_response?: string | null
   responded_at?: string | null
+  invoice_id?: string | null
+  invoice?: (Pick<InvoiceListItem, 'id' | 'invoice_code' | 'contract_id'> & { period: { building_id: string } | null }) | null
 }
 
 export function mapTenantProfile(row: TenantProfileRow): TenantProfile {
@@ -224,6 +241,10 @@ export function mapTenantSupportRequest(
     tenantId: row.tenant_id,
     buildingId: row.building_id,
     contractId: row.contract_id,
+    invoiceId: row.invoice_id ?? null,
+    invoiceCode: row.invoice_id && row.invoice?.id === row.invoice_id
+      && row.invoice.contract_id === row.contract_id && row.invoice.period?.building_id === row.building_id
+      ? row.invoice.invoice_code : null,
     title: row.title,
     description: row.description,
     status: row.status as TenantSupportRequestStatus,

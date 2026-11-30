@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ db: vi.fn(), from: vi.fn() }))
+const mocks = vi.hoisted(() => ({ db: vi.fn(), from: vi.fn(), findInvoice: vi.fn() }))
 
 vi.mock('../../../server/utils/db', () => ({ db: mocks.db }))
+vi.mock('../../../server/repositories/invoices', () => ({ CrossPeriodInvoiceRepository: { findCrossPeriodById: mocks.findInvoice } }))
 
 const row = {
   id: 'request-1',
@@ -107,6 +108,15 @@ describe('TenantSupportRequestRepository', () => {
       .resolves.toEqual([])
     expect(mocks.from).not.toHaveBeenCalled()
   })
+
+  it('reuses the scoped invoice header lookup and returns only routing/display fields', async () => {
+    mocks.findInvoice.mockResolvedValue({ id: 'invoice-1', invoice_code: 'INV-A', tenant_id: 'tenant-1', contract_id: 'contract-1', building_id: 'building-1', building_name: 'A', room_number: 'A101', notes: 'PRIVATE_NOTES', tenant_phone: 'PRIVATE_PHONE' })
+    const { TenantSupportRequestRepository: repo } = await import('../../../server/repositories/tenant-portal/requests')
+    const result = await repo.findInvoiceContext({} as never, { contractId: 'contract-1' }, 'invoice-1')
+    expect(mocks.findInvoice).toHaveBeenCalledWith(expect.anything(), 'invoice-1', { contractId: 'contract-1' })
+    expect(result).toEqual({ id: 'invoice-1', invoice_code: 'INV-A', tenant_id: 'tenant-1', contract_id: 'contract-1', building_id: 'building-1', building_name: 'A', room_number: 'A101' })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
 })
 
 describe('operator request repository boundaries', () => {
@@ -116,7 +126,10 @@ describe('operator request repository boundaries', () => {
     mocks.from.mockReturnValue(query)
     const { TenantSupportRequestRepository: repo } = await import('../../../server/repositories/tenant-portal/requests')
     await repo.listOperatorCandidates({} as never, ['building-1'], 'new')
-    expect(query.select).toHaveBeenCalledWith('id, tenant_id, building_id, contract_id, status, created_at')
+    const selected = query.select.mock.calls[0]![0] as string
+    expect(selected).toContain('invoice_id')
+    expect(selected).toContain('invoice:invoices!support_requests_invoice_id_fkey(id, invoice_code, contract_id, period:billing_periods!inner(building_id))')
+    expect(selected).not.toMatch(/title|description|attachment_path|public_response/)
     expect(query.in).toHaveBeenCalledWith('building_id', ['building-1'])
     expect(query.eq).toHaveBeenCalledWith('status', 'new')
     expect(query.order.mock.calls).toEqual([['created_at', { ascending: false }], ['id', { ascending: false }]])

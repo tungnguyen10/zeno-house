@@ -1,19 +1,22 @@
 import { getCurrentInstance } from 'vue'
 import type { ApiSuccess } from '~/types/api'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
-import type { TenantSupportRequestPage } from '~/types/tenant-support-requests'
+import type { TenantSupportRequestInvoiceContext, TenantSupportRequestPage } from '~/types/tenant-support-requests'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { uploadWithProgress } from '~/utils/upload'
 import { tenantSupportRequestCreateSchema } from '~/utils/validators/tenant-portal'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 /** Private support requests and single-file evidence; never mutates canonical profile/images. */
 export interface TenantSupportRequestCreateInput {
   title: string
   description: string
+  invoiceId?: string
   attachment?: File
 }
 
 export function usePortalRequests() {
+  const pwaWork = usePwaWorkGuard()
   const sessionKey = usePortalSessionKey('requests')
   const { data, status, error, refresh: refreshPage } = useFetch<TenantSupportRequestPage>(
     '/api/tenant/requests',
@@ -47,7 +50,10 @@ export function usePortalRequests() {
     progress.value = 0
     apiError.value = null
   }, { flush: 'sync' })
-  if (getCurrentInstance()) onBeforeUnmount(() => submitController.value?.abort())
+  if (getCurrentInstance()) onBeforeUnmount(() => {
+    listVersion++
+    submitController.value?.abort()
+  })
 
   async function refresh() {
     resetPages()
@@ -77,9 +83,17 @@ export function usePortalRequests() {
 
   async function loadDetail(id: string): Promise<TenantSupportRequest | null> {
     const key = sessionKey.value
+    const version = listVersion
     const response = await apiFetch<ApiSuccess<TenantSupportRequest>>(`/api/tenant/requests/${encodeURIComponent(id)}`)
-    if (key !== sessionKey.value) return null
+    if (version !== listVersion || key !== sessionKey.value) return null
     return response.data
+  }
+
+  async function loadInvoiceContext(invoiceId: string): Promise<TenantSupportRequestInvoiceContext | null> {
+    const key = sessionKey.value
+    const version = listVersion
+    const response = await apiFetch<ApiSuccess<TenantSupportRequestInvoiceContext>>('/api/tenant/requests/invoice-context', { query: { invoiceId } })
+    return version === listVersion && key === sessionKey.value ? response.data : null
   }
 
   async function submit(input: TenantSupportRequestCreateInput): Promise<boolean> {
@@ -88,6 +102,7 @@ export function usePortalRequests() {
     const parsed = tenantSupportRequestCreateSchema.safeParse({
       title: input.title,
       description: input.description,
+      invoiceId: input.invoiceId,
       attachment: input.attachment
         ? { name: input.attachment.name, mimeType: input.attachment.type, size: input.attachment.size }
         : undefined,
@@ -101,11 +116,13 @@ export function usePortalRequests() {
     const key = sessionKey.value
     const controller = new AbortController()
     submitController.value = controller
+    const finishOperation = pwaWork.beginOperation()
     try {
       if (input.attachment) {
         const form = new FormData()
         form.append('title', parsed.data.title)
         form.append('description', parsed.data.description)
+        if (parsed.data.invoiceId) form.append('invoiceId', parsed.data.invoiceId)
         form.append('attachment', input.attachment, input.attachment.name)
         await uploadWithProgress<ApiSuccess<TenantSupportRequest>>(
           '/api/tenant/requests',
@@ -123,7 +140,7 @@ export function usePortalRequests() {
       else {
         await apiFetch<ApiSuccess<TenantSupportRequest>>('/api/tenant/requests', {
           method: 'POST',
-          body: { title: parsed.data.title, description: parsed.data.description },
+          body: { title: parsed.data.title, description: parsed.data.description, ...(parsed.data.invoiceId ? { invoiceId: parsed.data.invoiceId } : {}) },
           signal: controller.signal,
         })
       }
@@ -136,6 +153,7 @@ export function usePortalRequests() {
       return false
     }
     finally {
+      finishOperation()
       if (submitController.value === controller) {
         submitting.value = false
         submitController.value = null
@@ -143,5 +161,5 @@ export function usePortalRequests() {
     }
   }
 
-  return { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, submit, submitting, progress, apiError }
+  return { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }
 }

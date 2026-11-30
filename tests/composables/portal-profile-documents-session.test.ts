@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { ApiSuccess } from '~/types/api'
-import type { TenantDocument, TenantPortalBootstrap, TenantProfile } from '~/types/tenant-portal'
+import type { TenantDocument, TenantDocumentAccess, TenantPortalBootstrap, TenantProfile } from '~/types/tenant-portal'
 import type { UploadOptions } from '~/utils/upload'
 import { usePortalProfile } from '~/composables/tenant-portal/usePortalProfile'
 import { usePortalDocuments } from '~/composables/tenant-portal/usePortalDocuments'
 import { usePortalSessionKey } from '~/composables/tenant-portal/usePortalSessionKey'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
 
 const uploadMock = vi.hoisted(() => vi.fn())
 vi.mock('~/utils/upload', () => ({ uploadWithProgress: uploadMock }))
@@ -88,7 +89,10 @@ describe('profile and document mutation account isolation', () => {
     scope = effectScope()
   })
 
-  afterEach(() => scope.stop())
+  afterEach(() => {
+    scope.stop()
+    vi.restoreAllMocks()
+  })
 
   it('discards a delayed profile save success after an account switch', async () => {
     const request = deferred<ApiSuccess<TenantProfile>>()
@@ -207,6 +211,104 @@ describe('profile and document mutation account isolation', () => {
     await expect(uploadingB).resolves.toEqual(documentFor('b-new'))
     expect(docs.documents.value.map(document => document.id)).toEqual(['b-new', 'b-original'])
     expect(docs.uploading.value).toBe(false)
+  })
+
+  it('opens a fresh owned URL on every click even when a cached link exists', async () => {
+    const first = deferred<ApiSuccess<TenantDocumentAccess>>()
+    fetchMock.mockReturnValueOnce(first.promise).mockResolvedValueOnce({
+      data: { url: 'https://example.test/renewed', expiresIn: 300 },
+    })
+    const replace = vi.fn()
+    const close = vi.fn()
+    const openWindow = vi.spyOn(window, 'open').mockReturnValue({ opener: null, location: { replace }, close } as never)
+    const docs = scope.run(() => usePortalDocuments())!
+    const opening = docs.open('a-original')
+
+    expect(openWindow).toHaveBeenCalledWith('about:blank', '_blank')
+    expect(docs.opening.value).toBe('a-original')
+    expect(replace).not.toHaveBeenCalled()
+    first.resolve({ data: { url: 'https://example.test/fresh', expiresIn: 300 } })
+    await opening
+    expect(replace).toHaveBeenCalledWith('https://example.test/fresh')
+    expect(docs.opening.value).toBeNull()
+    await docs.open('a-original')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/tenant/documents/a-original/download', {
+      signal: expect.any(AbortSignal),
+    })
+    expect(replace).toHaveBeenLastCalledWith('https://example.test/renewed')
+    expect(close).not.toHaveBeenCalled()
+    expect(uploadMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['resolve', 'reject'] as const)('closes the blank tab and discards old-session access %s', async (outcome) => {
+    const request = deferred<ApiSuccess<TenantDocumentAccess>>()
+    fetchMock.mockReturnValueOnce(request.promise)
+    const replace = vi.fn()
+    const close = vi.fn()
+    vi.spyOn(window, 'open').mockReturnValue({ opener: null, location: { replace }, close } as never)
+    const docs = scope.run(() => usePortalDocuments())!
+    const opening = docs.open('a-original')
+    const signal = fetchMock.mock.calls[0]![1].signal as AbortSignal
+    user.value = { sub: 'tenant-b' }
+    documentData.value = { data: [documentFor('b-original')] }
+
+    expect(signal.aborted).toBe(true)
+    expect(close).toHaveBeenCalled()
+    expect(docs.opening.value).toBeNull()
+    if (outcome === 'resolve') request.resolve({ data: { url: 'https://example.test/a-private', expiresIn: 300 } })
+    else request.reject(new Error('Private access error for A'))
+    await opening
+
+    expect(replace).not.toHaveBeenCalled()
+    expect(docs.openErrors.value).toEqual({})
+    expect(docs.documents.value).toEqual([documentFor('b-original')])
+  })
+
+  it('keeps the saved file and retries access without repeating the upload', async () => {
+    const saved = { ...documentFor('saved'), signedUrl: null }
+    uploadMock.mockResolvedValueOnce({ data: saved })
+    fetchMock.mockRejectedValueOnce(new Error('Signing unavailable')).mockResolvedValueOnce({
+      data: { url: 'https://example.test/recovered', expiresIn: 300 },
+    })
+    const replace = vi.fn()
+    const close = vi.fn()
+    vi.spyOn(window, 'open').mockReturnValue({ opener: null, location: { replace }, close } as never)
+    const docs = scope.run(() => usePortalDocuments())!
+
+    await expect(docs.upload(new File(['A'], 'saved.pdf', { type: 'application/pdf' }))).resolves.toEqual(saved)
+    await docs.open('saved')
+    expect(docs.documents.value[0]).toEqual(saved)
+    expect(docs.openErrors.value.saved).toBeTruthy()
+    expect(close).toHaveBeenCalledOnce()
+    await docs.open('saved')
+
+    expect(uploadMock).toHaveBeenCalledOnce()
+    expect(docs.openErrors.value.saved).toBeUndefined()
+    expect(docs.documents.value[0]?.signedUrl).toBe('https://example.test/recovered')
+    expect(replace).toHaveBeenCalledWith('https://example.test/recovered')
+  })
+
+  it('keeps PWA activation blocked until an aborted open settles after disposal', async () => {
+    const request = deferred<ApiSuccess<TenantDocumentAccess>>()
+    fetchMock.mockReturnValueOnce(request.promise)
+    const replace = vi.fn()
+    const close = vi.fn()
+    vi.spyOn(window, 'open').mockReturnValue({ opener: null, location: { replace }, close } as never)
+    const docs = scope.run(() => usePortalDocuments())!
+    const pwa = usePwaWorkStatus()
+    const opening = docs.open('a-original')
+    expect(pwa.busy.value).toBe(true)
+
+    scope.stop()
+    expect(close).toHaveBeenCalled()
+    expect(pwa.busy.value).toBe(true)
+    request.resolve({ data: { url: 'https://example.test/late-private', expiresIn: 300 } })
+    await opening
+
+    expect(replace).not.toHaveBeenCalled()
+    expect(docs.openErrors.value).toEqual({})
+    expect(pwa.busy.value).toBe(false)
   })
 
   it.each(['resolve', 'reject'] as const)('does not expose A delete %s after an account switch', async (outcome) => {

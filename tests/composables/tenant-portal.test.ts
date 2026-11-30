@@ -287,6 +287,7 @@ describe('portal bootstrap data', () => {
 
 describe('usePortalRequests', () => {
   const request: TenantSupportRequest = {
+    invoiceId: null, invoiceCode: null,
     id: 'r1',
     tenantId: 't1',
     buildingId: 'b1',

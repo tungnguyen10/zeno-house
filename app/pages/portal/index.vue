@@ -155,7 +155,7 @@ async function refreshAll() {
       <PortalSkeleton v-else-if="loading" variant="statement" />
 
       <!-- Latest history is secondary to unresolved balances across all periods. -->
-      <section v-if="!loading" class="space-y-3">
+      <section v-if="!loading && (showLatest || !latest)" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="portal-type-heading text-title">Hoá đơn gần đây</h2>
           <NuxtLink to="/portal/invoices" class="portal-type-label inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40">
@@ -165,7 +165,7 @@ async function refreshAll() {
         <PortalCard
           v-if="showLatest && latest && latestState"
           interactive
-          :accent="portalInvoiceStatementAccent(latest.status)"
+          :accent="portalInvoiceStatementAccent(latestState.displayStatus)"
           @click="navigateTo(`/portal/invoices/${latest.id}`)"
         >
           <div class="flex flex-wrap items-start justify-between gap-3">
@@ -173,7 +173,7 @@ async function refreshAll() {
               <p class="portal-type-label text-title">Kỳ {{ String(latest.periodMonth).padStart(2, '0') }}/{{ latest.periodYear }}</p>
               <p class="portal-type-caption mt-1 break-words text-body">{{ latest.invoiceCode }}</p>
             </div>
-            <PortalStatusBadge :status="latest.status" />
+            <PortalStatusBadge :status="latestState.displayStatus" />
           </div>
           <p class="portal-money mt-3 text-xl font-semibold text-title"><span>{{ formatCurrencyNumber(latest.totalAmount) }}</span><span class="portal-money-unit">₫</span></p>
           <p class="portal-type-caption mt-1 text-body">Đã trả {{ formatCurrency(latest.paidAmount) }}</p>

@@ -40,7 +40,13 @@ const clientFieldErrors = computed<Record<string, string[]>>(() => (
 const canSubmit = computed(() => validation.value.success && !saving.value)
 const dirty = computed(() => Object.values(form).some(Boolean))
 const guard = usePortalUnsavedChanges(dirty)
-onBeforeRouteLeave(guard.guardRouteLeave)
+onBeforeRouteLeave(() => {
+  if (saving.value) {
+    toast.info('Mật khẩu đang được cập nhật. Vui lòng chờ kết quả trước khi rời trang.')
+    return false
+  }
+  return guard.guardRouteLeave()
+})
 onMounted(() => { window.addEventListener('beforeunload', guard.onBeforeUnload) })
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', guard.onBeforeUnload) })
 

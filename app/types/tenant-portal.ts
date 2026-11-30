@@ -29,7 +29,13 @@ export interface TenantDocument {
   mimeType: string
   size: number
   createdAt: string
-  signedUrl: string
+  /** Optional preview link; opening always requests fresh, ownership-checked access. */
+  signedUrl: string | null
+}
+
+export interface TenantDocumentAccess {
+  url: string
+  expiresIn: number
 }
 
 export interface TenantIdentityImages {
@@ -44,6 +50,8 @@ export interface TenantSupportRequest {
   tenantId: string
   buildingId: string
   contractId: string
+  invoiceId: string | null
+  invoiceCode: string | null
   title: string
   description: string
   status: TenantSupportRequestStatus

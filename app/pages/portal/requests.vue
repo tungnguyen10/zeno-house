@@ -4,6 +4,8 @@ import {
   TENANT_DOCUMENT_MIME_TYPES,
 } from '~/utils/validators/tenant-portal'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
+import type { TenantSupportRequestInvoiceContext } from '~/types/tenant-support-requests'
+import { tenantSupportRequestInvoiceQuerySchema } from '~/utils/validators/tenant-support-requests'
 import { getApiErrorMessage } from '~/utils/api-error'
 
 definePageMeta({
@@ -17,9 +19,17 @@ const initialIntent = route.query.intent
 const isProfileCorrection = ref(false)
 const isPaymentReport = ref(false)
 const { contract, status: housingStatus, error: housingError, refresh: refreshHousing } = usePortalContract()
-const canRouteRequest = computed(() => housingStatus.value === 'success' && Boolean(contract.value))
+const invoiceId = ref<string | null>(null)
+const invoiceContext = shallowRef<TenantSupportRequestInvoiceContext | null>(null)
+const invoiceContextLoading = ref(false)
+const invoiceContextError = ref<string | null>(null)
+let invoiceContextVersion = 0
+let mounted = false
+const canRouteRequest = computed(() => isPaymentReport.value
+  ? Boolean(invoiceContext.value) && !invoiceContextLoading.value && !invoiceContextError.value
+  : housingStatus.value === 'success' && Boolean(contract.value))
 
-const { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, submit, submitting, progress, apiError } = usePortalRequests()
+const { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError } = usePortalRequests()
 const toast = usePortalToast()
 
 const mode = ref<'list' | 'create'>('list')
@@ -35,7 +45,18 @@ const dirty = computed(() => mode.value === 'create' && (
 const guard = usePortalUnsavedChanges(dirty)
 onBeforeRouteLeave(guard.guardRouteLeave)
 onMounted(() => window.addEventListener('beforeunload', guard.onBeforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', guard.onBeforeUnload))
+onMounted(() => {
+  mounted = true
+  if (isPaymentReport.value && invoiceId.value) {
+    invoiceContextLoading.value = false
+    void refreshInvoiceContext()
+  }
+})
+onBeforeUnmount(() => {
+  invoiceContextVersion++
+  detailVersion++
+  window.removeEventListener('beforeunload', guard.onBeforeUnload)
+})
 
 const selected = ref<TenantSupportRequest | null>(null)
 const detailOpen = ref(false)
@@ -43,6 +64,13 @@ const detailLoading = ref(false)
 const detailError = ref<string | null>(null)
 let detailVersion = 0
 watch(sessionKey, () => {
+  invoiceContextVersion++
+  invoiceId.value = null
+  invoiceContext.value = null
+  invoiceContextLoading.value = false
+  invoiceContextError.value = null
+  isPaymentReport.value = false
+  isProfileCorrection.value = false
   detailVersion++
   detailLoading.value = false
   detailOpen.value = false
@@ -91,14 +119,17 @@ watch(mode, (val) => {
 }, { immediate: true })
 
 function openCreate(intent?: unknown) {
+  invoiceContextVersion++
+  invoiceContext.value = null
+  invoiceContextLoading.value = false
+  invoiceContextError.value = null
+  invoiceId.value = null
   apiError.value = null
   isProfileCorrection.value = intent === 'profile-correction'
   isPaymentReport.value = intent === 'payment-report'
   form.title = isProfileCorrection.value ? 'Yêu cầu chỉnh sửa hồ sơ' : isPaymentReport.value ? 'Yêu cầu đối chiếu thanh toán' : ''
-  const invoice = typeof route.query.invoice === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(route.query.invoice) ? route.query.invoice : null
-  // An invoice code is plain support text, never authority to read or mutate an invoice.
   form.description = isPaymentReport.value
-    ? `Nhờ ban quản lý kiểm tra thanh toán${invoice ? ` cho hóa đơn ${invoice}` : ''}.\nSố tiền đã chuyển: \nThời gian chuyển: `
+    ? 'Nhờ ban quản lý kiểm tra thanh toán cho hóa đơn được chọn.\nSố tiền đã chuyển: \nThời gian chuyển: '
     : ''
   baseline.value = { ...form }
   formErrors.title = ''
@@ -107,11 +138,50 @@ function openCreate(intent?: unknown) {
   attachmentError.value = ''
   if (attachmentInput.value) attachmentInput.value.value = ''
   mode.value = 'create'
+  if (isPaymentReport.value) {
+    const parsed = tenantSupportRequestInvoiceQuerySchema.safeParse({ invoiceId: route.query.invoiceId })
+    if (!parsed.success) invoiceContextError.value = 'Chọn lại hóa đơn từ danh sách để gửi yêu cầu đúng nơi tiếp nhận.'
+    else {
+      invoiceId.value = parsed.data.invoiceId
+      // Keep SSR and the first client render identical. Imperative apiFetch
+      // uses the browser session; it must not run without forwarded SSR cookies.
+      if (mounted) void refreshInvoiceContext()
+      else invoiceContextLoading.value = true
+    }
+  }
+}
+
+async function refreshInvoiceContext() {
+  if (!invoiceId.value || invoiceContextLoading.value) return
+  const id = invoiceId.value
+  const key = sessionKey.value
+  const version = ++invoiceContextVersion
+  invoiceContextLoading.value = true
+  invoiceContextError.value = null
+  try {
+    const context = await loadInvoiceContext(id)
+    if (version !== invoiceContextVersion || key !== sessionKey.value || mode.value !== 'create') return
+    if (!context || context.invoiceId !== id) throw new Error('Invoice context unavailable')
+    invoiceContext.value = context
+  }
+  catch (error) {
+    if (version === invoiceContextVersion && key === sessionKey.value) {
+      invoiceContextError.value = getApiErrorMessage(error, 'Không tải được hóa đơn. Hãy thử lại.')
+    }
+  }
+  finally { if (version === invoiceContextVersion) invoiceContextLoading.value = false }
+}
+
+function recoverInvoiceContext() {
+  if (invoiceId.value) return refreshInvoiceContext()
+  return navigateTo('/portal/invoices')
 }
 
 async function cancelCreate() {
   if (submitting.value) return
   if (!await guard.guardRouteLeave()) return
+  invoiceContextVersion++
+  invoiceContextLoading.value = false
   mode.value = 'list'
 }
 
@@ -151,11 +221,15 @@ async function onSubmit() {
   }
   if (formErrors.title || formErrors.description || attachmentError.value) return
 
+  const version = invoiceContextVersion
+  const key = sessionKey.value
   const ok = await submit({
     title: form.title.trim(),
     description: form.description.trim(),
+    ...(isPaymentReport.value && invoiceContext.value ? { invoiceId: invoiceContext.value.invoiceId } : {}),
     attachment: attachment.value ?? undefined,
   })
+  if (version !== invoiceContextVersion || key !== sessionKey.value || mode.value !== 'create') return
   if (ok) {
     mode.value = 'list'
     toast.success(isProfileCorrection.value
@@ -212,6 +286,7 @@ async function onSubmit() {
               <div class="min-w-0">
                 <p class="portal-type-heading line-clamp-2 break-words text-title">{{ request.title }}</p>
                 <p class="portal-type-body mt-1 line-clamp-2 text-body">{{ request.description }}</p>
+                <p v-if="request.invoiceCode" class="portal-type-caption mt-2 break-words text-body">Hóa đơn {{ request.invoiceCode }}</p>
                 <p v-if="request.publicResponse" class="portal-type-caption mt-2 font-medium text-theme">Ban quản lý đã phản hồi</p>
                 <p class="portal-type-caption mt-2 text-body">{{ dateLabel(request.createdAt) }}</p>
                 <span class="portal-type-label mt-3 inline-flex items-center gap-1 text-theme">Xem chi tiết <IconChevronRight class="h-4 w-4" aria-hidden="true" /></span>
@@ -229,11 +304,24 @@ async function onSubmit() {
 
     <!-- Create mode -->
     <div v-else>
-      <div v-if="!contract && (housingStatus === 'pending' || housingStatus === 'idle')" class="mx-auto max-w-2xl px-4 py-5 lg:px-8 lg:py-8">
+      <div v-if="isPaymentReport && invoiceContextLoading && !invoiceContext" class="mx-auto max-w-2xl px-4 py-5 lg:px-8 lg:py-8" role="status" aria-label="Đang xác định hóa đơn và nơi tiếp nhận">
+        <PortalSkeleton variant="card" />
+      </div>
+      <div v-else-if="isPaymentReport && invoiceContextError" class="mx-auto max-w-2xl px-4 py-5 lg:px-8 lg:py-8">
+        <PortalEmptyState
+          tone="error"
+          title="Chưa xác định được hóa đơn"
+          :description="invoiceContextError"
+          :action-label="invoiceId ? 'Thử lại' : 'Chọn lại hóa đơn'"
+          @action="recoverInvoiceContext"
+        />
+        <PortalButton variant="secondary" block class="mt-4" @click="cancelCreate">Quay lại yêu cầu</PortalButton>
+      </div>
+      <div v-else-if="!isPaymentReport && !contract && (housingStatus === 'pending' || housingStatus === 'idle')" class="mx-auto max-w-2xl px-4 py-5 lg:px-8 lg:py-8">
         <PortalSkeleton variant="card" />
       </div>
       <PortalEmptyState
-        v-else-if="housingError"
+        v-else-if="!isPaymentReport && housingError"
         tone="error"
         title="Không xác định được nơi tiếp nhận"
         description="Hãy kiểm tra kết nối và thử lại trước khi gửi yêu cầu."
@@ -241,7 +329,7 @@ async function onSubmit() {
         @action="refreshHousing"
       />
       <PortalEmptyState
-        v-else-if="!contract"
+        v-else-if="!isPaymentReport && !contract"
         title="Chưa có nơi tiếp nhận"
         description="Hồ sơ chưa có nơi tiếp nhận yêu cầu. Vui lòng liên hệ trực tiếp ban quản lý"
         action-label="Quay lại yêu cầu"
@@ -252,6 +340,11 @@ async function onSubmit() {
         Mô tả thông tin cần chỉnh sửa để ban quản lý đối chiếu. Thông tin hồ sơ chỉ thay đổi sau khi ban quản lý đối chiếu và cập nhật.
       </p>
       <p v-else-if="isPaymentReport" class="px-1 portal-type-body text-body">Gửi số tiền, thời gian chuyển và minh chứng để ban quản lý đối chiếu. Yêu cầu này không tự xác nhận thanh toán; số dư chỉ cập nhật sau khi được kiểm tra và ghi nhận.</p>
+      <PortalCard v-if="isPaymentReport && invoiceContext" class="space-y-2" aria-label="Hóa đơn đối chiếu">
+        <p class="portal-type-caption text-body">Hóa đơn đối chiếu</p>
+        <p class="portal-type-heading break-words text-title">{{ invoiceContext.invoiceCode }}</p>
+        <p class="portal-type-body break-words text-body">Nơi tiếp nhận: {{ invoiceContext.buildingName || 'Ban quản lý của hóa đơn' }}<span v-if="invoiceContext.roomNumber"> · Phòng {{ invoiceContext.roomNumber }}</span></p>
+      </PortalCard>
       <section class="space-y-3">
         <h3 class="portal-type-heading px-1 text-title">Thông tin yêu cầu</h3>
         <PortalCard class="space-y-4">
@@ -334,6 +427,7 @@ async function onSubmit() {
           <dl class="space-y-1 portal-type-caption text-body">
             <div><dt class="inline">Đã gửi: </dt><dd class="inline">{{ dateLabel(selected.createdAt) }}</dd></div>
             <div><dt class="inline">Cập nhật: </dt><dd class="inline">{{ dateLabel(selected.updatedAt) }}</dd></div>
+            <div v-if="selected.invoiceId" class="break-words"><dt class="inline">Hóa đơn: </dt><dd class="inline">{{ selected.invoiceCode || 'Hóa đơn đã liên kết' }}</dd></div>
           </dl>
         </div>
         <section class="space-y-2" aria-label="Nội dung đã gửi">
@@ -354,11 +448,12 @@ async function onSubmit() {
         <PortalButton variant="secondary" block :loading="detailLoading" @click="refreshDetail">Tải lại cập nhật</PortalButton>
       </article>
     </PortalBottomSheet>
-    <PortalBottomSheet :model-value="guard.discardOpen.value" title="Bỏ yêu cầu đang soạn?" @update:model-value="guard.onDiscardSheetUpdate">
-      <p class="portal-type-body text-body">Nội dung và tệp đang chọn chưa được gửi. Rời trang sẽ bỏ bản nháp này.</p>
+    <PortalBottomSheet :model-value="guard.discardOpen.value" :title="submitting ? 'Rời trang khi đang gửi?' : 'Bỏ yêu cầu đang soạn?'" @update:model-value="guard.onDiscardSheetUpdate">
+      <p v-if="submitting" class="portal-type-body text-body">Yêu cầu đang được gửi. Rời trang không hủy yêu cầu đã được tiếp nhận. Khi quay lại, kiểm tra danh sách trước khi gửi lại.</p>
+      <p v-else class="portal-type-body text-body">Nội dung và tệp đang chọn chưa được gửi. Rời trang sẽ bỏ bản nháp này.</p>
       <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <PortalButton variant="secondary" block @click="guard.keepEditing">Tiếp tục soạn</PortalButton>
-        <PortalButton block @click="guard.discardChanges">Bỏ bản nháp</PortalButton>
+        <PortalButton block @click="guard.discardChanges">{{ submitting ? 'Rời trang' : 'Bỏ bản nháp' }}</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

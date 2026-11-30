@@ -109,3 +109,70 @@ describe('staff request status', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 })
+
+describe('invoice-scoped receiving queue', () => {
+  const invoiceId = '10000000-0000-4000-8000-000000000001'
+  const invoice = { id: invoiceId, invoice_code: 'INV-A-001', period: { building_id: row.building_id }, contract_id: row.contract_id }
+  const linked = { ...row, invoice_id: invoiceId, invoice }
+  const linkedCandidate = { ...candidate, invoice_id: invoiceId, invoice }
+  const basic = new Map([['tenant-1', { level: 'basic', tenant: { fullName: 'Former Tenant', code: 'TENANT-1' } }]])
+
+  it('counts and loads only validated linked requests for the original-building operator with basic profile access', async () => {
+    mocks.access.mockResolvedValue(basic)
+    mocks.candidates.mockResolvedValue([candidate, { ...linkedCandidate, id: 'linked' }])
+    mocks.details.mockResolvedValue([{ ...linked, id: 'linked' }])
+    const result = await (await svc()).list({} as never, owner, { limit: 1 })
+    expect(result.meta).toEqual({ total: 1, page: 1, limit: 1, totalPages: 1 })
+    expect(mocks.details).toHaveBeenCalledWith(expect.anything(), ['linked'])
+    expect(result.data[0]).toMatchObject({ invoiceId, invoiceCode: 'INV-A-001', tenantAccessLevel: 'basic' })
+  })
+
+  it('allows a scoped reply without granting tenant-profile mutation rights', async () => {
+    mocks.access.mockResolvedValue(basic)
+    mocks.find.mockResolvedValue(linkedCandidate)
+    // Atomic RPC returns the table row, not the SELECT relation.
+    mocks.update.mockResolvedValue({ ...row, invoice_id: invoiceId, status: 'in_progress', public_response: 'Đang đối chiếu.' })
+    const result = await (await svc()).updateStatus({} as never, owner, row.id, {
+      status: 'in_progress', expected_status: 'new', expected_updated_at: expectedVersion, public_response: 'Đang đối chiếu.',
+    })
+    expect(result).toMatchObject({ invoiceId, invoiceCode: 'INV-A-001', tenantAccessLevel: 'basic', publicResponse: 'Đang đối chiếu.' })
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    null,
+    { ...invoice, id: 'foreign' },
+    { ...invoice, period: { building_id: 'building-B' } },
+    { ...invoice, contract_id: 'foreign-contract' },
+  ])('does not authorize an invalid invoice association even with full tenant access: %j', async (reference) => {
+    mocks.candidates.mockResolvedValue([{ ...linkedCandidate, invoice: reference }])
+    mocks.find.mockResolvedValue({ ...linkedCandidate, invoice: reference })
+    expect(await (await svc()).list({} as never, owner, {})).toMatchObject({ data: [], meta: { total: 0 } })
+    await expect((await svc()).updateStatus({} as never, owner, row.id, {
+      status: 'in_progress', expected_status: 'new', expected_updated_at: expectedVersion,
+    })).rejects.toMatchObject({ statusCode: 404 })
+    expect(mocks.details).not.toHaveBeenCalled()
+    expect(mocks.sign).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('denies the current building operator when the report belongs to the old building', async () => {
+    mocks.scope.mockResolvedValue(['building-B'])
+    mocks.candidates.mockResolvedValue([linkedCandidate])
+    mocks.find.mockResolvedValue(linkedCandidate)
+    expect(await (await svc()).list({} as never, owner, {})).toMatchObject({ data: [], meta: { total: 0 } })
+    await expect((await svc()).updateStatus({} as never, owner, row.id, {
+      status: 'in_progress', expected_status: 'new', expected_updated_at: expectedVersion,
+    })).rejects.toMatchObject({ statusCode: 404 })
+    expect(mocks.details).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('rechecks the authorized association before signing a detail returned by an inconsistent adapter', async () => {
+    mocks.access.mockResolvedValue(basic)
+    mocks.candidates.mockResolvedValue([linkedCandidate])
+    mocks.details.mockResolvedValue([{ ...linked, contract_id: 'another-contract' }])
+    expect((await (await svc()).list({} as never, owner, {})).data).toEqual([])
+    expect(mocks.sign).not.toHaveBeenCalled()
+  })
+})

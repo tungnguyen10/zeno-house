@@ -12,9 +12,91 @@ Verification date: 2026-11-27. Initial review base: `develop` at
 `develop` at `e9180f2f0625ccfabd0ed9260d9e9a89e336f049` before the final checks.
 
 The first source implementation batch passed its local checks. The 2026-11-30 follow-up review
-identified open remediation packages in the [implementation plan](./implementation-plan.md).
+identified remediation packages in the [implementation plan](./implementation-plan.md), now
+implemented in source with remaining visual/cloud/device release gates recorded separately.
 Local verification does not establish that a database migration, authenticated cloud test,
 or production deployment happened.
+
+## Follow-up implementation — 2026-11-30
+
+Branch: `feat/tenant-portal-production-pwa`, following planning commit
+`53a68fa902053703c910f7726f448fc60f06b038`. The checks in this section cover the follow-up source
+changes committed with this record. The PR records the published candidate SHA and remote CI;
+the historical November 27 and initial November 30 results below are retained as earlier evidence.
+
+### Implemented and reviewed behavior
+
+- Invoice reports now carry a validated stable ID through JSON/multipart submission. The shared
+  invoice scope authorizes primary history or current-roommate access; the invoice supplies the
+  original building/contract. Receiving staff need the original building and existing capabilities,
+  while generic requests still need full tenant access. Profile/account permissions do not expand.
+  Source tests cover moved/former tenants, current roommates, foreign IDs, list/count/detail/reply
+  scope, safe DTOs and immutable matching SQL context. The new migration and rollback-only SQL
+  verification are prepared, not executed against a cloud database.
+- Personal-document opening obtains a freshly authorized 300-second URL. Per-file signing failures
+  preserve list metadata, and storage-success/signing-failure preserves an audited saved upload.
+  Tests cover ownership before signing, fresh retry without reupload, account/disposal races and
+  blank-tab cleanup. Shared invoice QR/logo signing degrades independently; actual tenant/internal
+  detail and bulk-print service paths are tested through the real shared resolver with repository
+  boundaries mocked.
+- Return/reconnect follows current identity generations. Password, payment checks and official/
+  personal document operations invalidate obsolete local effects. PWA editor registrations are
+  independent; operation tokens survive disposal until settlement. Audited custom selects, profile/
+  avatar/security, user editors, support replies and AI shell work participate. Unaudited routes
+  defer in-place activation and offer normal guarded navigation. Tests exercise repeated worker
+  releases, external activation, late work, save/cancel and multiple concurrent editors.
+- Mounted home/detail tests verify derived overdue treatment for partial debt without changing
+  stored status or amounts, plus grace/paid/void/no-date states and useful recent-section rendering.
+  The original source failed three new display assertions; the corrected source passes them.
+- Independent cross-review found and corrected the invoice-context SSR fetch without forwarded
+  cookies (deferred to mount with a stable initial skeleton), late invoice-check notifications after
+  disposal/A→B→A, and late profile-document continuations clearing a new action or emitting a toast.
+  Regressions reproduce these failures before the fixes. The generated-schema insert mismatch found
+  by full typecheck is handled by a narrow repository adapter; generated database types are unchanged.
+
+### Final local checks for this implementation
+
+| Check | Result |
+| --- | --- |
+| `npm run test:coverage` | Passed: 552 files / 3,652 tests, 70.01 seconds on the final source. |
+| `npm run typecheck` | Passed after the narrow insert-adapter fix; local Supabase URL/key remain unconfigured. |
+| `npm run lint` | Passed: zero errors, one existing `AppAiDevChat.vue` `vue/no-v-html` warning. |
+| `npm run build` | Passed: client, SSR, Nitro, manifest and service worker. |
+| `npm run knowledge:check` | Passed: 363 concepts / 34 index files. |
+| `git diff --check` | Passed for the implementation/documentation changes. |
+| Generated worker/manifest inspection | Ten static precache entries, no tenant API/HTML/signed-storage entry; `/` start/scope, standalone, `vi`, 192/512/maskable icons. |
+
+The coverage thresholds still cover the configured billing-service subset (75.65% statements,
+62.24% branches, 81.07% functions, 82.03% lines), not a portal-wide coverage percentage or E2E
+browser pass. The full test suite passed before and after the final profile continuation fix;
+the final source added 127 tests relative to the initial November 30 review.
+
+Build inspection found a new 500 kB warning on the eager Nuxt entry: 511.91 kB raw / 164.93 kB gzip,
+compared with the largest review-build chunk at 493.64 / 157.54 kB (+18.27 kB raw, +7.39 kB gzip). Across all emitted
+JS chunks, totals changed from 2,438.05 to 2,447.76 kB raw and 839.67 to 842.75 kB gzip; chunk count
+changed from 287 to 285. This indicates some regrouping as well as new code. Inspection retained
+lazy layouts/Workbox and found no new eager document/spreadsheet or dashboard-page dependency.
+The exact attribution is limited because baseline manifests were overwritten; no mobile load-time
+or Core Web Vitals improvement is claimed. Keep deployed mobile measurement in package 5.
+
+Other non-blocking build warnings are missing local Supabase configuration, old Browserslist data,
+the module-preload sourcemap warning and existing mixed static/dynamic icon imports. Generated
+database types, dependency manifests and deployment/CI configuration were not changed.
+
+### Current environment and visual limits
+
+No fresh rendered visual pass was obtained. The scratch harness was updated with affected invoice
+states and the local Vite server started, but installed Chromium/headless binaries were absent and
+the system Chromium wrapper pointed to a missing executable. The cloud browser could not reach the
+localhost preview; inspecting its error page was denied by browser URL policy. No alternate browser
+or routing workaround was attempted. No new screenshot, mobile overflow measurement or physical
+device result is claimed. Re-run narrow 320/390-pixel and desktop light/dark inspection on a working
+preview, including document access/error rows, invoice badges and the update prompt.
+
+Vercel project access returned 403 for the configured team. No callable Supabase connection or
+configured database credentials were available. Feature-branch Git auto-deploy remains disabled;
+no preview URL, migration application, generated cloud types, authenticated real-account journey
+or installed iOS/Android run has been verified. These gates remain open in the implementation plan.
 
 ## Follow-up review — 2026-11-30
 
@@ -53,10 +135,10 @@ pushes and PRs targeting those branches. `vercel.json` enables Git deployment on
 feature push does not establish a preview deployment. Vercel project access returned 403 for the
 configured team, so no actual deployment state or cloud migration execution was verified.
 
-The 2026-11-30 planning update changes documentation only. Remediation and release checkboxes remain
-open; the historical source and visual results below must not be read as evidence that they passed.
-Documentation validation passed with `npm run knowledge:check` (363 concepts / 34 index files) and
-`git diff --check`. Source tests were not repeated for the documentation-only update.
+The planning commit `53a68fa9` changed documentation only. At that point remediation and release
+checkboxes remained open. Its documentation checks passed (`knowledge:check`: 363 concepts /
+34 index files, plus diff check); source tests were not repeated for that documentation-only commit.
+The implementation section above supersedes its source status, while release gates remain open.
 
 ## Source and regression evidence
 
@@ -127,10 +209,9 @@ Supabase authorization, or service-worker installation/update on the deployed or
 
 ## Release sequence
 
-This sequence must also include the additive invoice-association migration and its verification
-from implementation package 1 before deploying that feature. Establish the actual cloud baseline,
-apply the privacy and public-response prerequisites, then the new association migration. That new
-migration is planned and does not yet exist at the reviewed source.
+Establish the actual cloud baseline before applying the three prepared migrations. Apply privacy,
+public-response and invoice-association changes in that order, with each verification succeeding
+before deploying the matching application. Source/static SQL tests are not database execution.
 
 1. Review and apply
    `supabase/migrations/20261127090000_tenant_portal_private_reads.sql`, then run
@@ -147,18 +228,29 @@ migration is planned and does not yet exist at the reviewed source.
    It verifies reply/status/audit atomicity, stale updates, privileges and legacy compatibility.
    Require clean execution with no SQL errors; a final marker alone is insufficient if a SQL client
    continues after errors.
-3. Keep the existing four-argument service-role-only support update RPC during the application rollout.
+3. Apply `supabase/migrations/20261130090000_tenant_support_invoice_context.sql`, then run the complete
+   `supabase/verification/tenant_support_invoice_context.sql` as `postgres` on the reviewed staging
+   dataset. It requires an existing Auth actor and creates only fictional transactional fixtures,
+   always rolled back. Verify the nullable FK, preserved grants, generic/roommate compatibility,
+   mismatched and mutable context denial, both RPC signatures and unchanged invoice/profile data.
+   Require no SQL errors; the final marker alone is insufficient. The migration intentionally fails
+   when privacy/reply prerequisites are absent. Do not infer associations from historical free text.
+   Existing invoice-code-only feature links require selecting the invoice again; existing generic
+   tickets retain null invoice context. The FK uses `ON DELETE RESTRICT` to preserve linked evidence;
+   ordinary invoice void/status handling is unchanged. Roll back the application first if required,
+   retaining additive data, both RPC overloads and the stricter grants.
+4. Keep the existing four-argument service-role-only support update RPC during the application rollout.
    The new six-argument overload handles expected timestamps and public responses; the legacy overload
    preserves existing reply content. Remove it only in a separate migration after old application
    instances have drained and compatibility evidence is recorded.
-4. Generate `app/types/database.types.ts` from the actual migrated Supabase schema using the project's
-   cloud workflow, then remove the narrow support RPC type adapter if generated overload types allow it.
+5. Generate `app/types/database.types.ts` from the actual migrated Supabase schema using the project's
+   cloud workflow, then remove the narrow support insert/relation/RPC adapters where generated types allow it.
    The generated file was deliberately not edited by hand in this change.
-5. Deploy the reviewed application build with its existing Supabase runtime configuration and Vercel
+6. Deploy the reviewed application build with its existing Supabase runtime configuration and Vercel
    `/offline` to `/offline.html` rewrite. Confirm response headers, actual SW precache entries and
    the manifest on the deployed origin. Plain Nitro preview without that rewrite is not equivalent
    to the production offline URL routing.
-6. Execute the authenticated and installed-device checks below, record evidence and then close the
+7. Execute the authenticated and installed-device checks below, record evidence and then close the
    release gate. Database rollback must preserve the stricter privacy grants; do not reopen direct
    business-table reads to compensate for an application rollback.
 
@@ -170,7 +262,12 @@ migration is planned and does not yet exist at the reviewed source.
   payment receipts against known database totals.
 - Verify public support replies, stale-update rejection, legacy RPC compatibility and unavailable
   attachments using real scoped accounts.
+- Verify an invoice-A report from a tenant now in B or without active housing reaches only A's
+  authorized staff; current-roommate access remains current-contract-only and generic/profile rules
+  remain unchanged. Verify both JSON and multipart evidence submission.
 - Verify current-primary contract downloads and denial for roommate, unrelated and expired contexts.
+- Open personal documents after prior URLs expire; isolate unavailable files and QR/logo assets,
+  and verify a successfully stored upload remains listed/audited when signing is unavailable.
 - Exercise account disable, sign-out and account switching with delayed requests in the same browser.
 - Exercise installed PWAs on iOS and Android: install, offline navigation, reconnect, bank-app return,
   successive worker releases, updates with a dirty form or upload, safe areas and the software keyboard.

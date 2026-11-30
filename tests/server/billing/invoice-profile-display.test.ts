@@ -78,4 +78,35 @@ describe('InvoiceProfileDisplayService', () => {
       logoImageUrl: 'signed:building-1/logo/shared.webp',
     })
   })
+
+  it.each([
+    { failed: 'qr', qrImageUrl: null, logoImageUrl: `signed:${snapshot.logo_image_path}` },
+    { failed: 'logo', qrImageUrl: `signed:${snapshot.qr_image_path}`, logoImageUrl: null },
+    { failed: 'both', qrImageUrl: null, logoImageUrl: null },
+  ])('preserves historical payment text when $failed signing fails for a batch', async ({ failed, qrImageUrl, logoImageUrl }) => {
+    signAsset.mockImplementation(async (_event, path: string) => {
+      if (failed === 'both' || (failed === 'qr' && path === snapshot.qr_image_path)
+        || (failed === 'logo' && path === snapshot.logo_image_path)) {
+        throw new Error('Storage service temporarily unavailable')
+      }
+      return `signed:${path}`
+    })
+    const { InvoiceProfileDisplayService } = await import('../../../server/services/billing/invoice-profile-display')
+
+    const result = await InvoiceProfileDisplayService.resolveMany({ context: {} } as never, new Map([
+      ['invoice-1', snapshot], ['invoice-2', snapshot],
+    ]))
+
+    expect(result.get('invoice-1')).toEqual({
+      bankName: snapshot.bank_name,
+      accountHolder: snapshot.account_holder,
+      accountNumber: snapshot.account_number,
+      transferContent: snapshot.transfer_content,
+      snapshottedAt: snapshot.snapshotted_at,
+      qrImageUrl,
+      logoImageUrl,
+    })
+    expect(result.get('invoice-2')).toEqual(result.get('invoice-1'))
+    expect(signAsset).toHaveBeenCalledTimes(2)
+  })
 })

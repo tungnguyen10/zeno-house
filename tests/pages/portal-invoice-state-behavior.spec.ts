@@ -1,0 +1,152 @@
+import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+import Home from '~/pages/portal/index.vue'
+import InvoiceDetail from '~/pages/portal/invoices/[id].vue'
+import PortalStatusBadge from '~/components/portal/PortalStatusBadge.vue'
+import type { TenantFinancialSummary, TenantInvoiceDetail } from '~/types/tenant-portal'
+
+function fixture(patch: Partial<TenantInvoiceDetail> = {}): TenantInvoiceDetail {
+  return {
+    id: 'invoice-a', invoiceCode: 'HD-202611-A', billingPeriodId: 'period-a',
+    periodYear: 2026, periodMonth: 11, buildingId: 'building-a', buildingName: 'Tòa A',
+    buildingSlug: 'a', roomId: 'room-a', roomNumber: '101', contractId: 'contract-a',
+    contractCode: 'HD-A', status: 'partial', totalAmount: 1_000_000, paidAmount: 400_000,
+    balanceAmount: 600_000, dueDate: '2026-11-01', gracePeriodDays: 3,
+    overdueDate: '2026-11-04', issuedAt: null, voidedAt: null, voidReason: null,
+    notes: null, invoiceProfile: null, payments: [], charges: [], ...patch,
+  }
+}
+
+const invoice = ref<TenantInvoiceDetail>(fixture())
+const latest = ref<TenantInvoiceDetail | null>(null)
+const summary = ref<TenantFinancialSummary>({
+  outstandingAmount: 0, outstandingCount: 0, overdueAmount: 0, overdueCount: 0, nextInvoice: null,
+})
+const stubs = {
+  PortalCard: { props: ['accent'], template: '<section :data-accent="accent"><slot /></section>' },
+  PortalButton: { template: '<button><slot /></button>' },
+  PortalPullToRefresh: { template: '<div><slot /></div>' },
+  PortalDebtSummary: { template: '<section>Toàn bộ công nợ</section>' },
+  PortalInvoicePaymentInstructions: true,
+  PortalSpendingChart: true,
+  PortalSkeleton: true,
+  PortalEmptyState: true,
+  NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  IconDoor: true,
+  IconChevronRight: true,
+  IconRefresh: true,
+  IconAlertCircle: true,
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-06T03:00:00Z'))
+  invoice.value = fixture()
+  latest.value = fixture()
+  summary.value = {
+    outstandingAmount: 0, outstandingCount: 0, overdueAmount: 0, overdueCount: 0, nextInvoice: null,
+  }
+  vi.stubGlobal('definePageMeta', vi.fn())
+  vi.stubGlobal('useRoute', () => ({ params: { id: 'invoice-a' } }))
+  vi.stubGlobal('usePortalChrome', () => ({ setChrome: vi.fn() }))
+  vi.stubGlobal('usePortalToast', () => ({ error: vi.fn(), success: vi.fn() }))
+  vi.stubGlobal('usePortalSessionKey', () => ref('tenant-a'))
+  vi.stubGlobal('usePortalInvoiceDetail', () => ({
+    invoice, status: ref('success'), error: ref(null), refresh: vi.fn(),
+  }))
+  vi.stubGlobal('usePortalProfile', () => ({ profile: ref({ fullName: 'Khách giả lập' }), status: ref('success') }))
+  vi.stubGlobal('usePortalContract', () => ({ contract: ref(null), status: ref('success') }))
+  vi.stubGlobal('usePortalInvoices', () => ({
+    invoices: computed(() => latest.value ? [latest.value] : []), latest, financialSummary: summary,
+    status: ref('success'), error: ref(null), refresh: vi.fn(),
+  }))
+})
+
+afterEach(() => { vi.useRealTimers() })
+
+describe('invoice obligations rendered across portal surfaces', () => {
+  it('shows partial debt after grace as overdue without changing payment data', () => {
+    const wrapper = mount(InvoiceDetail, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Quá hạn')
+    expect(wrapper.get('[data-accent]').attributes('data-accent')).toBe('overdue')
+    expect(wrapper.get('[role="progressbar"] > div').classes()).toContain('bg-portal-danger')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('40')
+    expect(wrapper.text()).toContain('Đã thanh toán')
+    expect(wrapper.text()).toContain('400.000')
+    expect(wrapper.text()).toContain('600.000')
+    expect(invoice.value.status).toBe('partial')
+    expect(invoice.value.balanceAmount).toBe(600_000)
+    wrapper.unmount()
+  })
+
+  it('keeps partial debt in grace and explains the stored end date', () => {
+    vi.setSystemTime(new Date('2026-11-03T03:00:00Z'))
+    const wrapper = mount(InvoiceDetail, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Thanh toán một phần')
+    expect(wrapper.get('[data-accent]').attributes('data-accent')).toBe('due')
+    expect(wrapper.text()).toContain('Đang trong thời gian gia hạn đến')
+    expect(wrapper.get('[role="progressbar"] > div').classes()).not.toContain('bg-portal-danger')
+    wrapper.unmount()
+  })
+
+  it.each([
+    { status: 'paid' as const, label: 'Đã thanh toán' },
+    { status: 'void' as const, label: 'Đã hủy' },
+  ])('keeps $status invoices out of overdue payment actions', ({ status, label }) => {
+    invoice.value = fixture({ status, balanceAmount: status === 'paid' ? 0 : 600_000 })
+    const wrapper = mount(InvoiceDetail, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe(label)
+    expect(wrapper.text()).not.toContain('Bạn đã chuyển khoản?')
+    if (status === 'void') expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does not invent overdue treatment for a partial invoice with no deadline', () => {
+    invoice.value = fixture({ dueDate: null, overdueDate: null })
+    const wrapper = mount(InvoiceDetail, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Thanh toán một phần')
+    expect(wrapper.text()).toContain('Chưa có hạn thanh toán')
+    expect(wrapper.text()).not.toContain('Đang trong thời gian gia hạn')
+    wrapper.unmount()
+  })
+
+  it('uses overdue treatment for a separate recent partial invoice on home', () => {
+    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Quá hạn')
+    expect(wrapper.findAll('[data-accent]').at(-1)?.attributes('data-accent')).toBe('overdue')
+    expect(wrapper.text()).toContain('Đã trả 400.000')
+    wrapper.unmount()
+  })
+
+  it('omits the recent heading when the only invoice is already the priority action', () => {
+    summary.value = {
+      outstandingAmount: 600_000, outstandingCount: 1, overdueAmount: 600_000,
+      overdueCount: 1, nextInvoice: latest.value,
+    }
+    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.text()).toContain('Toàn bộ công nợ')
+    expect(wrapper.text()).not.toContain('Hoá đơn gần đây')
+    wrapper.unmount()
+  })
+
+  it('keeps latest paid history visible alongside older prioritized debt', () => {
+    latest.value = fixture({ id: 'latest-paid', status: 'paid', paidAmount: 1_000_000, balanceAmount: 0 })
+    summary.value = {
+      outstandingAmount: 600_000, outstandingCount: 1, overdueAmount: 600_000,
+      overdueCount: 1, nextInvoice: fixture({ id: 'older-unpaid' }),
+    }
+    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.text()).toContain('Toàn bộ công nợ')
+    expect(wrapper.text()).toContain('Hoá đơn gần đây')
+    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Đã thanh toán')
+    wrapper.unmount()
+  })
+
+  it('provides an intentional empty state when no invoice has been issued', () => {
+    latest.value = null
+    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
+    expect(wrapper.text()).toContain('Hoá đơn sẽ xuất hiện tại đây khi được phát hành.')
+    wrapper.unmount()
+  })
+})

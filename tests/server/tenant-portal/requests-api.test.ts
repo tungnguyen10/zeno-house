@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   detail: vi.fn(),
   create: vi.fn(),
+  invoiceContext: vi.fn(),
 }))
 
 vi.mock('h3', async importOriginal => ({
@@ -22,6 +23,7 @@ vi.mock('../../../server/services/tenant-portal/requests', () => ({
     list: mocks.list,
     detail: mocks.detail,
     create: mocks.create,
+    invoiceContext: mocks.invoiceContext,
   },
 }))
 
@@ -146,5 +148,51 @@ describe('tenant support request API handlers', () => {
       data: { error: { code: 'VALIDATION_ERROR' } },
     })
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('passes the stable invoice association through JSON without client routing fields', async () => {
+    const invoiceId = '10000000-0000-4000-8000-000000000001'
+    mocks.parseBody.mockResolvedValue({ title: 'Check payment', description: 'Details', invoiceId, buildingId: 'forged' })
+    const { default: handler } = await import('../../../server/api/tenant/requests/index.post')
+    await handler({} as never)
+    expect(mocks.create).toHaveBeenCalledWith(expect.anything(), user, { title: 'Check payment', description: 'Details', invoiceId })
+  })
+
+  it('passes the invoice association with multipart evidence', async () => {
+    const invoiceId = '10000000-0000-4000-8000-000000000001'
+    mocks.getHeader.mockReturnValue('multipart/form-data; boundary=test')
+    mocks.readMultipartFormData.mockResolvedValue([
+      { name: 'title', data: Buffer.from('Check payment') },
+      { name: 'description', data: Buffer.from('Details') },
+      { name: 'invoiceId', data: Buffer.from(invoiceId) },
+      { name: 'attachment', filename: 'proof.pdf', type: 'application/pdf', data: Buffer.from('proof') },
+    ])
+    const { default: handler } = await import('../../../server/api/tenant/requests/index.post')
+    await handler({} as never)
+    expect(mocks.create).toHaveBeenCalledWith(expect.anything(), user, expect.objectContaining({ invoiceId, attachment: expect.objectContaining({ name: 'proof.pdf' }) }))
+  })
+
+  it('rejects a malformed multipart invoice instead of silently sending a generic request', async () => {
+    mocks.getHeader.mockReturnValue('multipart/form-data; boundary=test')
+    mocks.readMultipartFormData.mockResolvedValue([
+      { name: 'title', data: Buffer.from('Check payment') }, { name: 'description', data: Buffer.from('Details') },
+      { name: 'invoiceId', data: Buffer.from('INV-A-001') },
+    ])
+    const { default: handler } = await import('../../../server/api/tenant/requests/index.post')
+    await expect(handler({} as never)).rejects.toMatchObject({ statusCode: 422 })
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('authenticates and validates an invoice preview before the scoped service call', async () => {
+    const invoiceId = '10000000-0000-4000-8000-000000000001'
+    mocks.parseQuery.mockReturnValue({ invoiceId })
+    mocks.invoiceContext.mockResolvedValue({ invoiceId, invoiceCode: 'INV-A-001', buildingName: 'A', roomNumber: 'A101' })
+    const { default: handler } = await import('../../../server/api/tenant/requests/invoice-context.get')
+    await expect(handler({} as never)).resolves.toEqual({ data: { invoiceId, invoiceCode: 'INV-A-001', buildingName: 'A', roomNumber: 'A101' } })
+    expect(mocks.invoiceContext).toHaveBeenCalledWith(expect.anything(), user, invoiceId)
+    mocks.requireAuth.mockRejectedValue({ statusCode: 401 })
+    mocks.invoiceContext.mockClear()
+    await expect(handler({} as never)).rejects.toMatchObject({ statusCode: 401 })
+    expect(mocks.invoiceContext).not.toHaveBeenCalled()
   })
 })

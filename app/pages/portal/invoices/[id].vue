@@ -20,9 +20,20 @@ setChrome({ title: 'Chi tiết hoá đơn', back: '/portal/invoices' })
 
 const { invoice, status, error, refresh } = usePortalInvoiceDetail(id)
 const toast = usePortalToast()
+const paymentCheckSession = usePortalSessionKey('payment-check')
 const checking = ref(false)
 const checkedAt = ref<string | null>(null)
+let checkGeneration = 0
+let disposed = false
+function invalidatePaymentCheck() {
+  checkGeneration++
+  checking.value = false
+  checkedAt.value = null
+}
+watch([id, paymentCheckSession], invalidatePaymentCheck, { flush: 'sync' })
+onBeforeUnmount(() => { disposed = true; invalidatePaymentCheck() })
 const paymentState = computed(() => invoice.value ? portalInvoiceState(invoice.value) : null)
+const displayStatus = computed(() => paymentState.value?.displayStatus ?? 'draft')
 
 const chargeGroups = computed(() =>
   invoice.value ? groupChargeLines(invoice.value.charges) : [],
@@ -33,8 +44,8 @@ const paymentProgress = computed(() =>
     : 0,
 )
 const paymentProgressClass = computed(() => {
-  if (invoice.value?.status === 'paid') return 'bg-portal-positive'
-  if (invoice.value?.status === 'overdue') return 'bg-portal-danger'
+  if (displayStatus.value === 'paid') return 'bg-portal-positive'
+  if (displayStatus.value === 'overdue') return 'bg-portal-danger'
   return 'bg-theme'
 })
 const isVoid = computed(() => invoice.value?.status === 'void')
@@ -43,16 +54,19 @@ const showPaymentHistory = computed(() => invoice.value?.status === 'paid')
 const isInGrace = computed(() => paymentState.value?.inGrace ?? false)
 
 async function checkPayment() {
-  if (checking.value || status.value === 'pending') return
+  if (disposed || checking.value || status.value === 'pending') return
+  const version = checkGeneration
+  const isCurrent = () => !disposed && version === checkGeneration
   checking.value = true
   try {
     await refresh()
+    if (!isCurrent()) return
     if (error.value) { toast.error('Chưa kiểm tra được thanh toán. Vui lòng thử lại khi có kết nối.'); return }
     checkedAt.value = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
     if (invoice.value?.status === 'paid') toast.success('Hoá đơn đã được quản lý ghi nhận thanh toán đủ.')
   }
-  catch { toast.error('Chưa kiểm tra được thanh toán. Vui lòng thử lại.') }
-  finally { checking.value = false }
+  catch { if (isCurrent()) toast.error('Chưa kiểm tra được thanh toán. Vui lòng thử lại.') }
+  finally { if (isCurrent()) checking.value = false }
 }
 
 function paymentLabel(payment: TenantInvoicePayment): string {
@@ -64,7 +78,7 @@ function paymentLabel(payment: TenantInvoicePayment): string {
 }
 
 function reportPayment() {
-  if (invoice.value) return navigateTo({ path: '/portal/requests', query: { intent: 'payment-report', invoice: invoice.value.invoiceCode } })
+  if (invoice.value) return navigateTo({ path: '/portal/requests', query: { intent: 'payment-report', invoiceId: invoice.value.id } })
 }
 
 function chargeLineUnit(chargeType: string): string | null {
@@ -98,11 +112,11 @@ function chargeLineUnit(chargeType: string): string | null {
         <PortalButton variant="secondary" size="sm" class="mt-2" :loading="checking" @click="checkPayment">Thử lại</PortalButton>
       </div>
       <!-- Summary -->
-      <PortalCard :accent="portalInvoiceStatementAccent(invoice.status)">
+      <PortalCard :accent="portalInvoiceStatementAccent(displayStatus)">
         <!-- Header: document identity + status -->
-        <div class="flex items-start justify-between">
+        <div class="flex flex-wrap items-start justify-between gap-2">
           <p class="portal-type-label text-body">Thông tin hoá đơn</p>
-          <PortalStatusBadge :status="invoice.status" />
+          <PortalStatusBadge :status="displayStatus" />
         </div>
         <div class="mt-3">
           <div>
@@ -140,7 +154,7 @@ function chargeLineUnit(chargeType: string): string | null {
           </p>
           <p
             class="portal-money portal-type-display mt-1"
-            :class="`portal-money--${portalInvoiceStatementAccent(invoice.status)}`"
+            :class="`portal-money--${portalInvoiceStatementAccent(displayStatus)}`"
           >
             <template v-if="showOutstandingPayment">
               <span>{{ formatCurrencyNumber(invoice.balanceAmount) }}</span><span class="portal-money-unit">₫</span>

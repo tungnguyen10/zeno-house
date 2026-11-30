@@ -108,6 +108,7 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyl
           <div class="min-w-0 max-w-[28rem]">
             <p class="break-words font-medium text-ui-primary">{{ row.title }}</p>
             <p class="mt-1 break-words text-xs text-ui-muted">{{ row.tenantLabel }}</p>
+            <p v-if="row.invoiceCode" class="mt-1 break-words text-xs text-ui-muted">Hóa đơn {{ row.invoiceCode }}</p>
           </div>
         </template>
         <template #cell-createdAt="{ row }"><span class="whitespace-nowrap text-ui-muted">{{ dateLabel(row.createdAt) }}</span></template>
@@ -126,6 +127,7 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyl
         <div class="space-y-2">
           <p class="break-words text-sm font-semibold text-ui-primary">{{ selected.title }}</p>
           <p class="break-words text-sm text-ui-muted">{{ selected.tenantLabel }} · {{ dateLabel(selected.createdAt) }}</p>
+          <p v-if="selected.invoiceId" class="break-words text-sm text-ui-muted">Hóa đơn đối chiếu: {{ selected.invoiceCode || 'Hóa đơn đã liên kết' }}</p>
           <UiBadge :variant="SUPPORT_REQUEST_STATUSES[selected.status]!.variant" pill>{{ SUPPORT_REQUEST_STATUSES[selected.status]!.label }}</UiBadge>
         </div>
         <section class="space-y-2 border-t border-ui-border pt-4" aria-label="Nội dung yêu cầu">
@@ -148,9 +150,11 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyl
           </template>
           <p v-if="selected.respondedAt" class="text-xs text-ui-muted">Phản hồi gần nhất: {{ dateLabel(selected.respondedAt) }}</p>
         </section>
-        <UiAlert severity="info">Thông tin hồ sơ không tự động thay đổi. Kiểm tra và chỉnh sửa hồ sơ bằng thao tác riêng trước khi đánh dấu đã xử lý.</UiAlert>
-        <NuxtLink :to="tenantPath({ code: selected.tenantCode })" class="inline-flex min-h-11 items-center rounded-md text-sm text-ui-accent underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40">Xem hồ sơ người thuê</NuxtLink>
-        <NuxtLink v-if="auth.can('tenants.update')" :to="`${tenantPath({ code: selected.tenantCode })}/edit`" class="ml-4 inline-flex min-h-11 items-center rounded-md text-sm text-ui-accent underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40">Chỉnh sửa hồ sơ</NuxtLink>
+        <UiAlert v-if="selected.invoiceId" severity="info">Đối chiếu minh chứng với hóa đơn trước khi phản hồi. Xử lý yêu cầu này không tự ghi nhận thanh toán hoặc thay đổi số dư.</UiAlert>
+        <UiAlert v-else severity="info">Thông tin hồ sơ không tự động thay đổi. Kiểm tra và chỉnh sửa hồ sơ bằng thao tác riêng trước khi đánh dấu đã xử lý.</UiAlert>
+        <p v-if="selected.tenantAccessLevel === 'basic'" class="text-xs text-ui-muted">Bạn chỉ có quyền xem thông tin cơ bản của người thuê.</p>
+        <NuxtLink v-if="selected.tenantAccessLevel !== 'none'" :to="tenantPath({ code: selected.tenantCode })" class="inline-flex min-h-11 items-center rounded-md text-sm text-ui-accent underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40">Xem hồ sơ người thuê</NuxtLink>
+        <NuxtLink v-if="selected.tenantAccessLevel === 'full' && auth.can('tenants.update')" :to="`${tenantPath({ code: selected.tenantCode })}/edit`" class="ml-4 inline-flex min-h-11 items-center rounded-md text-sm text-ui-accent underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40">Chỉnh sửa hồ sơ</NuxtLink>
         <UiAlert v-if="actionError" severity="danger">{{ actionError }} <UiButton variant="secondary" size="sm" class="mt-2" @click="reloadQueue">Tải lại danh sách</UiButton></UiAlert>
         <p v-if="successMessage" role="status" class="text-sm text-status-success">{{ successMessage }}</p>
       </div>

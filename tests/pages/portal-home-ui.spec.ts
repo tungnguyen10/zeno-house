@@ -14,7 +14,7 @@ describe('portal home refreshed statement UI', () => {
   })
 
   it('renders the latest invoice as a status-accented money statement', () => {
-    expect(page).toContain(':accent="portalInvoiceStatementAccent(latest.status)"')
+    expect(page).toContain(':accent="portalInvoiceStatementAccent(latestState.displayStatus)"')
     expect(page).toContain('portal-money')
     expect(page).toContain('formatCurrencyNumber(latest.totalAmount)')
     expect(page).toContain('class="portal-money-unit"')

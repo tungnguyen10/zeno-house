@@ -63,6 +63,28 @@ describe('PWA updates preserve the active tab', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('requires fresh consent and a clean state for each of two consecutive releases', async () => {
+    let busy = false
+    const activate = vi.fn(async () => {})
+    const reload = vi.fn()
+    const controller = createPwaUpdateController({ isBlocked: () => busy, activate, reload })
+    controller.onWaiting({ version: 1 })
+    await controller.apply()
+    controller.onActivated()
+    expect(reload).toHaveBeenCalledTimes(1)
+    controller.onWaiting({ version: 2 })
+    await controller.apply()
+    busy = true // An upload starts while this release activates.
+    controller.onActivated()
+    expect(activate).toHaveBeenCalledTimes(2)
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(await controller.apply()).toBe(false)
+    busy = false
+    expect(reload).toHaveBeenCalledTimes(1) // Settlement alone is not consent.
+    await controller.apply()
+    expect(reload).toHaveBeenCalledTimes(2)
+  })
+
   it('does not revoke consent when the same waiting worker is announced twice', async () => {
     const worker = {}
     const reload = vi.fn()

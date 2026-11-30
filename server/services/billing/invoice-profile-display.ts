@@ -3,10 +3,6 @@ import type { InvoiceProfileDisplay } from '~/types/building-invoice-profile'
 import { parseStoredInvoiceProfileSnapshot } from '~/utils/mappers/building-invoice-profile'
 import { BuildingInvoiceProfileRepository } from '../../repositories/building-invoice-profiles'
 
-function isMissingStorageObject(error: unknown): boolean {
-  return error instanceof Error && error.message === 'Object not found'
-}
-
 export const InvoiceProfileDisplayService = {
   async resolveMany(
     event: H3Event,
@@ -16,11 +12,11 @@ export const InvoiceProfileDisplayService = {
     const sign = (path: string) => {
       const existing = signedUrlByPath.get(path)
       if (existing) return existing
+      // QR and logo are optional presentation assets. A storage/signing outage
+      // must not hide immutable bank instructions, charges or payment history.
+      // Only signing degrades here; callers still propagate auth and data errors.
       const pending = BuildingInvoiceProfileRepository.signAsset(event, path)
-        .catch((error: unknown) => {
-          if (isMissingStorageObject(error)) return null
-          throw error
-        })
+        .catch(() => null)
       signedUrlByPath.set(path, pending)
       return pending
     }
