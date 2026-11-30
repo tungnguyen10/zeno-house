@@ -198,9 +198,19 @@ describe('portal notification detail page', () => {
     expect(wrapper.text()).toContain('HD-009')
     expect(wrapper.text()).toContain('11/2026')
     expect(wrapper.get('.badge').text()).toBe('issued')
-    const open = wrapper.findAll('.portal-button').find(button => button.text() === 'Xem hóa đơn')!
+    const open = wrapper.findAll('.portal-button').find(button => button.text() === 'Xem và thanh toán')!
     await open.trigger('click')
     expect(navigateToMock).toHaveBeenCalledWith('/portal/invoices/inv-9')
+  })
+
+  it('keeps a neutral invoice link once the invoice is settled', () => {
+    detailState.notification.value = detail({
+      invoiceAvailable: true,
+      invoice: { invoiceId: 'inv-9', invoiceCode: 'HD-009', periodLabel: '11/2026', periodMonth: 11, periodYear: 2026, totalAmount: 3_500_000, status: 'paid' },
+    })
+    const wrapper = mount(DetailPage, { global: { stubs } })
+    expect(wrapper.findAll('.portal-button').some(button => button.text() === 'Xem hóa đơn')).toBe(true)
+    expect(wrapper.findAll('.portal-button').some(button => button.text() === 'Xem và thanh toán')).toBe(false)
   })
 
   it('shows a manager announcement body without any invoice link or invoice fallback', () => {

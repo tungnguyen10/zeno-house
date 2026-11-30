@@ -128,8 +128,11 @@ describe('portal invoices page — states', () => {
     ]
     const wrapper = mountPage()
 
-    expect(wrapper.text()).toContain('Lịch sử hoá đơn')
-    expect(wrapper.text()).toContain('Đã tải 2 / 2 hoá đơn')
+    expect(wrapper.text()).not.toContain('Sao kê')
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.text()).toContain('2 hóa đơn')
+    expect(wrapper.html()).not.toContain('portal-type-title')
+    expect(wrapper.html()).not.toContain('opacity-')
     expect(wrapper.text()).toContain('Hạn thanh toán 15/7/2026')
     expect(wrapper.findAll('.badge')).toHaveLength(2)
     expect(wrapper.findAll('.portal-money')).toHaveLength(2)

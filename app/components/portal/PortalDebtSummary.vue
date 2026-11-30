@@ -15,7 +15,11 @@ const nextState = computed(() => next.value ? portalInvoiceState(next.value) : n
     <PortalCard :accent="summary.overdueCount > 0 ? 'overdue' : summary.outstandingCount > 0 ? 'due' : 'paid'">
       <template v-if="summary.outstandingCount > 0">
         <p class="portal-type-caption text-body">Tổng còn phải thanh toán · {{ summary.outstandingCount }} hoá đơn</p>
-        <p class="portal-money portal-type-display mt-1 break-words text-title">
+        <p
+          data-debt-figure
+          class="portal-money portal-type-display mt-1 break-words"
+          :class="summary.overdueCount > 0 ? 'portal-money--overdue' : 'portal-money--due'"
+        >
           <span>{{ formatCurrencyNumber(summary.outstandingAmount) }}</span><span class="portal-money-unit">₫</span>
         </p>
         <p v-if="summary.overdueCount > 0" class="portal-type-body mt-2 text-portal-danger-ink">

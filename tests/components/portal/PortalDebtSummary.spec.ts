@@ -20,6 +20,12 @@ describe('portal total debt action', () => {
     expect(wrapper.text()).not.toContain('Đã hoàn tất')
   })
 
+  it('colours the outstanding figure by the most urgent status', () => {
+    expect(render().get('[data-debt-figure]').classes()).toContain('portal-money--overdue')
+    const dueOnly = render({ ...summary, overdueAmount: 0, overdueCount: 0 })
+    expect(dueOnly.get('[data-debt-figure]').classes()).toContain('portal-money--due')
+  })
+
   it('opens the prioritized outstanding invoice rather than the latest history item', async () => {
     const wrapper = render()
     await wrapper.get('button').trigger('click')

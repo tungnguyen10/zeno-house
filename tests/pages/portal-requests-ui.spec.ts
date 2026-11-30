@@ -20,7 +20,7 @@ describe('portal requests refreshed UI', () => {
   })
 
   it('uses portal text controls for readable mobile form text and unified errors', () => {
-    expect(page.match(/<PortalInput/g)).toHaveLength(2)
+    expect(page.match(/<PortalInput/g)).toHaveLength(4)
     expect(page).toContain('textarea')
     expect(page).not.toContain('<PortalTextField')
     expect(page).toContain(':error="formErrors.title"')
@@ -270,6 +270,23 @@ describe('support detail and safe draft workflow', () => {
     expect((wrapper.get('[data-label="Mô tả"]').element as HTMLInputElement).value).toBe('My unsent message')
     await wrapper.get('form').trigger('submit')
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ invoiceId }))
+    wrapper.unmount()
+  })
+
+  it('composes structured transfer details into the reconciliation request', async () => {
+    route.query = { intent: 'payment-report', invoiceId }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
+    expect((wrapper.get('[data-label="Số tiền đã chuyển"]').element as HTMLInputElement).value).toBe('')
+    await wrapper.get('[data-label="Số tiền đã chuyển"]').setValue('1.500.000')
+    await wrapper.get('[data-label="Thời gian chuyển"]').setValue('2026-11-30T21:05')
+    await wrapper.get('form').trigger('submit')
+    expect(submit).toHaveBeenCalledWith({
+      title: 'Yêu cầu đối chiếu thanh toán',
+      description: 'Nhờ ban quản lý kiểm tra thanh toán cho hóa đơn được chọn.\nSố tiền đã chuyển: 1.500.000 ₫\nThời gian chuyển: 21:05 30/11/2026',
+      attachment: undefined,
+      invoiceId,
+    })
     wrapper.unmount()
   })
 

@@ -64,7 +64,8 @@ describe('portal interaction polish', () => {
   it('does not make the live-region status itself clickable', () => {
     const toast = source('app/components/portal/PortalToastHost.vue')
 
-    const statusOpeningTag = toast.match(/<div[\s\S]*?role="status"[\s\S]*?>/)?.[0]
+    const statusOpeningTag = toast.match(/<div[^>]*?:role="toast\.severity[\s\S]*?>/)?.[0]
+    expect(statusOpeningTag).toBeDefined()
     expect(statusOpeningTag).not.toContain('@click')
     expect(toast).toContain('aria-label="Đóng thông báo"')
   })

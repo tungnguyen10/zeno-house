@@ -7,6 +7,7 @@ import type { TenantSupportRequest } from '~/types/tenant-portal'
 import type { TenantSupportRequestInvoiceContext } from '~/types/tenant-support-requests'
 import { tenantSupportRequestInvoiceQuerySchema } from '~/utils/validators/tenant-support-requests'
 import { getApiErrorMessage } from '~/utils/api-error'
+import { formatCurrencyNumber } from '~/utils/format/currency'
 
 definePageMeta({
   layout: 'tenant',
@@ -35,13 +36,34 @@ const toast = usePortalToast()
 const mode = ref<'list' | 'create'>('list')
 const attachmentInput = ref<HTMLInputElement | null>(null)
 const attachment = ref<File | null>(null)
-const form = reactive({ title: '', description: '' })
-const formErrors = reactive({ title: '', description: '' })
+const form = reactive({ title: '', description: '', transferAmount: '', transferTime: '' })
+const formErrors = reactive({ title: '', description: '', transferAmount: '' })
 const attachmentError = ref('')
-const baseline = ref({ title: '', description: '' })
+const baseline = ref({ ...form })
 const dirty = computed(() => mode.value === 'create' && (
-  form.title !== baseline.value.title || form.description !== baseline.value.description || attachment.value !== null || submitting.value
+  form.title !== baseline.value.title
+  || form.description !== baseline.value.description
+  || form.transferAmount !== baseline.value.transferAmount
+  || form.transferTime !== baseline.value.transferTime
+  || attachment.value !== null
+  || submitting.value
 ))
+const transferAmountDigits = computed(() => form.transferAmount.replace(/\D/g, '').replace(/^0+/, ''))
+
+function formatTransferTime(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
+  return match ? `${match[4]}:${match[5]} ${match[3]}/${match[2]}/${match[1]}` : value
+}
+
+// The request API stores one description; structured transfer facts are composed client-side.
+function composedDescription(): string {
+  const lines = [form.description.trim()]
+  if (isPaymentReport.value && transferAmountDigits.value) {
+    lines.push(`Số tiền đã chuyển: ${formatCurrencyNumber(Number(transferAmountDigits.value))} ₫`)
+  }
+  if (isPaymentReport.value && form.transferTime) lines.push(`Thời gian chuyển: ${formatTransferTime(form.transferTime)}`)
+  return lines.filter(Boolean).join('\n')
+}
 const guard = usePortalUnsavedChanges(dirty)
 onBeforeRouteLeave(guard.guardRouteLeave)
 onMounted(() => window.addEventListener('beforeunload', guard.onBeforeUnload))
@@ -78,6 +100,8 @@ watch(sessionKey, () => {
   detailError.value = null
   form.title = ''
   form.description = ''
+  form.transferAmount = ''
+  form.transferTime = ''
   baseline.value = { ...form }
   removeAttachment()
   mode.value = 'list'
@@ -128,12 +152,13 @@ function openCreate(intent?: unknown) {
   isProfileCorrection.value = intent === 'profile-correction'
   isPaymentReport.value = intent === 'payment-report'
   form.title = isProfileCorrection.value ? 'Yêu cầu chỉnh sửa hồ sơ' : isPaymentReport.value ? 'Yêu cầu đối chiếu thanh toán' : ''
-  form.description = isPaymentReport.value
-    ? 'Nhờ ban quản lý kiểm tra thanh toán cho hóa đơn được chọn.\nSố tiền đã chuyển: \nThời gian chuyển: '
-    : ''
+  form.description = isPaymentReport.value ? 'Nhờ ban quản lý kiểm tra thanh toán cho hóa đơn được chọn.' : ''
+  form.transferAmount = ''
+  form.transferTime = ''
   baseline.value = { ...form }
   formErrors.title = ''
   formErrors.description = ''
+  formErrors.transferAmount = ''
   attachment.value = null
   attachmentError.value = ''
   if (attachmentInput.value) attachmentInput.value.value = ''
@@ -216,16 +241,23 @@ async function onSubmit() {
   if (!canRouteRequest.value || submitting.value) return
   formErrors.title = form.title.trim() ? '' : 'Vui lòng nhập tiêu đề.'
   formErrors.description = form.description.trim() ? '' : 'Vui lòng mô tả yêu cầu.'
-  if (isPaymentReport.value && form.description.trim() === baseline.value.description.trim() && !attachment.value) {
-    formErrors.description = 'Bổ sung số tiền, thời gian chuyển hoặc chọn minh chứng để ban quản lý đối chiếu.'
+  formErrors.transferAmount = ''
+  if (
+    isPaymentReport.value
+    && !transferAmountDigits.value
+    && !form.transferTime
+    && form.description.trim() === baseline.value.description.trim()
+    && !attachment.value
+  ) {
+    formErrors.transferAmount = 'Bổ sung số tiền, thời gian chuyển hoặc chọn minh chứng để ban quản lý đối chiếu.'
   }
-  if (formErrors.title || formErrors.description || attachmentError.value) return
+  if (formErrors.title || formErrors.description || formErrors.transferAmount || attachmentError.value) return
 
   const version = invoiceContextVersion
   const key = sessionKey.value
   const ok = await submit({
     title: form.title.trim(),
-    description: form.description.trim(),
+    description: composedDescription(),
     ...(isPaymentReport.value && invoiceContext.value ? { invoiceId: invoiceContext.value.invoiceId } : {}),
     attachment: attachment.value ?? undefined,
   })
@@ -339,7 +371,7 @@ async function onSubmit() {
       <p v-if="isProfileCorrection" class="px-1 portal-type-body text-body">
         Mô tả thông tin cần chỉnh sửa để ban quản lý đối chiếu. Thông tin hồ sơ chỉ thay đổi sau khi ban quản lý đối chiếu và cập nhật.
       </p>
-      <p v-else-if="isPaymentReport" class="px-1 portal-type-body text-body">Gửi số tiền, thời gian chuyển và minh chứng để ban quản lý đối chiếu. Yêu cầu này không tự xác nhận thanh toán; số dư chỉ cập nhật sau khi được kiểm tra và ghi nhận.</p>
+      <p v-else-if="isPaymentReport" class="px-1 portal-type-body text-body">Nhập số tiền, thời gian chuyển và chọn minh chứng để ban quản lý đối chiếu. Yêu cầu này không tự xác nhận thanh toán; số dư chỉ cập nhật sau khi được kiểm tra và ghi nhận.</p>
       <PortalCard v-if="isPaymentReport && invoiceContext" class="space-y-2" aria-label="Hóa đơn đối chiếu">
         <p class="portal-type-caption text-body">Hóa đơn đối chiếu</p>
         <p class="portal-type-heading break-words text-title">{{ invoiceContext.invoiceCode }}</p>
@@ -358,6 +390,24 @@ async function onSubmit() {
             :disabled="submitting"
             required
           />
+          <template v-if="isPaymentReport">
+            <PortalInput
+              v-model="form.transferAmount"
+              label="Số tiền đã chuyển"
+              inputmode="numeric"
+              autocomplete="off"
+              hint="Nhập đúng số tiền trong lệnh chuyển, ví dụ 1500000."
+              :maxlength="20"
+              :error="formErrors.transferAmount"
+              :disabled="submitting"
+            />
+            <PortalInput
+              v-model="form.transferTime"
+              label="Thời gian chuyển"
+              type="datetime-local"
+              :disabled="submitting"
+            />
+          </template>
           <PortalInput
             v-model="form.description"
             textarea

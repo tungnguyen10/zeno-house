@@ -21,6 +21,9 @@ const receivedAt = computed(() => {
   return notification.value.kind === 'announcement.published' ? `Quản lý tòa nhà · ${time}` : time
 })
 
+// Live invoice status: an unpaid invoice leads straight to the payment action.
+const invoiceAwaitsPayment = computed(() => ['issued', 'partial', 'overdue'].includes(notification.value?.invoice?.status ?? ''))
+
 function openInvoice(invoiceId: string) {
   return navigateTo(`/portal/invoices/${invoiceId}`)
 }
@@ -100,7 +103,7 @@ function openInvoice(invoiceId: string) {
           </div>
         </dl>
         <PortalButton block class="mt-5" @click="openInvoice(notification.invoice.invoiceId)">
-          Xem hóa đơn
+          {{ invoiceAwaitsPayment ? 'Xem và thanh toán' : 'Xem hóa đơn' }}
         </PortalButton>
       </template>
 

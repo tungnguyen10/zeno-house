@@ -52,6 +52,8 @@ const isVoid = computed(() => invoice.value?.status === 'void')
 const showOutstandingPayment = computed(() => paymentState.value?.outstanding ?? false)
 const showPaymentHistory = computed(() => invoice.value?.status === 'paid')
 const isInGrace = computed(() => paymentState.value?.inGrace ?? false)
+const errorStatusCode = computed(() => (error.value as { statusCode?: number } | null)?.statusCode)
+const invoiceUnavailable = computed(() => errorStatusCode.value === 403 || errorStatusCode.value === 404)
 
 async function checkPayment() {
   if (disposed || checking.value || status.value === 'pending') return
@@ -96,15 +98,25 @@ function chargeLineUnit(chargeType: string): string | null {
       <PortalSkeleton variant="card" class="h-48" />
     </template>
 
-    <!-- Error -->
-    <PortalEmptyState
-      v-else-if="!invoice"
-      tone="error"
-      title="Không tải được hoá đơn"
-      description="Hoá đơn không tồn tại hoặc đã xảy ra lỗi."
-      action-label="Thử lại"
-      @action="refresh"
-    />
+    <!-- Error: a missing invoice is not retried; a connection failure is. -->
+    <div v-else-if="!invoice">
+      <PortalEmptyState
+        v-if="invoiceUnavailable"
+        title="Không tìm thấy hóa đơn"
+        description="Hóa đơn này không còn thuộc tài khoản của bạn hoặc đã bị gỡ."
+      />
+      <PortalEmptyState
+        v-else
+        tone="error"
+        title="Không tải được hóa đơn"
+        description="Kiểm tra kết nối mạng rồi thử lại."
+        action-label="Thử lại"
+        @action="refresh"
+      />
+      <div class="flex justify-center">
+        <PortalButton variant="ghost" size="sm" @click="navigateTo('/portal/invoices')">Về danh sách hóa đơn</PortalButton>
+      </div>
+    </div>
 
     <template v-else>
       <div v-if="error" role="alert" class="rounded-xl border border-portal-warning/30 bg-portal-warning/10 p-3 portal-type-body text-portal-warning-ink">
@@ -120,7 +132,7 @@ function chargeLineUnit(chargeType: string): string | null {
         </div>
         <div class="mt-3">
           <div>
-            <h1 class="portal-type-title min-w-0 text-title [overflow-wrap:anywhere]">Kỳ {{ String(invoice.periodMonth).padStart(2, '0') }}/{{ invoice.periodYear }}</h1>
+            <h2 class="min-w-0 text-xl font-semibold leading-7 tabular-nums text-title [overflow-wrap:anywhere]">Kỳ {{ String(invoice.periodMonth).padStart(2, '0') }}/{{ invoice.periodYear }}</h2>
             <p class="portal-type-caption mt-0.5 text-body">{{ invoice.invoiceCode }}</p>
           </div>
         </div>
@@ -187,7 +199,7 @@ function chargeLineUnit(chargeType: string): string | null {
             />
           </div>
 
-          <dl class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3">
+          <dl class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
             <div>
               <dt class="portal-type-caption text-body">Tổng cộng</dt>
               <dd class="portal-money mt-0.5 text-sm font-semibold text-title">{{ formatCurrency(invoice.totalAmount) }}</dd>
@@ -196,9 +208,14 @@ function chargeLineUnit(chargeType: string): string | null {
               <dt class="portal-type-caption text-body">Đã thanh toán</dt>
               <dd class="portal-money mt-0.5 text-sm font-semibold text-portal-positive-ink">{{ formatCurrency(invoice.paidAmount) }}</dd>
             </div>
-            <div v-if="showOutstandingPayment" class="col-span-2 border-t border-border-light pt-3">
-              <dt class="portal-type-caption font-medium text-title">Còn lại</dt>
-              <dd class="portal-money mt-0.5 text-base font-bold text-portal-danger-ink">{{ formatCurrency(invoice.balanceAmount) }}</dd>
+            <div v-if="showOutstandingPayment">
+              <dt class="portal-type-caption text-body">Còn lại</dt>
+              <dd
+                class="portal-money mt-0.5 text-sm font-semibold"
+                :class="`portal-money--${portalInvoiceStatementAccent(displayStatus)}`"
+              >
+                {{ formatCurrency(invoice.balanceAmount) }}
+              </dd>
             </div>
           </dl>
         </div>
@@ -244,7 +261,7 @@ function chargeLineUnit(chargeType: string): string | null {
           <section v-for="group in chargeGroups" :key="group.key" class="border-b border-border-light last:border-b-0">
             <!-- Section label: small muted uppercase caption — clearly a category, not an item -->
             <div class="px-4 pb-1.5 pt-3">
-              <p class="portal-type-caption uppercase tracking-wider text-body opacity-60">{{ group.title }}</p>
+              <h3 class="portal-type-caption uppercase tracking-wider text-portal-muted">{{ group.title }}</h3>
             </div>
             <!-- Line items: primary content, text-title so they pop -->
             <ul class="divide-y divide-border-light border-t border-border-light">
@@ -255,7 +272,7 @@ function chargeLineUnit(chargeType: string): string | null {
               >
                 <div class="min-w-0">
                   <p class="portal-type-body text-title">{{ chargeLineLabel(line.chargeType, line.label) }}</p>
-                  <p v-if="line.quantity !== 1" class="portal-type-caption mt-0.5 text-body opacity-60">
+                  <p v-if="line.quantity !== 1" class="portal-type-caption mt-0.5 text-body">
                     {{ line.quantity }}<template v-if="chargeLineUnit(line.chargeType)">&nbsp;{{ chargeLineUnit(line.chargeType) }}</template>&nbsp;×&nbsp;{{ formatCurrency(line.unitPrice) }}
                   </p>
                   <div v-if="line.meterReading" class="portal-type-caption mt-2 space-y-1 text-body">

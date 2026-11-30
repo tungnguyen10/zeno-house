@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
-import {
-  formatCurrency,
-  formatCurrencyCompact,
-  formatCurrencyNumber,
-} from '~/utils/format/currency'
+import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
 import { formatViDate } from '~/utils/format/time'
 import { buildPortalFinancialOverview } from '~/utils/tenant-portal/financial-overview'
 import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
@@ -200,8 +196,7 @@ async function refreshAll() {
             <div class="min-w-0 pr-3">
             <p class="portal-type-caption text-body">Bình quân mỗi tháng</p>
             <p class="portal-money mt-1 whitespace-nowrap text-sm font-semibold text-title sm:text-base">
-              {{ formatCurrencyCompact(financialOverview.averageMonthlyAmount) }}
-              <span class="portal-money-unit">₫</span>
+              <span>{{ formatCurrencyNumber(financialOverview.averageMonthlyAmount) }}</span><span class="portal-money-unit">₫</span>
             </p>
             </div>
             <div class="min-w-0 pl-3">

@@ -24,7 +24,6 @@ function containerClass(severity: PortalToastSeverity) {
     <div
       class="portal-shell portal-install-host portal-safe-x pointer-events-none fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top)+0.5rem)] z-[80] flex flex-col items-center gap-2 px-4"
       :data-theme="resolvedTheme"
-      aria-live="polite"
       aria-label="Thông báo"
     >
       <TransitionGroup
@@ -38,7 +37,7 @@ function containerClass(severity: PortalToastSeverity) {
           v-for="toast in toasts"
           :key="toast.id"
           :class="containerClass(toast.severity)"
-          role="status"
+          :role="toast.severity === 'error' ? 'alert' : 'status'"
         >
           <IconCheckCircle v-if="toast.severity === 'success'" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <IconAlertCircle v-else-if="toast.severity === 'error'" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />

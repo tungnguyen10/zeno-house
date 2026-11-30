@@ -25,12 +25,13 @@ const stubs = {
   IconAlertCircle: true,
   IconCheckSmall: true,
   IconCopy: true,
+  IconDownload: true,
   IconReceipt: true,
   PortalCard: { template: '<div><slot /></div>' },
   PortalButton: {
     props: ['ariaLabel', 'loading', 'disabled'],
     emits: ['click'],
-    template: '<button :aria-label="ariaLabel" :aria-busy="loading" :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>',
+    template: '<button v-bind="$attrs" :aria-label="ariaLabel" :aria-busy="loading" :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>',
   },
 }
 
@@ -55,6 +56,7 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(wrapper.get('img[alt="Mã QR chuyển khoản"]').attributes('src')).toBe(profile.qrImageUrl)
     expect(wrapper.get('[aria-label="Sao chép số tài khoản"]')).toBeTruthy()
     expect(wrapper.get('[aria-label="Sao chép nội dung chuyển khoản"]')).toBeTruthy()
+    expect(wrapper.get('[aria-label="Sao chép số tiền"]')).toBeTruthy()
   })
 
   it('keeps paid history read-only without amount, QR, or copy controls', () => {
@@ -95,7 +97,7 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(wrapper.text()).toContain(profile.transferContent)
   })
 
-  it('copies the exact account number and confirms through the portal toast', async () => {
+  it('copies the exact account number silently with an inline confirmation', async () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
@@ -104,12 +106,26 @@ describe('PortalInvoicePaymentInstructions', () => {
     await wrapper.get('[aria-label="Sao chép số tài khoản"]').trigger('click')
     await vi.waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(profile.accountNumber)
-      expect(toast.success).toHaveBeenCalledWith('Đã sao chép số tài khoản')
+      expect(wrapper.get('[data-copy-status]').text()).toBe('Đã sao chép số tài khoản')
     })
+    expect(toast.success).not.toHaveBeenCalled()
     expect(wrapper.find('icon-check-small-stub').exists()).toBe(true)
   })
 
-  it('prevents duplicate copy actions while the clipboard request is in flight', async () => {
+  it('copies the transfer amount as plain digits for the bank app', async () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    await wrapper.get('[aria-label="Sao chép số tiền"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('1500000')
+      expect(wrapper.get('[data-copy-status]').text()).toBe('Đã sao chép số tiền')
+    })
+  })
+
+  it('ignores repeated copy taps while the clipboard request is in flight without a spinner', async () => {
     let resolveCopy: (() => void) | undefined
     vi.mocked(navigator.clipboard.writeText).mockImplementationOnce(
       () => new Promise<void>((resolve) => { resolveCopy = resolve }),
@@ -121,12 +137,71 @@ describe('PortalInvoicePaymentInstructions', () => {
 
     const button = wrapper.get('[aria-label="Sao chép số tài khoản"]')
     await button.trigger('click')
+    await button.trigger('click')
 
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(button.attributes('aria-busy')).toBe('true')
+    expect(button.attributes('aria-busy')).not.toBe('true')
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1)
 
     resolveCopy?.()
-    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await vi.waitFor(() => expect(wrapper.get('[data-copy-status]').text()).toBe('Đã sao chép số tài khoản'))
+  })
+
+  it('keeps the transfer content legible on a neutral surface', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    const content = wrapper.get('[data-transfer-content]')
+    expect(content.text()).toBe(profile.transferContent)
+    expect(content.classes()).toEqual(expect.arrayContaining(['text-base', 'text-title', 'break-all']))
+    expect(content.classes()).not.toContain('text-xs')
+    expect(content.classes()).not.toContain('text-theme')
+  })
+
+  it('shows a larger QR with an explicit save action while keeping text details first', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    const qr = wrapper.get('img[alt="Mã QR chuyển khoản"]')
+    expect(Number(qr.attributes('width'))).toBeGreaterThanOrEqual(192)
+    expect(wrapper.get('[data-save-qr]').text()).toContain('Lưu mã QR')
+    const html = wrapper.html()
+    expect(html.indexOf('data-transfer-content')).toBeLessThan(html.indexOf('Mã QR chuyển khoản'))
+  })
+
+  it('saves the QR through the share sheet when files can be shared', async () => {
+    const blob = new Blob(['qr'], { type: 'image/png' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => blob } as Response)
+    const share = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    await wrapper.get('[data-save-qr]').trigger('click')
+    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+    expect(fetchSpy).toHaveBeenCalledWith(profile.qrImageUrl, { cache: 'no-store' })
+    expect(toast.error).not.toHaveBeenCalled()
+    Reflect.deleteProperty(navigator, 'canShare')
+    Reflect.deleteProperty(navigator, 'share')
+    fetchSpy.mockRestore()
+  })
+
+  it('explains how to save manually when the QR cannot be downloaded', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    await wrapper.get('[data-save-qr]').trigger('click')
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Chưa lưu được mã QR. Hãy nhấn giữ ảnh QR để lưu.'))
+    fetchSpy.mockRestore()
   })
 
   it('reports clipboard failure instead of claiming success', async () => {

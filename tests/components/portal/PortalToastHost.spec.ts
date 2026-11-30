@@ -11,7 +11,8 @@ describe('portal toast interaction', () => {
   it('keeps feedback below the header without intercepting sheet action taps and still lets the tenant dismiss it', async () => {
     const wrapper = mount(PortalToastHost, { global: { stubs: { Teleport: true, IconAlertCircle: true, IconX: true } } })
     const host = wrapper.get('[aria-label="Thông báo"]')
-    const toast = wrapper.get('[role="status"]')
+    const toast = wrapper.get('[role="alert"]')
+    expect(host.attributes('aria-live')).toBeUndefined()
     expect(host.attributes('data-theme')).toBe('light')
     expect(host.classes()).toContain('portal-install-host')
     expect(host.classes()).toContain('top-[calc(4rem+env(safe-area-inset-top)+0.5rem)]')

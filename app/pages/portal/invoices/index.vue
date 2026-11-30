@@ -37,25 +37,36 @@ function openInvoice(invoiceId: string) {
 <template>
   <PortalPullToRefresh :on-refresh="refresh">
     <div class="space-y-6 px-4 py-5 lg:px-8 lg:py-8">
-      <header>
-        <p class="portal-type-label text-body">Sao kê</p>
-        <h1 class="portal-type-title mt-1 min-w-0 text-title [overflow-wrap:anywhere]">Lịch sử hoá đơn</h1>
-        <p class="portal-type-body mt-1 text-body">
-          <template v-if="status === 'pending'">Đang tải lịch sử thanh toán…</template>
-          <template v-else>Đã tải {{ invoices.length }} / {{ total }} hoá đơn, mới nhất trước</template>
+      <div class="flex min-h-11 items-center justify-between gap-3">
+        <p class="portal-type-body min-w-0 text-body" aria-live="polite">
+          <template v-if="status === 'pending' && !invoices.length">Đang tải hóa đơn…</template>
+          <template v-else-if="!error">
+            {{ total }} hóa đơn<template v-if="invoices.length < total"> · đang hiển thị {{ invoices.length }}</template>
+          </template>
         </p>
-        <PortalButton variant="ghost" size="sm" class="mt-2" :loading="status === 'pending'" @click="refresh"><IconRefresh class="size-4" aria-hidden="true" />Làm mới</PortalButton>
-      </header>
+        <PortalButton variant="ghost" size="sm" class="-mr-3 shrink-0" :loading="status === 'pending'" @click="refresh">
+          <IconRefresh v-if="status !== 'pending'" class="size-4" aria-hidden="true" />Làm mới
+        </PortalButton>
+      </div>
 
-      <!-- Loading -->
-      <PortalCard v-if="status === 'pending' && !invoices.length" :padded="false" class="overflow-hidden">
+      <!-- Loading: rows mirror the real ledger row so content does not jump. -->
+      <PortalCard v-if="status === 'pending' && !invoices.length" :padded="false" class="overflow-hidden" aria-busy="true">
         <div
           v-for="n in 6"
           :key="n"
           data-ledger-skeleton
-          class="border-b border-border-light p-4 last:border-b-0"
+          class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 border-b border-border-light px-4 py-4 last:border-b-0 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)] md:items-center md:gap-x-5 md:px-5"
         >
-          <PortalSkeleton variant="statement" />
+          <div class="space-y-1.5">
+            <PortalSkeleton class="h-3 w-8 rounded-md" />
+            <PortalSkeleton class="h-6 w-7 rounded-md" />
+          </div>
+          <div class="space-y-2">
+            <PortalSkeleton class="h-4 w-2/3 rounded-md" />
+            <PortalSkeleton class="h-3 w-1/2 rounded-md" />
+            <PortalSkeleton class="h-3 w-3/4 rounded-md" />
+          </div>
+          <PortalSkeleton class="col-span-2 mt-3 h-6 w-1/3 justify-self-end rounded-md md:col-span-1 md:mt-0" />
         </div>
       </PortalCard>
 
@@ -96,8 +107,8 @@ function openInvoice(invoiceId: string) {
             >
               <div class="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-3 md:grid-cols-[5rem_minmax(0,1fr)_minmax(11rem,auto)_auto] md:items-center md:gap-x-5">
                 <div class="self-start md:self-center">
-                  <p class="portal-type-caption uppercase tracking-wider text-body opacity-60">Tháng</p>
-                  <p class="portal-type-title mt-0.5 tabular-nums text-title">
+                  <p class="portal-type-caption uppercase tracking-wider text-portal-muted">Tháng</p>
+                  <p class="mt-0.5 text-xl font-semibold leading-7 tabular-nums text-title">
                     {{ String(invoice.periodMonth).padStart(2, '0') }}
                   </p>
                 </div>
@@ -108,7 +119,7 @@ function openInvoice(invoiceId: string) {
                     Hạn thanh toán {{ formatViDate(invoice.dueDate) }}
                   </p>
                   <p v-else class="portal-type-caption mt-1 text-body">{{ invoice.displayState.dueLabel }}</p>
-                  <p class="portal-type-caption mt-1 text-body opacity-70">
+                  <p class="portal-type-caption mt-1 text-body">
                     Tổng {{ formatCurrency(invoice.totalAmount) }}
                     <span aria-hidden="true"> · </span>
                     Đã trả {{ formatCurrency(invoice.paidAmount) }}
@@ -133,7 +144,7 @@ function openInvoice(invoiceId: string) {
                 >
                   <PortalStatusBadge :status="invoice.displayState.overdue ? 'overdue' : invoice.status" />
                   <IconChevronRight
-                    class="size-4 text-body opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:opacity-80 motion-reduce:transition-none"
+                    class="size-4 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
                     aria-hidden="true"
                   />
                 </div>
@@ -158,7 +169,7 @@ function openInvoice(invoiceId: string) {
         >
           Tải thêm hóa đơn
         </PortalButton>
-        <p v-else class="portal-type-caption text-center text-body opacity-60">
+        <p v-else class="portal-type-caption text-center text-portal-muted">
           Đã hiển thị toàn bộ hóa đơn.
         </p>
       </div>
