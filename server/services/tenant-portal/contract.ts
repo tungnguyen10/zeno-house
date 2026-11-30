@@ -26,7 +26,10 @@ export const TenantContractService = {
     if (!can(user, 'tenant.contract.read')) throwForbidden('Không có quyền xem hợp đồng')
     const id = await resolveTenantId(event, user)
     const context = await TenantHousingRepository.resolveActive(event, id, today)
-    return context?.contract ?? null
+    if (!context) return null
+    // The contact is display data for the portal; scope checks resolve housing without it.
+    const managementContact = await TenantHousingRepository.loadManagementContact(event, context.buildingId)
+    return { ...context.contract, managementContact }
   },
 
   async listAmendments(

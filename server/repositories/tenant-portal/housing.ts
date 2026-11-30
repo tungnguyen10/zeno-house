@@ -101,6 +101,7 @@ function isMissingContactColumn(error: { code?: string, message?: string }): boo
 /**
  * Reads the published management contact separately from the contract query so the portal
  * keeps working whether or not 20261206090000_building_management_contact.sql is applied.
+ * Display-only: housing/scope resolution never calls it.
  */
 async function loadManagementContact(
   event: H3Event,
@@ -120,15 +121,6 @@ async function loadManagementContact(
   const phone = row?.management_contact_phone ?? null
   const zalo = row?.management_contact_zalo ?? null
   return phone || zalo ? { phone, zalo } : null
-}
-
-async function withManagementContact(
-  event: H3Event,
-  context: TenantHousingContext | null,
-): Promise<TenantHousingContext | null> {
-  if (!context) return null
-  const managementContact = await loadManagementContact(event, context.buildingId)
-  return { ...context, contract: { ...context.contract, managementContact } }
 }
 
 async function resolveContractUncached(
@@ -169,6 +161,8 @@ async function resolveContractUncached(
 }
 
 export const TenantHousingRepository = {
+  loadManagementContact,
+
   async resolveActive(
     event: H3Event,
     tenantId: string,
@@ -182,7 +176,6 @@ export const TenantHousingRepository = {
     if (existing) return existing
 
     const lookup = resolveContractUncached(event, tenantId, today)
-      .then(housing => withManagementContact(event, housing))
     cache.set(key, lookup)
     try {
       return await lookup
