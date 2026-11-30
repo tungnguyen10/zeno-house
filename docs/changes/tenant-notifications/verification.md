@@ -23,6 +23,9 @@ thực hiện.
   khi gửi → gửi Web Push (payload chỉ `{notificationId}`, TTL 86400, urgency `normal`, topic là
   hash ngắn của notification id) → ghi kết quả. Ngân sách ~20 giây mỗi lần gọi, tối đa 4 request
   song song. Batch size cần chỉnh sau load test pilot.
+- **Vercel Functions:** max duration của function phải **≥ ~35 giây** (ngân sách 20 giây + timeout
+  gửi 10 giây + ghi kết quả). Thấp hơn, function có thể bị cắt giữa chừng; job sẽ được nhận lại
+  khi lease 120 giây hết hạn nhưng có thể lặp alert.
 
 ## Tạo khóa VAPID (operator)
 
@@ -70,9 +73,11 @@ không gọi HTTP.
 - Tắt theo tòa: `push_enabled = false` xóa `push_enabled_at`; lần bật lại bắt đầu cửa sổ mới.
   Sự kiện đang chờ của tòa tắt push bị `skipped` sau 24 giờ; delivery đã xếp hàng bị `skipped`
   (`building_push_disabled`) khi tới lượt gửi.
-- Kill switch toàn cục: `NUXT_TENANT_PUSH_DISPATCH_ENABLED=false` rồi redeploy. Trong thời gian tắt,
-  cron vẫn có thể gọi endpoint mỗi phút khi còn việc (endpoint no-op); sự kiện/delivery quá 24 giờ
-  được SQL chuyển `skipped`/`failed`, nên không có gửi bù khi bật lại sau hơn 24 giờ.
+- Kill switch toàn cục: `NUXT_TENANT_PUSH_DISPATCH_ENABLED=false` rồi redeploy. **Trong thời gian
+  tắt, nếu còn tòa `push_enabled = true` có việc đang chờ, cron vẫn gọi endpoint mỗi phút (endpoint
+  trả 200 no-op)**; số lần gọi bị chặn bởi hạn 24 giờ vì SQL chuyển sự kiện/delivery quá 24 giờ sang
+  `skipped`/`failed`. Muốn dừng hẳn (không còn lần gọi nào), tắt thêm `push_enabled` của các tòa.
+  Không có gửi bù khi bật lại sau hơn 24 giờ.
 - Rollback khẩn: tắt kill switch và/hoặc `push_enabled`; có thể
   `select cron.unschedule('tenant-notifications-dispatch');`. Không xóa bảng/dữ liệu.
 
@@ -85,7 +90,13 @@ không gọi HTTP.
 - 400/401/403/413 → `failed` với mã `http_<status>`; 401/403 ghi log vận hành
   `provider_auth_rejected` (thường do cấu hình VAPID sai).
 - Endpoint ngoài allowlist host của N4 → `failed` (`endpoint_not_allowed`), không gọi mạng.
-- Kiểm tra lại trước khi gửi → `skipped` với mã: `subscription_inactive`, `binding_changed`,
+- Tuổi tính theo **cả thời điểm sự kiện**: sự kiện quá 24 giờ không bao giờ được gửi, kể cả khi
+  fan-out trễ (ví dụ bật lại kill switch) — delivery `skipped` với `event_too_old` (claim bỏ qua,
+  recheck và SQL dọn dẹp đều kiểm tra); retry không được hẹn quá 24 giờ sau sự kiện (`failed`,
+  `max_age`).
+- Ghi kết quả có kiểm tra lease: nếu lease đã hết hạn và bị lần chạy khác nhận lại, kết quả không
+  được ghi, không cập nhật `last_success_at`, và được đếm là `leaseLost`.
+- Kiểm tra lại trước khi gửi → `skipped` với mã: `event_too_old`, `subscription_inactive`, `binding_changed`,
   `recipient_hidden`, `already_read`, `building_push_disabled`, `account_inactive`,
   `invoice_unavailable`, `not_authorized`, `delivery_missing`.
 - Có thể lặp alert nếu provider đã nhận nhưng DB chưa kịp ghi (crash giữa chừng); topic và tag
@@ -138,6 +149,6 @@ select d.status, d.return_message, d.start_time
 
 - [ ] Chạy `supabase/verification/tenant_push_dispatch.sql` trên cloud (rollback cuối script).
 - [ ] Xác nhận cron không tạo HTTP request khi queue rỗng (`cron.job_run_details`, `net._http_response`).
-- [ ] Vercel Functions runtime Node chạy được `web-push`; đo thời gian mỗi lần dispatch.
+- [ ] Vercel Functions runtime Node chạy được `web-push`; max duration ≥ ~35 giây; đo thời gian mỗi lần dispatch.
 - [ ] Load test pilot để chỉnh `NUXT_TENANT_PUSH_DISPATCH_BATCH_SIZE`.
 - [ ] Push trên thiết bị thử mở đúng nội dung được phép; A→B→A không nhận lại push cũ.

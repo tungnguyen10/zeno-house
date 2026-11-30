@@ -135,6 +135,7 @@ returns table (
   attempt_count integer,
   created_at timestamptz,
   notification_id uuid,
+  notification_created_at timestamptz,
   tenant_id uuid,
   endpoint text,
   p256dh text,
@@ -161,6 +162,15 @@ begin
        )
        and delivery.attempt_count < 5
        and delivery.created_at >= pg_catalog.now() - interval '24 hours'
+       -- Event age bounds delivery too: a late fan-out never sends alerts for day-old events.
+       and exists (
+         select 1
+           from public.tenant_notification_recipients event_recipient
+           join public.tenant_notifications notification_event
+             on notification_event.id = event_recipient.notification_id
+          where event_recipient.id = delivery.recipient_id
+            and notification_event.created_at >= pg_catalog.now() - interval '24 hours'
+       )
      order by coalesce(delivery.next_attempt_at, delivery.lease_expires_at), delivery.id
      limit least(p_limit, 500)
      for update of delivery skip locked
@@ -188,12 +198,14 @@ begin
          claimed.attempt_count,
          claimed.created_at,
          recipient.notification_id,
+         notification.created_at,
          recipient.tenant_id,
          subscription.endpoint,
          subscription.p256dh,
          subscription.auth_secret
     from claimed
     join public.tenant_notification_recipients recipient on recipient.id = claimed.recipient_id
+    join public.tenant_notifications notification on notification.id = recipient.notification_id
     join public.tenant_push_subscriptions subscription on subscription.id = claimed.subscription_id;
 end;
 $$;
@@ -213,6 +225,7 @@ set search_path = ''
 as $$
   select delivery.id,
          case
+           when notification.created_at < pg_catalog.now() - interval '24 hours' then 'event_too_old'
            when subscription.status <> 'active' then 'subscription_inactive'
            when subscription.binding_version <> delivery.binding_version
              or subscription.tenant_id <> recipient.tenant_id then 'binding_changed'
@@ -264,6 +277,7 @@ declare
   v_fanout integer;
   v_aged integer;
   v_exhausted integer;
+  v_event_aged integer;
 begin
   update public.tenant_notifications notification
      set push_fanout_state = 'skipped',
@@ -295,7 +309,29 @@ begin
      and delivery.attempt_count >= 5;
   get diagnostics v_exhausted = row_count;
 
-  return pg_catalog.jsonb_build_object('fanout_skipped', v_fanout, 'aged', v_aged, 'exhausted', v_exhausted);
+  -- Pending jobs (including future retries) for events older than 24 h: never alert about them.
+  update public.tenant_push_deliveries delivery
+     set status = 'skipped',
+         last_error_code = 'event_too_old',
+         next_attempt_at = null,
+         lease_expires_at = null,
+         locked_by = null
+    from public.tenant_notification_recipients recipient
+    join public.tenant_notifications notification_event on notification_event.id = recipient.notification_id
+   where recipient.id = delivery.recipient_id
+     and (
+       delivery.status = 'queued'
+       or (delivery.status = 'processing' and delivery.lease_expires_at <= pg_catalog.now())
+     )
+     and notification_event.created_at < pg_catalog.now() - interval '24 hours';
+  get diagnostics v_event_aged = row_count;
+
+  return pg_catalog.jsonb_build_object(
+    'fanout_skipped', v_fanout,
+    'aged', v_aged,
+    'exhausted', v_exhausted,
+    'event_aged', v_event_aged
+  );
 end;
 $$;
 
@@ -324,6 +360,14 @@ as $$
          and delivery.next_attempt_at <= pg_catalog.now()
          and delivery.attempt_count < 5
          and delivery.created_at >= pg_catalog.now() - interval '24 hours'
+         and exists (
+           select 1
+             from public.tenant_notification_recipients event_recipient
+             join public.tenant_notifications notification_event
+               on notification_event.id = event_recipient.notification_id
+            where event_recipient.id = delivery.recipient_id
+              and notification_event.created_at >= pg_catalog.now() - interval '24 hours'
+         )
     )
     or exists (
       select 1
@@ -332,6 +376,14 @@ as $$
          and delivery.lease_expires_at <= pg_catalog.now()
          and delivery.attempt_count < 5
          and delivery.created_at >= pg_catalog.now() - interval '24 hours'
+         and exists (
+           select 1
+             from public.tenant_notification_recipients event_recipient
+             join public.tenant_notifications notification_event
+               on notification_event.id = event_recipient.notification_id
+            where event_recipient.id = delivery.recipient_id
+              and notification_event.created_at >= pg_catalog.now() - interval '24 hours'
+         )
     )
 $$;
 

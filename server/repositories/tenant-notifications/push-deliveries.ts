@@ -13,6 +13,7 @@ export interface TenantPushClaimedDelivery {
   attempt_count: number
   created_at: string
   notification_id: string
+  notification_created_at: string
   tenant_id: string
   endpoint: string
   p256dh: string
@@ -53,19 +54,22 @@ interface LeaseGuard {
   workerId: string
 }
 
+/** Returns false when the lease was lost (expired and reclaimed): nothing was written. */
 async function finish(
   event: H3Event,
   guard: LeaseGuard,
   fields: Record<string, unknown>,
   context: string,
-): Promise<void> {
-  const { error } = await db(event)
+): Promise<boolean> {
+  const { data, error } = await db(event)
     .from(DELIVERIES)
     .update({ ...fields, lease_expires_at: null, locked_by: null } as never)
     .eq('id' as never, guard.id as never)
     .eq('status' as never, 'processing' as never)
     .eq('locked_by' as never, guard.workerId as never)
+    .select('id')
   if (error) throwRedacted(error, context)
+  return Array.isArray(data) && data.length > 0
 }
 
 export const TenantPushDeliveryRepository = {
@@ -99,38 +103,43 @@ export const TenantPushDeliveryRepository = {
   async markAccepted(
     event: H3Event,
     input: LeaseGuard & { subscriptionId: string; bindingVersion: number; acceptedAt: string },
-  ): Promise<void> {
-    await finish(event, input, { status: 'accepted', accepted_at: input.acceptedAt, last_error_code: null }, 'tenantNotifications.push.markAccepted')
+  ): Promise<boolean> {
+    const updated = await finish(event, input, { status: 'accepted', accepted_at: input.acceptedAt, last_error_code: null }, 'tenantNotifications.push.markAccepted')
+    if (!updated) return false
     const { error } = await db(event)
       .from(SUBSCRIPTIONS)
       .update({ last_success_at: input.acceptedAt } as never)
       .eq('id' as never, input.subscriptionId as never)
       .eq('binding_version' as never, input.bindingVersion as never)
     if (error) throwRedacted(error, 'tenantNotifications.push.markSubscriptionSuccess')
+    return true
   },
 
-  async markRetry(event: H3Event, input: LeaseGuard & { nextAttemptAt: string; errorCode: string }): Promise<void> {
-    await finish(event, input, {
+  async markRetry(event: H3Event, input: LeaseGuard & { nextAttemptAt: string; errorCode: string }): Promise<boolean> {
+    return finish(event, input, {
       status: 'queued',
       next_attempt_at: input.nextAttemptAt,
       last_error_code: input.errorCode,
     }, 'tenantNotifications.push.markRetry')
   },
 
-  async markFailed(event: H3Event, input: LeaseGuard & { errorCode: string }): Promise<void> {
-    await finish(event, input, { status: 'failed', last_error_code: input.errorCode }, 'tenantNotifications.push.markFailed')
+  async markFailed(event: H3Event, input: LeaseGuard & { errorCode: string }): Promise<boolean> {
+    return finish(event, input, { status: 'failed', last_error_code: input.errorCode }, 'tenantNotifications.push.markFailed')
   },
 
-  async markSkipped(event: H3Event, input: LeaseGuard & { reason: string }): Promise<void> {
-    await finish(event, input, { status: 'skipped', last_error_code: input.reason }, 'tenantNotifications.push.markSkipped')
+  async markSkipped(event: H3Event, input: LeaseGuard & { reason: string }): Promise<boolean> {
+    return finish(event, input, { status: 'skipped', last_error_code: input.reason }, 'tenantNotifications.push.markSkipped')
   },
 
-  /** Provider says the endpoint is gone: stop this job and retire the binding it was sent for. */
+  /**
+   * Provider says the endpoint is gone: stop this job and retire the binding it was sent for. The
+   * binding is retired even if the lease was lost, because the provider answer stays true.
+   */
   async markExpired(
     event: H3Event,
     input: LeaseGuard & { subscriptionId: string; bindingVersion: number; errorCode: string },
-  ): Promise<void> {
-    await finish(event, input, { status: 'expired', last_error_code: input.errorCode }, 'tenantNotifications.push.markExpired')
+  ): Promise<boolean> {
+    const updated = await finish(event, input, { status: 'expired', last_error_code: input.errorCode }, 'tenantNotifications.push.markExpired')
     const { error } = await db(event)
       .from(SUBSCRIPTIONS)
       .update({ status: 'expired', disabled_reason: 'provider_gone' } as never)
@@ -138,11 +147,12 @@ export const TenantPushDeliveryRepository = {
       .eq('binding_version' as never, input.bindingVersion as never)
       .eq('status' as never, 'active' as never)
     if (error) throwRedacted(error, 'tenantNotifications.push.expireSubscription')
+    return updated
   },
 
   /** Hands back a claimed job that was never attempted (time budget exhausted). */
-  async release(event: H3Event, input: LeaseGuard & { attemptCount: number }): Promise<void> {
-    await finish(event, input, {
+  async release(event: H3Event, input: LeaseGuard & { attemptCount: number }): Promise<boolean> {
+    return finish(event, input, {
       status: 'queued',
       next_attempt_at: new Date().toISOString(),
       attempt_count: Math.max(0, input.attemptCount),

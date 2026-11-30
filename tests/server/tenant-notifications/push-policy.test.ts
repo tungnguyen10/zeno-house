@@ -64,9 +64,9 @@ describe('tenant push policy', () => {
 
   it('backs off exponentially with jitter', () => {
     const createdAt = new Date(NOW).toISOString()
-    const low = planRetry({ attemptCount: 1, createdAt, retryAfterMs: null, now: NOW, random: () => 0 })
-    const high = planRetry({ attemptCount: 1, createdAt, retryAfterMs: null, now: NOW, random: () => 1 })
-    const third = planRetry({ attemptCount: 3, createdAt, retryAfterMs: null, now: NOW, random: () => 1 })
+    const low = planRetry({ attemptCount: 1, createdAt, eventCreatedAt: createdAt, retryAfterMs: null, now: NOW, random: () => 0 })
+    const high = planRetry({ attemptCount: 1, createdAt, eventCreatedAt: createdAt, retryAfterMs: null, now: NOW, random: () => 1 })
+    const third = planRetry({ attemptCount: 3, createdAt, eventCreatedAt: createdAt, retryAfterMs: null, now: NOW, random: () => 1 })
     expect(low).toEqual({ nextAttemptAt: new Date(NOW + 30_000).toISOString() })
     expect(high).toEqual({ nextAttemptAt: new Date(NOW + 60_000).toISOString() })
     expect(third).toEqual({ nextAttemptAt: new Date(NOW + 240_000).toISOString() })
@@ -74,18 +74,28 @@ describe('tenant push policy', () => {
 
   it('respects a longer Retry-After', () => {
     const createdAt = new Date(NOW).toISOString()
-    expect(planRetry({ attemptCount: 1, createdAt, retryAfterMs: 600_000, now: NOW, random: () => 0 }))
+    expect(planRetry({ attemptCount: 1, createdAt, eventCreatedAt: createdAt, retryAfterMs: 600_000, now: NOW, random: () => 0 }))
       .toEqual({ nextAttemptAt: new Date(NOW + 600_000).toISOString() })
   })
 
   it('fails after five attempts or once the next attempt would exceed 24 hours of age', () => {
     const createdAt = new Date(NOW).toISOString()
-    expect(planRetry({ attemptCount: 5, createdAt, retryAfterMs: null, now: NOW, random: () => 0 }))
+    expect(planRetry({ attemptCount: 5, createdAt, eventCreatedAt: createdAt, retryAfterMs: null, now: NOW, random: () => 0 }))
       .toEqual({ failCode: 'max_attempts' })
     const old = new Date(NOW - PUSH_MAX_AGE_MS + 10_000).toISOString()
-    expect(planRetry({ attemptCount: 1, createdAt: old, retryAfterMs: null, now: NOW, random: () => 0 }))
+    expect(planRetry({ attemptCount: 1, createdAt: old, eventCreatedAt: old, retryAfterMs: null, now: NOW, random: () => 0 }))
       .toEqual({ failCode: 'max_age' })
-    expect(planRetry({ attemptCount: 1, createdAt, retryAfterMs: PUSH_MAX_AGE_MS, now: NOW, random: () => 0 }))
+    expect(planRetry({ attemptCount: 1, createdAt, eventCreatedAt: createdAt, retryAfterMs: PUSH_MAX_AGE_MS, now: NOW, random: () => 0 }))
       .toEqual({ failCode: 'max_age' })
+  })
+
+  it('bounds retries by the event time, not only by when the delivery was fanned out', () => {
+    // Fan-out happened 23 h after the event; a 2 h Retry-After would deliver a 25 h old alert.
+    const fannedOut = new Date(NOW).toISOString()
+    const event = new Date(NOW - 23 * 60 * 60 * 1000).toISOString()
+    expect(planRetry({ attemptCount: 1, createdAt: fannedOut, eventCreatedAt: event, retryAfterMs: 2 * 60 * 60 * 1000, now: NOW, random: () => 0 }))
+      .toEqual({ failCode: 'max_age' })
+    expect(planRetry({ attemptCount: 1, createdAt: fannedOut, eventCreatedAt: event, retryAfterMs: null, now: NOW, random: () => 0 }))
+      .toEqual({ nextAttemptAt: new Date(NOW + 30_000).toISOString() })
   })
 })

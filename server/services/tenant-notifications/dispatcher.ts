@@ -3,7 +3,7 @@ import type { H3Event } from 'h3'
 import { isAllowedPushEndpoint } from '~/utils/validators/tenant-push-subscriptions'
 import { TenantPushDeliveryRepository } from '../../repositories/tenant-notifications/push-deliveries'
 import type { TenantPushClaimedDelivery, TenantPushFanoutSummary } from '../../repositories/tenant-notifications/push-deliveries'
-import { classifyPushResult, planRetry, pushPayload, pushTopic } from './push-policy'
+import { classifyPushResult, isPushEventTooOld, planRetry, pushPayload, pushTopic } from './push-policy'
 import { TenantWebPushAdapter } from './web-push'
 import type { VapidConfig } from './web-push'
 
@@ -16,7 +16,7 @@ const TIME_BUDGET_MS = 20_000
 /** Longer than the time budget plus one request timeout, so a live worker never loses its lease. */
 const LEASE_SECONDS = 120
 
-type DeliveryOutcome = 'accepted' | 'retried' | 'failed' | 'expired' | 'skipped' | 'released' | 'error'
+type DeliveryOutcome = 'accepted' | 'retried' | 'failed' | 'expired' | 'skipped' | 'released' | 'leaseLost' | 'error'
 
 export interface TenantPushDispatchResult {
   skipped: boolean
@@ -29,6 +29,8 @@ export interface TenantPushDispatchResult {
   expired: number
   skippedDeliveries: number
   released: number
+  /** Outcome not recorded: the lease expired and another run owns (or finished) the job. */
+  leaseLost: number
   errors: number
 }
 
@@ -56,6 +58,7 @@ function emptyResult(reason: string | null): TenantPushDispatchResult {
     expired: 0,
     skippedDeliveries: 0,
     released: 0,
+    leaseLost: 0,
     errors: 0,
   }
 }
@@ -83,24 +86,31 @@ interface DispatchContext {
   deadline: number
 }
 
+/** Every write is lease-guarded; a write that hit no row means the lease was lost. */
+function recorded(outcome: DeliveryOutcome, written: boolean): DeliveryOutcome {
+  return written ? outcome : 'leaseLost'
+}
+
 async function dispatchOne(context: DispatchContext, row: TenantPushClaimedDelivery): Promise<DeliveryOutcome> {
   const { event, workerId } = context
   const guard = { id: row.id, workerId }
 
+  // Design 6: never deliver alerts in bulk for old events, however late the fan-out happened.
+  if (isPushEventTooOld(row.notification_created_at, Date.now())) {
+    return recorded('skipped', await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: 'event_too_old' }))
+  }
+
   const [check] = await TenantPushDeliveryRepository.sendChecks(event, [row.id])
   if (!check || check.delivery_id !== row.id) {
-    await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: 'delivery_missing' })
-    return 'skipped'
+    return recorded('skipped', await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: 'delivery_missing' }))
   }
   if (check.skip_reason) {
-    await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: check.skip_reason })
-    return 'skipped'
+    return recorded('skipped', await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: check.skip_reason }))
   }
 
   const endpoint = normalizedEndpoint(row.endpoint)
   if (!endpoint) {
-    await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: 'endpoint_not_allowed' })
-    return 'failed'
+    return recorded('failed', await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: 'endpoint_not_allowed' }))
   }
 
   const result = await TenantWebPushAdapter.send({
@@ -114,44 +124,44 @@ async function dispatchOne(context: DispatchContext, row: TenantPushClaimedDeliv
   const outcome = classifyPushResult(result)
 
   if (outcome.action === 'accepted') {
-    await TenantPushDeliveryRepository.markAccepted(event, {
+    return recorded('accepted', await TenantPushDeliveryRepository.markAccepted(event, {
       ...guard,
       subscriptionId: row.subscription_id,
       bindingVersion: row.binding_version,
       acceptedAt: new Date(Date.now()).toISOString(),
-    })
-    return 'accepted'
+    }))
   }
 
   if (outcome.action === 'expired') {
-    await TenantPushDeliveryRepository.markExpired(event, {
+    return recorded('expired', await TenantPushDeliveryRepository.markExpired(event, {
       ...guard,
       subscriptionId: row.subscription_id,
       bindingVersion: row.binding_version,
       errorCode: outcome.code,
-    })
-    return 'expired'
+    }))
   }
 
   if (outcome.action === 'retry') {
     const plan = planRetry({
       attemptCount: row.attempt_count,
       createdAt: row.created_at,
+      eventCreatedAt: row.notification_created_at,
       retryAfterMs: outcome.retryAfterMs,
       now: Date.now(),
       random: Math.random,
     })
     if ('nextAttemptAt' in plan) {
-      await TenantPushDeliveryRepository.markRetry(event, { ...guard, nextAttemptAt: plan.nextAttemptAt, errorCode: outcome.code })
-      return 'retried'
+      return recorded('retried', await TenantPushDeliveryRepository.markRetry(event, {
+        ...guard,
+        nextAttemptAt: plan.nextAttemptAt,
+        errorCode: outcome.code,
+      }))
     }
-    await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: plan.failCode })
-    return 'failed'
+    return recorded('failed', await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: plan.failCode }))
   }
 
   if (outcome.providerAuth) logOperational('provider_auth_rejected', { status: outcome.code })
-  await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: outcome.code })
-  return 'failed'
+  return recorded('failed', await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: outcome.code }))
 }
 
 async function processBatch(context: DispatchContext, rows: TenantPushClaimedDelivery[]): Promise<DeliveryOutcome[]> {
@@ -164,12 +174,12 @@ async function processBatch(context: DispatchContext, rows: TenantPushClaimedDel
       if (Date.now() >= context.deadline) {
         // Not attempted: hand it back without consuming the attempt the claim counted.
         try {
-          await TenantPushDeliveryRepository.release(context.event, {
+          const released = await TenantPushDeliveryRepository.release(context.event, {
             id: row.id,
             workerId: context.workerId,
             attemptCount: row.attempt_count - 1,
           })
-          outcomes.push('released')
+          outcomes.push(recorded('released', released))
         }
         catch {
           logOperational('persist_failed', { stage: 'release' })

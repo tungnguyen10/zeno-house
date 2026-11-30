@@ -269,6 +269,26 @@ begin
   end if;
   update public.tenant_push_subscriptions set status = 'active', disabled_reason = null where id = v_subscription;
 
+  -- Event older than 24 h: never sent, however late it was fanned out.
+  update public.tenant_notifications set created_at = pg_catalog.now() - interval '25 hours' where id = v_notification;
+  select skip_reason into v_reason from public.tenant_push_delivery_send_checks(array[v_delivery]);
+  if v_reason is distinct from 'event_too_old' then
+    raise exception 'TENANT_PUSH_CHECK_EVENT_AGE reason=%', v_reason;
+  end if;
+  -- Claim only when no real due work exists, so the verification never holds production jobs.
+  if not exists (
+    select 1 from public.tenant_push_deliveries delivery
+     where delivery.id not in (v_delivery, v_old_delivery)
+       and ((delivery.status = 'queued' and delivery.next_attempt_at <= pg_catalog.now())
+         or (delivery.status = 'processing' and delivery.lease_expires_at <= pg_catalog.now()))
+  ) and exists (
+    select 1 from public.claim_tenant_push_deliveries('verification-age-' || v_suffix, 10, 60) claimed
+     where claimed.id = v_delivery
+  ) then
+    raise exception 'TENANT_PUSH_CHECK_EVENT_AGE claimed an old event';
+  end if;
+  update public.tenant_notifications set created_at = pg_catalog.now() where id = v_notification;
+
   -- Claim: one attempt per claim, lease set, keys joined. Only when no real due work exists,
   -- so the verification never holds production jobs.
   if exists (

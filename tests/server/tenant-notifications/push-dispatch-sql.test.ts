@@ -92,6 +92,24 @@ describe('tenant push dispatch migration', () => {
     expect(claim).toMatch(/recipient\.notification_id/)
   })
 
+  it('bounds delivery age by the event time as well as the delivery time', () => {
+    const claim = functionBody('claim_tenant_push_deliveries')
+    const due = claim.slice(claim.indexOf('with due as'), claim.indexOf('claimed as'))
+    expect(due).toMatch(/event\.created_at >= pg_catalog\.now\(\) - interval '24 hours'/)
+    expect(claim).toMatch(/notification_created_at timestamptz/)
+    expect(claim).toMatch(/notification\.created_at/)
+
+    const check = functionBody('tenant_push_delivery_send_checks')
+    expect(check).toMatch(/notification\.created_at < pg_catalog\.now\(\) - interval '24 hours' then 'event_too_old'/)
+
+    const stale = functionBody('expire_stale_tenant_push_work')
+    expect(stale).toMatch(/set status = 'skipped',\s+last_error_code = 'event_too_old'/)
+    expect(stale).toMatch(/event\.created_at < pg_catalog\.now\(\) - interval '24 hours'/)
+
+    const hasWork = functionBody('tenant_push_dispatch_has_work')
+    expect(hasWork).toMatch(/event\.created_at >= pg_catalog\.now\(\) - interval '24 hours'/)
+  })
+
   it('rechecks binding, account health, visibility and invoice access right before sending', () => {
     const check = functionBody('tenant_push_delivery_send_checks')
     expect(check).toMatch(/security definer/)
@@ -185,5 +203,6 @@ describe('tenant push dispatch verification script', () => {
     expect(verification).toMatch(/TENANT_PUSH_FANOUT_OLD_BINDING/)
     expect(verification).toMatch(/TENANT_PUSH_FANOUT_NOT_IDEMPOTENT/)
     expect(verification).toMatch(/TENANT_PUSH_CHECK_/)
+    expect(verification).toMatch(/TENANT_PUSH_CHECK_EVENT_AGE/)
   })
 })

@@ -36,6 +36,17 @@ export function classifyPushResult(result: WebPushSendResult): PushOutcome {
   return { action: 'failed', code: `http_${status}`, providerAuth: status === 401 || status === 403 }
 }
 
+function pushAgeOrigin(deliveryCreatedAt: string, eventCreatedAt: string): number {
+  const times = [Date.parse(deliveryCreatedAt), Date.parse(eventCreatedAt)].filter(time => !Number.isNaN(time))
+  return times.length > 0 ? Math.min(...times) : Number.NEGATIVE_INFINITY
+}
+
+/** The event is too old to alert about (never delivered in bulk after a pause). */
+export function isPushEventTooOld(eventCreatedAt: string, now: number): boolean {
+  const created = Date.parse(eventCreatedAt)
+  return Number.isNaN(created) || now >= created + PUSH_MAX_AGE_MS
+}
+
 export function parseRetryAfter(value: string | undefined, now: number): number | null {
   if (!value) return null
   const trimmed = value.trim()
@@ -45,10 +56,14 @@ export function parseRetryAfter(value: string | undefined, now: number): number 
   return Math.max(0, date - now)
 }
 
-/** Exponential backoff with equal jitter; a longer Retry-After wins. */
+/**
+ * Exponential backoff with equal jitter; a longer Retry-After wins. The 24 h window starts at the
+ * earlier of the event and the delivery, so a late fan-out cannot push alerts past a day old.
+ */
 export function planRetry(input: {
   attemptCount: number
   createdAt: string
+  eventCreatedAt: string
   retryAfterMs: number | null
   now: number
   random: () => number
@@ -58,6 +73,6 @@ export function planRetry(input: {
   const backoff = ceiling / 2 + input.random() * (ceiling / 2)
   const delay = Math.max(backoff, input.retryAfterMs ?? 0)
   const next = input.now + delay
-  if (next >= Date.parse(input.createdAt) + PUSH_MAX_AGE_MS) return { failCode: 'max_age' }
+  if (next >= pushAgeOrigin(input.createdAt, input.eventCreatedAt) + PUSH_MAX_AGE_MS) return { failCode: 'max_age' }
   return { nextAttemptAt: new Date(next).toISOString() }
 }

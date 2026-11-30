@@ -46,6 +46,7 @@ function row(index = 1, overrides: Partial<TenantPushClaimedDelivery> = {}): Ten
     attempt_count: 1,
     created_at: new Date(NOW - 60_000).toISOString(),
     notification_id: `5d6f8f0c-8d43-4f5a-9b7c-00000000000${index % 10}`,
+    notification_created_at: new Date(NOW - 120_000).toISOString(),
     tenant_id: 'tenant-1',
     endpoint: `https://fcm.googleapis.com/fcm/send/${SECRET_PATH}-${index}`,
     p256dh: P256DH,
@@ -91,6 +92,9 @@ describe('TenantPushDispatcher', () => {
     mocks.sendChecks.mockImplementation(async (_event: unknown, ids: string[]) =>
       ids.map(id => ({ delivery_id: id, skip_reason: null })))
     mocks.send.mockResolvedValue({ ok: true, statusCode: 201 })
+    for (const mark of [mocks.markAccepted, mocks.markRetry, mocks.markFailed, mocks.markSkipped, mocks.markExpired, mocks.release]) {
+      mark.mockResolvedValue(true)
+    }
   })
 
   afterEach(() => {
@@ -284,5 +288,42 @@ describe('TenantPushDispatcher', () => {
 
     await expect((await dispatcher()).run(event)).resolves.toMatchObject({ claimed: 3, accepted: 3 })
     expect(mocks.claim).toHaveBeenCalledTimes(2)
+  })
+
+  it('never sends an alert for an event older than 24 hours, even if it was fanned out late', async () => {
+    // Fanned out 23 h after the event, retried 2 h later: the event is now 25 h old.
+    mocks.claim.mockResolvedValueOnce([row(1, {
+      attempt_count: 2,
+      created_at: new Date(NOW - 2 * 60 * 60 * 1000).toISOString(),
+      notification_created_at: new Date(NOW - 25 * 60 * 60 * 1000).toISOString(),
+    })])
+
+    await expect((await dispatcher()).run(event)).resolves.toMatchObject({ skippedDeliveries: 1, accepted: 0 })
+    expect(mocks.send).not.toHaveBeenCalled()
+    expect(mocks.markSkipped).toHaveBeenCalledWith(event, expect.objectContaining({ id: 'delivery-1', reason: 'event_too_old' }))
+  })
+
+  it('fails instead of retrying when the next attempt would exceed 24 hours after the event', async () => {
+    mocks.claim.mockResolvedValueOnce([row(1, {
+      created_at: new Date(NOW).toISOString(),
+      notification_created_at: new Date(NOW - 23 * 60 * 60 * 1000).toISOString(),
+    })])
+    mocks.send.mockResolvedValue({ ok: false, statusCode: 429, retryAfterMs: 2 * 60 * 60 * 1000 })
+
+    await expect((await dispatcher()).run(event)).resolves.toMatchObject({ failed: 1, retried: 0 })
+    expect(mocks.markRetry).not.toHaveBeenCalled()
+    expect(mocks.markFailed).toHaveBeenCalledWith(event, expect.objectContaining({ errorCode: 'max_age' }))
+  })
+
+  it('counts a lost lease instead of an accepted or retried delivery', async () => {
+    mocks.claim.mockResolvedValueOnce([row(1), row(2)])
+    mocks.markAccepted.mockResolvedValueOnce(false)
+    mocks.send
+      .mockResolvedValueOnce({ ok: true, statusCode: 201 })
+      .mockResolvedValueOnce({ ok: false, statusCode: 503, retryAfterMs: null })
+    mocks.markRetry.mockResolvedValueOnce(false)
+
+    await expect((await dispatcher()).run(event))
+      .resolves.toMatchObject({ claimed: 2, accepted: 0, retried: 0, leaseLost: 2 })
   })
 })
