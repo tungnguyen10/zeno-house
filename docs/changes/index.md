@@ -4,6 +4,8 @@
 
 ## In progress / planned
 
+- [Tenant notifications and Web Push](./tenant-notifications/implementation-plan.md) — kế hoạch đã được người dùng chốt ngày 30/11/2026: hóa đơn cho người đứng tên và roommate đủ quyền, thông báo quản lý và hộp thông báo; 52–76 giờ, chưa triển khai hoặc bật gửi.
+
 - [contract-handover-editor](./contract-handover-editor/implementation-plan.md) — edit handover inventory and preview current room inventory; focused tests/typecheck/lint passed; full-suite verification affected by concurrent Settings changes, browser/deployment verification pending.
 
 - [Building other income](./operations-other-income/implementation-plan.md) — report receipts allocated to reserves or profit, with billing duplicate checks.
