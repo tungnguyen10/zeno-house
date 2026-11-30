@@ -136,4 +136,43 @@ describe('PortalBottomSheet', () => {
     if (previous) Object.defineProperty(window, 'visualViewport', previous)
     else Reflect.deleteProperty(window, 'visualViewport')
   })
+
+  it('omits an empty heading when only an accessible label is provided', () => {
+    const wrapper = mount(PortalBottomSheet, {
+      props: { modelValue: true, ariaLabel: 'Hướng dẫn cài đặt' },
+      global: { stubs: { IconX: true, transition: false } },
+    })
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-label')).toBe('Hướng dẫn cài đặt')
+    expect(dialog.querySelector('h2')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('dismisses on a quick downward flick from the header, not only on long drags', async () => {
+    const wrapper = mount(PortalBottomSheet, {
+      props: { modelValue: true, title: 'Chi tiết yêu cầu' },
+      global: { stubs: { IconX: true, transition: false } },
+    })
+    const handle = document.body.querySelector<HTMLElement>('[data-sheet-drag]')!
+    handle.setPointerCapture = vi.fn()
+    handle.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, pointerId: 1, bubbles: true }))
+    handle.dispatchEvent(new PointerEvent('pointermove', { clientY: 160, pointerId: 1, bubbles: true }))
+    handle.dispatchEvent(new PointerEvent('pointerup', { clientY: 160, pointerId: 1, bubbles: true }))
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    wrapper.unmount()
+  })
+
+  it('keeps the close button clickable instead of starting a drag from it', async () => {
+    const wrapper = mount(PortalBottomSheet, {
+      props: { modelValue: true, title: 'Chi tiết yêu cầu' },
+      global: { stubs: { IconX: true, transition: false } },
+    })
+    const handle = document.body.querySelector<HTMLElement>('[data-sheet-drag]')!
+    handle.setPointerCapture = vi.fn()
+    const close = document.body.querySelector<HTMLElement>('[aria-label="Đóng"]')!
+    close.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, pointerId: 1, bubbles: true }))
+    expect(handle.setPointerCapture).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

@@ -23,7 +23,7 @@ function isActive(tab: PortalNavItem): boolean {
     class="portal-safe-bottom portal-safe-x z-30 shrink-0 rounded-t-[20px] border border-[color:var(--portal-border)] bg-[color:var(--portal-chrome)] lg:hidden"
     aria-label="Điều hướng chính"
   >
-    <ul class="flex items-stretch justify-center px-[10px] py-[15px]">
+    <ul class="flex items-stretch justify-center px-2.5 py-2">
       <li v-for="tab in tabs" :key="tab.key" class="flex min-w-0 flex-1 justify-center">
         <NuxtLink
           :to="tab.to"

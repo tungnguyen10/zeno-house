@@ -8,7 +8,7 @@ import {
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  pageTransition: { name: 'portal-push', mode: 'out-in' },
 })
 
 const { setChrome } = usePortalChrome()
@@ -169,7 +169,7 @@ function cancelEdit() {
           @blur="touchField('emergency_contact_phone')"
         />
       </PortalCard>
-      <div class="portal-safe-bottom sticky bottom-0 z-20 -mx-4 border-t border-border-light bg-[color:var(--portal-bg)]/95 px-4 py-3 backdrop-blur-sm">
+      <div class="sticky bottom-0 z-20 -mx-4 border-t border-border-light bg-[color:var(--portal-bg)]/95 px-4 py-3 backdrop-blur-sm">
         <p v-if="apiError" role="alert" class="mb-3 rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 portal-type-body text-portal-danger">
           {{ apiError }}
         </p>
@@ -181,9 +181,9 @@ function cancelEdit() {
     </form>
     <PortalBottomSheet :model-value="guard.discardOpen.value" title="Bỏ thay đổi?" @update:model-value="guard.onDiscardSheetUpdate">
       <p class="portal-type-body text-body">Bạn có thay đổi chưa lưu. Những thay đổi này sẽ bị bỏ nếu rời trang.</p>
-      <div class="mt-5 grid grid-cols-2 gap-3">
-        <PortalButton variant="secondary" block @click="guard.keepEditing">Tiếp tục chỉnh sửa</PortalButton>
-        <PortalButton block @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
+      <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <PortalButton block data-autofocus @click="guard.keepEditing">Tiếp tục chỉnh sửa</PortalButton>
+        <PortalButton variant="secondary" block class="!text-[color:var(--portal-danger-ink)]" @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

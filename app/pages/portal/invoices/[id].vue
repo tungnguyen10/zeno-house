@@ -9,7 +9,7 @@ import type { TenantInvoicePayment } from '~/types/tenant-portal'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  pageTransition: { name: 'portal-push', mode: 'out-in' },
 })
 
 const route = useRoute()

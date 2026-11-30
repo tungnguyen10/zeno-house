@@ -13,8 +13,18 @@ const root = ref<HTMLElement | null>(null)
 const pull = ref(0)
 const refreshing = ref(false)
 const active = ref(false)
+const statusMessage = ref('')
 let startY = 0
 let scrollParent: HTMLElement | null = null
+let statusTimer: ReturnType<typeof setTimeout> | undefined
+
+function announce(message: string) {
+  statusMessage.value = message
+  if (statusTimer) clearTimeout(statusTimer)
+  statusTimer = setTimeout(() => { statusMessage.value = '' }, 2000)
+}
+
+onBeforeUnmount(() => { if (statusTimer) clearTimeout(statusTimer) })
 
 function findScrollParent(el: HTMLElement | null): HTMLElement | null {
   let node = el?.parentElement ?? null
@@ -59,6 +69,10 @@ async function onTouchEnd() {
     pull.value = props.threshold
     try {
       await props.onRefresh()
+      announce('Đã cập nhật')
+    }
+    catch {
+      announce('Chưa cập nhật được. Kéo xuống để thử lại.')
     }
     finally {
       refreshing.value = false
@@ -105,6 +119,21 @@ const spinnerStyle = computed(() =>
         />
       </span>
     </div>
+    <Transition
+      enter-active-class="transition-opacity duration-150 motion-reduce:transition-none"
+      leave-active-class="transition-opacity duration-150 motion-reduce:transition-none"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <p
+        v-if="statusMessage"
+        class="pointer-events-none absolute inset-x-0 top-2 z-10 mx-auto w-max max-w-[calc(100%-2rem)] rounded-full border border-border-light bg-white px-3 py-1 text-center portal-type-caption text-title shadow-[var(--portal-elevation-resting)]"
+        aria-hidden="true"
+      >
+        {{ statusMessage }}
+      </p>
+    </Transition>
+    <p data-refresh-status class="sr-only" role="status" aria-live="polite">{{ statusMessage }}</p>
     <div
       :class="!active && 'transition-transform duration-[220ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none'"
       :style="contentStyle"

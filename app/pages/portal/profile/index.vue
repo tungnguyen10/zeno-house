@@ -7,7 +7,8 @@ import { getApiErrorMessage } from '~/utils/api-error'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  // Tab roots switch instantly: the most frequent navigation should never wait on motion.
+  pageTransition: false,
 })
 
 const { setChrome } = usePortalChrome()
@@ -358,9 +359,9 @@ async function onLogout() {
     >
       <p class="portal-type-body break-words text-title">{{ documentToRemove?.name }}</p>
       <p class="portal-type-body mt-2 text-body">Tài liệu sẽ được xóa khỏi hồ sơ. Bạn cần tải lại tệp nếu muốn sử dụng sau này.</p>
-      <div class="mt-5 grid grid-cols-2 gap-3">
-        <PortalButton variant="secondary" :disabled="removingDocument" @click="documentToRemove = null">Giữ tài liệu</PortalButton>
-        <PortalButton variant="danger" :loading="removingDocument" @click="documentToRemove && onDocumentRemove(documentToRemove.id)">Xóa tài liệu</PortalButton>
+      <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <PortalButton block data-autofocus :disabled="removingDocument" @click="documentToRemove = null">Giữ tài liệu</PortalButton>
+        <PortalButton variant="secondary" block class="!text-[color:var(--portal-danger-ink)]" :loading="removingDocument" @click="documentToRemove && onDocumentRemove(documentToRemove.id)">Xóa tài liệu</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

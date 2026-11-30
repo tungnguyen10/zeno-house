@@ -56,9 +56,22 @@ const hasMore = ref(false)
 const loadMore = vi.fn()
 const loadMoreError = ref<string | null>(null)
 const sessionKey = ref('portal-tenant-a-requests')
+// Minimal vue-router stand-in: same-route query changes run the update guard first.
+let updateGuard: ((to: { query: Record<string, unknown> }) => unknown) | null = null
+async function navigateQuery(to: { path?: string, query?: Record<string, unknown> }) {
+  const target = { query: to.query ?? {} }
+  const allowed = updateGuard ? await updateGuard(target) : true
+  if (allowed === false) return
+  route.query = target.query
+}
+const router = {
+  push: vi.fn(navigateQuery),
+  replace: vi.fn(navigateQuery),
+  back: vi.fn(),
+}
 const fieldStub = { props: ['modelValue', 'label', 'error', 'readonly', 'disabled', 'maxlength'], emits: ['update:modelValue'], template: '<label>{{label}}<input :data-label="label" :value="modelValue" :readonly="readonly" :disabled="disabled" :maxlength="maxlength" :aria-invalid="error ? \'true\' : undefined" @input="$emit(\'update:modelValue\', $event.target.value)" /><span>{{error}}</span></label>' }
 const stubs = {
-  Teleport: true,
+  Teleport: { template: '<div data-teleport><slot /></div>' },
   IconPlus: true, IconMessageCircle: true, IconDocumentText: true, IconChevronRight: true, PortalSkeleton: true, PortalStatusBadge: true,
   PortalCard: { template: '<section><slot /></section>' },
   PortalBottomSheet: { props: ['modelValue', 'title'], template: '<section v-if="modelValue" role="dialog" :aria-label="title"><h2>{{title}}</h2><slot /></section>' },
@@ -88,6 +101,9 @@ beforeEach(() => {
   vi.stubGlobal('usePortalToast', () => ({ success: toastSuccess, error: toastError }))
   vi.stubGlobal('usePortalUnsavedChanges', usePortalUnsavedChanges)
   vi.stubGlobal('onBeforeRouteLeave', vi.fn())
+  updateGuard = null
+  vi.stubGlobal('onBeforeRouteUpdate', (guard: typeof updateGuard) => { updateGuard = guard })
+  vi.stubGlobal('useRouter', () => router)
   vi.stubGlobal('usePortalContract', () => ({ contract, status: housingStatus, error: ref(null), refresh: vi.fn() }))
   vi.stubGlobal('usePortalRequests', () => ({ sessionKey, requests, status: ref('success'), error: ref(null), refresh: vi.fn(), loadMore, hasMore, loadingMore: ref(false), loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }))
 })
@@ -177,6 +193,58 @@ describe('profile correction request intent', () => {
   })
 })
 
+describe('request compose navigation', () => {
+  it('opens a new request in the URL with a header back to the list', async () => {
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.findAll('button').find(button => button.text().includes('Mới'))!.trigger('click')
+    await flushPromises()
+    expect(router.push).toHaveBeenCalledWith({ query: { compose: '1' } })
+    expect(wrapper.find('form').exists()).toBe(true)
+    expect(setChrome).toHaveBeenLastCalledWith({ title: 'Yêu cầu mới', back: '/portal/requests' })
+    wrapper.unmount()
+  })
+
+  it('returns to the list when history goes back from a clean compose URL', async () => {
+    route.query = { compose: '1' }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.find('form').exists()).toBe(true)
+    await navigateQuery({ query: {} })
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(setChrome).toHaveBeenLastCalledWith({ title: 'Yêu cầu', back: null })
+    wrapper.unmount()
+  })
+
+  it('keeps a changed draft on back until the tenant confirms the discard', async () => {
+    route.query = { compose: '1' }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await wrapper.get('[data-label="Tiêu đề"]').setValue('Vòi nước bị rò rỉ')
+    const back = navigateQuery({ query: {} })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Bỏ yêu cầu đang soạn?')
+    await wrapper.findAll('button').find(button => button.text() === 'Tiếp tục soạn')!.trigger('click')
+    await back
+    await flushPromises()
+    expect(route.query).toEqual({ compose: '1' })
+    expect((wrapper.get('[data-label="Tiêu đề"]').element as HTMLInputElement).value).toBe('Vòi nước bị rò rỉ')
+    wrapper.unmount()
+  })
+
+  it('leaves compose through the router when cancelled and after a successful submit', async () => {
+    route.query = { intent: 'profile-correction' }
+    submit.mockResolvedValue(true)
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await wrapper.get('[data-label="Mô tả"]').setValue('Sai ngày sinh')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledWith({ path: '/portal/requests' })
+    expect(route.query).toEqual({})
+    expect(wrapper.find('form').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
 describe('support detail and safe draft workflow', () => {
   const request: TenantSupportRequest = {
     id: 'request-1', tenantId: 'tenant-1', buildingId: 'building-1', contractId: 'contract-1',
@@ -192,6 +260,7 @@ describe('support detail and safe draft workflow', () => {
     const app = createSSRApp(RequestsPage)
     for (const [name, component] of Object.entries(stubs)) {
       if (name !== 'Teleport') app.component(name, component === true ? { template: '<span />' } : component)
+      else app.component('Teleport', { template: '<div />' })
     }
     const html = await renderToString(app)
     expect(html).toContain('Đang xác định hóa đơn và nơi tiếp nhận')

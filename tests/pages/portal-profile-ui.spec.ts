@@ -87,7 +87,8 @@ describe('portal profile refreshed UI', () => {
   it('shares save state between header and sticky actions', () => {
     expect(editPage).toContain('@submit.prevent="onSave"')
     expect(editPage).toContain(':disabled="!canSave"')
-    expect(editPage).toContain('portal-safe-bottom')
+    // The tab bar below already owns the home-indicator inset; doubling it wastes keyboard space.
+    expect(editPage).not.toContain('portal-safe-bottom')
   })
 
   it('reveals validation feedback after blur or a save attempt', () => {

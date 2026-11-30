@@ -575,31 +575,25 @@ input[type='number'] {
 .portal-shell .ui-field .focus\:ring-error\/30:focus,
 .portal-shell .ui-field .focus-within\:ring-error\/30:focus-within { --tw-ring-color: color-mix(in srgb, var(--portal-danger) 30%, transparent); }
 
-/* Native-like route transitions. Content slides horizontally; the shell
-   (header + tab bar) stays fixed. Respect reduced-motion. */
-.portal-page-enter-active,
-.portal-page-leave-active {
+/* Route motion. Tab roots switch instantly (pageTransition: false). Pushed
+   screens enter with a short slide from the trailing edge; the outgoing screen
+   leaves immediately (no leave rule) so out-in never doubles the wait. The
+   shell (header + tab bar) stays fixed. Reduced motion keeps only a fade. */
+.portal-push-enter-active {
   transition:
     opacity var(--portal-motion-short) var(--portal-ease-out),
     transform var(--portal-motion-short) var(--portal-ease-out);
 }
-.portal-page-enter-from {
+.portal-push-enter-from {
   opacity: 0;
-  transform: translateX(16px);
-}
-.portal-page-leave-to {
-  opacity: 0;
-  transform: translateX(-12px);
+  transform: translateX(12px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .portal-page-enter-active,
-  .portal-page-leave-active {
+  .portal-push-enter-active {
     transition: opacity var(--portal-motion-micro) linear;
   }
-  .portal-page-enter-from,
-  .portal-page-leave-to {
+  .portal-push-enter-from {
     transform: none;
   }
 }
-

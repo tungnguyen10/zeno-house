@@ -24,6 +24,11 @@ const accessibleLabel = computed(() => props.title ? undefined : (props.ariaLabe
 const dragY = ref(0)
 const dragging = ref(false)
 let startY = 0
+let startTime = 0
+// A short fast flick dismisses like a native sheet, not only a long drag.
+const DISMISS_DISTANCE = 120
+const FLICK_DISTANCE = 32
+const FLICK_VELOCITY = 0.5
 let backgroundRoot: HTMLElement | null = null
 let previousOverflow = ''
 let previousInert = false
@@ -54,9 +59,12 @@ function close() {
 }
 
 function onPointerDown(event: PointerEvent) {
+  // Capturing the pointer would retarget the click away from header controls.
+  if ((event.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return
   dragging.value = true
   startY = event.clientY
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  startTime = event.timeStamp
+  ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -64,10 +72,12 @@ function onPointerMove(event: PointerEvent) {
   dragY.value = Math.max(0, event.clientY - startY)
 }
 
-function onPointerUp() {
+function onPointerUp(event: PointerEvent) {
   if (!dragging.value) return
   dragging.value = false
-  if (dragY.value > 120) close()
+  const elapsed = Math.max(1, event.timeStamp - startTime)
+  const flicked = dragY.value > FLICK_DISTANCE && dragY.value / elapsed > FLICK_VELOCITY
+  if (dragY.value > DISMISS_DISTANCE || flicked) close()
   dragY.value = 0
 }
 
@@ -188,24 +198,28 @@ const sheetStyle = computed(() => ({
         @keydown="onKeydown"
       >
         <div
-          class="flex shrink-0 touch-none justify-center pt-3"
+          data-sheet-drag
+          class="shrink-0 touch-none select-none"
           @pointerdown="onPointerDown"
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
           @pointercancel="onPointerUp"
         >
-          <span class="h-1.5 w-10 rounded-full bg-smoke" aria-hidden="true" />
-        </div>
-        <div class="flex shrink-0 items-center justify-between px-5 pb-1 pt-2">
-          <h2 :id="titleId" class="text-lg font-semibold text-title">{{ title }}</h2>
-          <button
-            type="button"
-            class="flex h-11 w-11 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
-            aria-label="Đóng"
-            @click="close"
-          >
-            <IconX class="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div class="flex justify-center pt-3">
+            <span class="h-1.5 w-10 rounded-full bg-smoke" aria-hidden="true" />
+          </div>
+          <div class="flex items-center justify-between gap-3 px-5 pb-1 pt-2">
+            <h2 v-if="title" :id="titleId" class="min-w-0 text-lg font-semibold text-title">{{ title }}</h2>
+            <span v-else aria-hidden="true" />
+            <button
+              type="button"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-body [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+              aria-label="Đóng"
+              @click="close"
+            >
+              <IconX class="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <div class="min-h-0 overflow-y-auto overscroll-contain px-5 pb-6">
           <slot />

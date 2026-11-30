@@ -5,7 +5,8 @@ import { formatViDate } from '~/utils/format/time'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  // Tab roots switch instantly: the most frequent navigation should never wait on motion.
+  pageTransition: false,
 })
 
 const { setChrome } = usePortalChrome()

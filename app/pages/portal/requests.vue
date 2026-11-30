@@ -12,11 +12,19 @@ import { focusFirstInvalid } from '~/utils/dom/focus-first-invalid'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  // Tab roots switch instantly: the most frequent navigation should never wait on motion.
+  pageTransition: false,
 })
 
 const { setChrome } = usePortalChrome()
 const route = useRoute()
+const router = useRouter()
+const REQUESTS_PATH = '/portal/requests'
+const COMPOSE_INTENTS = ['profile-correction', 'payment-report']
+// Compose lives in the URL so header back, OS back and deep links behave like a pushed screen.
+function isComposeQuery(query: Record<string, unknown>): boolean {
+  return query.compose === '1' || COMPOSE_INTENTS.includes(String(query.intent))
+}
 const initialIntent = route.query.intent
 const isProfileCorrection = ref(false)
 const isPaymentReport = ref(false)
@@ -68,6 +76,10 @@ function composedDescription(): string {
 }
 const guard = usePortalUnsavedChanges(dirty)
 onBeforeRouteLeave(guard.guardRouteLeave)
+onBeforeRouteUpdate((to) => {
+  if (mode.value !== 'create' || isComposeQuery(to.query)) return true
+  return guard.guardRouteLeave()
+})
 onMounted(() => window.addEventListener('beforeunload', guard.onBeforeUnload))
 onMounted(() => {
   mounted = true
@@ -139,7 +151,7 @@ function openDetail(request: TenantSupportRequest) {
 
 watch(mode, (val) => {
   setChrome(val === 'create'
-    ? { title: isProfileCorrection.value ? 'Yêu cầu chỉnh sửa hồ sơ' : isPaymentReport.value ? 'Đối chiếu thanh toán' : 'Yêu cầu mới', back: null }
+    ? { title: isProfileCorrection.value ? 'Yêu cầu chỉnh sửa hồ sơ' : isPaymentReport.value ? 'Đối chiếu thanh toán' : 'Yêu cầu mới', back: REQUESTS_PATH }
     : { title: 'Yêu cầu', back: null },
   )
 }, { immediate: true })
@@ -204,16 +216,39 @@ function recoverInvoiceContext() {
   return navigateTo('/portal/invoices')
 }
 
-async function cancelCreate() {
-  if (submitting.value) return
-  if (!await guard.guardRouteLeave()) return
+function closeCreate() {
   invoiceContextVersion++
   invoiceContextLoading.value = false
   mode.value = 'list'
 }
 
+function startCompose() {
+  return router.push({ query: { compose: '1' } })
+}
+
+// Prefer popping the compose entry so history stays [list]; otherwise replace it.
+function leaveCompose() {
+  const previous = import.meta.client ? (window.history.state as { back?: unknown } | null)?.back : null
+  if (previous === REQUESTS_PATH) {
+    router.back()
+    return
+  }
+  return router.replace({ path: REQUESTS_PATH })
+}
+
+async function cancelCreate() {
+  if (submitting.value) return
+  await leaveCompose()
+}
+
+watch(() => isComposeQuery(route.query), (open, wasOpen) => {
+  if (!open && mode.value === 'create') closeCreate()
+  else if (open && !wasOpen && mode.value === 'list') openCreate(route.query.intent)
+})
+
 // Consume only the literal intent once; query updates must not reset an in-progress form.
 if (initialIntent === 'profile-correction' || initialIntent === 'payment-report') openCreate(initialIntent)
+else if (route.query.compose === '1') openCreate()
 
 function onAttachmentChange(event: Event) {
   const input = event.target as HTMLInputElement
@@ -269,6 +304,7 @@ async function onSubmit() {
   if (version !== invoiceContextVersion || key !== sessionKey.value || mode.value !== 'create') return
   if (ok) {
     mode.value = 'list'
+    void leaveCompose()
     toast.success(isProfileCorrection.value
       ? 'Đã gửi yêu cầu, thông tin hồ sơ chưa thay đổi'
       : isPaymentReport.value ? 'Đã gửi yêu cầu đối chiếu. Số dư hóa đơn chưa thay đổi.'
@@ -283,7 +319,7 @@ async function onSubmit() {
 <template>
   <div>
     <Teleport to="#portal-header-action">
-      <PortalButton v-if="mode === 'list'" size="sm" @click="openCreate">
+      <PortalButton v-if="mode === 'list'" size="sm" @click="startCompose">
         <IconPlus class="h-4 w-4" aria-hidden="true" />
         Mới
       </PortalButton>
@@ -315,7 +351,7 @@ async function onSubmit() {
           title="Chưa có yêu cầu"
           description="Gửi yêu cầu hỗ trợ và theo dõi tiến độ tại đây."
           action-label="Tạo yêu cầu"
-          @action="openCreate"
+          @action="startCompose"
         >
           <template #icon>
             <IconMessageCircle class="h-6 w-6" aria-hidden="true" />
@@ -520,9 +556,9 @@ async function onSubmit() {
     <PortalBottomSheet :model-value="guard.discardOpen.value" :title="submitting ? 'Rời trang khi đang gửi?' : 'Bỏ yêu cầu đang soạn?'" @update:model-value="guard.onDiscardSheetUpdate">
       <p v-if="submitting" class="portal-type-body text-body">Yêu cầu đang được gửi. Rời trang không hủy yêu cầu đã được tiếp nhận. Khi quay lại, kiểm tra danh sách trước khi gửi lại.</p>
       <p v-else class="portal-type-body text-body">Nội dung và tệp đang chọn chưa được gửi. Rời trang sẽ bỏ bản nháp này.</p>
-      <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <PortalButton variant="secondary" block @click="guard.keepEditing">Tiếp tục soạn</PortalButton>
-        <PortalButton block @click="guard.discardChanges">{{ submitting ? 'Rời trang' : 'Bỏ bản nháp' }}</PortalButton>
+      <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <PortalButton block data-autofocus @click="guard.keepEditing">Tiếp tục soạn</PortalButton>
+        <PortalButton variant="secondary" block class="!text-[color:var(--portal-danger-ink)]" @click="guard.discardChanges">{{ submitting ? 'Rời trang' : 'Bỏ bản nháp' }}</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

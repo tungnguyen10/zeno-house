@@ -13,11 +13,13 @@ watch(() => route.path, () => {
   if (mainRef.value) mainRef.value.scrollTop = 0
 }, { flush: 'post' })
 
-// Branded loading splash: shown on every portal entry until the shared bootstrap
-// fetch resolves. Consuming the fetch here dedupes with pages via its cache key.
+// Branded loading splash: shown while the shared bootstrap fetch is pending, for at
+// least 300 ms, then faded out. Content that is already loaded (SSR or cached) is
+// never covered. Consuming the fetch here dedupes with pages via its cache key.
 const { status, refresh } = usePortalBootstrap()
-const minDelayElapsed = ref(false)
-const initialResolved = ref(status.value === 'success' || status.value === 'error')
+const resolvedAtMount = status.value === 'success' || status.value === 'error'
+const minDelayElapsed = ref(resolvedAtMount)
+const initialResolved = ref(resolvedAtMount)
 watch(status, value => {
   if (value === 'success' || value === 'error') initialResolved.value = true
 })
@@ -32,7 +34,7 @@ let splashTimer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => {
   initialize()
-  splashTimer = setTimeout(() => { minDelayElapsed.value = true }, 300)
+  if (!minDelayElapsed.value) splashTimer = setTimeout(() => { minDelayElapsed.value = true }, 300)
 })
 onBeforeUnmount(() => { if (splashTimer) clearTimeout(splashTimer) })
 </script>
@@ -60,6 +62,11 @@ onBeforeUnmount(() => { if (splashTimer) clearTimeout(splashTimer) })
          the layout so it survives page transitions, and sits inside
          `.portal-shell` so teleported overlays inherit the portal tokens. -->
     <div id="portal-overlay-root" />
-    <PortalSplash v-if="showSplash" />
+    <Transition
+      leave-active-class="transition-opacity duration-150 [transition-timing-function:var(--portal-ease-out)] motion-reduce:transition-none"
+      leave-to-class="opacity-0"
+    >
+      <PortalSplash v-if="showSplash" />
+    </Transition>
   </div>
 </template>

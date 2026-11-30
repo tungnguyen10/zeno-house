@@ -9,12 +9,16 @@ const themeActionLabel = computed(() => (
     : 'Chuyển sang giao diện tối'
 ))
 
+// Back pops the history entry when it leads to the target, so OS back and the
+// header agree; otherwise it replaces this screen instead of stacking a new one.
 function onBack() {
-  if (chrome.value.back) {
-    void navigateTo(chrome.value.back)
+  const target = chrome.value.back
+  const previous = typeof window === 'undefined' ? null : (window.history.state as { back?: unknown } | null)?.back
+  if (!target || previous === target) {
+    router.back()
     return
   }
-  router.back()
+  void navigateTo(target, { replace: true })
 }
 </script>
 

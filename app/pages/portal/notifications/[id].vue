@@ -4,7 +4,7 @@ import { formatTimeHHmm, formatViDate } from '~/utils/format/time'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  pageTransition: { name: 'portal-push', mode: 'out-in' },
 })
 
 const route = useRoute()

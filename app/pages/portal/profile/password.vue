@@ -4,7 +4,7 @@ import { tenantPasswordChangeSchema } from '~/utils/validators/tenant-portal'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  pageTransition: { name: 'portal-push', mode: 'out-in' },
 })
 
 const { setChrome } = usePortalChrome()
@@ -161,9 +161,9 @@ async function onSubmit() {
     </form>
     <PortalBottomSheet :model-value="guard.discardOpen.value" title="Bỏ thay đổi?" @update:model-value="guard.onDiscardSheetUpdate">
       <p class="portal-type-body text-body">Mật khẩu vừa nhập chưa được lưu.</p>
-      <div class="mt-5 flex flex-col gap-2">
-        <PortalButton block @click="guard.keepEditing">Tiếp tục chỉnh sửa</PortalButton>
-        <PortalButton variant="secondary" block @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
+      <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <PortalButton block data-autofocus @click="guard.keepEditing">Tiếp tục chỉnh sửa</PortalButton>
+        <PortalButton variant="secondary" block class="!text-[color:var(--portal-danger-ink)]" @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
       </div>
     </PortalBottomSheet>
   </div>

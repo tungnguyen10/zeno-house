@@ -7,7 +7,8 @@ import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  // Tab roots switch instantly: the most frequent navigation should never wait on motion.
+  pageTransition: false,
 })
 
 const { setChrome } = usePortalChrome()

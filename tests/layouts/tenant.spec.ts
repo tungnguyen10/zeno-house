@@ -65,15 +65,26 @@ describe('tenant layout', () => {
     expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(true)
   })
 
-  it('keeps a successful bootstrap splash visible for the full 300 ms brand interval before dismissing it', async () => {
+  it('keeps the splash for the full 300 ms brand interval when bootstrap resolves during launch', async () => {
     vi.useFakeTimers()
+    bootstrapStatus.value = 'pending'
     const wrapper = mountTenantLayout()
+    bootstrapStatus.value = 'success'
 
     await vi.advanceTimersByTimeAsync(299)
     expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(true)
 
+    // 1 ms completes the brand interval; the rest lets the 150 ms fade-out finish.
     await vi.advanceTimersByTimeAsync(1)
     await nextTick()
+    await vi.advanceTimersByTimeAsync(200)
+    await nextTick()
+    expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(false)
+  })
+
+  it('never covers content that is already loaded when the layout mounts', () => {
+    const wrapper = mountTenantLayout()
+
     expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(false)
   })
 
@@ -82,6 +93,7 @@ describe('tenant layout', () => {
     const tenantLayout = readFileSync(resolve(layoutsDirectory, 'tenant.vue'), 'utf8')
 
     expect(tenantLayout).toContain('<PortalSplash v-if="showSplash" />')
+    expect(tenantLayout).toContain('leave-to-class="opacity-0"')
     expect(tenantLayout).toContain('!initialResolved.value || !minDelayElapsed.value')
 
     for (const layoutFile of readdirSync(layoutsDirectory)) {
