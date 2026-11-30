@@ -60,9 +60,9 @@ describe('portal home refreshed statement UI', () => {
 
   it('prioritizes the complete server debt summary ahead of recent history', () => {
     expect(page).toContain(':summary="financialSummary"')
-    expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hoá đơn gần đây'))
+    expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hóa đơn gần đây'))
     expect(page).toContain('latestState.dueLabel')
-    expect(page).toContain('Theo các hoá đơn đã tải')
+    expect(page).toContain('Theo các hóa đơn đã tải')
   })
 
   it('replaces misleading empty content with a retry state when bootstrap fails', () => {

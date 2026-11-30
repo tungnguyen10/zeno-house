@@ -263,7 +263,7 @@
 
       <div class="meta" id="statusMeta" data-online="false" aria-live="polite">
         <span class="pulse" aria-hidden="true"></span>
-        <span id="statusText">Đang chờ kết nối lại...</span>
+        <span id="statusText">Đang chờ kết nối lại…</span>
       </div>
 
       <div class="actions">
@@ -282,7 +282,7 @@
         function render() {
           var online = navigator.onLine;
           meta.setAttribute("data-online", String(online));
-          statusText.textContent = online ? "Đã có mạng. Nhấn Thử kết nối lại để tiếp tục." : "Đang chờ kết nối lại...";
+          statusText.textContent = online ? "Đã có mạng. Nhấn Thử kết nối lại để tiếp tục." : "Đang chờ kết nối lại…";
         }
 
         retryBtn.addEventListener("click", function () {

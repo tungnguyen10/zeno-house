@@ -95,8 +95,7 @@ async function onInstall() {
         <li class="flex items-start gap-3">
           <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-smoke-blue text-sm font-semibold text-theme">1</span>
           <p class="text-sm text-title">
-            Nhấn <span class="font-semibold">Chia sẻ</span>
-            <IconArrowUp class="mx-1 inline h-4 w-4 text-theme" aria-hidden="true" />
+            Nhấn <span class="font-semibold">Chia sẻ</span><IconArrowUp class="mx-1 inline h-4 w-4 text-theme" aria-hidden="true" />.
             Nếu không thấy nút này, mở menu <span class="font-semibold">Thêm</span> (…) rồi chọn Chia sẻ.
           </p>
         </li>

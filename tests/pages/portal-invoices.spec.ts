@@ -102,7 +102,7 @@ describe('portal invoices page — states', () => {
 
   it('shows an empty state when there are no invoices', () => {
     const wrapper = mountPage()
-    expect(wrapper.find('.empty').text()).toContain('Chưa có hoá đơn')
+    expect(wrapper.find('.empty').text()).toContain('Chưa có hóa đơn')
   })
 
   it('groups invoices by year with the latest billing period first', () => {
@@ -155,7 +155,7 @@ describe('portal invoices page — states', () => {
     invoicesState.invoices.value = [invoice({ status: 'void', balanceAmount: 750_000, dueDate: null })]
     const wrapper = mountPage()
     expect(wrapper.text()).not.toContain('Còn phải thanh toán')
-    expect(wrapper.text()).toContain('Giá trị trước khi huỷ')
+    expect(wrapper.text()).toContain('Giá trị trước khi hủy')
     expect(wrapper.text()).toContain('Chưa có hạn thanh toán')
     expect(wrapper.get('.portal-money').text()).toBe('1.000.000₫')
   })

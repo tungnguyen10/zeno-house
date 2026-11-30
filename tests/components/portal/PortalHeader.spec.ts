@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import PortalHeader from '~/components/portal/PortalHeader.vue'
 
 vi.stubGlobal('usePortalChrome', () => ({
-  chrome: ref({ title: 'Chi tiết hoá đơn', back: '/portal/invoices' }),
+  chrome: ref({ title: 'Chi tiết hóa đơn', back: '/portal/invoices' }),
 }))
 const routerBack = vi.fn()
 const navigate = vi.fn()

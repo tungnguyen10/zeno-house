@@ -14,7 +14,7 @@ const nextState = computed(() => next.value ? portalInvoiceState(next.value) : n
     <h2 id="portal-debt-heading" class="portal-type-heading text-title">Công nợ cần xử lý</h2>
     <PortalCard :accent="summary.overdueCount > 0 ? 'overdue' : summary.outstandingCount > 0 ? 'due' : 'paid'">
       <template v-if="summary.outstandingCount > 0">
-        <p class="portal-type-caption text-body">Tổng còn phải thanh toán · {{ summary.outstandingCount }} hoá đơn</p>
+        <p class="portal-type-caption text-body">Tổng còn phải thanh toán · {{ summary.outstandingCount }} hóa đơn</p>
         <p
           data-debt-figure
           class="portal-money portal-type-display mt-1 break-words"
@@ -23,7 +23,7 @@ const nextState = computed(() => next.value ? portalInvoiceState(next.value) : n
           <span>{{ formatCurrencyNumber(summary.outstandingAmount) }}</span><span class="portal-money-unit">₫</span>
         </p>
         <p v-if="summary.overdueCount > 0" class="portal-type-body mt-2 text-portal-danger-ink">
-          Trong đó {{ summary.overdueCount }} hoá đơn quá hạn: {{ formatCurrency(summary.overdueAmount) }}.
+          Trong đó {{ summary.overdueCount }} hóa đơn quá hạn: {{ formatCurrency(summary.overdueAmount) }}.
         </p>
         <div v-if="next && nextState" class="mt-4 border-t border-border-light pt-4">
           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -35,7 +35,7 @@ const nextState = computed(() => next.value ? portalInvoiceState(next.value) : n
           </div>
           <dl class="mt-3 space-y-2">
             <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
-              <dt class="portal-type-body text-body">Còn lại của hoá đơn này</dt>
+              <dt class="portal-type-body text-body">Còn lại của hóa đơn này</dt>
               <dd class="portal-money portal-type-label text-title">{{ formatCurrency(next.balanceAmount) }}</dd>
             </div>
             <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
@@ -46,7 +46,7 @@ const nextState = computed(() => next.value ? portalInvoiceState(next.value) : n
           <p v-if="nextState.graceLabel" class="portal-type-caption mt-2 text-portal-warning-ink">{{ nextState.graceLabel }}</p>
           <PortalButton block class="mt-4" @click="emit('openInvoice', next.id)">Xem và thanh toán</PortalButton>
         </div>
-        <PortalButton v-else block class="mt-4" @click="emit('openHistory')">Xem hoá đơn cần trả</PortalButton>
+        <PortalButton v-else block class="mt-4" @click="emit('openHistory')">Xem hóa đơn cần trả</PortalButton>
       </template>
       <div v-else class="flex items-start gap-3">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-portal-positive/10 text-portal-positive-ink" aria-hidden="true"><IconCheckSmall class="size-5" /></span>

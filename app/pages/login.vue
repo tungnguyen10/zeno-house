@@ -57,7 +57,7 @@ async function handleGoogleLogin() {
     <AuthConsoleCard
       eyebrow="Chào mừng trở lại"
       title="Đăng nhập Zeno House"
-      subtitle="Tiếp tục công việc với tài khoản của bạn."
+      subtitle="Đăng nhập bằng tài khoản của bạn để tiếp tục."
     >
       <UiButton
         class="w-full"
@@ -115,6 +115,9 @@ async function handleGoogleLogin() {
     </AuthConsoleCard>
 
     <p class="mt-6 text-center text-sm text-muted">
+      Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn.
+    </p>
+    <p class="mt-2 text-center text-sm text-muted">
       Chưa có tài khoản?
       <NuxtLink to="/register" class="font-medium text-cyan hover:text-cyan/80">Đăng ký</NuxtLink>
     </p>

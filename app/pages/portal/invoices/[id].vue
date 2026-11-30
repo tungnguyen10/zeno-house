@@ -16,7 +16,7 @@ const route = useRoute()
 const id = computed(() => route.params.id as string)
 
 const { setChrome } = usePortalChrome()
-setChrome({ title: 'Chi tiết hoá đơn', back: '/portal/invoices' })
+setChrome({ title: 'Chi tiết hóa đơn', back: '/portal/invoices' })
 
 const { invoice, status, error, refresh } = usePortalInvoiceDetail(id)
 const toast = usePortalToast()
@@ -65,7 +65,7 @@ async function checkPayment() {
     if (!isCurrent()) return
     if (error.value) { toast.error('Chưa kiểm tra được thanh toán. Vui lòng thử lại khi có kết nối.'); return }
     checkedAt.value = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
-    if (invoice.value?.status === 'paid') toast.success('Hoá đơn đã được quản lý ghi nhận thanh toán đủ.')
+    if (invoice.value?.status === 'paid') toast.success('Hóa đơn đã được quản lý ghi nhận thanh toán đủ.')
   }
   catch { if (isCurrent()) toast.error('Chưa kiểm tra được thanh toán. Vui lòng thử lại.') }
   finally { if (isCurrent()) checking.value = false }
@@ -128,7 +128,7 @@ function chargeLineUnit(chargeType: string): string | null {
       <PortalCard :accent="portalInvoiceStatementAccent(displayStatus)">
         <!-- Header: document identity + status -->
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <p class="portal-type-label text-body">Thông tin hoá đơn</p>
+          <p class="portal-type-label text-body">Thông tin hóa đơn</p>
           <PortalStatusBadge :status="displayStatus" />
         </div>
         <div class="mt-3">
@@ -163,7 +163,7 @@ function chargeLineUnit(chargeType: string): string | null {
         <!-- Amount: context-aware headline figure -->
         <div class="mt-5">
           <p class="portal-type-caption text-body">
-            {{ showOutstandingPayment ? 'Còn phải thanh toán' : 'Tổng hoá đơn' }}
+            {{ showOutstandingPayment ? 'Còn phải thanh toán' : 'Tổng hóa đơn' }}
           </p>
           <p
             class="portal-money portal-type-display mt-1"
@@ -186,7 +186,7 @@ function chargeLineUnit(chargeType: string): string | null {
           </div>
           <div
             role="progressbar"
-            aria-label="Tiến độ thanh toán hoá đơn"
+            aria-label="Tiến độ thanh toán hóa đơn"
             aria-valuemin="0"
             aria-valuemax="100"
             :aria-valuenow="paymentProgress"
@@ -229,9 +229,9 @@ function chargeLineUnit(chargeType: string): string | null {
             <IconAlertCircle class="size-5" aria-hidden="true" />
           </span>
           <div class="min-w-0">
-            <h2 class="portal-type-heading text-title">Hoá đơn đã huỷ</h2>
+            <h2 class="portal-type-heading text-title">Hóa đơn đã hủy</h2>
             <p class="portal-type-caption mt-1 whitespace-pre-line text-body">
-              {{ invoice.voidReason || 'Hoá đơn này không còn hiệu lực thanh toán.' }}
+              {{ invoice.voidReason || 'Hóa đơn này không còn hiệu lực thanh toán.' }}
             </p>
           </div>
         </div>

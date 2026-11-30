@@ -30,7 +30,7 @@ describe('PortalTabBar', () => {
     const links = wrapper.findAll('a')
     expect(links).toHaveLength(5)
     expect(wrapper.text()).toContain('Trang chủ')
-    expect(wrapper.text()).toContain('Hoá đơn')
+    expect(wrapper.text()).toContain('Hóa đơn')
     expect(wrapper.text()).toContain('Phòng')
     expect(wrapper.text()).toContain('Yêu cầu')
     expect(wrapper.text()).toContain('Tài khoản')
@@ -57,7 +57,7 @@ describe('PortalTabBar', () => {
   it('marks the active tab based on the current route', () => {
     const wrapper = mountTabBar()
     const links = wrapper.findAll('a')
-    // /portal/invoices → the "Hoá đơn" tab (index 1) is active.
+    // /portal/invoices → the "Hóa đơn" tab (index 1) is active.
     const active = links[1]!
     expect(active.classes()).toContain('text-[color:var(--portal-chrome-ink)]')
     expect(active.classes()).toContain('bg-[color:var(--portal-chrome-active)]')

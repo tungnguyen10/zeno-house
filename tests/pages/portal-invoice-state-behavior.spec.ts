@@ -126,7 +126,7 @@ describe('invoice obligations rendered across portal surfaces', () => {
     }
     const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
     expect(wrapper.text()).toContain('Toàn bộ công nợ')
-    expect(wrapper.text()).not.toContain('Hoá đơn gần đây')
+    expect(wrapper.text()).not.toContain('Hóa đơn gần đây')
     wrapper.unmount()
   })
 
@@ -138,7 +138,7 @@ describe('invoice obligations rendered across portal surfaces', () => {
     }
     const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
     expect(wrapper.text()).toContain('Toàn bộ công nợ')
-    expect(wrapper.text()).toContain('Hoá đơn gần đây')
+    expect(wrapper.text()).toContain('Hóa đơn gần đây')
     expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Đã thanh toán')
     wrapper.unmount()
   })
@@ -146,7 +146,7 @@ describe('invoice obligations rendered across portal surfaces', () => {
   it('provides an intentional empty state when no invoice has been issued', () => {
     latest.value = null
     const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
-    expect(wrapper.text()).toContain('Hoá đơn sẽ xuất hiện tại đây khi được phát hành.')
+    expect(wrapper.text()).toContain('Hóa đơn sẽ xuất hiện tại đây khi được phát hành.')
     wrapper.unmount()
   })
 })

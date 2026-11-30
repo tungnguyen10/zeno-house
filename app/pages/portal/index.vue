@@ -3,6 +3,7 @@ import { portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
 import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
 import { formatViDate } from '~/utils/format/time'
 import { buildPortalFinancialOverview } from '~/utils/tenant-portal/financial-overview'
+import { portalGreeting } from '~/utils/tenant-portal/greeting'
 import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
 
 definePageMeta({
@@ -36,13 +37,7 @@ const financialOverview = computed(() =>
 const latestState = computed(() => latest.value ? portalInvoiceState(latest.value) : null)
 const showLatest = computed(() => latest.value && latest.value.id !== financialSummary.value?.nextInvoice?.id)
 
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 11) return 'Chào buổi sáng'
-  if (hour < 14) return 'Chào buổi trưa'
-  if (hour < 18) return 'Chào buổi chiều'
-  return 'Chào buổi tối'
-})
+const greeting = computed(() => portalGreeting())
 
 const initials = computed(() => {
   const name = profile.value?.fullName?.trim() ?? ''
@@ -64,7 +59,7 @@ async function refreshAll() {
         v-if="!loading && bootstrapError"
         tone="error"
         title="Không tải được trang chủ"
-        description="Không thể tải thông tin phòng và hoá đơn. Kiểm tra kết nối rồi thử lại."
+        description="Không thể tải thông tin phòng và hóa đơn. Kiểm tra kết nối rồi thử lại."
         action-label="Thử lại"
         @action="refreshAll"
       />
@@ -158,7 +153,7 @@ async function refreshAll() {
       <!-- Latest history is secondary to unresolved balances across all periods. -->
       <section v-if="!loading && (showLatest || !latest)" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="portal-type-heading text-title">Hoá đơn gần đây</h2>
+          <h2 class="portal-type-heading text-title">Hóa đơn gần đây</h2>
           <NuxtLink to="/portal/invoices" class="portal-type-label inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme">
             Xem tất cả<IconChevronRight class="size-4" aria-hidden="true" />
           </NuxtLink>
@@ -178,11 +173,11 @@ async function refreshAll() {
           <p class="portal-money mt-3 text-xl font-semibold text-title"><span>{{ formatCurrencyNumber(latest.totalAmount) }}</span><span class="portal-money-unit">₫</span></p>
           <p class="portal-type-caption mt-1 text-body">Đã trả {{ formatCurrency(latest.paidAmount) }}</p>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-light pt-3">
-            <p class="portal-type-caption text-body">{{ latest.status === 'void' ? 'Hoá đơn đã huỷ' : latestState.outstanding ? latestState.dueLabel : 'Đã hoàn tất' }}</p>
+            <p class="portal-type-caption text-body">{{ latest.status === 'void' ? 'Hóa đơn đã hủy' : latestState.outstanding ? latestState.dueLabel : 'Đã hoàn tất' }}</p>
             <span class="portal-type-label inline-flex items-center gap-1 text-theme">Xem chi tiết<IconChevronRight class="size-4" aria-hidden="true" /></span>
           </div>
         </PortalCard>
-        <p v-else-if="!latest" class="portal-type-body text-body">Hoá đơn sẽ xuất hiện tại đây khi được phát hành.</p>
+        <p v-else-if="!latest" class="portal-type-body text-body">Hóa đơn sẽ xuất hiện tại đây khi được phát hành.</p>
       </section>
 
       <!-- Financial overview -->
@@ -190,7 +185,7 @@ async function refreshAll() {
         <h2 class="portal-type-heading text-title">Chi phí gần đây</h2>
         <PortalCard>
           <PortalSpendingChart :invoices="invoices" />
-          <p class="portal-type-caption mt-3 text-body">Theo các hoá đơn đã tải, tối đa 6 tháng hiển thị.</p>
+          <p class="portal-type-caption mt-3 text-body">Theo các hóa đơn đã tải, tối đa 6 tháng hiển thị.</p>
           <!-- Integrated finance metrics -->
           <div class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] divide-x divide-border-light border-t border-border-light pt-4">
             <div class="min-w-0 pr-3">

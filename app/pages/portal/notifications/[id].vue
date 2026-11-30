@@ -109,7 +109,13 @@ function openInvoice(invoiceId: string) {
 
       <div v-else class="mt-4 rounded-xl border border-border-light bg-smoke px-4 py-3">
         <p class="portal-type-body font-semibold text-title">Hóa đơn không còn khả dụng</p>
-        <p class="portal-type-caption mt-1 text-body">Liên hệ quản lý nếu bạn cần thêm thông tin về hóa đơn này.</p>
+        <p class="portal-type-caption mt-1 text-body">Nếu cần thêm thông tin về hóa đơn này, hãy gửi yêu cầu cho ban quản lý.</p>
+        <NuxtLink
+          to="/portal/requests?compose=1"
+          class="mt-2 inline-flex min-h-11 items-center gap-1 rounded-md px-1 portal-type-label text-title underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+        >
+          Tạo yêu cầu<IconChevronRight class="size-4" aria-hidden="true" />
+        </NuxtLink>
       </div>
     </PortalCard>
   </div>

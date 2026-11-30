@@ -14,7 +14,7 @@ describe('portal total debt action', () => {
   it('renders authoritative all-period totals separately from the next invoice amount', () => {
     const wrapper = render()
     expect(wrapper.text()).toContain('700.000')
-    expect(wrapper.text()).toContain('2 hoá đơn')
+    expect(wrapper.text()).toContain('2 hóa đơn')
     expect(wrapper.text()).toContain('200.000')
     expect(wrapper.text()).toContain('Chưa có hạn thanh toán')
     expect(wrapper.text()).not.toContain('Đã hoàn tất')

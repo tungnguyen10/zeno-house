@@ -418,7 +418,7 @@ async function onSubmit() {
       <PortalEmptyState
         v-else-if="!isPaymentReport && !contract"
         title="Chưa có nơi tiếp nhận"
-        description="Hồ sơ chưa có nơi tiếp nhận yêu cầu. Vui lòng liên hệ trực tiếp ban quản lý"
+        description="Hồ sơ chưa gắn với phòng đang thuê nên chưa gửi được yêu cầu trong ứng dụng. Vui lòng liên hệ trực tiếp ban quản lý."
         action-label="Quay lại yêu cầu"
         @action="cancelCreate"
       />

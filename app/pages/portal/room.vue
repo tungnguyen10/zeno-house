@@ -2,6 +2,7 @@
 import type { ContractStatus } from '~/types/contracts'
 import { formatCurrencyNumber } from '~/utils/format/currency'
 import { formatViDate } from '~/utils/format/time'
+import { contractEndNotice } from '~/utils/tenant-portal/contract-end'
 
 definePageMeta({
   layout: 'tenant',
@@ -13,6 +14,7 @@ const { setChrome } = usePortalChrome()
 setChrome({ title: 'Phòng của bạn', back: null })
 
 const { contract, contractAmendments, status, error, refresh } = usePortalContract()
+const endNotice = computed(() => contract.value?.status === 'active' ? contractEndNotice(contract.value.endDate) : null)
 const officialDocs = usePortalContractDocuments()
 
 const STATUS_LABELS: Record<ContractStatus, string> = {
@@ -115,7 +117,10 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
             </div>
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <dt class="portal-type-body text-body">Ngày kết thúc</dt>
-              <dd class="portal-type-body text-right font-medium text-title">{{ formatViDate(contract.endDate) }}</dd>
+              <dd class="portal-type-body text-right font-medium text-title">
+                {{ formatViDate(contract.endDate) }}
+                <span v-if="endNotice" data-contract-end-notice class="block portal-type-caption font-semibold text-portal-warning-ink">{{ endNotice.label }}</span>
+              </dd>
             </div>
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <dt class="portal-type-body text-body">Ngày thanh toán</dt>
@@ -176,7 +181,7 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
                   <p class="portal-type-label text-title">{{ document.type === 'appendix' ? 'Phụ lục' : 'Hợp đồng thuê' }} · Bản {{ document.versionNo }}</p>
                   <p class="portal-type-caption mt-1 text-body">{{ document.status === 'signed' ? 'Đã ký' : 'Đã phát hành' }}<template v-if="document.signedDate || document.issuedAt"> · {{ formatViDate(document.signedDate || document.issuedAt) }}</template></p>
                 </div>
-                <PortalButton variant="secondary" size="sm" :loading="officialDocs.downloading.value === document.id" :disabled="Boolean(officialDocs.downloading.value && officialDocs.downloading.value !== document.id)" @click="officialDocs.download(document.id)">Mở hợp đồng</PortalButton>
+                <PortalButton variant="secondary" size="sm" :loading="officialDocs.downloading.value === document.id" :disabled="Boolean(officialDocs.downloading.value && officialDocs.downloading.value !== document.id)" @click="officialDocs.download(document.id)">{{ document.type === 'appendix' ? 'Mở phụ lục' : 'Mở hợp đồng' }}</PortalButton>
               </li>
             </ul>
           </PortalCard>

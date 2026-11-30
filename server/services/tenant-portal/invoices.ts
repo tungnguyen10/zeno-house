@@ -20,7 +20,7 @@ export const TenantInvoiceService = {
     user: AuthUser,
     today = vietnamDateISO(),
   ): Promise<TenantFinancialSummary> {
-    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hoá đơn')
+    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
     const tenantId = await resolveTenantId(event, user)
     const scope = await resolveTenantInvoiceScope(event, tenantId, today)
     const rows = await TenantInvoiceRepository.listOutstanding(event, scope, today)
@@ -47,7 +47,7 @@ export const TenantInvoiceService = {
     data: TenantInvoiceListItem[]
     meta: { total: number; page: number; limit: number; totalPages: number }
   }> {
-    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hoá đơn')
+    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
     const id = await resolveTenantId(event, user)
     const scope = await resolveTenantInvoiceScope(event, id, today)
     const { items, total } = await TenantInvoiceRepository.list(event, scope, query, today)
@@ -71,7 +71,7 @@ export const TenantInvoiceService = {
     invoiceId: string,
     today = vietnamDateISO(),
   ): Promise<TenantInvoiceDetail> {
-    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hoá đơn')
+    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
     const id = await resolveTenantId(event, user)
     const scope = await resolveTenantInvoiceScope(event, id, today)
     const detail = await TenantInvoiceRepository.findDetail(event, scope, invoiceId)

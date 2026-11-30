@@ -50,7 +50,7 @@ describe('portal invoice detail refreshed UI', () => {
 
   it('shows void context without rendering transfer instructions for void invoices', () => {
     expect(page).toContain('const isVoid = computed')
-    expect(page).toContain('Hoá đơn đã huỷ')
+    expect(page).toContain('Hóa đơn đã hủy')
     expect(page).toContain('{{ invoice.voidReason ||')
     expect(page).toContain('v-if="!isVoid && showOutstandingPayment"')
     expect(page).toContain('v-if="!isVoid && showPaymentHistory"')
@@ -63,9 +63,9 @@ describe('portal invoice detail refreshed UI', () => {
   })
 
   it('keeps the invoice identity and room context ahead of the primary amount', () => {
-    expect(page).toContain('Thông tin hoá đơn')
+    expect(page).toContain('Thông tin hóa đơn')
     expect(page).toContain('Phòng')
-    expect(page.indexOf('Thông tin hoá đơn')).toBeLessThan(page.indexOf('<!-- Amount: context-aware headline figure -->'))
+    expect(page.indexOf('Thông tin hóa đơn')).toBeLessThan(page.indexOf('<!-- Amount: context-aware headline figure -->'))
     expect(page.indexOf('<!-- Metadata: room/building + dates -->')).toBeLessThan(page.indexOf('<!-- Amount: context-aware headline figure -->'))
   })
 })

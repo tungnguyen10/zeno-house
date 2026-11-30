@@ -12,7 +12,7 @@ definePageMeta({
 })
 
 const { setChrome } = usePortalChrome()
-setChrome({ title: 'Hoá đơn', back: null })
+setChrome({ title: 'Hóa đơn', back: null })
 
 const {
   invoices,
@@ -71,8 +71,8 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
       <PortalEmptyState
         v-else-if="error"
         tone="error"
-        title="Không tải được hoá đơn"
-        description="Đã xảy ra lỗi khi tải danh sách hoá đơn."
+        title="Không tải được hóa đơn"
+        description="Đã xảy ra lỗi khi tải danh sách hóa đơn."
         action-label="Thử lại"
         @action="refresh"
       />
@@ -80,8 +80,8 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
       <!-- Empty -->
       <PortalEmptyState
         v-else-if="invoices.length === 0"
-        title="Chưa có hoá đơn"
-        description="Hoá đơn của bạn sẽ xuất hiện tại đây khi được phát hành."
+        title="Chưa có hóa đơn"
+        description="Hóa đơn của bạn sẽ xuất hiện tại đây khi được phát hành."
       />
 
       <!-- List -->
@@ -124,7 +124,7 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
 
                 <div class="col-span-2 row-start-3 mt-3 flex items-end justify-between gap-3 border-t border-border-light pt-3 md:col-span-1 md:col-start-auto md:row-start-auto md:mt-0 md:block md:border-0 md:pt-0 md:text-right">
                   <p class="portal-type-caption text-body">
-                    {{ invoice.status === 'void' ? 'Giá trị trước khi huỷ' : invoice.displayState.outstanding ? 'Còn phải thanh toán' : 'Tổng hoá đơn' }}
+                    {{ invoice.status === 'void' ? 'Giá trị trước khi hủy' : invoice.displayState.outstanding ? 'Còn phải thanh toán' : 'Tổng hóa đơn' }}
                   </p>
                   <p
                     class="portal-money text-lg font-bold leading-6 md:mt-0.5"

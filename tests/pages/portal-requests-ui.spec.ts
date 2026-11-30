@@ -186,7 +186,7 @@ describe('profile correction request intent', () => {
     route.query = { intent: 'profile-correction' }
     contract.value = null
     const wrapper = mount(RequestsPage, { global: { stubs } })
-    expect(wrapper.text()).toContain('Hồ sơ chưa có nơi tiếp nhận yêu cầu. Vui lòng liên hệ trực tiếp ban quản lý')
+    expect(wrapper.text()).toContain('Vui lòng liên hệ trực tiếp ban quản lý.')
     expect(wrapper.find('form').exists()).toBe(false)
     expect(submit).not.toHaveBeenCalled()
     wrapper.unmount()
