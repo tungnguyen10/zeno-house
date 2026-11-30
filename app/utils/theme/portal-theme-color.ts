@@ -4,7 +4,8 @@ export const PORTAL_THEME_COLORS = {
   dark: '#102a46',
 } as const
 
-export interface PortalThemeColorMeta {
+// A type alias (not an interface) so unhead's meta input accepts it structurally.
+export type PortalThemeColorMeta = {
   key: string
   name: 'theme-color'
   content: string
