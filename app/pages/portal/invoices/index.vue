@@ -25,6 +25,11 @@ const {
   loadingMore,
   loadMoreError,
 } = usePortalInvoices()
+async function pullRefresh() {
+  await refresh()
+  return !error.value
+}
+
 const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.value).map(group => ({
   ...group,
   invoices: group.invoices.map(invoice => ({ ...invoice, displayState: portalInvoiceState(invoice) })),
@@ -32,7 +37,7 @@ const invoiceYearGroups = computed(() => groupTenantInvoicesByYear(invoices.valu
 </script>
 
 <template>
-  <PortalPullToRefresh :on-refresh="refresh">
+  <PortalPullToRefresh :on-refresh="pullRefresh">
     <div class="space-y-6 px-4 py-5 lg:px-8 lg:py-8">
       <div class="flex min-h-11 items-center justify-between gap-3">
         <p class="portal-type-body min-w-0 text-body" aria-live="polite">

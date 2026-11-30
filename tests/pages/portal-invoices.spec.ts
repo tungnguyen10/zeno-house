@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import type { TenantInvoiceListItem } from '~/types/tenant-portal'
@@ -22,6 +22,7 @@ vi.stubGlobal('usePortalChrome', () => ({ chrome: ref({ title: '', back: null })
 vi.stubGlobal('usePortalInvoices', () => invoicesState)
 
 const InvoicesPage = (await import('../../app/pages/portal/invoices/index.vue')).default
+const RealPullToRefresh = (await import('../../app/components/portal/PortalPullToRefresh.vue')).default
 
 const stubs = {
   PortalPullToRefresh: { props: ['onRefresh'], template: '<div><slot /></div>' },
@@ -168,5 +169,29 @@ describe('portal invoices page — states', () => {
     expect(status.classes()).toContain('col-start-2')
     expect(status.classes()).not.toContain('absolute')
     expect(wrapper.get('[data-invoice-row]').classes()).toContain('active:bg-smoke')
+  })
+
+  it('announces a failed pull-to-refresh even though the Nuxt refresh resolves', async () => {
+    invoicesState.invoices.value = [invoice()]
+    // useFetch/useAsyncData refresh never rejects: it resolves and records the error.
+    invoicesState.refresh.mockImplementationOnce(async () => { invoicesState.error.value = new Error('offline') })
+    const wrapper = mount(InvoicesPage, {
+      global: { stubs: { ...stubs, PortalPullToRefresh: RealPullToRefresh, IconRefresh: true, PortalButton: true } },
+    })
+    const root = wrapper.findComponent(RealPullToRefresh)
+    await root.trigger('touchstart', { touches: [{ clientY: 0 }] })
+    await root.trigger('touchmove', { touches: [{ clientY: 220 }] })
+    await root.trigger('touchend')
+    await flushPromises()
+    expect(wrapper.get('[data-refresh-status]').text()).toBe('Chưa cập nhật được. Kéo xuống để thử lại.')
+    wrapper.unmount()
+  })
+
+  it('confirms a pull-to-refresh only after the ledger actually reloaded', async () => {
+    invoicesState.invoices.value = [invoice()]
+    const wrapper = mount(InvoicesPage, { global: { stubs } })
+    const onRefresh = wrapper.findComponent(stubs.PortalPullToRefresh).props('onRefresh') as () => Promise<boolean>
+    await expect(onRefresh()).resolves.toBe(true)
+    wrapper.unmount()
   })
 })

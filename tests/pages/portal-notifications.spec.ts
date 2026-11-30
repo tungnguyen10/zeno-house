@@ -124,6 +124,16 @@ describe('portal notifications inbox page', () => {
     expect(inbox.setFilter).toHaveBeenCalledWith('unread')
   })
 
+  it('reports a pull-to-refresh failure from the inbox status instead of success', async () => {
+    inbox.items.value = [item('n1')]
+    inbox.refresh.mockImplementationOnce(async () => { inbox.status.value = 'error' })
+    const wrapper = mount(InboxPage, { global: { stubs } })
+    const onRefresh = wrapper.findComponent(stubs.PortalPullToRefresh).props('onRefresh') as () => Promise<boolean>
+    await expect(onRefresh()).resolves.toBe(false)
+    inbox.status.value = 'success'
+    await expect(onRefresh()).resolves.toBe(true)
+  })
+
   it('shows an error with retry, and an offline explanation when the device is offline', async () => {
     inbox.status.value = 'error'
     inbox.error.value = 'Không tải được thông báo.'

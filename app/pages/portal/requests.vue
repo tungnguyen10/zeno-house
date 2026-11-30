@@ -42,6 +42,11 @@ const canRouteRequest = computed(() => isPaymentReport.value
 const { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError } = usePortalRequests()
 const toast = usePortalToast()
 
+async function pullRefresh() {
+  await refresh()
+  return !error.value
+}
+
 const mode = ref<'list' | 'create'>('list')
 const attachmentInput = ref<HTMLInputElement | null>(null)
 const formRef = ref<HTMLFormElement | null>(null)
@@ -326,7 +331,7 @@ async function onSubmit() {
     </Teleport>
 
     <!-- List mode -->
-    <PortalPullToRefresh v-if="mode === 'list'" :on-refresh="refresh">
+    <PortalPullToRefresh v-if="mode === 'list'" :on-refresh="pullRefresh">
       <div class="px-4 py-5 lg:px-8 lg:py-8">
         <PortalCard v-if="status === 'pending' && !requests.length" :padded="false" class="overflow-hidden" aria-busy="true">
           <p class="sr-only" role="status">Đang tải yêu cầu…</p>

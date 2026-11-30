@@ -1,7 +1,10 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  /** Called when the user pulls past the threshold. Resolve to end the spinner. */
-  onRefresh: () => Promise<unknown>
+  /**
+   * Called when the user pulls past the threshold. Resolve `true` only when fresh
+   * data arrived: Nuxt useFetch/useAsyncData refreshes resolve even on failure.
+   */
+  onRefresh: () => Promise<boolean>
   disabled?: boolean
   threshold?: number
 }>(), {
@@ -14,6 +17,7 @@ const pull = ref(0)
 const refreshing = ref(false)
 const active = ref(false)
 const statusMessage = ref('')
+const REFRESH_FAILED = 'Chưa cập nhật được. Kéo xuống để thử lại.'
 let startY = 0
 let scrollParent: HTMLElement | null = null
 let statusTimer: ReturnType<typeof setTimeout> | undefined
@@ -68,11 +72,11 @@ async function onTouchEnd() {
     refreshing.value = true
     pull.value = props.threshold
     try {
-      await props.onRefresh()
-      announce('Đã cập nhật')
+      const succeeded = await props.onRefresh()
+      announce(succeeded ? 'Đã cập nhật' : REFRESH_FAILED)
     }
     catch {
-      announce('Chưa cập nhật được. Kéo xuống để thử lại.')
+      announce(REFRESH_FAILED)
     }
     finally {
       refreshing.value = false

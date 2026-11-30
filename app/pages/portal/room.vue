@@ -16,10 +16,15 @@ setChrome({ title: 'Phòng của bạn', back: null })
 const { contract, contractAmendments, status, error, refresh } = usePortalContract()
 const endNotice = computed(() => contract.value?.status === 'active' ? contractEndNotice(contract.value.endDate) : null)
 const officialDocs = usePortalContractDocuments()
+
+async function pullRefresh() {
+  await refresh()
+  return !error.value
+}
 </script>
 
 <template>
-  <PortalPullToRefresh :on-refresh="refresh">
+  <PortalPullToRefresh :on-refresh="pullRefresh">
     <div class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
       <template v-if="status === 'pending' && !contract">
         <p class="sr-only" role="status">Đang tải thông tin phòng…</p>

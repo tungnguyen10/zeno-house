@@ -66,8 +66,15 @@ async function saveQr() {
     const blob = await response.blob()
     const file = new File([blob], qrFileName(), { type: blob.type || 'image/png' })
     if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }) && navigator.share) {
-      await navigator.share({ files: [file], title: 'Mã QR chuyển khoản' })
-      return
+      try {
+        await navigator.share({ files: [file], title: 'Mã QR chuyển khoản' })
+        return
+      }
+      catch (error) {
+        // iOS drops the tap's user activation while the QR downloads and refuses
+        // share(); fall through to saving the file instead of failing.
+        if ((error as { name?: string } | null)?.name !== 'NotAllowedError') throw error
+      }
     }
     const objectUrl = URL.createObjectURL(blob)
     const link = document.createElement('a')

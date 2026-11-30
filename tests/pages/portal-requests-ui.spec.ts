@@ -75,7 +75,7 @@ const stubs = {
   IconPlus: true, IconMessageCircle: true, IconDocumentText: true, IconChevronRight: true, PortalSkeleton: true, PortalStatusBadge: true,
   PortalCard: { template: '<section><slot /></section>' },
   PortalBottomSheet: { props: ['modelValue', 'title'], template: '<section v-if="modelValue" role="dialog" :aria-label="title"><h2>{{title}}</h2><slot /></section>' },
-  PortalPullToRefresh: { template: '<div><slot /></div>' },
+  PortalPullToRefresh: { props: ['onRefresh'], template: '<div><slot /></div>' },
   PortalButton: { props: ['loading', 'disabled', 'type'], template: '<button :type="type || \'button\'" :disabled="disabled || loading"><slot /></button>' },
   PortalEmptyState: { props: ['title', 'description'], template: '<section>{{title}} {{description}}</section>' },
   PortalInput: fieldStub,
@@ -189,6 +189,20 @@ describe('profile correction request intent', () => {
     expect(wrapper.text()).toContain('Vui lòng liên hệ trực tiếp ban quản lý.')
     expect(wrapper.find('form').exists()).toBe(false)
     expect(submit).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+describe('request list pull to refresh', () => {
+  it('reports the real outcome of the useFetch refresh', async () => {
+    const error = ref<unknown>(null)
+    const refresh = vi.fn(async () => { error.value = new Error('offline') })
+    vi.stubGlobal('usePortalRequests', () => ({ sessionKey, requests, status: ref('success'), error, refresh, loadMore, hasMore, loadingMore: ref(false), loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }))
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    const onRefresh = wrapper.findComponent(stubs.PortalPullToRefresh).props('onRefresh') as () => Promise<boolean>
+    await expect(onRefresh()).resolves.toBe(false)
+    refresh.mockImplementationOnce(async () => { error.value = null })
+    await expect(onRefresh()).resolves.toBe(true)
     wrapper.unmount()
   })
 })

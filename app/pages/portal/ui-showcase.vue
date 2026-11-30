@@ -42,6 +42,7 @@ const spacing = [
 async function refreshDemo() {
   await Promise.resolve()
   info('Đã làm mới dữ liệu demo.')
+  return true
 }
 </script>
 

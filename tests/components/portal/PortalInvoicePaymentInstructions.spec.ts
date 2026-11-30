@@ -192,6 +192,31 @@ describe('PortalInvoicePaymentInstructions', () => {
     fetchSpy.mockRestore()
   })
 
+  it('falls back to downloading the QR when iOS refuses the share sheet after the fetch', async () => {
+    const blob = new Blob(['qr'], { type: 'image/png' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => blob } as Response)
+    // Safari drops transient user activation during the fetch and rejects share().
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn().mockRejectedValue(new DOMException('No activation', 'NotAllowedError')) })
+    const createObjectURL = vi.fn(() => 'blob:qr')
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    await wrapper.get('[data-save-qr]').trigger('click')
+    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect(createObjectURL).toHaveBeenCalledWith(blob)
+    expect(toast.error).not.toHaveBeenCalled()
+    click.mockRestore()
+    fetchSpy.mockRestore()
+    Reflect.deleteProperty(navigator, 'canShare')
+    Reflect.deleteProperty(navigator, 'share')
+  })
+
   it('explains how to save manually when the QR cannot be downloaded', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     const wrapper = mount(PortalInvoicePaymentInstructions, {

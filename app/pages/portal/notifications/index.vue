@@ -55,9 +55,10 @@ function receivedAt(value: string): string {
 }
 
 /** Explicit user refresh also re-checks the badge; the list never waits on it. */
-function reload() {
+async function reload() {
   invalidate()
-  return refresh()
+  await refresh()
+  return status.value !== 'error'
 }
 
 async function onMarkAllRead() {

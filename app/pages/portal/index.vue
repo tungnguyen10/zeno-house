@@ -40,6 +40,7 @@ const greeting = computed(() => portalGreeting())
 
 async function refreshAll() {
   await refreshInvoices()
+  return !bootstrapError.value
 }
 </script>
 
