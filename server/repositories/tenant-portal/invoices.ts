@@ -91,6 +91,15 @@ export const TenantInvoiceRepository = {
     }
   },
 
+  /** Header-only scoped read: same scope check as findDetail without charges or payments. */
+  async findSummary(
+    event: H3Event,
+    scope: TenantInvoiceScope,
+    invoiceId: string,
+  ): Promise<InvoiceListItem | null> {
+    return CrossPeriodInvoiceRepository.findCrossPeriodById(event, invoiceId, scope)
+  },
+
   async findDetail(
     event: H3Event,
     scope: TenantInvoiceScope,

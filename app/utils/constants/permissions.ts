@@ -95,6 +95,7 @@ export const TENANT_CAPABILITIES = [
   'tenant.profile.update',
   'tenant.contract.read',
   'tenant.invoices.read',
+  'tenant.notifications.read',
   'tenant.documents.read',
   'tenant.documents.write',
   'tenant.requests.read',

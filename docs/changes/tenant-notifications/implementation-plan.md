@@ -91,14 +91,14 @@ chiếu trạng thái merge của branch hiện tại để chọn base đúng, 
   trong một tòa; read state riêng theo người;
   tài khoản không hợp lệ bị loại; retention inbox 12 tháng/delivery 90 ngày; số hóa đơn/người/
   thiết bị pilot; mục tiêu ≥95% accepted ≤120 giây và foreground refresh 30 giây.
-- [ ] **1.2 Viết kiểm thử quyền trước:** own/cross-tenant read và mark-read, liên kết disabled,
+- [x] **1.2 Viết kiểm thử quyền trước** (V1a: `tests/server/tenant-notifications/{service,repository,api}.test.ts`)**:** own/cross-tenant read và mark-read, liên kết disabled,
   account/role/onboarding, người đã chuyển đi, primary→roommate, không đủ quyền invoice.
 - [ ] **1.3 Migration bổ sung** (V1a: xong phần inbox — `20261201090000_tenant_notifications_inbox.sql`; bảng thiết bị/delivery còn ở V1b)**:** bốn bảng ở design, FK/index/unique/lease/checkpoint, RLS/grants,
   service-role RPC tối thiểu và gate tạo thông báo ngay trong DB/RPC, mặc định tắt theo tòa;
   transaction và timeout có giới hạn. Job pg_cron retention hằng ngày chạy thuần SQL (inbox/sự kiện
   12 tháng, delivery 90 ngày, xóa theo batch). Bảng thiết bị/delivery có thể tạo ở V1b. Không sửa
   tay generated types.
-- [ ] **1.4 API theo lớp:** list/count/detail, mark-read/mark-all của chính người gọi. Dùng DTO/Zod,
+- [x] **1.4 API theo lớp** (V1a: `/api/tenant/notifications`, `summary`, `[id]`, `[id]/read`, `read-all`; DTO tại `app/types/tenant-notifications.ts`)**:** list/count/detail, mark-read/mark-all của chính người gọi. Dùng DTO/Zod,
   server-resolved identity, private/no-store. Summary có count và revision phản ánh thay đổi ngay
   khi count giữ nguyên; summary/list cùng quy tắc quyền, phân trang có giới hạn.
 - [ ] **1.5 Giao diện:** chuông header, `/portal/notifications`, detail, filter, tải thêm, empty/error/

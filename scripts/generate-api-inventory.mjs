@@ -30,6 +30,7 @@ const explicitlyPaginated = new Set([
   '/api/rooms',
   '/api/tenants',
   '/api/tenant/invoices',
+  '/api/tenant/notifications',
   '/api/tenant/requests',
   '/api/tenant-support-requests',
 ])
