@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 
 import clsx from 'clsx'
 import { computed, ref } from 'vue'
@@ -148,7 +149,7 @@ async function refreshCurrentReserveAccrual() {
 
 // --- Filter options -----------------------------------------------------
 const buildingOptions = computed(() =>
-  buildings.value.map(b => ({ value: b.id, label: b.name })),
+  buildings.value.map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
 )
 const selectedBuilding = computed(() =>
   buildings.value.find(b => b.id === buildingId.value) ?? null,

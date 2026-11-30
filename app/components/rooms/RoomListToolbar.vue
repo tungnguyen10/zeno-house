@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 import type { Building } from '~/types/buildings'
 import type { RoomStatus } from '~/types/rooms'
 import type { ApiSuccess } from '~/types/api'
@@ -26,7 +27,7 @@ const { data: buildingsData, status: buildingsStatus } = useFetch<ApiSuccess<Bui
 
 const buildingOptions = computed(() => [
   { value: '', label: 'Tất cả tòa nhà' },
-  ...(buildingsData.value?.data ?? []).map(b => ({ value: b.id, label: b.name })),
+  ...(buildingsData.value?.data ?? []).map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
 ])
 
 const floorInput = ref(props.floor !== undefined ? String(props.floor) : '')

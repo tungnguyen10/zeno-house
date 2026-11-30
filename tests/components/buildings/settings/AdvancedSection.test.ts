@@ -18,9 +18,9 @@ const stubs = {
   IconChevronDown: true,
 }
 
-const mountAdvanced = (canViewFinanceRules: boolean, openId: string | null) => mount(AdvancedSection, {
+const mountAdvanced = (canViewFinanceRules: boolean, openId: string | null, canQaClone = false) => mount(AdvancedSection, {
   props: {
-    steps: deriveAdvancedSteps({ buildingCode: 'qav2', managerCount: 1, canViewFinanceRules, financeRuleCount: 2, contractCount: 3 }),
+    steps: deriveAdvancedSteps({ buildingCode: 'qav2', managerCount: 1, canViewFinanceRules, financeRuleCount: 2, contractCount: 3, canQaClone }),
     openId,
   },
   global: {
@@ -29,6 +29,7 @@ const mountAdvanced = (canViewFinanceRules: boolean, openId: string | null) => m
       IdentityAccessSection: Probe('identity'),
       FinanceRulesSection: Probe('finance'),
       ServiceOverridesSection: Probe('overrides'),
+      QaCloneSection: Probe('qa-clone'),
     },
     stubs,
   },
@@ -54,6 +55,12 @@ describe('AdvancedSection', () => {
     const w = mountAdvanced(false, null)
 
     expect(w.findAll('li').map(li => li.element.id)).toEqual(['identity-access', 'service-overrides'])
+  })
+
+  it('renders the QA copy group when it is offered', () => {
+    const w = mountAdvanced(true, 'qa-clone', true)
+
+    expect(w.find('[data-test="qa-clone"]').exists()).toBe(true)
   })
 
   it('forwards open and close requests', async () => {

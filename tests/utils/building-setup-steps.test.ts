@@ -156,6 +156,14 @@ describe('deriveAdvancedSteps', () => {
   it('falls back when the building has no code yet', () => {
     expect(deriveAdvancedSteps({ ...base, buildingCode: null, managerCount: null })[0]!.summary).toBe('Mã tòa nhà')
   })
+
+  it('adds the QA copy group last only when the user may clone this building', () => {
+    const steps = deriveAdvancedSteps({ ...base, canQaClone: true })
+
+    expect(steps.map(s => s.id)).toEqual(['identity-access', 'finance-rules', 'service-overrides', 'qa-clone'])
+    expect(steps[3]).toMatchObject({ label: 'Bản sao QA', summary: 'Tòa thử nghiệm với người thuê giả' })
+    expect(deriveAdvancedSteps({ ...base, canQaClone: false }).map(s => s.id)).not.toContain('qa-clone')
+  })
 })
 
 describe('countActiveFinanceRules', () => {

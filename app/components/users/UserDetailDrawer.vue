@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 import type { ManagedUserWithAssignments } from '~/types/users'
 import { ROLES, type CreatableRole } from '~/utils/constants/roles'
 import { userUpdateSchema, type UserUpdateInput } from '~/utils/validators/users'
@@ -52,7 +53,7 @@ const availableOptions = computed(() => {
   const assigned = new Set(displayRow.value?.assignments.map(a => a.building_id))
   return [
     { value: '', label: 'Chọn tòa nhà…' },
-    ...props.buildings.filter(b => !assigned.has(b.id)).map(b => ({ value: b.id, label: b.name })),
+    ...props.buildings.filter(b => !assigned.has(b.id)).map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
   ]
 })
 const isBusy = (key: string) => props.busyKeys.has(key)

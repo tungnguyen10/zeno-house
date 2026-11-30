@@ -32,6 +32,9 @@ const emit = defineEmits<{ 'update:openId': [id: string | null] }>()
       <template #step-service-overrides>
         <ServiceOverridesSection />
       </template>
+      <template v-if="steps.some(step => step.id === 'qa-clone')" #step-qa-clone>
+        <QaCloneSection />
+      </template>
     </SettingsStepList>
   </section>
 </template>

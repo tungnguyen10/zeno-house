@@ -223,6 +223,8 @@ export interface AdvancedStepsInput {
   canViewFinanceRules: boolean
   financeRuleCount: number
   contractCount: number
+  /** Admin or owner of this (non-QA) building may create a QA copy. */
+  canQaClone?: boolean
 }
 
 export function deriveAdvancedSteps(input: AdvancedStepsInput): StepListItem[] {
@@ -239,6 +241,9 @@ export function deriveAdvancedSteps(input: AdvancedStepsInput): StepListItem[] {
     steps.push({ ...group, id: 'finance-rules', label: 'Quy tắc vận hành', summary: `${input.financeRuleCount} mục đang áp dụng` })
   }
   steps.push({ ...group, id: 'service-overrides', label: 'Dịch vụ theo hợp đồng', summary: `${input.contractCount} hợp đồng active` })
+  if (input.canQaClone) {
+    steps.push({ ...group, id: 'qa-clone', label: 'Bản sao QA', summary: 'Tòa thử nghiệm với người thuê giả' })
+  }
   return steps
 }
 

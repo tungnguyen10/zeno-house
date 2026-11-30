@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 
 import { useIntervalFn } from '@vueuse/core'
 import { formatTimeHHmm } from '~/utils/format/time'
@@ -63,7 +64,7 @@ const buildingFilterOptions = computed(() => {
   const buildings = summary.value?.buildingBreakdown ?? []
   return [
     { value: ALL_BUILDINGS, label: `Tất cả tòa nhà (${buildings.length})` },
-    ...buildings.map(b => ({ value: b.id, label: b.name })),
+    ...buildings.map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
   ]
 })
 

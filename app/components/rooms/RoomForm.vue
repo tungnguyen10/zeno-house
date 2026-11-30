@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Building } from '~/types/buildings'
+import { buildingOptionLabel } from '~/utils/building-label'
 import type { ApiSuccess } from '~/types/api'
 import type { RoomStatus } from '~/types/rooms'
 import { roomCreateSchema, type RoomCreateInput } from '~/utils/validators/rooms'
@@ -172,7 +173,7 @@ const canSubmit = computed(() => !props.loading && (props.isDirty || submitAttem
             id="rf-building"
             :model-value="modelValue.building_id"
             label="Tòa nhà"
-            :options="buildings.map(b => ({ value: b.id, label: b.name }))"
+            :options="buildings.map(b => ({ value: b.id, label: buildingOptionLabel(b) }))"
             placeholder="-- Chọn tòa nhà --"
             required
             :disabled="loading"

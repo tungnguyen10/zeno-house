@@ -9,11 +9,14 @@ tags: [qa, buildings, implementation]
 
 Thiết kế: [design.md](./design.md). Checklist duy nhất.
 
-- [ ] **1** Kiểm kê bảng theo tòa (cấu hình, phòng, đồ đạc, hợp đồng, occupants, người thuê, chỉ số, kỳ,
+- [x] **1** Kiểm kê bảng theo tòa (cấu hình, phòng, đồ đạc, hợp đồng, occupants, người thuê, chỉ số, kỳ,
   hóa đơn, dòng phí, thanh toán, quỹ…) và trigger trên chúng; ghi vào verification.md.
-- [ ] **2** Migration `is_qa`/`qa_source_building_id`, trigger khóa, RPC clone nguyên tử có idempotency,
+- [x] **2** Migration `is_qa`/`qa_source_building_id`, trigger khóa, RPC clone nguyên tử có idempotency,
   người thuê giả, ánh xạ ID, tắt email tự gửi, audit; static SQL tests + script verification.
-- [ ] **3** Guard cho phép tòa `is_qa`; test.
-- [ ] **4** API + service (admin hoặc owner tòa gốc, scope), validator/DTO; test quyền và lỗi.
-- [ ] **5** UI: nút + hộp thoại trên cài đặt tòa, nhãn QA; theo UI polish workflow.
+- [x] **3** Guard cho phép tòa `is_qa`; test.
+- [x] **4** API + service (admin hoặc owner tòa gốc, scope), validator/DTO; test quyền và lỗi.
+- [x] **5** UI: nút + hộp thoại trên cài đặt tòa, nhãn QA; theo UI polish workflow.
 - [ ] **6** Xác minh: tests/typecheck/lint/knowledge; apply migration và clone thử trên cloud (người dùng).
+  Phần tĩnh đã chạy (xem [verification.md](./verification.md)); còn lại: apply
+  `20261205090000_qa_building_clone.sql`, chạy `supabase/verification/qa_building_clone.sql`, clone thử,
+  regenerate `app/types/database.types.ts`, kiểm tra giao diện trên trình duyệt.

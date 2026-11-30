@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 import type { Building } from '~/types/buildings'
 import type { InvoiceStatus } from '~/utils/constants/billing'
 
@@ -30,7 +31,7 @@ const { yearOptions, monthOptions } = usePeriodOptions({
 })
 const buildingOptions = computed(() => [
   { value: '', label: 'Tất cả tòa nhà' },
-  ...props.buildings.map(building => ({ value: building.id, label: building.name })),
+  ...props.buildings.map(building => ({ value: building.id, label: buildingOptionLabel(building) })),
 ])
 
 const statusOptions: Array<{ value: InvoiceStatus; label: string }> = [

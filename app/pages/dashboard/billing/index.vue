@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 
 import type { UiTableColumn } from '~/components/ui/UiTable.vue'
 import type { BillingPeriodSummary } from '~/types/billing'
@@ -122,7 +123,7 @@ const activeQueueLabel = computed(() =>
 )
 
 const buildingFilterOptions = computed(() =>
-  buildings.value.map(building => ({ value: building.id, label: building.name })),
+  buildings.value.map(building => ({ value: building.id, label: buildingOptionLabel(building) })),
 )
 
 const billingStatusOptions = computed(() =>
@@ -434,7 +435,7 @@ function periodLabel(row: BillingPeriodSummary): string {
         <UiSection title="Tòa nhà">
           <UiSelect
             v-model="openForm.building_id"
-            :options="buildings.map(building => ({ value: building.id, label: building.name }))"
+            :options="buildings.map(building => ({ value: building.id, label: buildingOptionLabel(building) }))"
             placeholder="— Chọn tòa nhà —"
             :disabled="buildingsLoading"
             aria-label="Tòa nhà mở kỳ"
