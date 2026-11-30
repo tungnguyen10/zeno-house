@@ -13,6 +13,25 @@ Trạng thái: mã dispatcher, migration `20261203090000_tenant_push_dispatch.sq
 migration lên cloud, chưa cấu hình env/Vault, chưa gửi push thật.** Mọi bước dưới đây do operator
 thực hiện.
 
+## Thứ tự triển khai bắt buộc
+
+Code mới ghi vào `tenant_push_subscriptions` khi thu hồi/vô hiệu hóa tài khoản và đọc bảng thông báo
+quản lý trong inbox, nên **migration phải chạy trước khi deploy code**:
+
+1. Apply migration theo thứ tự `20261201090000` → `20261202090000` → `20261203090000` →
+   `20261204090000`, rồi chạy `supabase/verification/*.sql` (kể cả parity hóa đơn). Khi chưa có dòng
+   settings, mọi gate đều tắt.
+2. Regenerate `app/types/database.types.ts` từ schema thật.
+3. Tạo Vault secret `tenant_notifications_dispatch_secret`.
+4. Đặt env Vercel Production: `NUXT_DEPLOYMENT_ENV=production` (bắt buộc — nếu thiếu, production bị
+   chặn phát hành hóa đơn), `NUXT_TENANT_NOTIFICATIONS_DISPATCH_SECRET`, `NUXT_PUBLIC_VAPID_PUBLIC_KEY`,
+   `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`; để `NUXT_TENANT_PUSH_DISPATCH_ENABLED` tắt.
+5. Deploy code (sau bước 1 và 4).
+6. Pilot: bật `invoice_notifications_enabled` cho tòa QA, kiểm tra inbox; rồi `push_enabled=true`, bật
+   kill switch, redeploy và thử trên thiết bị thật.
+
+Rollback: tắt cờ theo tòa và kill switch; không xóa bảng.
+
 ## Thành phần
 
 - Supabase Cron `tenant-notifications-dispatch` (mỗi phút) gọi `public.tenant_push_dispatch_tick()`:
