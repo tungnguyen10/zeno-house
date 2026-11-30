@@ -159,7 +159,7 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(content.classes()).not.toContain('text-portal-accent')
   })
 
-  it('shows a larger QR with an explicit save action while keeping text details first', () => {
+  it('puts a ~200 px QR and its save action first, with transfer details below (D6)', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
@@ -169,7 +169,34 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(Number(qr.attributes('width'))).toBeGreaterThanOrEqual(192)
     expect(wrapper.get('[data-save-qr]').text()).toContain('Lưu mã QR')
     const html = wrapper.html()
-    expect(html.indexOf('data-transfer-content')).toBeLessThan(html.indexOf('Mã QR chuyển khoản'))
+    expect(html.indexOf('Mã QR chuyển khoản')).toBeLessThan(html.indexOf('data-save-qr'))
+    expect(html.indexOf('data-save-qr')).toBeLessThan(html.indexOf('Số tiền cần chuyển'))
+    expect(html.indexOf('Số tiền cần chuyển')).toBeLessThan(html.indexOf('data-transfer-content'))
+  })
+
+  it('names the action "Lưu hoặc chia sẻ mã QR" where the share sheet can take the image (D6)', async () => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() })
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('[data-save-qr]').text()).toContain('Lưu hoặc chia sẻ mã QR')
+    Reflect.deleteProperty(navigator, 'canShare')
+    Reflect.deleteProperty(navigator, 'share')
+  })
+
+  it('shows a compact notice instead of an empty QR square when the QR is unavailable (D6)', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile: { ...profile, qrImageUrl: null }, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    expect(wrapper.find('[data-save-qr]').exists()).toBe(false)
+    expect(wrapper.find('.aspect-square').exists()).toBe(false)
+    expect(wrapper.get('[data-qr-unavailable]').text()).toContain('QR chưa khả dụng')
   })
 
   it('saves the QR through the share sheet when files can be shared', async () => {

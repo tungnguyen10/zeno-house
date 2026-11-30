@@ -272,13 +272,13 @@ The portal invoice detail SHALL present transfer instructions only from the immu
 #### Scenario: Outstanding invoice has a payment snapshot
 - **WHEN** an issued, partial, or overdue invoice has a positive balance and a valid payment-profile snapshot
 - **THEN** transfer instructions appear after the invoice summary and before charge details
-- **AND** the tenant can copy the account number and rendered transfer content
-- **AND** the remaining amount and available QR image are visible
+- **AND** an available QR image (about 200 px) comes first with a "Lưu mã QR" action that uses the device share sheet ("Lưu hoặc chia sẻ mã QR") where it accepts images, otherwise downloads the image, and never reuses a cached signed URL
+- **AND** the amount to transfer, bank details, account number and transfer content follow below, with copy actions for the amount (digits only), account number and transfer content
 
 #### Scenario: Transfer text is copied
-- **WHEN** the tenant copies an account number or transfer content
-- **THEN** the portal-scoped toast confirms which value was copied
-- **AND** clipboard failure produces an actionable error message
+- **WHEN** the tenant copies the amount, account number or transfer content
+- **THEN** the copy control shows an inline confirmation and a polite screen-reader status names the copied value
+- **AND** clipboard failure produces an actionable error message through the portal feedback surface
 
 #### Scenario: Paid invoice has a payment snapshot
 - **WHEN** a paid invoice has a valid payment-profile snapshot
@@ -298,7 +298,7 @@ The portal invoice detail SHALL present transfer instructions only from the immu
 #### Scenario: QR asset is unavailable
 - **WHEN** a valid snapshot has bank text fields but its QR asset cannot be signed
 - **THEN** the immutable text fields remain usable
-- **AND** the portal shows `QR chưa khả dụng`
+- **AND** the portal shows a compact `QR chưa khả dụng` notice instead of an empty QR area
 
 #### Scenario: Tenant wants a transfer checked
 - **WHEN** a tenant follows the invoice's payment-report action
