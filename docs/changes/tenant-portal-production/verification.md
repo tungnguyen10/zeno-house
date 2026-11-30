@@ -207,6 +207,31 @@ This evidence establishes responsive rendering and the exercised interactions. I
 installed iOS/Android behavior, real mobile keyboard behavior, production network latency, real
 Supabase authorization, or service-worker installation/update on the deployed origin.
 
+## Production database rollout — executed 2026-11-30
+
+Target: Supabase project `zeno-house` (`alndujothmxhilmvykqs`), reported by the CLI as production, using
+the user's recorded and re-confirmed authorization. Executed with `supabase db query --remote`.
+
+- Read-only preflight at 05:02 UTC: PostgreSQL 17.6, all seven tables present with RLS, the legacy
+  four-argument RPC present (service-role only, empty `search_path`), audit actor FK validated, existing
+  Auth actor available, none of the three new migrations applied. Migration history ended at `20261119090000`.
+- Source review confirmed `server/utils/db.ts` uses the service-role client, so revoking browser-role
+  SELECT on contracts, occupants and invoices does not affect server repositories.
+- Applied in order, each as one transaction with no SQL error, followed by its rollback-only
+  verification: `20261127090000` (private reads, no error), `20261127091000` (marker
+  `tenant_support_public_response_verified`), `20261130090000` (marker `tenant_support_invoice_context_verified`).
+- Recorded the three versions in `supabase_migrations.schema_migrations` with `migration repair`.
+- Regenerated `app/types/database.types.ts` from the migrated schema (CLI 3.1.0, formatted with a one-off
+  `oxfmt` using `semi: false`); the diff adds only `invoice_id`, `public_response`, `responded_at`, the
+  invoice FK relationships and the second RPC overload. The narrow insert and RPC adapters in
+  `server/repositories/tenant-portal/requests.ts` were removed.
+- After the change: `typecheck` passed; `test:coverage` 552 files / 3,659 tests passed; `lint` 0 errors
+  (the existing `AppAiDevChat.vue` warning); `knowledge:check` 363 concepts / 34 indexes; `git diff --check` passed.
+
+Not done: application deployment, authenticated scoped journeys (5.4), installed-device checks (5.5)
+and rendered visual QA (4.4). The database already has the stricter grants, so the currently
+deployed application must be healthy against them; confirm with a deployed smoke check.
+
 ## Release sequence
 
 The user confirmed on 2026-11-30 that the existing Supabase baseline is production and explicitly
@@ -314,7 +339,7 @@ before deploying the matching application. Source/static SQL tests are not datab
   `private, no-store` response headers even on authentication errors.
 
 The source implementation and production execution hardening do not establish cloud execution.
-At the production-access check, no Supabase connector/CLI credentials were available and the Dashboard
-opened its sign-in screen. SQL application and generated database types remain pending authentication
-and successful preflight until concrete evidence is recorded here.
+At the earlier production-access check, no Supabase connector/CLI credentials were available and the Dashboard
+opened its sign-in screen. That blocker was resolved on 2026-11-30 (see the rollout section above); the
+authenticated, deployed and installed-device checks above remain without recorded evidence.
 Do not declare production release complete until these checks have recorded evidence.

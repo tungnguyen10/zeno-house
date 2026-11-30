@@ -12,20 +12,10 @@ import { db } from '../../utils/db'
 const INVOICE_CONTEXT_COLUMNS = 'invoice_id, invoice:invoices!support_requests_invoice_id_fkey(id, invoice_code, contract_id, period:billing_periods!inner(building_id))'
 const COLUMNS = `id, tenant_id, building_id, contract_id, ${INVOICE_CONTEXT_COLUMNS}, title, description, status, attachment_path, public_response, responded_at, created_at, updated_at`
 
-// Remove this narrow adapter after regenerating types from the migrated cloud DB.
-type UpdateSupportRequestRpc = (name: 'update_tenant_support_request_status_with_audit', args: {
-  p_request_id: string
-  p_expected_status: string
-  p_status: string
-  p_actor_id: string
-  p_expected_updated_at: string
-  p_public_response: string | null
-}) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
-
 export type TenantSupportRequestCandidate = Pick<TenantSupportRequestRow, 'id' | 'tenant_id' | 'building_id' | 'contract_id' | 'invoice_id' | 'invoice' | 'status' | 'created_at'>
 const CANDIDATE_COLUMNS = `id, tenant_id, building_id, contract_id, ${INVOICE_CONTEXT_COLUMNS}, status, created_at`
 
-export type TenantSupportRequestCreateRecord = TablesInsert<'support_requests'> & { invoice_id?: string | null }
+export type TenantSupportRequestCreateRecord = TablesInsert<'support_requests'>
 
 export const TenantSupportRequestRepository = {
   async findInvoiceContext(event: H3Event, scope: TenantInvoiceScope, invoiceId: string): Promise<TenantSupportRequestInvoiceRow | null> {
@@ -69,9 +59,7 @@ export const TenantSupportRequestRepository = {
   },
 
   async updateStatusWithAudit(event: H3Event, id: string, input: TenantSupportRequestStatusUpdate, actorId: string): Promise<TenantSupportRequestRow> {
-    const client = db(event)
-    const rpc = client.rpc.bind(client) as unknown as UpdateSupportRequestRpc
-    const { data, error } = await rpc('update_tenant_support_request_status_with_audit', {
+    const { data, error } = await db(event).rpc('update_tenant_support_request_status_with_audit', {
       p_request_id: id, p_expected_status: input.expected_status, p_status: input.status, p_actor_id: actorId,
       p_expected_updated_at: input.expected_updated_at, p_public_response: input.public_response ?? null,
     })
@@ -114,13 +102,8 @@ export const TenantSupportRequestRepository = {
     event: H3Event,
     input: TenantSupportRequestCreateRecord,
   ): Promise<TenantSupportRequestRow> {
-    const table = db(event).from('support_requests')
-    // The deployed additive column is represented at this boundary until cloud
-    // types are regenerated. Preserve the typed builder and the exact input;
-    // the legacy client's excess-property check cannot know invoice_id yet.
-    const insert = table.insert.bind(table) as unknown as
-      (record: TenantSupportRequestCreateRecord) => ReturnType<typeof table.insert>
-    const { data, error } = await insert(input)
+    const { data, error } = await db(event).from('support_requests')
+      .insert(input)
       .select(COLUMNS)
       .single()
 

@@ -235,7 +235,7 @@ invoice display helpers, relevant home/detail component tests and the affected v
   Vercel team access returned 403 and branch auto-deploy was disabled for non-main branches. Use the
   approved preview path without broadening production deployment rules. Prepare primary, roommate,
   moved/former, unrelated and disabled accounts, plus operators scoped to buildings A and B.
-- [ ] **5.2 Verify the database rollout:** run `tenant_portal_production_preflight.sql` to establish
+- [x] **5.2 Verify the database rollout (executed 2026-11-30, see verification):** run `tenant_portal_production_preflight.sql` to establish
   the actual schema/grants/trigger baseline; apply missing privacy, public-response and invoice-association
   migrations in the reviewed order to the explicitly authorized production database. Run the
   read-only grants check and the rollback-only support fixture/atomicity verification with its
