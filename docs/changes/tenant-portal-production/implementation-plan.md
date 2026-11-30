@@ -17,6 +17,12 @@ authenticated staging and physical-device evidence remain open. This is the sing
 checklist; production completion is still open. See [verification](./verification.md) for the exact
 checks, independent review findings and current environment blockers.
 
+Production target decision, 2026-11-30: the user confirmed that the existing Supabase baseline is
+production and explicitly authorized applying these migrations there. For database work, this
+supersedes the earlier staging-first assumption. Identify the exact project, run the read-only
+preflight, inspect prerequisites and unexpected triggers, and execute each bounded transaction as
+a complete batch. Verification fixtures must roll back; existing customer rows are not test data.
+
 Read with the [design](./design.md), [verification evidence](./verification.md),
 [tenant API requirements](../../capabilities/tenant-portal-api.md),
 [support requirements](../../capabilities/tenant-support-requests.md), and
@@ -34,7 +40,7 @@ combined release checks; it does not charge again for the focused tests in packa
 | 2. Documents and invoice assets | Release blocker | 8–12 | Expired or unavailable asset links do not hide successfully stored files or otherwise valid invoice details. |
 | 3. Session lifecycle and PWA updates | Release blocker | 10–16 | Current-account recovery works, disposed views ignore late results, and updates respect registered dirty/busy work. |
 | 4. Overdue presentation and mobile polish | Required before final QA | 3–5 | Home, list and detail agree on overdue debt, with useful empty states and verified affected mobile layouts. |
-| 5. Staging, migrations and device verification | Release gate | 12–16 | The exact candidate passes integrated cloud, scope, installed-PWA and rollback checks with recorded evidence. |
+| 5. Cloud baseline, migrations and device verification | Release gate | 12–16 | The exact candidate passes integrated cloud, scope, installed-PWA and rollback checks with recorded evidence. |
 | **Total** | | **42–63** | |
 
 Allow approximately **20% contingency**, giving a rounded working budget of **51–76 engineering hours**.
@@ -48,10 +54,11 @@ total effort does not halve.
 Assumptions and limits:
 
 - Existing dependencies and the test runner remain usable; no framework upgrade or redesign is included.
-- Staging access, a compatible non-production Supabase baseline, test accounts, and one iPhone and
-  one Android device are available when package 5 needs them. Start checking these on day one.
-- Package 5 assumes an existing staging environment can be configured. Provisioning a new isolated
-  infrastructure stack, substantial schema drift, or a new release mechanism requires re-estimation.
+- The original estimate assumed staging access, a compatible non-production Supabase baseline,
+  test accounts and one iPhone/Android device. The later explicit production-baseline authorization
+  above replaces the database-environment assumption; cloud access and device availability still need checking.
+- Package 5 uses the authorized existing cloud baseline. Provisioning a new isolated infrastructure
+  stack, substantial schema drift, or a new release mechanism requires re-estimation.
 - Routine production migration/promotion and smoke-check execution through the existing release
   procedure is included in package 5's hours. Its approval and external waiting time are excluded;
   this plan update does not perform or authorize a production deployment.
@@ -218,22 +225,26 @@ remain unchanged, and the home page has no stranded empty section heading or mob
 **Primary surfaces:** `app/pages/portal/index.vue`, `app/pages/portal/invoices/[id].vue`, shared portal
 invoice display helpers, relevant home/detail component tests and the affected visual fixtures.
 
-## 5. Staging, migrations and installed-device verification — 12–16 hours
+## 5. Cloud baseline, migrations and installed-device verification — 12–16 hours
 
 ### Execution checklist
 
-- [ ] **5.1 Prepare the test environment early:** confirm deploy/team access, an isolated HTTPS
-  preview/staging origin and its non-production Supabase Auth/Storage configuration. At review time,
+- [ ] **5.1 Identify the authorized environment:** confirm the exact production Supabase project
+  and database access under the user's November 30 approval, plus deploy/team access and the HTTPS
+  application origin for the candidate. At review time,
   Vercel team access returned 403 and branch auto-deploy was disabled for non-main branches. Use the
   approved preview path without broadening production deployment rules. Prepare primary, roommate,
   moved/former, unrelated and disabled accounts, plus operators scoped to buildings A and B.
-- [ ] **5.2 Verify the database rollout:** establish the actual schema baseline; apply the privacy,
-  public-response and new invoice-association migrations in the reviewed order on staging. Run the
+- [ ] **5.2 Verify the database rollout:** run `tenant_portal_production_preflight.sql` to establish
+  the actual schema/grants/trigger baseline; apply missing privacy, public-response and invoice-association
+  migrations in the reviewed order to the explicitly authorized production database. Run the
   read-only grants check and the rollback-only support fixture/atomicity verification with its
   required actor and prior RPC baseline. Add invoice-association privilege/scope verification.
   Require no SQL errors, generate database types from the migrated schema, and preserve the old
   four-argument RPC during the application transition. Follow the detailed release sequence in
-  [verification](./verification.md).
+  [verification](./verification.md). Local lock waits are capped at 5 seconds and statements at
+  30 seconds. Audit atomicity uses a fixture-only FK failure; no test trigger is installed on the
+  live audit table. Run complete transactions and stop on any error or schema drift.
 - [ ] **5.3 Verify the integrated candidate:** run focused tests for final fixes, then the complete
   suite/coverage command, typecheck, lint, production build, knowledge check and diff check. Open the
   feature PR against the intended integration branch so configured CI runs on the exact candidate;
@@ -245,9 +256,10 @@ invoice display helpers, relevant home/detail component tests and the affected v
   size delta are recorded in verification, without claiming measured mobile performance.
 - [ ] **5.4 Exercise real scoped journeys:** verify old A invoices while living at B, former tenants,
   primary/roommate restrictions, public replies/conflicts, expired file access and optional asset
-  failures against real staging accounts. Verify private/no-store headers including auth errors,
+  failures against designated test accounts on the authorized environment. Verify private/no-store headers including auth errors,
   denial of direct business-table reads/writes, and absence of tenant payloads or signed links in
-  Cache Storage. Use staging payment data; no actual money transfer is required.
+  Cache Storage. Use isolated test data; no actual money transfer or mutation of customer financial
+  records is required. Database fixture verification remains rollback-only.
 - [ ] **5.5 Verify installed devices:** use iPhone Safari plus installed standalone PWA, Android
   Chrome plus installed standalone PWA, and desktop Chromium with two tabs. Exercise install/reopen,
   deep links, offline cold navigation, reconnect, bank-app return, two consecutive worker versions,
@@ -270,7 +282,7 @@ unexecuted SQL or untested device behavior leaves the corresponding gate open.
 - **Source ready for review:** packages 1–4 source changes implemented, focused tests pass and the
   combined local gates are green. Unexecuted visual/cloud/device checks remain explicit; this is a
   code-review milestone, not production readiness.
-- **Release candidate verified:** all package 5 staging, SQL, permission and required device evidence
+- **Release candidate verified:** all package 5 cloud, SQL, permission and required device evidence
   is recorded; no release-blocking findings remain. Approval and external wait time remain separate.
 - **Production release complete:** the approved candidate and required migrations are promoted
   through the existing release process, and production smoke/evidence is recorded. Passing local

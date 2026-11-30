@@ -1,6 +1,8 @@
 -- All portal business data is resolved and whitelisted by Nuxt services.
 -- Retain RLS as defense in depth; remove unused direct browser-role access.
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
 
 do $$
 declare

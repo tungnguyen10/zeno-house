@@ -1,5 +1,7 @@
 -- Read-only catalog checks; no tenant, contract, invoice or Auth row is modified.
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
 do $$
 declare
   v_table text;

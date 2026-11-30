@@ -1,6 +1,8 @@
 -- Public staff replies use the existing support request lifecycle. No financial
 -- or identity mutation is performed when replying or resolving a request.
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
 
 alter table public.support_requests
   add column if not exists public_response text,

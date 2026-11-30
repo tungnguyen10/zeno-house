@@ -209,6 +209,42 @@ Supabase authorization, or service-worker installation/update on the deployed or
 
 ## Release sequence
 
+The user confirmed on 2026-11-30 that the existing Supabase baseline is production and explicitly
+authorized this database rollout. This replaces the earlier staging-first environment assumption;
+it does not establish that access, SQL execution or the application deployment has succeeded.
+
+Run `supabase/verification/tenant_portal_production_preflight.sql` first, after positively identifying
+the authorized project in the Dashboard. Its single read-only catalog snapshot reports table/RLS
+presence, estimated row counts, grants, support columns, constraints, function signatures/grants/
+definition fingerprints and triggers on the fixture tables. It returns only an existing-Auth-actor
+availability flag, never an actor ID or customer row. Inspect actual definitions where a fingerprint
+or object shape differs; do not treat object presence as proof that a migration matches source.
+
+Require the earlier `20261110000326_restrict_tenant_portal_profile.sql` baseline: the old four-argument
+service-only support RPC, the existing updated-at trigger, closed raw tenant/support SELECT and the
+canonical identity protections. Check audit snapshot columns, support-request entity support,
+service-role audit INSERT, and the validated immediate `audit_events.actor_id` → `auth.users.id` FK.
+Inspect unexpected fixture-table triggers for side effects before running fixture scripts.
+
+Source review of `origin/main` at `5b068f64db097b0817ec8ccb73327fb763889128` found the inspected
+business paths already use server service-role access. Generic support inserts omit the new nullable
+columns, the old four-argument RPC remains unambiguous, and explicit DTO mappers discard extra JSON
+columns. This supports schema-first compatibility with that source; the actual deployed SHA and
+live schema still require verification.
+
+All three migration transactions and the matching verification transactions use local 5-second
+lock and 30-second statement limits. Execute each complete script as one uninterrupted batch; never
+leave its transaction open while reviewing output. A timeout/error requires rollback and inspection,
+not a blind retry or automatic timeout increase. Apply only missing migrations after reconciling
+partial/already-applied objects. Response constraints and the invoice index may acquire table locks;
+the bounds limit waiting but are not a zero-downtime guarantee.
+
+Production-execution preparation passed three SQL contract test files / 17 tests, the changed-test
+ESLint check, `knowledge:check` (363 concepts / 34 indexes) and diff check. These checks cover local
+source guards, not live SQL syntax/execution. The read-only preflight was independently reviewed
+for catalog signatures and extended to include audit columns, index validity/readiness and Storage
+write policies. Database-generated types remain unchanged until cloud execution succeeds.
+
 Establish the actual cloud baseline before applying the three prepared migrations. Apply privacy,
 public-response and invoice-association changes in that order, with each verification succeeding
 before deploying the matching application. Source/static SQL tests are not database execution.
@@ -223,14 +259,17 @@ before deploying the matching application. Source/static SQL tests are not datab
 2. Apply `supabase/migrations/20261127091000_tenant_support_public_response.sql`, then run
    `supabase/verification/tenant_support_public_response.sql`. Run the complete script as `postgres`
    with at least one existing `auth.users` actor and the prior support migration baseline, including
-   the four-argument RPC. It creates fixture rows and an audit-failure trigger
-   inside a transaction that is always rolled back; use a reviewed non-production dataset first.
+   the four-argument RPC. It creates fictional fixture rows inside a transaction that is always
+   rolled back. Audit failure uses an absent random actor UUID and the catalog-validated immediate
+   actor FK at the actual audit INSERT; exact schema/table/constraint diagnostics and unchanged
+   request/audit state are checked. It installs no trigger on the live audit table and changes no
+   existing Auth account. This replacement avoids the old test's audit-table DDL lock.
    It verifies reply/status/audit atomicity, stale updates, privileges and legacy compatibility.
-   Require clean execution with no SQL errors; a final marker alone is insufficient if a SQL client
-   continues after errors.
+   Require clean execution with no SQL errors and a completed rollback. The success marker is inside
+   the transaction so an aborted transaction cannot emit it; a marker alone is still insufficient.
 3. Apply `supabase/migrations/20261130090000_tenant_support_invoice_context.sql`, then run the complete
-   `supabase/verification/tenant_support_invoice_context.sql` as `postgres` on the reviewed staging
-   dataset. It requires an existing Auth actor and creates only fictional transactional fixtures,
+   `supabase/verification/tenant_support_invoice_context.sql` as `postgres` on the authorized
+   database. It requires an existing Auth actor and creates only fictional transactional fixtures,
    always rolled back. Verify the nullable FK, preserved grants, generic/roommate compatibility,
    mismatched and mutable context denial, both RPC signatures and unchanged invoice/profile data.
    Require no SQL errors; the final marker alone is insufficient. The migration intentionally fails
@@ -274,5 +313,8 @@ before deploying the matching application. Source/static SQL tests are not datab
 - Confirm no tenant response, signed URL or authenticated HTML appears in Cache Storage; verify
   `private, no-store` response headers even on authentication errors.
 
-No cloud database execution or deployment credentials were available during this implementation.
+The source implementation and production execution hardening do not establish cloud execution.
+At the production-access check, no Supabase connector/CLI credentials were available and the Dashboard
+opened its sign-in screen. SQL application and generated database types remain pending authentication
+and successful preflight until concrete evidence is recorded here.
 Do not declare production release complete until these checks have recorded evidence.

@@ -41,5 +41,6 @@ describe('support invoice association SQL release contract', () => {
       'VERIFY_INVOICE_FINANCES_CHANGED', 'VERIFY_PROFILE_CHANGED', 'VERIFY_DIRECT_INVOICE_REQUEST_ACCEPTED',
     ]) expect(verification).toContain(gate)
     expect(verification).not.toMatch(/(?:insert into|update|delete from)\s+auth\.users/i)
+    expect(verification).toMatch(/select true as tenant_support_invoice_context_verified;\s*rollback;\s*$/)
   })
 })

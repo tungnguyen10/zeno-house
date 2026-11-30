@@ -3,6 +3,7 @@
 -- never backfilled. Application services still own tenant/operator authorization.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '30s';
 
 do $$
 declare v_role text; v_table text;

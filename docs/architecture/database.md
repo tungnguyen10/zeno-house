@@ -18,7 +18,7 @@ Zeno House uses Supabase Postgres. Schema history lives in `supabase/migrations`
 | Tenants | `20260514000004_create_tenants.sql`, `20260530100000_tenant_enrichment.sql` |
 | Tenant identity | `20260708020000_tenant_id_images.sql`, `20260716083605_add_tenant_identity_foundation.sql`, `20260717001405_tenant_self_identity_images.sql`, `20260722085743_tenant_roommate_portal_access.sql`, `20260729120000_harden_tenant_account_lifecycle.sql` |
 | Tenant documents | `20260716233954_add_tenant_documents.sql` |
-| Tenant support requests | `20260717171947_add_tenant_support_requests.sql`, `20260717221849_harden_support_request_attachment_scope.sql`, `20261127091000_tenant_support_public_response.sql` (cloud rollout pending) |
+| Tenant support requests | `20260717171947_add_tenant_support_requests.sql`, `20260717221849_harden_support_request_attachment_scope.sql`, `20261127091000_tenant_support_public_response.sql`, `20261130090000_tenant_support_invoice_context.sql` (new migrations: cloud rollout pending) |
 | Portal raw-data privacy | `20261127090000_tenant_portal_private_reads.sql` (cloud rollout pending) |
 | Deprecated room assignments | `20260514000005_create_room_assignments.sql`, `20260530000000_drop_room_assignments.sql` |
 | Contracts | `20260515000000_create_contracts.sql`, `20260517000001_contract_commercial_terms.sql`, `20260531000000_contracts_backfill_building_id.sql`, `20260531000001_contracts_payment_day.sql`, `20260615000000_document_codes.sql` |
@@ -274,9 +274,12 @@ Physical return and standard final billing are available after schema deployment
 
 The new privacy migration has read-only catalog verification in
 `supabase/verification/tenant_portal_private_reads.sql`. Public-response verification in
-`supabase/verification/tenant_support_public_response.sql` instead creates fixture rows and an
-audit-failure trigger inside a rolled-back transaction; run the complete script as `postgres`
-with an existing Auth actor, first against a reviewed non-production dataset. Apply reviewed SQL,
+`supabase/verification/tenant_support_public_response.sql` creates fictional fixture rows in a
+rolled-back transaction and injects audit failure through the existing immediate actor FK, without
+installing a trigger on the live audit table. Run complete scripts as `postgres` with an existing
+Auth actor and local lock/statement limits. The user explicitly authorized the existing production
+Supabase baseline for this portal rollout on 2026-11-30; first inspect
+`supabase/verification/tenant_portal_production_preflight.sql` in that exact project. Apply reviewed SQL,
 verify actual grants/RPC signatures and regenerate cloud types before the matching application release.
 Source checks do not prove cloud state; see the [active portal record](../changes/tenant-portal-production/index.md).
 

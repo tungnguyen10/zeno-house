@@ -3,6 +3,7 @@
 -- never creates or changes Auth accounts. Service authorization is tested separately.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '30s';
 
 create temporary table support_invoice_fixture on commit drop as
 select gen_random_uuid() as building_a, gen_random_uuid() as building_b,
@@ -131,5 +132,5 @@ end;
 $$;
 reset role;
 set constraints all immediate;
-rollback;
 select true as tenant_support_invoice_context_verified;
+rollback;
