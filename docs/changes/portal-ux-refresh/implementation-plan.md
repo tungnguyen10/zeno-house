@@ -26,3 +26,19 @@ Nguồn: [audit.md](./audit.md). Checklist duy nhất. Mã F.. và D.. theo audi
 ## Đợt 2 — cần quyết định design system/sản phẩm (D1–D11)
 
 Chỉ làm các mục người dùng duyệt; mục không duyệt dùng phương án fallback trong audit 4b.
+
+**Người dùng duyệt ngày 30/11/2026: D1–D11 (tất cả).** Đợt 2 làm sau khi đợt 1 xong, theo cột
+Recommendation của audit 4b; cập nhật capability bị ảnh hưởng (`tenant-portal-ui`, `pwa-installability`)
+trong cùng thay đổi.
+
+- [ ] **2.1 Token và màu:** D1 accent sáng `#0f766e`/hover `#115e59`; D2 kênh `--portal-*-rgb`, map
+  `portal.*` trong Tailwind, bỏ cầu nối alias sáng; D10 bỏ vệt màu cạnh thẻ, dùng số tiền + badge theo trạng thái.
+- [ ] **2.2 Kiểu chữ:** D11 thêm vai trò `portal-type-title` (≈20/28, 600) và dùng ở sổ hóa đơn/chi tiết.
+- [ ] **2.3 Bố cục và điều hướng:** D3 trang chủ debt-first, danh tính một dòng; D4 ẩn tab bar ở route
+  có nút quay lại hoặc khi đang nhập; D9 cài đặt giao diện 3 chế độ trong Tài khoản, bỏ nút header.
+- [ ] **2.4 Thanh toán:** D6 QR lên đầu (~200 px), Lưu/Chia sẻ mã QR, thông tin chuyển khoản bên dưới.
+- [ ] **2.5 PWA và đăng nhập:** D5 splash chỉ khi mở app đã cài lần đầu, fade 150 ms; D8 theme-color theo
+  theme, offline shell trung tính theo màu portal, copy đăng nhập trung tính, bỏ link Đăng ký với người thuê.
+- [ ] **2.6 Liên hệ ban quản lý (D7):** trường SĐT/Zalo liên hệ của tòa (migration bổ sung, cấu hình
+  trong cài đặt tòa), API portal trả về, hiển thị ở Phòng và các trạng thái “liên hệ ban quản lý”.
+- [ ] **2.7 Xác minh** như 1.6 và cập nhật capability.
