@@ -206,6 +206,19 @@ old four-argument service-role-only signature so running instances can finish st
 rollout. Legacy-signature cleanup is a later change after all instances have migrated.
 The narrow repository type adapter is temporary, not evidence of cloud migration completion.
 
+## Notifications inbox (V1a, in progress)
+
+Change record: [tenant notifications](../changes/tenant-notifications/index.md). Not yet promoted
+or deployed. The header bell (`PortalNotificationBell`, every width; the five tabs are unchanged)
+opens `/portal/notifications` with all/unread filters, load more, empty/error/offline retry and
+"mark all read". The detail page shows live invoice facts only while the invoice is still readable,
+otherwise "Hóa đơn không còn khả dụng", and marks the notification read only after the detail
+loaded. `layouts/tenant.vue` provides one coordinator (`providePortalNotifications`) that polls the
+summary every 30 s only while signed in, visible and online; entry, focus, visibility, reconnect and
+mark-read refresh immediately, coalesced with no overlapping requests. Errors keep the last count
+and back off exponentially; session changes discard stale responses. A revision change refreshes
+the open inbox. `invalidate()` is the entry point for service-worker messages in V1b.
+
 ## Session privacy and PWA behavior
 
 Portal data keys include the Auth account ID. `portal-session.client.ts` clears private async data

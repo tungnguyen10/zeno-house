@@ -41,6 +41,7 @@ function onBack() {
       <h1 class="portal-type-heading flex-1 truncate px-1 text-[color:var(--portal-chrome-ink)]">
         {{ chrome.title }}
       </h1>
+      <PortalNotificationBell />
       <button
         type="button"
         class="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[color:var(--portal-chrome-ink)] transition-colors hover:bg-[color:var(--portal-chrome-active)] active:bg-[color:var(--portal-chrome-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"

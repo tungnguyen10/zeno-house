@@ -9,7 +9,10 @@ const initialize = vi.fn()
 const bootstrapStatus = ref<'pending' | 'success'>('success')
 vi.stubGlobal('usePortalTheme', () => ({ resolvedTheme: ref('dark'), initialize }))
 vi.stubGlobal('usePortalBootstrap', () => ({ status: bootstrapStatus, refresh: vi.fn() }))
-vi.stubGlobal('usePortalConnection', () => ({ online: ref(true), reconnected: ref(false) }))
+const shellOnline = ref(true)
+vi.stubGlobal('usePortalConnection', () => ({ online: shellOnline, reconnected: ref(false) }))
+const providePortalNotifications = vi.fn()
+vi.stubGlobal('providePortalNotifications', providePortalNotifications)
 vi.stubGlobal('usePortalViewport', () => ({ height: ref(null), bottom: ref(0) }))
 vi.stubGlobal('usePortalRefreshOnReturn', vi.fn())
 vi.stubGlobal('usePortalSessionKey', () => ref('portal-tenant-fixture-shell'))
@@ -38,6 +41,13 @@ afterEach(() => {
 })
 
 describe('tenant layout', () => {
+  it('provides exactly one notification coordinator driven by the shell connection state', () => {
+    mountTenantLayout()
+
+    expect(providePortalNotifications).toHaveBeenCalledOnce()
+    expect(providePortalNotifications).toHaveBeenCalledWith(shellOnline)
+  })
+
   it('applies the resolved appearance only to the portal shell', () => {
     const wrapper = mountTenantLayout()
 

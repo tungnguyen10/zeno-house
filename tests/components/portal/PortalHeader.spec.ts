@@ -50,4 +50,14 @@ describe('PortalHeader', () => {
     ]))
     expect(wrapper.find('icon-sun-stub').exists()).toBe(true)
   })
+
+  it('places the notification bell in the header chrome on every width', () => {
+    const wrapper = mount(PortalHeader, {
+      global: { stubs: { IconArrowLeft: true, IconSun: true, IconMoon: true, PortalNotificationBell: true } },
+    })
+
+    const bell = wrapper.find('portal-notification-bell-stub')
+    expect(bell.exists()).toBe(true)
+    expect(bell.classes().some(name => name.includes('hidden'))).toBe(false)
+  })
 })

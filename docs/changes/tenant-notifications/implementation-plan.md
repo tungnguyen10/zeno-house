@@ -101,9 +101,9 @@ chiếu trạng thái merge của branch hiện tại để chọn base đúng, 
 - [x] **1.4 API theo lớp** (V1a: `/api/tenant/notifications`, `summary`, `[id]`, `[id]/read`, `read-all`; DTO tại `app/types/tenant-notifications.ts`)**:** list/count/detail, mark-read/mark-all của chính người gọi. Dùng DTO/Zod,
   server-resolved identity, private/no-store. Summary có count và revision phản ánh thay đổi ngay
   khi count giữ nguyên; summary/list cùng quy tắc quyền, phân trang có giới hạn.
-- [ ] **1.5 Giao diện:** chuông header, `/portal/notifications`, detail, filter, tải thêm, empty/error/
+- [x] **1.5 Giao diện** (V1a: `PortalNotificationBell` trong `PortalHeader`, `/portal/notifications`, `/portal/notifications/[id]`)**:** chuông header, `/portal/notifications`, detail, filter, tải thêm, empty/error/
   offline/retry, trạng thái đã đọc. Dùng tokens/primitives hiện hành; giữ năm tab; guard đúng session.
-- [ ] **1.6 Cập nhật khi đang dùng:** coordinator duy nhất trong portal shell; polling summary mỗi
+- [x] **1.6 Cập nhật khi đang dùng** (V1a: `providePortalNotifications` trong `layouts/tenant.vue`, `invalidate()` công khai; worker invalidation: V1b)**:** coordinator duy nhất trong portal shell; polling summary mỗi
   30 giây chỉ authenticated/visible/online; focus/visibility/reconnect/mark-read refresh ngay;
   worker message invalidates (V1b). Gộp burst, không request chồng, backoff và giữ count khi lỗi. Dừng/
   abort khi hidden/offline/logout/dispose, chặn kết quả A→B→A; test count không đổi nhưng list đổi.

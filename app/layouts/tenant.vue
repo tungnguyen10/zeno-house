@@ -23,6 +23,8 @@ watch(status, value => {
 })
 const showSplash = computed(() => !initialResolved.value || !minDelayElapsed.value)
 const { online, reconnected } = usePortalConnection()
+// Single notification coordinator for the shell; the header bell and inbox read it.
+providePortalNotifications(online)
 const viewport = usePortalViewport()
 const viewportStyle = computed(() => viewport.height.value ? { height: `${viewport.height.value}px`, minHeight: '0' } : undefined)
 usePortalRefreshOnReturn(refresh, usePortalSessionKey('shell-return'))
