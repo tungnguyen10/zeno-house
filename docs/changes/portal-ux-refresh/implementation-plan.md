@@ -48,17 +48,46 @@ Chỉ làm các mục người dùng duyệt; mục không duyệt dùng phươn
 Recommendation của audit 4b; cập nhật capability bị ảnh hưởng (`tenant-portal-ui`, `pwa-installability`)
 trong cùng thay đổi.
 
-- [ ] **2.1 Token và màu:** D1 accent sáng `#0f766e`/hover `#115e59`; D2 kênh `--portal-*-rgb`, map
+- [x] **2.1 Token và màu:** D1 accent sáng `#0f766e`/hover `#115e59`; D2 kênh `--portal-*-rgb`, map
   `portal.*` trong Tailwind, bỏ cầu nối alias sáng; D10 bỏ vệt màu cạnh thẻ, dùng số tiền + badge theo trạng thái.
-- [ ] **2.2 Kiểu chữ:** D11 thêm vai trò `portal-type-title` (≈20/28, 600) và dùng ở sổ hóa đơn/chi tiết.
-- [ ] **2.3 Bố cục và điều hướng:** D3 trang chủ debt-first, danh tính một dòng; D4 ẩn tab bar ở route
+- [x] **2.2 Kiểu chữ:** D11 thêm vai trò `portal-type-title` (≈20/28, 600) và dùng ở sổ hóa đơn/chi tiết.
+- [x] **2.3 Bố cục và điều hướng:** D3 trang chủ debt-first, danh tính một dòng; D4 ẩn tab bar ở route
   có nút quay lại hoặc khi đang nhập; D9 cài đặt giao diện 3 chế độ trong Tài khoản, bỏ nút header.
-- [ ] **2.4 Thanh toán:** D6 QR lên đầu (~200 px), Lưu/Chia sẻ mã QR, thông tin chuyển khoản bên dưới.
-- [ ] **2.5 PWA và đăng nhập:** D5 splash chỉ khi mở app đã cài lần đầu, fade 150 ms; D8 theme-color theo
+- [x] **2.4 Thanh toán:** D6 QR lên đầu (~200 px), Lưu/Chia sẻ mã QR, thông tin chuyển khoản bên dưới.
+- [x] **2.5 PWA và đăng nhập:** D5 splash chỉ khi mở app đã cài lần đầu, fade 150 ms; D8 theme-color theo
   theme, offline shell trung tính theo màu portal, copy đăng nhập trung tính, bỏ link Đăng ký với người thuê.
-- [ ] **2.6 Liên hệ ban quản lý (D7):** trường SĐT/Zalo liên hệ của tòa (migration bổ sung, cấu hình
+- [x] **2.6 Liên hệ ban quản lý (D7):** trường SĐT/Zalo liên hệ của tòa (migration bổ sung, cấu hình
   trong cài đặt tòa), API portal trả về, hiển thị ở Phòng và các trạng thái “liên hệ ban quản lý”.
-- [ ] **2.7 Xác minh** như 1.6 và cập nhật capability.
+- [ ] **2.7 Xác minh** như 1.6 và cập nhật capability. Capability `tenant-portal-ui`, `pwa-installability`,
+  `buildings-api`, `buildings-database` đã cập nhật trong các commit 2.1–2.6; trạng thái từng D ở
+  [audit mục 6](./audit.md). Đã chạy (01/12/2026): vitest toàn bộ, `npm run typecheck`, `npm run knowledge:check`,
+  ESLint (cấu hình workaround) trên file thay đổi. **Còn lại — kiểm tra tay:**
+  - Migration `20261206090000_building_management_contact.sql`: apply lên cloud **trước** khi deploy code (API
+    portal đọc hai cột mới), rồi chạy `supabase/verification/building_management_contact.sql`, regenerate
+    `app/types/database.types.ts` và bỏ type cục bộ/`as never`.
+  - 320/390 px, tablet, desktop × sáng/tối/“Theo hệ thống” (đổi theme của OS khi đang mở): trang chủ (dòng danh
+    tính một dòng, cắt chữ ở 320 px, link sang Phòng; công nợ ngay dưới; opt-in thông báo ở cuối), sổ hóa đơn
+    (số tháng `portal-type-title`), chi tiết hóa đơn (số tiền tô màu, không còn vệt cạnh thẻ), badge
+    partial/đang xử lý đọc rõ trên nền sáng.
+  - Accent sáng mới trên nút chính, link “Xem tất cả”, badge, chip người ở cùng, số chưa đọc; không còn chỗ nào
+    hiển thị màu nền/chữ lệch theme (alias cũ) — đặc biệt bottom sheet, toast, install/update prompt trên dashboard.
+  - Tab bar: biến mất ở chi tiết hóa đơn, thông báo chi tiết, sửa hồ sơ, đổi mật khẩu, soạn yêu cầu; còn ở danh
+    sách thông báo; chạm vào ô nhập ở tab gốc trên điện thoại ẩn tab bar, đóng bàn phím hiện lại; không nhảy
+    giao diện khi chuyển focus giữa hai ô; thanh lưu của Sửa thông tin nằm trên vạch home.
+  - Tài khoản › Hiển thị: ba lựa chọn, đổi ngay, tải lại vẫn giữ; người dùng cũ chọn Sáng vẫn sáng; vòng focus
+    bàn phím thấy rõ trên ô đang chọn.
+  - Thanh toán: QR đầu tiên (~208 px), nút “Lưu hoặc chia sẻ mã QR” mở share sheet (iOS standalone: “Lưu hình
+    ảnh” vào Ảnh; Android: lưu/chia sẻ), trình duyệt không hỗ trợ: “Lưu mã QR” tải xuống; QR lỗi → dòng thông báo
+    gọn; ≥ 640 px QR bên trái.
+  - PWA: mở app đã cài lần đầu (iOS/Android) — ảnh khởi động → nội dung (splash chỉ khi dữ liệu còn chờ, mờ dần);
+    tab trình duyệt và sau đăng nhập không có splash; thanh trạng thái/Android task switcher màu navy theo theme;
+    tắt mạng mở trang mới → `/offline` theo màu canvas sáng/tối của hệ thống.
+  - Đăng nhập: form email trước Google; từ `/login?redirect=/portal…` và trên máy đã mở portal không còn
+    “Đăng ký”; máy mới vẫn có.
+  - Liên hệ ban quản lý: owner và manager được phân công sửa ở Cài đặt tòa › Nâng cao › Liên hệ cho người thuê
+    (số sai báo lỗi tại ô, `+84…` lưu thành `0…`); manager tòa khác bị chặn; Phòng hiện “Gọi ban quản lý”/“Nhắn
+    Zalo” (mở `tel:` và zalo.me) chỉ khi có số; hóa đơn thiếu thông tin chuyển khoản và thông báo hóa đơn không
+    còn khả dụng hiện cùng liên hệ.
 
 **Người dùng giao toàn quyền quyết định còn lại (30/11/2026).** Quyết định đã chốt:
 

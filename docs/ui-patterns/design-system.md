@@ -323,6 +323,16 @@ Standard for pages that get a full mobile-native pass (applied across `/dashboar
 - **Known boundary.** Read-only detail tables with 2+ columns already hidden via `hideOnMobile` (e.g. the invoice detail page's charge/payment tables) are left as plain `UiTable` — `UiTable`'s own wrapper already provides `overflow-x-auto`, and converting every such table to a grouped mobile card list is a separate, larger change. Do that conversion only when a table's mobile-visible columns still don't fit comfortably (follow the `BillingPaymentsStep` mobile-card pattern from section 10/11 when you do).
 - **Scrollspy anchor nav for long single-page detail views.** When a detail page has too many sections for real tab switching to make sense (the contract detail page has 8: overview, amendments, occupants, payments, services, meter readings, checkout, history), keep every section rendered in one scrollable column and add a hand-rolled `<nav>` of `<a href="#section-id">` links instead of `UiTabs`. Give each target section `id` + `scroll-mt-20` so the sticky nav doesn't cover it when jumped to. Track the active link by walking `sectionIds.map(id => document.getElementById(id))` on scroll (`passive` listener on the `<main>` scroll container) rather than `IntersectionObserver` — short sections can pass entirely through an observer's viewport window between two callbacks. Style the nav container like the segmented `UiTabs` skin (`rounded-full bg-ui-chrome p-1` below `lg`, `lg:rounded-none lg:bg-transparent`) with a solid, borderless `bg-ui-canvas` sticky backdrop (`sticky top-0 z-20 ... lg:top-16`, no `border-y`) per the opaque-sticky-bar rule above. See `app/pages/dashboard/contracts/[code]/index.vue`.
 
+## 14. Tenant portal theme (độc lập với dashboard)
+
+Portal không dùng token `ui.*` của dashboard; mọi màu đi qua `portal.*` trong Tailwind, trỏ tới kênh `--portal-*-rgb` trên `.portal-shell` (sáng/tối). Duyệt ngày 30/11/2026 (portal UX refresh, D1–D11):
+
+- **Màu:** dùng `bg-portal-surface`, `text-portal-title`, `text-portal-body`, `text-portal-muted`, `bg-portal-accent`, `ring-portal-accent`, `border-portal-border`… Không dùng alias admin/sáng (`bg-white`, `text-title`, `bg-theme`, `bg-smoke`…) trong code portal; cầu nối alias đã bỏ. Accent sáng `#0f766e` (hover `#115e59`), accent tối `#2dd4bf`. Vòng focus trên chrome navy (header, tab bar, rail) dùng `ring-portal-chrome-ink`.
+- **Kiểu chữ:** sáu vai trò `portal-type-display` (28/34, 700), `portal-type-title` (20/28, 600), `portal-type-heading` (16/24, 600), `portal-type-label`, `portal-type-body`, `portal-type-caption`; số tiền thêm `.portal-money`.
+- **Trạng thái:** số tiền tô màu theo trạng thái + `PortalStatusBadge`; không có vệt màu cạnh thẻ.
+- **Chrome:** tab bar ẩn ở màn có nút quay lại và khi đang nhập trên thiết bị cảm ứng; giao diện chọn trong Tài khoản (Theo hệ thống/Sáng/Tối), không có nút đổi theme ở header.
+- Tương phản đã đo (WCAG AA): xem mục 6 của [audit portal UX refresh](../changes/portal-ux-refresh/audit.md).
+
 ## Settings terminology
 
 | Term | Meaning | Use when |

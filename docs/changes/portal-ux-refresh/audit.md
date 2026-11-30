@@ -222,3 +222,48 @@ làm phần không cần API/DS, phần còn lại ghi rõ; **Hoãn** = chưa l�
 `tenant-portal-ui` nói “route changes SHALL use page transitions” — Đợt 1 bỏ chuyển động ở tab gốc (F10) nên
 cần đổi câu thành “pushed routes use transitions; tab roots switch instantly”; yêu cầu “Action-first portal
 home” vẫn đúng (thẻ phòng gọn vẫn đứng đầu).
+
+---
+
+## 6. Trạng thái sau Đợt 2 (01/12/2026)
+
+Người dùng duyệt D1–D11 (30/11/2026); Đợt 2 làm theo cột Recommendation của 4b và thay các fallback của
+Đợt 1 (D3, D5, D6, D11). Commit: `6f13ba9e` (2.1 token/màu), `f3496340` (2.2 kiểu chữ), `8ae567dc` (2.3 bố
+cục/điều hướng), `7f36975e` (2.4 thanh toán), `87f42124` + `f8f9ae37` (2.5 PWA/đăng nhập), `932d3934`
+(2.6 liên hệ ban quản lý). Kiểm tra trình duyệt (2.7) chưa làm.
+
+| D | Trạng thái | Thực hiện |
+|---|---|---|
+| D1 | Xong | Accent sáng `#0f766e`, hover `#115e59`; `--ui-accent` sáng theo; accent tối giữ `#2dd4bf`. Không còn `#0d9488` trong portal (F01). |
+| D2 | Xong | Mỗi màu portal có kênh `--portal-*-rgb` (test giữ đồng bộ với hex); Tailwind `portal.*` trỏ kênh; mọi template/`portal-status.ts` chuyển sang tên `portal-*`; bỏ cầu nối alias (F05, F26, F35, F49). Nút danger dùng `portal-danger-ink`. |
+| D3 | Xong | Trang chủ: một dòng danh tính (Phòng · Tòa · lời chào, link Phòng), công nợ là vùng đầu; người ở cùng/người đứng hợp đồng chỉ ở Phòng; opt-in thông báo dời xuống cuối (F21, F24). |
+| D4 | Xong | Tab bar ẩn khi route có nút quay lại (luật theo route, SSR khớp) và khi đang nhập trên thiết bị cảm ứng; giữ inset an toàn (F20). |
+| D5 | Xong | Splash chỉ khi app đã cài khởi động nguội và bootstrap còn chờ; bỏ 300 ms tối thiểu; mờ 150 ms (F11). |
+| D6 | Xong | QR ~208 px lên đầu, “Lưu hoặc chia sẻ mã QR” / “Lưu mã QR”, số tiền + thông tin chuyển khoản bên dưới; thiếu QR là dòng thông báo gọn (F31). |
+| D7 | Xong (chưa apply cloud) | `buildings.management_contact_phone/zalo` (migration `20261206090000`, CHECK `^0[0-9]{9}$`), API `PUT /api/buildings/:id/management-contact`, quyền `building-management-contact.write` (admin/owner/manager), cài đặt tòa › Nâng cao; portal hiện gọi/Zalo ở Phòng, hóa đơn thiếu thông tin chuyển khoản (chỉ hợp đồng hiện tại), thông báo hóa đơn không còn khả dụng (F43). Trạng thái “chưa có nơi tiếp nhận” không có hợp đồng nên không có số để hiện. |
+| D8 | Xong | `theme-color` theo chrome portal (media theo hệ thống trước mount), `color-scheme` trên `.portal-shell`, manifest `#1e3a5f`; `/offline` trung tính theo màu canvas portal; đăng nhập: form email trước, Google sau, ẩn “Đăng ký” khi redirect tới `/portal` hoặc thiết bị đã mở portal (F07, F52, F58). F59 (giao diện auth tối) giữ nguyên — ngoài khuyến nghị D8. |
+| D9 | Xong | Cài đặt “Giao diện” 3 chế độ trong Tài khoản, mặc định Theo hệ thống, giữ lựa chọn sáng/tối cũ, xóa giá trị lạ; bỏ nút header (F08). |
+| D10 | Xong | `PortalCard` bỏ prop `accent`/vệt cạnh; số tiền tô màu + badge (F35). |
+| D11 | Xong | Vai trò `portal-type-title` (20/28, 600) cho số tháng ở sổ hóa đơn và tiêu đề kỳ ở chi tiết (F03). |
+
+### Tương phản đo được (WCAG 2.x, sau Đợt 2)
+
+| Cặp màu | Sáng | Tối |
+|---|---|---|
+| Tiêu đề / surface | 14.64 | 14.33 |
+| Body / surface · canvas · surface-muted | 7.58 · 7.24 · 7.27 | 10.10 · 12.25 · 8.49 |
+| Muted / surface · canvas · surface-muted | 4.76 · 4.55 · 4.56 | 5.85 · 7.09 · 4.92 |
+| Accent (chữ/link) / surface · canvas · accent-soft | 5.47 · 5.23 · 5.23 (trước D1: 3.74 trên trắng) | 8.05 · 9.77 · 6.36 |
+| Chữ nút chính (canvas) / accent · accent-hover | 5.23 · 7.25 (trước D1: 3.58) | 9.77 · 12.30 |
+| Positive-ink / surface · nền 10 % | 5.48 · 4.99 | 9.84 · 8.06 |
+| Warning-ink / surface · nền 10 % | 5.18 · 4.68 | 8.89 · 7.58 |
+| Danger-ink / surface · nền 10 % | 6.47 · 5.66 | 7.90 · 6.97 |
+| Chữ nút danger (canvas) / danger-ink | 6.18 | 9.58 |
+| Chrome ink · chrome muted / chrome | 11.50 · 9.43 | 13.92 · 9.81 |
+| Vòng focus accent / surface · canvas (UI ≥ 3) | 5.47 · 5.23 | 8.05 · 9.77 |
+| Vòng focus chrome-ink / chrome (UI ≥ 3) | 11.50 (accent cũ trên chrome: 2.10) | 13.92 |
+
+Ghi chú: viền `border-strong` / surface là 1.48 (sáng) và 2.34 (tối) — chỉ là đường phân cách trang trí;
+ô nhập và nút có nhãn/viền/focus riêng. Không cần tạo lại ảnh splash/startup hay icon PWA: chúng chỉ dùng
+màu canvas portal, logo (đen/cam) và xanh thương hiệu icon, không chứa màu accent.
+
