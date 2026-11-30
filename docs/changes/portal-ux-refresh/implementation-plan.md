@@ -42,3 +42,12 @@ trong cùng thay đổi.
 - [ ] **2.6 Liên hệ ban quản lý (D7):** trường SĐT/Zalo liên hệ của tòa (migration bổ sung, cấu hình
   trong cài đặt tòa), API portal trả về, hiển thị ở Phòng và các trạng thái “liên hệ ban quản lý”.
 - [ ] **2.7 Xác minh** như 1.6 và cập nhật capability.
+
+**Người dùng giao toàn quyền quyết định còn lại (30/11/2026).** Quyết định đã chốt:
+
+- D7: thêm `buildings.management_contact_phone` và `management_contact_zalo` (tùy chọn, owner/manager
+  sửa trong cài đặt tòa, validate SĐT Việt Nam); portal chỉ hiện khi có dữ liệu; không dùng SĐT cá nhân
+  của người dùng hệ thống. Migration bổ sung, không tự apply lên cloud.
+- D4: ẩn tab bar khi route có nút quay lại; khi đang nhập trong form chỉ ẩn trên mobile.
+- D9: mặc định “Theo hệ thống” cho người dùng chưa chọn; lựa chọn cũ được giữ.
+- Ảnh splash/startup dùng màu accent được tạo lại nếu có tham chiếu màu cũ.
