@@ -11,9 +11,52 @@ Verification date: 2026-11-27. Initial review base: `develop` at
 `3d14742c2acfa3db4c2ce8bb9ada151534c634eb`. Implementation was brought forward to
 `develop` at `e9180f2f0625ccfabd0ed9260d9e9a89e336f049` before the final checks.
 
-The source implementation is complete and awaiting the release gates below.
+The first source implementation batch passed its local checks. The 2026-11-30 follow-up review
+identified open remediation packages in the [implementation plan](./implementation-plan.md).
 Local verification does not establish that a database migration, authenticated cloud test,
 or production deployment happened.
+
+## Follow-up review — 2026-11-30
+
+Reviewed source: `820c7b81366380bf8a8f3f19c8ca68ffb55582a2` on
+`feat/tenant-portal-production-pwa`, after merging main at
+`5b068f64db097b0817ec8ccb73327fb763889128`.
+
+| Check | Result at the reviewed source |
+| --- | --- |
+| `npm run test:coverage` | Passed: 547 files / 3,525 tests, 74.59 seconds. Existing billing-service coverage scope only. |
+| `npm run typecheck` | Passed; local Supabase URL/key configuration remained absent. |
+| `npm run lint` | Passed with no errors and the existing `AppAiDevChat.vue` warning. |
+| `npm run build` | Passed for client, SSR, Nitro and PWA generation. |
+| `npm run knowledge:check` | Passed: 363 concepts / 34 index files. |
+| `git diff --check origin/develop...HEAD` | Passed. |
+| Generated service worker | Ten precache entries; no tenant API, authenticated HTML or signed-storage entries. |
+
+Passing tests did not close gaps outside the exercised assertions. Source review identified:
+
+1. Invoice reports use free-text references and current housing; historical reports need an explicit
+   invoice association and a narrowly scoped original-building operator path.
+2. Personal document links expire without renewal on open; document and invoice-asset signing
+   failures can reject otherwise valid data or obscure successful uploads.
+3. Return/reconnect captures the original session, password work survives scope disposal, and the
+   global PWA dirty/busy heuristic misses or retains some editor states.
+4. Part-paid overdue display is inconsistent in invoice detail/home, and the recent section can
+   retain a heading after its duplicate invoice is hidden.
+5. Cloud migration, authenticated staging and installed-device evidence remain outstanding.
+
+The remediation tasks, acceptance criteria and estimates are maintained only in the linked plan.
+No new browser or physical-device QA was performed in this follow-up; the visual evidence below
+remains the 2026-11-27 fixture-harness evidence.
+
+At review time the feature branch had no PR, CI run or commit status. CI is configured for main/develop
+pushes and PRs targeting those branches. `vercel.json` enables Git deployment only for main; a
+feature push does not establish a preview deployment. Vercel project access returned 403 for the
+configured team, so no actual deployment state or cloud migration execution was verified.
+
+The 2026-11-30 planning update changes documentation only. Remediation and release checkboxes remain
+open; the historical source and visual results below must not be read as evidence that they passed.
+Documentation validation passed with `npm run knowledge:check` (363 concepts / 34 index files) and
+`git diff --check`. Source tests were not repeated for the documentation-only update.
 
 ## Source and regression evidence
 
@@ -83,6 +126,11 @@ installed iOS/Android behavior, real mobile keyboard behavior, production networ
 Supabase authorization, or service-worker installation/update on the deployed origin.
 
 ## Release sequence
+
+This sequence must also include the additive invoice-association migration and its verification
+from implementation package 1 before deploying that feature. Establish the actual cloud baseline,
+apply the privacy and public-response prerequisites, then the new association migration. That new
+migration is planned and does not yet exist at the reviewed source.
 
 1. Review and apply
    `supabase/migrations/20261127090000_tenant_portal_private_reads.sql`, then run

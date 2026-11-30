@@ -43,3 +43,41 @@ Keep one role-aware PWA with start URL `/`. Static assets and a generic offline 
 authenticated HTML, tenant APIs and signed storage URLs must not be cached. A new worker waits for
 an explicit update action and does not reload an active form automatically. Reconnection refreshes
 read data; failed writes require explicit user retry.
+
+## Proposed follow-up decisions — 2026-11-30
+
+The review at `820c7b81366380bf8a8f3f19c8ca68ffb55582a2` found remaining work tracked in the
+[single implementation plan](./implementation-plan.md). These decisions are proposed remediation,
+not claims of implemented or accepted behavior.
+
+### Invoice-linked reconciliation
+
+Give payment-check requests a nullable, persisted invoice association. Authorize the selected invoice
+using the existing tenant invoice scope and derive its contract/building server-side. This permits
+authorized historical reports without requiring a current housing assignment. Generic requests keep
+their active-housing requirement and old requests are not backfilled from untrusted free text.
+
+For invoice-linked requests only, authorize scoped operator handling against the validated invoice
+and building, with the existing action capabilities. This is a narrow proposed exception to the
+accepted support rule requiring full tenant access: the old-building operator may handle this
+request and its evidence without gaining full canonical tenant-profile access. Generic requests keep
+their existing full-access rule. Apply the existing privacy migration first and preserve its denial
+of direct browser writes; a foreign key alone is not authorization.
+
+### Asset availability
+
+Personal document opening reauthorizes ownership and signs a fresh URL on demand. Persisted-file
+success and optional preview availability are distinct states. Per-file signing failure does not
+reject a complete list or hide a successful upload/audit. Optional invoice QR/logo failures leave
+immutable textual bank instructions and otherwise authorized invoice data available.
+
+### Lifecycle and update safety
+
+Refresh work follows the current account generation. Disposed view operations cannot trigger late
+navigation, notifications or dirty-state changes. Local abort does not imply reversal of a mutation
+already accepted by the server.
+
+Use lifecycle-owned dirty/busy registrations for the release surfaces and existing shared guard
+consumers. Track pending mutations independently until they settle. Editors whose state has not
+been audited defer in-place updates and guide the user to a verified safe route after saving or
+closing work; they never discard or navigate automatically. Private draft values remain in memory.
