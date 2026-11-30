@@ -8,7 +8,7 @@ tags: [security, billing, deployment, implementation]
 # Kế hoạch: local production write guard
 
 Ngày: **30/11/2026**. Thiết kế: [design.md](./design.md). Đây là checklist triển khai duy nhất.
-Chưa triển khai.
+Mục 1–4 đã triển khai ở local; mục 5 (QA/cloud) còn chờ. Bằng chứng: [verification.md](./verification.md).
 
 ## Ước lượng
 
@@ -23,27 +23,27 @@ Chưa triển khai.
 
 ## 1. Rà soát đường ghi
 
-- [ ] **1.1** Liệt kê mọi service gọi `issue_period_invoices`, `issue_and_pay`,
+- [x] **1.1** Liệt kê mọi service gọi `issue_period_invoices`, `issue_and_pay`,
   `reissue_invoice_with_audit`, các RPC `contract_checkout_*` có tạo hóa đơn, thao tác AI phát
   hành/phát hành lại và gửi/gửi lại email hóa đơn. Ghi danh sách vào verification.
 
 ## 2. Cấu hình và helper
 
-- [ ] **2.1 Test trước:** production cho qua; local/thiếu biến/giá trị lạ bị chặn; tòa trong allowlist
+- [x] **2.1 Test trước:** production cho qua; local/thiếu biến/giá trị lạ bị chặn; tòa trong allowlist
   cho qua; allowlist rỗng hoặc UUID sai không mở khóa.
-- [ ] **2.2** Thêm `deploymentEnv` và `nonprodWriteBuildingIds` vào `runtimeConfig` (server-only);
+- [x] **2.2** Thêm `deploymentEnv` và `nonprodWriteBuildingIds` vào `runtimeConfig` (server-only);
   helper `assertTenantFacingWriteAllowed` trả lỗi 403 `NONPROD_WRITE_BLOCKED`.
 
 ## 3. Gắn guard vào service
 
-- [ ] **3.1 Test trước** cho từng đường ở 1.1: bị chặn thì không gọi repository/RPC.
-- [ ] **3.2** Gọi guard trong service với building ID do server xác định.
-- [ ] **3.3** Test tĩnh: mọi call site của RPC trong phạm vi nằm sau guard.
+- [x] **3.1 Test trước** cho từng đường ở 1.1: bị chặn thì không gọi repository/RPC.
+- [x] **3.2** Gọi guard trong service với building ID do server xác định.
+- [x] **3.3** Test tĩnh: mọi call site của RPC trong phạm vi nằm sau guard.
 
 ## 4. Thông điệp lỗi và tài liệu local
 
-- [ ] **4.1** Ánh xạ `NONPROD_WRITE_BLOCKED` sang thông điệp tiếng Việt có dấu qua cơ chế lỗi hiện có.
-- [ ] **4.2** Cập nhật [local setup](../../development/local-setup.md): local dùng DB production, guard
+- [x] **4.1** Ánh xạ `NONPROD_WRITE_BLOCKED` sang thông điệp tiếng Việt có dấu qua cơ chế lỗi hiện có.
+- [x] **4.2** Cập nhật [local setup](../../development/local-setup.md): local dùng DB production, guard
   mặc định chặn, cách đặt allowlist tòa thử.
 
 ## 5. Xác minh
