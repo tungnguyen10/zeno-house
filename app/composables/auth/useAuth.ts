@@ -1,8 +1,19 @@
-import { getRedirectByRole } from '~/utils/auth-redirect'
+import { POST_LOGIN_REDIRECT_STORAGE_KEY, resolvePostLoginRedirect, safePortalRedirect } from '~/utils/auth-redirect'
 import type { AuthRegistrationInput } from '~/utils/validators/access-requests'
 import { requiresTenantOnboarding } from '~/utils/tenant-onboarding'
 import { isPortalDataKey } from '~/utils/tenant-portal/session'
 import { releasePortalPushDevice } from '~/composables/tenant-portal/usePortalPushSubscription'
+
+function rememberPostLoginRedirect(redirect: unknown) {
+  try {
+    const target = safePortalRedirect(redirect)
+    if (target) sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, target)
+    else sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY)
+  }
+  catch {
+    // Storage unavailable: the tenant lands on the portal home instead.
+  }
+}
 
 export function useAuth() {
   const supabase = useSupabaseClient()
@@ -12,7 +23,7 @@ export function useAuth() {
     return `${window.location.origin}/auth/callback`
   }
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, redirect?: unknown) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
     if (requiresTenantOnboarding(data.user)) {
@@ -20,10 +31,11 @@ export function useAuth() {
       return
     }
     const role = data.user?.app_metadata?.role as string | null | undefined
-    await navigateTo(getRedirectByRole(role))
+    await navigateTo(resolvePostLoginRedirect(role, redirect))
   }
 
-  async function loginWithGoogle() {
+  async function loginWithGoogle(redirect?: unknown) {
+    rememberPostLoginRedirect(redirect)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

@@ -35,6 +35,13 @@ describe('global auth middleware', () => {
     expect(getSession).toHaveBeenCalledOnce()
   })
 
+  it('keeps an internal portal target for after login, and nothing else', async () => {
+    expect(await authMiddleware({ path: '/portal/notifications/n_1', fullPath: '/portal/notifications/n_1' } as never, {} as never))
+      .toEqual({ path: '/login', query: { redirect: '/portal/notifications/n_1' } })
+    expect(await authMiddleware({ path: '/portal', fullPath: '/portal' } as never, {} as never)).toBe('/login')
+    expect(await authMiddleware({ path: '/dashboard/rooms', fullPath: '/dashboard/rooms' } as never, {} as never)).toBe('/login')
+  })
+
   it('uses the session fallback before applying the namespace matrix', async () => {
     getSession.mockResolvedValue({ data: { session: { user: userWithRole('admin') } } })
 

@@ -64,6 +64,52 @@ describe('auth landing routes', () => {
     expect(navigateTo).toHaveBeenCalledWith(expected)
   })
 
+  it('returns a tenant to the internal portal target kept through login', async () => {
+    signInWithPassword.mockResolvedValue({ data: { user: { app_metadata: { role: 'tenant' } } }, error: null })
+
+    await useAuth().login('person@example.com', 'secret', '/portal/notifications/n_1')
+
+    expect(navigateTo).toHaveBeenCalledWith('/portal/notifications/n_1')
+  })
+
+  it.each([
+    'https://evil.example/portal/notifications',
+    '//evil.example/portal/notifications',
+    '/\\evil.example/portal',
+    '/portal\\..\\dashboard',
+    '/portal//evil.example',
+    '/portal/%2F%2Fevil.example',
+    '/portal/../dashboard',
+    'javascript:alert(1)',
+    '/dashboard',
+    '/portal',
+    'portal/notifications',
+    '',
+  ])('rejects the unsafe or non-portal redirect %j', async (redirect) => {
+    signInWithPassword.mockResolvedValue({ data: { user: { app_metadata: { role: 'tenant' } } }, error: null })
+
+    await useAuth().login('person@example.com', 'secret', redirect)
+
+    expect(navigateTo).toHaveBeenCalledWith('/portal')
+  })
+
+  it('ignores a portal target for a non-tenant role', async () => {
+    signInWithPassword.mockResolvedValue({ data: { user: { app_metadata: { role: 'admin' } } }, error: null })
+
+    await useAuth().login('person@example.com', 'secret', '/portal/notifications/n_1')
+
+    expect(navigateTo).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('keeps a sanitized portal target across Google sign-in', async () => {
+    signInWithOAuth.mockResolvedValue({ error: null })
+    await useAuth().loginWithGoogle('/portal/notifications/n_2')
+    expect(sessionStorage.getItem('zeno:post-login-redirect')).toBe('/portal/notifications/n_2')
+
+    await useAuth().loginWithGoogle('https://evil.example/portal/x')
+    expect(sessionStorage.getItem('zeno:post-login-redirect')).toBeNull()
+  })
+
   it('routes a successful login with a missing role to pending', async () => {
     signInWithPassword.mockResolvedValue({ data: { user: {} }, error: null })
 

@@ -76,16 +76,27 @@ describe('PortalPushOptIn', () => {
     expect(wrapper.find('section').exists()).toBe(false)
   })
 
-  it('is hidden once the browser permission is denied or already granted', async () => {
+  it('is hidden once the browser permission is denied', async () => {
     permission.value = 'denied'
     const denied = mountOptIn()
     await flushPromises()
     expect(denied.find('section').exists()).toBe(false)
+  })
 
+  it('comes back after logout → login, when permission stays granted but the device was unsubscribed', async () => {
     permission.value = 'granted'
-    const granted = mountOptIn()
+    state.value = 'off'
+    const wrapper = mountOptIn()
     await flushPromises()
-    expect(granted.find('section').exists()).toBe(false)
+    expect(wrapper.find('section').exists()).toBe(true)
+
+    await button(wrapper, 'Bật thông báo').trigger('click')
+    await flushPromises()
+    expect(enable).toHaveBeenCalledOnce()
+
+    installBannerVisible.value = true
+    await flushPromises()
+    expect(wrapper.find('section').exists()).toBe(false)
   })
 
   it('points a denied result to account settings instead of asking again', async () => {

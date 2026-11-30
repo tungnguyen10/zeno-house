@@ -19,7 +19,8 @@ const needsInstall = computed(() => state.value === 'needs-install')
 const visible = computed(() => mounted.value
   && !snoozed.value
   && !installBannerVisible.value
-  && (needsInstall.value || (state.value === 'off' && permission.value === 'default')))
+  // 'granted' + off: e.g. after logout unsubscribed this device; enabling then needs no prompt.
+  && (needsInstall.value || (state.value === 'off' && (permission.value === 'default' || permission.value === 'granted'))))
 
 function later() {
   snoozePortalPushOptIn()

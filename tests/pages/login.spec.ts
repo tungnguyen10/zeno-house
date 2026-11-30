@@ -9,6 +9,8 @@ const navigateTo = vi.fn()
 vi.stubGlobal('definePageMeta', vi.fn())
 vi.stubGlobal('navigateTo', navigateTo)
 vi.stubGlobal('useAuth', () => ({ login, loginWithGoogle }))
+const routeQuery: Record<string, unknown> = {}
+vi.stubGlobal('useRoute', () => ({ query: routeQuery }))
 
 const LoginPage = (await import('../../app/pages/login.vue')).default
 
@@ -77,6 +79,17 @@ describe('login page', () => {
     login.mockReset()
     loginWithGoogle.mockReset()
     navigateTo.mockReset()
+    delete routeQuery.redirect
+  })
+
+  it('forwards the kept portal target to password sign-in', async () => {
+    routeQuery.redirect = '/portal/notifications/n_1'
+    login.mockResolvedValue(undefined)
+    const wrapper = mountLogin()
+    await fillCredentials(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(login).toHaveBeenCalledWith('admin@zeno.test', 'wrong-password', '/portal/notifications/n_1')
   })
 
   it('shows the credentials error without redirecting', async () => {

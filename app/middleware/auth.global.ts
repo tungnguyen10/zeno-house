@@ -1,4 +1,4 @@
-import { getRedirectByRole } from '~/utils/auth-redirect'
+import { getRedirectByRole, safePortalRedirect } from '~/utils/auth-redirect'
 import { requiresTenantOnboarding } from '~/utils/tenant-onboarding'
 
 const PUBLIC_ROUTES = ['/login', '/register', '/forgot-password', '/auth/callback', '/auth/reset-password']
@@ -22,7 +22,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
     // The reactive user can briefly retain password_required after the refreshed
     // session has already cleared it.
     const { data: { session } } = await useSupabaseClient().auth.getSession()
-    if (!session && !resolvedUser) return navigateTo('/login')
+    if (!session && !resolvedUser) {
+      // Keep an internal portal target (e.g. a notification) through login; login re-validates it.
+      const redirect = safePortalRedirect(to.fullPath)
+      return navigateTo(redirect ? { path: '/login', query: { redirect } } : '/login')
+    }
     if (session) resolvedUser = session.user
   }
 

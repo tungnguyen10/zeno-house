@@ -6,6 +6,9 @@ definePageMeta({
 })
 
 const { login, loginWithGoogle } = useAuth()
+// Internal portal target kept by the auth middleware; useAuth re-validates it.
+const route = useRoute()
+const redirect = computed(() => (typeof route.query.redirect === 'string' ? route.query.redirect : undefined))
 
 const email = ref('')
 const password = ref('')
@@ -23,7 +26,7 @@ async function handleSubmit() {
   errorMessage.value = null
 
   try {
-    await login(email.value, password.value)
+    await login(email.value, password.value, redirect.value)
   }
   catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Đăng nhập thất bại'
@@ -39,7 +42,7 @@ async function handleGoogleLogin() {
   errorMessage.value = null
 
   try {
-    await loginWithGoogle()
+    await loginWithGoogle(redirect.value)
   }
   catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Đăng nhập Google thất bại'
