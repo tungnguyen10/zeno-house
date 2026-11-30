@@ -52,7 +52,7 @@ export const IssueAndPayService = {
     const period = await BillingPeriodRepository.findById(event, periodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
-    assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice.issue_and_pay')
+    await assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice.issue_and_pay')
     if (period.status === 'closed') throwConflict('Kỳ đã chốt — không thể phát hành hoá đơn')
 
     const draftResp = await BillingDraftService.calculateDraft(event, user, periodId)

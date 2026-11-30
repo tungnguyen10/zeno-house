@@ -1,10 +1,12 @@
 import type { H3Event } from 'h3'
+import { BuildingQaRepository } from '../repositories/buildings/qa'
 
 /**
  * Local development and production share one Supabase database, so any write that issues
  * invoices or sends tenant-facing content (email, announcements) from a non-production app reaches real tenants.
- * Only `deploymentEnv === 'production'` bypasses this guard (fail-closed); elsewhere only
- * buildings listed in `nonprodWriteBuildingIds` (QA buildings) are writable.
+ * Only `deploymentEnv === 'production'` bypasses this guard (fail-closed); elsewhere only QA
+ * buildings are writable: those flagged `buildings.is_qa` (created by the QA clone, flag immutable)
+ * or listed in `nonprodWriteBuildingIds`.
  */
 export type TenantFacingWriteAction =
   | 'invoice.issue'
@@ -40,20 +42,23 @@ function allowlistedBuildingIds(raw: unknown): Set<string> {
   )
 }
 
-export function isTenantFacingWriteAllowed(event: H3Event, buildingId: string): boolean {
+export async function isTenantFacingWriteAllowed(event: H3Event, buildingId: string): Promise<boolean> {
   const config = useRuntimeConfig(event)
   if (config.deploymentEnv === 'production') return true
   const normalized = String(buildingId ?? '').trim().toLowerCase()
-  return UUID_PATTERN.test(normalized) && allowlistedBuildingIds(config.nonprodWriteBuildingIds).has(normalized)
+  if (!UUID_PATTERN.test(normalized)) return false
+  if (allowlistedBuildingIds(config.nonprodWriteBuildingIds).has(normalized)) return true
+  // A lookup failure propagates, so the write is refused rather than allowed.
+  return BuildingQaRepository.isQaBuilding(event, normalized)
 }
 
 /** Call in services before any repository/RPC write; `buildingId` must be resolved server-side. */
-export function assertTenantFacingWriteAllowed(
+export async function assertTenantFacingWriteAllowed(
   event: H3Event,
   buildingId: string,
   action: TenantFacingWriteAction,
-): void {
-  if (isTenantFacingWriteAllowed(event, buildingId)) return
+): Promise<void> {
+  if (await isTenantFacingWriteAllowed(event, buildingId)) return
   console.warn('[NONPROD_WRITE_BLOCKED]', { action, buildingId })
   throw createError({
     statusCode: 403,

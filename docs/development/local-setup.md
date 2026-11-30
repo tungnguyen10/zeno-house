@@ -78,14 +78,19 @@ production Cron, so the server blocks tenant-facing writes unless it runs as pro
 - Blocked requests return HTTP 403 with code `NONPROD_WRITE_BLOCKED` and a Vietnamese message such
   as "Môi trường phát triển không được phát hành hóa đơn cho tòa nhà thật." Nothing is written and
   no audit row is created.
-- To test on QA data, create a dedicated QA building (no real tenant personal data) and list its ID
-  in `.env`:
+- To test on QA data, use a QA building (no real tenant personal data). Buildings created with
+  **Tạo bản sao QA** (`buildings.is_qa = true`, see
+  [QA building clone](../changes/qa-building-clone/index.md)) are writable outside production
+  automatically; the flag cannot be changed after creation. Any other QA building must be listed in
+  `.env`:
 
   ```bash
   NUXT_NONPROD_WRITE_BUILDING_IDS=<qa-building-uuid>,<another-qa-building-uuid>
   ```
 
-  Only well-formed UUIDs count; an empty or malformed list unlocks nothing.
+  Only well-formed UUIDs count; an empty or malformed list unlocks nothing. Outside production the
+  guard reads `buildings.is_qa` for ids that are not allowlisted; if that lookup fails, the write is
+  refused.
 - Operating a real building from a local machine requires deliberately setting
   `NUXT_DEPLOYMENT_ENV=production` in local `.env`. Do not leave it set; remove it right after use.
 

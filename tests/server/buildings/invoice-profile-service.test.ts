@@ -167,6 +167,20 @@ describe('BuildingInvoiceProfileService', () => {
     }))
   })
 
+  it('never deletes superseded assets stored under another building (QA clone shares the source files)', async () => {
+    const shared = { ...row, qr_image_path: 'source-building/qr/old.webp', logo_image_path: 'source-building/logo/old.webp' }
+    findProfile.mockResolvedValue(shared)
+    saveProfile.mockResolvedValue({ profile: shared, backfilledCount: 0 })
+    uploadAsset.mockResolvedValueOnce('building-1/qr/new.webp')
+    const { BuildingInvoiceProfileService } = await import('../../../server/services/buildings/invoice-profile')
+
+    await BuildingInvoiceProfileService.save(
+      { context: {} } as never, owner, 'zeno', { fields, qrImage: qr, removeLogo: true },
+    )
+
+    expect(removeAssets).not.toHaveBeenCalled()
+  })
+
   it('removes only newly uploaded request assets when persistence fails', async () => {
     findProfile.mockResolvedValue(row)
     uploadAsset.mockResolvedValue('building-1/qr/new.webp')

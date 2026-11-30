@@ -74,7 +74,7 @@ export const InvoiceEmailDeliveryService = {
 
       try {
         await assertBuildingScope(event, user, period.buildingId, 'write')
-        assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice_email.enqueue')
+        await assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice_email.enqueue')
         const { row, reused } = await InvoiceEmailDeliveryRepository.enqueue(event, {
           invoiceId: invoice.id,
           actorId: user.id,
@@ -122,7 +122,7 @@ export const InvoiceEmailDeliveryService = {
     const period = await BillingPeriodRepository.findById(event, invoice.billingPeriodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
-    assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice_email.resend')
+    await assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice_email.resend')
 
     return mapInvoiceEmailDelivery(await InvoiceEmailDeliveryRepository.resend(event, {
       invoiceId: invoice.id,

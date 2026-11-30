@@ -6,6 +6,7 @@ export const AUDIT_ACTIONS = {
   BUILDING_ACTIVATED: 'building.activated',
   BUILDING_VISIBILITY_CHANGED: 'building.visibility_changed',
   BUILDING_REMOVED: 'building.removed',
+  BUILDING_QA_CLONED: 'building.qa_cloned',
   BUILDING_INVOICE_PROFILE_UPDATED: 'building.invoice_profile.updated',
   BUILDING_INVOICE_EMAIL_SETTINGS_UPDATED: 'building.invoice_email_settings.updated',
   BUILDING_CONTRACT_PROFILE_UPDATED: 'building.contract_profile.updated',

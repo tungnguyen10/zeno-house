@@ -73,7 +73,7 @@ export const TenantAnnouncementService = {
   ): Promise<TenantAnnouncementPublishResult> {
     const buildingId = await resolvePublishBuilding(event, user, buildingIdentifier)
     if (!user.id) throwForbidden('Không xác định được người gửi')
-    assertTenantFacingWriteAllowed(event, buildingId, 'announcement.publish')
+    await assertTenantFacingWriteAllowed(event, buildingId, 'announcement.publish')
     const row = await TenantAnnouncementRepository.publish(event, {
       actorId: user.id,
       buildingId,

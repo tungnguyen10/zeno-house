@@ -26,6 +26,9 @@ export interface Building {
   status: BuildingStatus
   /** Admin-only switch: hidden buildings drop out of lists and aggregates, direct links still resolve. */
   isHidden: boolean
+  /** QA copy with fake tenants (`buildings.is_qa`); fixed at creation, writable from local development. */
+  isQa: boolean
+  qaSourceBuildingId: string | null
   totalRooms: number
   serviceSummary: BuildingServiceSummary
   // Operational config
@@ -66,3 +69,12 @@ export interface BuildingInput {
 }
 
 export type BuildingUpdateInput = Partial<BuildingInput>
+
+export interface BuildingQaCloneResult {
+  building: Building
+  sourceBuildingId: string
+  /** True when the same idempotency key already created this QA building. */
+  replayed: boolean
+  /** Copied row counts per kind, e.g. `{ room: 12, tenant: 9, invoice: 40 }`. */
+  counts: Record<string, number>
+}

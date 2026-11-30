@@ -9,10 +9,14 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   findById: vi.fn(),
   stats: vi.fn(),
+  isQaBuilding: vi.fn(async () => false),
 }))
 
 vi.mock('../../../server/repositories/buildings', () => ({
   BuildingRepository: { findByIdentifier: mocks.findBuilding },
+}))
+vi.mock('../../../server/repositories/buildings/qa', () => ({
+  BuildingQaRepository: { isQaBuilding: mocks.isQaBuilding },
 }))
 vi.mock('../../../server/repositories/assignments', () => ({
   AssignmentRepository: { findBuildingIdsByUser: mocks.findBuildingIdsByUser },

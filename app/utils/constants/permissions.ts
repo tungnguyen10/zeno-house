@@ -10,6 +10,8 @@ export const OWNER_CAPABILITIES = [
   'buildings.create',
   'buildings.update',
   'buildings.delete',
+  // Copy a building in scope into a QA building with fake tenants (owner of the source, or admin).
+  'buildings.qa_clone',
   'rooms.read',
   'rooms.create',
   'rooms.update',

@@ -218,8 +218,10 @@ export const BuildingInvoiceProfileService = {
       const logoReplaced = logoImagePath && existing.logo_image_path !== logoImagePath
       if (logoReplaced || input.removeLogo) staleAssets.push(existing.logo_image_path)
     }
-    if (staleAssets.length > 0) {
-      void Promise.resolve(BuildingInvoiceProfileRepository.removeAssets(event, staleAssets)).catch(() => {})
+    // A QA clone reuses the source building's files; only this building's own prefix is ever removed.
+    const ownAssets = staleAssets.filter(path => path.startsWith(`${building.id}/`))
+    if (ownAssets.length > 0) {
+      void Promise.resolve(BuildingInvoiceProfileRepository.removeAssets(event, ownAssets)).catch(() => {})
     }
 
     await AuditService.append(event, user, {
