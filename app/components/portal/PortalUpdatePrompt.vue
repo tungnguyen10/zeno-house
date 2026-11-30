@@ -9,9 +9,12 @@ const ready = useState<boolean>('pwa-update-ready', () => false)
 const updating = useState<boolean>('pwa-updating', () => false)
 const error = useState<string | null>('pwa-update-error', () => null)
 const sequence = useState<number>('pwa-update-sequence', () => 0)
+// Release whose full explanation has already been shown; later deferred screens get a pill.
+const seenSequence = useState<number>('pwa-update-seen-sequence', () => 0)
 const { dirty, busy } = usePwaWorkStatus()
 const online = useOnline()
 const dismissed = ref(false)
+const expanded = ref(false)
 const { resolvedTheme } = usePortalTheme()
 const portal = computed(() => route.path.startsWith('/portal'))
 const activeSurface = computed(() => portal.value || route.path.startsWith('/dashboard'))
@@ -24,7 +27,22 @@ const guidance = computed(() => {
   if (deferredRoute.value) return 'Hãy lưu hoặc đóng công việc trên trang này, rồi về Tổng quan để cập nhật.'
   return 'Cập nhật sẽ tải lại trang. Thông tin đã lưu được giữ nguyên.'
 })
-watch(() => route.path, () => { if (ready.value && !blocked.value) dismissed.value = false })
+const visible = computed(() => ready.value && activeSurface.value && !dismissed.value)
+// The screen that first explains the release keeps the full card; later deferred
+// screens show a compact pill until the tenant expands it.
+const fullCardHere = ref(false)
+const collapsed = computed(() => deferredRoute.value && !expanded.value && !fullCardHere.value && seenSequence.value === sequence.value)
+// Declared first so a route change resets this screen before the view is recorded.
+watch(() => route.path, () => {
+  expanded.value = false
+  fullCardHere.value = false
+  if (ready.value && !blocked.value) dismissed.value = false
+})
+watch([visible, sequence, deferredRoute], ([shown]) => {
+  if (!shown || !deferredRoute.value || seenSequence.value === sequence.value) return
+  fullCardHere.value = true
+  seenSequence.value = sequence.value
+}, { immediate: true })
 watch(ready, () => { dismissed.value = false })
 watch(sequence, () => { dismissed.value = false })
 
@@ -39,13 +57,26 @@ function goToOverview() {
   <ClientOnly>
     <Teleport to="body">
       <aside
-        v-if="ready && activeSurface && !dismissed"
+        v-if="visible"
         class="portal-shell portal-install-host portal-safe-x fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[71] px-4 lg:bottom-4"
         data-pwa-update-host
         :data-theme="portal ? resolvedTheme : 'dark'"
         aria-labelledby="portal-update-title"
       >
-        <div class="mx-auto max-w-lg rounded-2xl border border-border-light bg-white p-4 shadow-[var(--portal-elevation-raised)]">
+        <div v-if="collapsed" class="flex justify-center lg:justify-end">
+          <button
+            type="button"
+            data-update-pill
+            class="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-light bg-white px-4 portal-type-label text-title shadow-[var(--portal-elevation-raised)] [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+            aria-describedby="portal-update-pill-hint"
+            @click="expanded = true"
+          >
+            <span class="size-2 rounded-full bg-theme" aria-hidden="true" />
+            <span id="portal-update-title">Có phiên bản Zeno mới</span>
+            <span id="portal-update-pill-hint" class="text-body">· Xem</span>
+          </button>
+        </div>
+        <div v-else class="mx-auto max-w-lg rounded-2xl border border-border-light bg-white p-4 shadow-[var(--portal-elevation-raised)]">
           <h2 id="portal-update-title" class="portal-type-label text-title">Có phiên bản Zeno mới</h2>
           <p class="portal-type-caption mt-1 text-body" aria-live="polite">{{ guidance }}</p>
           <p v-if="error" role="alert" class="portal-type-caption mt-2 text-portal-danger-ink">{{ error }}</p>

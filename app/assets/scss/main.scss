@@ -268,7 +268,10 @@ input[type='number'] {
   color: inherit;
 }
 
-.portal-shell[data-theme='light'] {
+/* Before mount the layout shell has no data-theme; the pre-paint script's
+   choice on <html> decides. After mount the shell's own attribute wins. */
+.portal-shell[data-theme='light'],
+html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
   --portal-bg: #f8fafc;
   --portal-backdrop: #e8f1f3;
   --portal-surface: #ffffff;

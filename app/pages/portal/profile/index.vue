@@ -134,63 +134,42 @@ async function onLogout() {
           :profile="profile"
           :room-number="contract?.roomNumber ?? null"
           :building-name="contract?.buildingName ?? null"
-        />
-
-        <section aria-labelledby="profile-identity-images-heading" class="space-y-3">
-          <div class="flex items-start gap-2 px-1">
-            <IconShield class="mt-0.5 h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
-            <div class="min-w-0">
-              <h2 id="profile-identity-images-heading" class="portal-type-heading text-title">
-                Ảnh định danh (CCCD)
-              </h2>
-              <p class="mt-1 portal-type-caption text-body">
-                Ảnh định danh trong hồ sơ. Nếu thông tin chưa đúng, hãy gửi yêu cầu chỉnh sửa để ban quản lý đối chiếu.
-              </p>
+        >
+          <template #identity-images>
+            <div v-if="identity.status.value === 'pending'" role="status" aria-label="Đang tải ảnh định danh">
+              <PortalSkeleton variant="card" class="h-48" />
             </div>
-          </div>
-          <PortalSkeleton v-if="identity.status.value === 'pending'" variant="card" class="h-48" />
-          <PortalEmptyState
-            v-else-if="identity.error.value"
-            tone="error"
-            title="Không tải được ảnh định danh"
-            description="Chưa kiểm tra được ảnh trong hồ sơ. Hãy thử tải lại."
-            action-label="Thử lại"
-            @action="identity.refresh"
-          />
-          <PortalCard v-else class="grid w-full gap-4 md:grid-cols-2">
-            <PortalIdentityImageSlot
-              label="Mặt trước"
-              :signed-url="identity.images.value.frontSignedUrl"
-              :editable="false"
-              @retry="identity.refresh"
-            />
-            <PortalIdentityImageSlot
-              label="Mặt sau"
-              :signed-url="identity.images.value.backSignedUrl"
-              :editable="false"
-              @retry="identity.refresh"
-            />
-          </PortalCard>
-        </section>
+            <div v-else-if="identity.error.value" role="alert" class="space-y-2">
+              <p class="portal-type-body font-semibold text-title">Không tải được ảnh định danh</p>
+              <p class="portal-type-caption text-body">Chưa kiểm tra được ảnh trong hồ sơ. Hãy thử tải lại.</p>
+              <PortalButton variant="secondary" size="sm" @click="identity.refresh">Thử lại</PortalButton>
+            </div>
+            <div v-else class="grid w-full gap-4 md:grid-cols-2">
+              <PortalIdentityImageSlot
+                label="Mặt trước"
+                :signed-url="identity.images.value.frontSignedUrl"
+                :editable="false"
+                @retry="identity.refresh"
+              />
+              <PortalIdentityImageSlot
+                label="Mặt sau"
+                :signed-url="identity.images.value.backSignedUrl"
+                :editable="false"
+                @retry="identity.refresh"
+              />
+            </div>
+          </template>
+        </PortalProfileDossier>
 
         <section aria-labelledby="profile-security-heading" class="space-y-3">
-          <div class="flex items-center gap-2 px-1">
-            <IconLock class="h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
-            <h2 id="profile-security-heading" class="portal-type-heading text-title">
-              Bảo mật
-            </h2>
-          </div>
+          <h2 id="profile-security-heading" class="portal-type-heading px-1 text-title">
+            Bảo mật
+          </h2>
           <PortalCard :padded="false">
             <NuxtLink
               to="/portal/profile/password"
               class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-smoke focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none"
             >
-              <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
-                aria-hidden="true"
-              >
-                <IconLock class="h-5 w-5" />
-              </span>
               <span class="min-w-0 flex-1">
                 <span class="block portal-type-body font-semibold text-title">
                   Đổi mật khẩu
@@ -199,18 +178,15 @@ async function onLogout() {
                   Cập nhật mật khẩu đăng nhập của bạn.
                 </span>
               </span>
-              <IconChevronRight class="h-5 w-5 shrink-0 text-body" aria-hidden="true" />
+              <IconChevronRight class="h-5 w-5 shrink-0 text-portal-muted" aria-hidden="true" />
             </NuxtLink>
           </PortalCard>
         </section>
 
         <section aria-labelledby="profile-notifications-heading" class="space-y-3">
-          <div class="flex items-center gap-2 px-1">
-            <IconBell class="h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
-            <h2 id="profile-notifications-heading" class="portal-type-heading text-title">
-              Thông báo
-            </h2>
-          </div>
+          <h2 id="profile-notifications-heading" class="portal-type-heading px-1 text-title">
+            Thông báo
+          </h2>
           <ClientOnly>
             <PortalPushDeviceSetting />
             <template #fallback>
@@ -220,16 +196,13 @@ async function onLogout() {
         </section>
 
         <section aria-labelledby="profile-documents-heading" class="space-y-3">
-          <div class="flex items-start gap-2 px-1">
-            <IconDocument class="mt-0.5 h-5 w-5 shrink-0 text-theme" aria-hidden="true" />
-            <div class="min-w-0">
-              <h2 id="profile-documents-heading" class="portal-type-heading text-title">
-                Tài liệu
-              </h2>
-              <p class="mt-1 portal-type-caption text-body">
-                JPEG, PNG, WebP hoặc PDF, tối đa 5MB.
-              </p>
-            </div>
+          <div class="px-1">
+            <h2 id="profile-documents-heading" class="portal-type-heading text-title">
+              Tài liệu
+            </h2>
+            <p class="mt-1 portal-type-caption text-body">
+              JPEG, PNG, WebP hoặc PDF, tối đa 5MB.
+            </p>
           </div>
 
           <div v-if="docs.uploading.value" class="px-1">

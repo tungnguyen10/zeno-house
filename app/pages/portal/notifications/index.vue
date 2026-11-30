@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TenantNotificationFilter } from '~/types/tenant-notifications'
 import { formatTimeHHmm, formatViDate } from '~/utils/format/time'
+import { portalToday } from '~/utils/tenant-portal/invoice-state'
 
 definePageMeta({
   layout: 'tenant',
@@ -37,6 +38,17 @@ const hasUnread = computed(() => unreadCount.value > 0 || items.value.some(entry
 const summary = computed(() => (unreadCount.value > 0
   ? `${unreadCount.value} thông báo chưa đọc`
   : 'Không có thông báo chưa đọc'))
+
+// Day groups follow the Vietnam calendar, the same clock the timestamps use.
+const groups = computed(() => {
+  const today = portalToday()
+  const todayItems = items.value.filter(entry => portalToday(new Date(entry.createdAt)) === today)
+  const earlierItems = items.value.filter(entry => portalToday(new Date(entry.createdAt)) !== today)
+  return [
+    { key: 'today', label: 'Hôm nay', entries: todayItems },
+    { key: 'earlier', label: 'Trước đó', entries: earlierItems },
+  ].filter(group => group.entries.length)
+})
 
 function receivedAt(value: string): string {
   return `${formatTimeHHmm(value)} · ${formatViDate(value)}`
@@ -135,41 +147,50 @@ async function onMarkAllRead() {
           <PortalButton variant="secondary" size="sm" @click="reload">Thử lại</PortalButton>
         </div>
 
-        <PortalCard :padded="false" class="overflow-hidden">
-          <ul>
-            <li v-for="entry in items" :key="entry.id" class="border-b border-border-light last:border-b-0">
-              <NuxtLink
-                :to="`/portal/notifications/${entry.id}`"
-                data-notification-row
-                :data-unread="String(!entry.isRead)"
-                class="group flex items-center gap-3 px-4 py-4 transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
-              >
-                <span
-                  class="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                  :class="entry.isRead ? 'bg-smoke text-body' : 'bg-smoke-blue text-theme'"
+        <section
+          v-for="group in groups"
+          :key="group.key"
+          :data-notification-group="group.key"
+          :aria-labelledby="`notification-group-${group.key}`"
+          class="space-y-2"
+        >
+          <h3 :id="`notification-group-${group.key}`" class="portal-type-label px-1 text-body">{{ group.label }}</h3>
+          <PortalCard :padded="false" class="overflow-hidden">
+            <ul>
+              <li v-for="entry in group.entries" :key="entry.id" class="border-b border-border-light last:border-b-0">
+                <NuxtLink
+                  :to="`/portal/notifications/${entry.id}`"
+                  data-notification-row
+                  :data-unread="String(!entry.isRead)"
+                  class="group flex items-center gap-3 px-4 py-4 transition-colors [@media(hover:hover)]:hover:bg-smoke active:bg-smoke focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme motion-reduce:transition-none md:px-5"
                 >
-                  <IconBell v-if="entry.kind === 'announcement.published'" class="size-5" aria-hidden="true" />
-                  <IconReceipt v-else class="size-5" aria-hidden="true" />
-                </span>
-                <span class="min-w-0 flex-1">
                   <span
-                    class="portal-type-body block truncate"
-                    :class="entry.isRead ? 'text-body' : 'font-semibold text-title'"
-                  >{{ entry.title }}</span>
-                  <span class="portal-type-caption mt-0.5 block text-body">{{ receivedAt(entry.createdAt) }}</span>
-                </span>
-                <span v-if="!entry.isRead" class="flex shrink-0 items-center">
-                  <span class="size-2 rounded-full bg-theme" aria-hidden="true" />
-                  <span class="sr-only">Chưa đọc</span>
-                </span>
-                <IconChevronRight
-                  class="size-4 shrink-0 text-body opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:opacity-80 motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
-              </NuxtLink>
-            </li>
-          </ul>
-        </PortalCard>
+                    class="flex size-10 shrink-0 items-center justify-center rounded-xl"
+                    :class="entry.isRead ? 'bg-smoke text-body' : 'bg-smoke-blue text-theme'"
+                  >
+                    <IconBell v-if="entry.kind === 'announcement.published'" class="size-5" aria-hidden="true" />
+                    <IconReceipt v-else class="size-5" aria-hidden="true" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span
+                      class="portal-type-body block truncate"
+                      :class="entry.isRead ? 'text-body' : 'font-semibold text-title'"
+                    >{{ entry.title }}</span>
+                    <span class="portal-type-caption mt-0.5 block text-body">{{ receivedAt(entry.createdAt) }}</span>
+                  </span>
+                  <span v-if="!entry.isRead" class="flex shrink-0 items-center">
+                    <span class="size-2 rounded-full bg-theme" aria-hidden="true" />
+                    <span class="sr-only">Chưa đọc</span>
+                  </span>
+                  <IconChevronRight
+                    class="size-4 shrink-0 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                </NuxtLink>
+              </li>
+            </ul>
+          </PortalCard>
+        </section>
 
         <p
           v-if="loadMoreError"
@@ -181,7 +202,7 @@ async function onMarkAllRead() {
         <PortalButton v-if="hasMore" variant="secondary" block :loading="loadingMore" @click="loadMore">
           Tải thêm thông báo
         </PortalButton>
-        <p v-else class="portal-type-caption text-center text-body opacity-60">
+        <p v-else class="portal-type-caption text-center text-portal-muted">
           Đã hiển thị toàn bộ thông báo.
         </p>
       </div>

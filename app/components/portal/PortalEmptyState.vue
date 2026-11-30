@@ -30,14 +30,13 @@ const iconWrapperClass = computed(() =>
     :data-tone="tone"
     :role="tone === 'error' ? 'alert' : undefined"
   >
-    <div data-icon :class="iconWrapperClass">
+    <div v-if="tone === 'error' || $slots.icon" data-icon :class="iconWrapperClass">
       <slot name="icon">
-        <IconAlertCircle v-if="tone === 'error'" class="h-6 w-6" aria-hidden="true" />
-        <IconLayers v-else class="h-6 w-6" aria-hidden="true" />
+        <IconAlertCircle class="h-6 w-6" aria-hidden="true" />
       </slot>
     </div>
-    <p class="text-base font-semibold text-title">{{ title }}</p>
-    <p v-if="description" class="mt-1 max-w-xs text-sm text-body">{{ description }}</p>
+    <p class="portal-type-heading text-title">{{ title }}</p>
+    <p v-if="description" class="portal-type-body mt-1 max-w-xs text-body">{{ description }}</p>
     <PortalButton
       v-if="actionLabel"
       variant="secondary"

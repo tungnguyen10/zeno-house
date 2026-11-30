@@ -17,6 +17,7 @@ const states: Record<string, unknown> = {
   'pwa-updating': updating,
   'pwa-update-error': ref(null),
   'pwa-update-sequence': sequence,
+  'pwa-update-seen-sequence': ref(0),
 }
 vi.mock('@vueuse/core', () => ({ useOnline: () => online }))
 const stubs = {
@@ -32,6 +33,7 @@ beforeEach(() => {
   route.path = '/portal'
   updating.value = false
   sequence.value = 1
+  ;(states['pwa-update-seen-sequence'] as { value: number }).value = 0
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('navigateTo', navigate)
   vi.stubGlobal('useNuxtApp', () => ({ $pwaUpdate: { apply } }))
@@ -97,6 +99,22 @@ describe('PWA update prompt', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('aside').exists()).toBe(true)
     expect(apply).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('collapses to a compact pill on deferred routes once the full card has been seen', async () => {
+    route.path = '/dashboard/contracts/example/edit'
+    const first = mount(PortalUpdatePrompt, { global: { stubs } })
+    expect(first.text()).toContain('lưu hoặc đóng công việc')
+    first.unmount()
+
+    route.path = '/dashboard/contracts/other/edit'
+    const wrapper = mount(PortalUpdatePrompt, { global: { stubs } })
+    const pill = wrapper.get('[data-update-pill]')
+    expect(pill.text()).toContain('Có phiên bản Zeno mới')
+    expect(wrapper.text()).not.toContain('lưu hoặc đóng công việc')
+    await pill.trigger('click')
+    expect(wrapper.text()).toContain('lưu hoặc đóng công việc')
     wrapper.unmount()
   })
 })

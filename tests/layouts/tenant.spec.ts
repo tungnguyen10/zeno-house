@@ -48,8 +48,9 @@ describe('tenant layout', () => {
     expect(providePortalNotifications).toHaveBeenCalledWith(shellOnline)
   })
 
-  it('applies the resolved appearance only to the portal shell', () => {
+  it('applies the resolved appearance only to the portal shell after mount', async () => {
     const wrapper = mountTenantLayout()
+    await nextTick()
 
     expect(wrapper.get('.portal-shell').attributes('data-theme')).toBe('dark')
     expect(initialize).toHaveBeenCalledOnce()

@@ -37,11 +37,13 @@ describe('portal profile refreshed UI', () => {
     expect(viewPage).toContain('Đăng xuất')
   })
 
-  it('uses Figma-style icon-led account sections with portal tokens', () => {
-    expect(viewPage).toContain('IconShield')
-    expect(viewPage).toContain('IconLock')
-    expect(viewPage).toContain('IconDocument')
-    expect(viewPage).toContain('text-theme')
+  it('lets type and spacing carry section hierarchy instead of decorative icon tiles', () => {
+    for (const icon of ['IconShield', 'IconLock', 'IconBell', 'IconDocument ']) {
+      expect(viewPage).not.toContain(`<${icon}`)
+    }
+    expect(dossier).not.toContain('animate-ping')
+    expect(dossier).not.toContain('bg-smoke px-3.5')
+    expect(dossier).toContain('divide-y divide-border-light')
     expect(dossier).toContain('border-border-light')
     expect(`${viewPage}\n${dossier}`).not.toMatch(/#[0-9a-f]{3,8}/i)
   })

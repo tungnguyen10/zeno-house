@@ -28,7 +28,19 @@ describe('portal feedback states', () => {
       global: { stubs: emptyStubs },
     })
     expect(wrapper.attributes('role')).toBeUndefined()
+    // No generic placeholder icon: only a context icon passed by the page is shown.
+    expect(wrapper.find('[data-icon]').exists()).toBe(false)
+    expect(wrapper.get('p').classes()).toContain('portal-type-heading')
+  })
+
+  it('shows a context icon when the page provides one', () => {
+    const wrapper = mount(PortalEmptyState, {
+      props: { title: 'Chưa có thông báo' },
+      slots: { icon: '<span data-test="bell" />' },
+      global: { stubs: emptyStubs },
+    })
     expect(wrapper.get('[data-icon]').classes()).toContain('bg-smoke-blue')
+    expect(wrapper.find('[data-test="bell"]').exists()).toBe(true)
   })
 
   it.each([

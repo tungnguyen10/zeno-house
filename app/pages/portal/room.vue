@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ContractStatus } from '~/types/contracts'
+import { PORTAL_CONTRACT_STATUS_STYLES } from '~/utils/constants/portal-status'
 import { formatCurrencyNumber } from '~/utils/format/currency'
 import { formatViDate } from '~/utils/format/time'
 import { contractEndNotice } from '~/utils/tenant-portal/contract-end'
@@ -16,21 +16,6 @@ setChrome({ title: 'Phòng của bạn', back: null })
 const { contract, contractAmendments, status, error, refresh } = usePortalContract()
 const endNotice = computed(() => contract.value?.status === 'active' ? contractEndNotice(contract.value.endDate) : null)
 const officialDocs = usePortalContractDocuments()
-
-const STATUS_LABELS: Record<ContractStatus, string> = {
-  active: 'Đang hiệu lực',
-  expired: 'Đã hết hạn',
-  terminated: 'Đã chấm dứt',
-  renewed: 'Đã gia hạn',
-}
-
-const STATUS_CLASS: Record<ContractStatus, string> = {
-  active: 'bg-portal-positive/10 text-portal-positive-ink',
-  expired: 'bg-portal-warning/10 text-portal-warning-ink',
-  terminated: 'bg-portal-danger/10 text-portal-danger-ink',
-  renewed: 'bg-theme/10 text-theme',
-}
-
 </script>
 
 <template>
@@ -79,9 +64,9 @@ const STATUS_CLASS: Record<ContractStatus, string> = {
           <div class="mt-3 flex items-center gap-2">
             <span
               class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
-              :class="STATUS_CLASS[contract.status]"
+              :class="PORTAL_CONTRACT_STATUS_STYLES[contract.status].className"
             >
-              {{ STATUS_LABELS[contract.status] }}
+              {{ PORTAL_CONTRACT_STATUS_STYLES[contract.status].label }}
             </span>
             <span class="portal-type-caption text-body">{{ contract.contractCode }}</span>
           </div>

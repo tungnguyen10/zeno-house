@@ -41,11 +41,8 @@ async function turnOn() {
 
 <template>
   <section v-if="visible" aria-labelledby="portal-push-opt-in-title">
-    <PortalCard class="flex items-start gap-3">
-      <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme" aria-hidden="true">
-        <IconBell class="h-5 w-5" />
-      </span>
-      <div class="min-w-0 flex-1">
+    <PortalCard>
+      <div class="min-w-0">
         <h2 id="portal-push-opt-in-title" class="portal-type-label text-title">
           Nhận thông báo hóa đơn và tin từ quản lý
         </h2>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
 import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
-import { formatViDate } from '~/utils/format/time'
 import { buildPortalFinancialOverview } from '~/utils/tenant-portal/financial-overview'
 import { portalGreeting } from '~/utils/tenant-portal/greeting'
 import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
@@ -39,14 +38,6 @@ const showLatest = computed(() => latest.value && latest.value.id !== financialS
 
 const greeting = computed(() => portalGreeting())
 
-const initials = computed(() => {
-  const name = profile.value?.fullName?.trim() ?? ''
-  if (!name) return '?'
-  const parts = name.split(/\s+/)
-  if (parts.length === 1) return (parts[0]?.[0] ?? '').toUpperCase()
-  return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase()
-})
-
 async function refreshAll() {
   await refreshInvoices()
 }
@@ -66,75 +57,44 @@ async function refreshAll() {
 
       <template v-else>
       <p v-if="loading" class="sr-only" role="status">Đang tải trang chủ…</p>
-      <!-- Identity hero: room keycard -->
+      <!-- Identity hero: compact room keycard (room, building, greeting) -->
       <section>
-        <PortalSkeleton v-if="loading" variant="statement" class="h-40" />
+        <PortalSkeleton v-if="loading" variant="card" />
         <PortalCard
           v-else
           :to="contract ? '/portal/room' : undefined"
-          class="flex flex-col"
+          class="flex items-center gap-3"
         >
-          <template v-if="contract">
+          <div class="min-w-0 flex-1">
             <!-- Room keycard header -->
-            <p class="portal-type-caption min-w-0 truncate text-body">
-              {{ contract.buildingName }}
-            </p>
-
-            <div class="mt-2.5 flex items-end justify-between gap-3">
-              <div class="min-w-0">
-                <p class="portal-type-caption text-body">Nơi ở hiện tại</p>
-                <div class="mt-0.5 flex min-w-0 flex-wrap items-center gap-2">
-                  <p class="portal-type-display min-w-0 break-words text-title">
-                    Phòng {{ contract.roomNumber }}
-                  </p>
-                  <span
-                    v-if="contract.assignmentRole === 'roommate'"
-                    class="rounded-full bg-theme/10 px-2 py-0.5 portal-type-caption font-semibold text-theme"
-                  >
-                    Người ở cùng
-                  </span>
-                </div>
-              </div>
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme">
-                <IconDoor class="h-5 w-5" aria-hidden="true" />
+            <div v-if="contract" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p class="min-w-0 break-words text-xl font-semibold leading-7 text-title">
+                Phòng {{ contract.roomNumber }}
+              </p>
+              <span
+                v-if="contract.assignmentRole === 'roommate'"
+                class="rounded-full bg-theme/10 px-2 py-0.5 portal-type-caption font-semibold text-theme"
+              >
+                Người ở cùng
               </span>
             </div>
-
-            <p class="portal-type-caption mt-2 text-body">
-              {{ formatCurrency(contract.monthlyRent) }}/tháng · Hợp đồng đến {{ formatViDate(contract.endDate) }}
+            <p v-else class="portal-type-body font-semibold text-title">Chưa có nơi ở đang hoạt động.</p>
+            <!-- Room keycard identity footer -->
+            <p class="portal-type-caption mt-0.5 truncate text-body">
+              <template v-if="contract">{{ contract.buildingName }} · </template>{{ greeting }}, {{ profile?.fullName ?? 'Người thuê' }}
             </p>
-          </template>
-
-          <!-- Room keycard identity footer -->
-          <div
-            class="flex items-center gap-3"
-            :class="contract ? 'mt-3 border-t border-border-light pt-3' : 'mt-2'"
-          >
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-smoke-blue portal-type-label font-bold text-theme">
-              {{ initials }}
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="portal-type-caption text-body">{{ greeting }}</p>
-              <p class="portal-type-label truncate text-title">
-                {{ profile?.fullName ?? 'Người thuê' }}
-              </p>
-              <p
-                v-if="contract?.assignmentRole === 'roommate' && contract.primaryTenantName"
-                class="portal-type-caption mt-0.5 truncate text-body"
-              >
-                Người đứng hợp đồng: {{ contract.primaryTenantName }}
-              </p>
-            </div>
-            <IconChevronRight
-              v-if="contract"
-              class="h-4 w-4 shrink-0 text-body"
-              aria-hidden="true"
-            />
+            <p
+              v-if="contract?.assignmentRole === 'roommate' && contract.primaryTenantName"
+              class="portal-type-caption mt-0.5 truncate text-body"
+            >
+              Người đứng hợp đồng: {{ contract.primaryTenantName }}
+            </p>
           </div>
-
-          <p v-if="!contract" class="portal-type-caption mt-3 border-t border-border-light pt-3 text-body">
-            Chưa có nơi ở đang hoạt động.
-          </p>
+          <IconChevronRight
+            v-if="contract"
+            class="h-4 w-4 shrink-0 text-portal-muted"
+            aria-hidden="true"
+          />
         </PortalCard>
       </section>
 

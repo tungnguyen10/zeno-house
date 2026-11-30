@@ -44,7 +44,7 @@ describe('tenant portal design foundation', () => {
   })
 
   it('defines a light MapTrack override without changing the portal scope', () => {
-    expect(scss).toMatch(/\.portal-shell\[data-theme='light'\]\s*\{/)
+    expect(scss).toMatch(/\.portal-shell\[data-theme='light'\],\s*html\[data-portal-theme='light'\] \.portal-shell:not\(\[data-theme\]\)\s*\{/)
     expect(scss).toContain('--portal-bg: #f8fafc')
     expect(scss).toContain('--portal-surface: #ffffff')
     expect(scss).toContain('--portal-chrome: #1e3a5f')

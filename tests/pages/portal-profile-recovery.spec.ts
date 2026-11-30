@@ -31,7 +31,7 @@ function deferred<T>() {
 const stubs = {
   PortalButton: { props: ['loading'], template: '<button :disabled="loading"><slot /></button>' },
   PortalCard: { template: '<section><slot /></section>' },
-  PortalProfileDossier: true,
+  PortalProfileDossier: { template: '<div data-test="dossier"><slot name="identity-images" /></div>' },
   PortalBottomSheet: { props: ['modelValue', 'title'], template: '<section v-if="modelValue" data-test="document-removal"><h2>{{title}}</h2><slot /></section>' },
   PortalSkeleton: true,
   PortalIdentityImageSlot: { template: '<div class="identity-slot">Chưa có ảnh</div>' },
@@ -71,10 +71,10 @@ beforeEach(() => {
 describe('profile recovery stays available', () => {
   it('keeps the current profile mounted while the shared bootstrap refreshes', async () => {
     const wrapper = mount(ProfilePage, { global: { stubs } })
-    const dossier = wrapper.get('portal-profile-dossier-stub').element
+    const dossier = wrapper.get('[data-test="dossier"]').element
     profileStatus.value = 'pending'
     await wrapper.vm.$nextTick()
-    expect(wrapper.get('portal-profile-dossier-stub').element).toBe(dossier)
+    expect(wrapper.get('[data-test="dossier"]').element).toBe(dossier)
     wrapper.unmount()
   })
 
@@ -83,7 +83,7 @@ describe('profile recovery stays available', () => {
     const wrapper = mount(ProfilePage, { global: { stubs } })
     expect(wrapper.text()).toContain('Không tải được ảnh định danh')
     expect(wrapper.find('.identity-slot').exists()).toBe(false)
-    const retry = wrapper.findAll('.empty button')[0]!
+    const retry = wrapper.get('[role="alert"]').findAll('button').find(button => button.text().includes('Thử lại'))!
     await retry.trigger('click')
     expect(identityRefresh).toHaveBeenCalledOnce()
     wrapper.unmount()

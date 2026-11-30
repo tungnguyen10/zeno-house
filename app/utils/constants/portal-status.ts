@@ -1,3 +1,5 @@
+import type { TenantContractAmendmentSummary } from '~/types/contract-amendments'
+import type { ContractStatus } from '~/types/contracts'
 import type { TenantSupportRequestStatus } from '~/types/tenant-portal'
 import type { InvoiceStatus } from '~/utils/constants/billing'
 
@@ -58,6 +60,19 @@ export const PORTAL_STATUS_STYLES = {
     className: 'bg-portal-positive/10 text-portal-positive-ink',
   },
 } satisfies Record<PortalStatus, PortalStatusStyle>
+
+/** Contract and amendment states share the same tone vocabulary as invoices/requests. */
+export const PORTAL_CONTRACT_STATUS_STYLES = {
+  active: { label: 'Đang hiệu lực', tone: 'positive', className: 'bg-portal-positive/10 text-portal-positive-ink' },
+  expired: { label: 'Đã hết hạn', tone: 'warning', className: 'bg-portal-warning/10 text-portal-warning-ink' },
+  terminated: { label: 'Đã chấm dứt', tone: 'danger', className: 'bg-portal-danger/10 text-portal-danger-ink' },
+  renewed: { label: 'Đã gia hạn', tone: 'accent', className: 'bg-theme/10 text-theme' },
+} satisfies Record<ContractStatus, PortalStatusStyle>
+
+export const PORTAL_AMENDMENT_STATUS_STYLES = {
+  scheduled: { label: 'Sắp hiệu lực', tone: 'warning', className: 'bg-portal-warning/10 text-portal-warning-ink' },
+  applied: { label: 'Đang áp dụng', tone: 'positive', className: 'bg-portal-positive/10 text-portal-positive-ink' },
+} satisfies Record<TenantContractAmendmentSummary['status'], PortalStatusStyle>
 
 export function portalInvoiceStatementAccent(status: InvoiceStatus): PortalStatementAccent {
   if (status === 'paid') return 'paid'

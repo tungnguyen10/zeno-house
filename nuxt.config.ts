@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { appleStartupImages } from './pwa/apple-startup'
 import { DASHBOARD_THEME_BOOTSTRAP_SCRIPT } from './app/utils/theme/dashboard-theme-bootstrap'
+import { PORTAL_THEME_BOOTSTRAP_SCRIPT } from './app/utils/theme/portal-theme-bootstrap'
 
 // Bumped by .github/workflows/release.yml on every merge to main.
 const appVersion: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version ?? ""
@@ -141,6 +142,11 @@ export default defineNuxtConfig({
         {
           id: 'dashboard-theme-bootstrap',
           innerHTML: DASHBOARD_THEME_BOOTSTRAP_SCRIPT,
+          tagPosition: 'head',
+        },
+        {
+          id: 'portal-theme-bootstrap',
+          innerHTML: PORTAL_THEME_BOOTSTRAP_SCRIPT,
           tagPosition: 'head',
         },
       ],

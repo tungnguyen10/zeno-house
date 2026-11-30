@@ -4,6 +4,9 @@
 // centered app with a left navigation rail and a comfortable reading column.
 // It deliberately renders NONE of the internal admin shell.
 const { resolvedTheme, initialize } = usePortalTheme()
+// SSR cannot know the tenant's theme; until mount the pre-paint script's choice on
+// <html> styles the shell, so SSR and hydration render no data-theme at all.
+const themeReady = ref(false)
 const route = useRoute()
 const mainRef = ref<HTMLElement | null>(null)
 
@@ -34,13 +37,14 @@ let splashTimer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => {
   initialize()
+  themeReady.value = true
   if (!minDelayElapsed.value) splashTimer = setTimeout(() => { minDelayElapsed.value = true }, 300)
 })
 onBeforeUnmount(() => { if (splashTimer) clearTimeout(splashTimer) })
 </script>
 
 <template>
-  <div class="portal-shell flex h-[100dvh] justify-center overflow-hidden font-inter" :data-theme="resolvedTheme" :style="viewportStyle">
+  <div class="portal-shell flex h-[100dvh] justify-center overflow-hidden font-inter" :data-theme="themeReady ? resolvedTheme : undefined" :style="viewportStyle">
     <div class="flex h-full w-full max-w-7xl overflow-hidden bg-[color:var(--portal-bg)] lg:border-x lg:border-border-light lg:shadow-[var(--portal-elevation-raised)]">
       <PortalSidebar />
       <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">

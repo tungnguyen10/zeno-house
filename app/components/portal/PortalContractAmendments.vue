@@ -1,19 +1,11 @@
 <script setup lang="ts">
 import type { TenantContractAmendmentSummary } from '~/types/contract-amendments'
 import { contractAmendmentDiff } from '~/utils/contract-amendments'
+import { PORTAL_AMENDMENT_STATUS_STYLES } from '~/utils/constants/portal-status'
 import { formatViDate } from '~/utils/format/time'
 
 defineProps<{ amendments: TenantContractAmendmentSummary[] }>()
 
-const STATUS_LABEL = {
-  scheduled: 'Sắp hiệu lực',
-  applied: 'Đang áp dụng',
-} as const
-
-const STATUS_CLASS = {
-  scheduled: 'bg-portal-warning/10 text-portal-warning-ink',
-  applied: 'bg-portal-positive/10 text-portal-positive-ink',
-} as const
 </script>
 
 <template>
@@ -30,8 +22,8 @@ const STATUS_CLASS = {
               <p class="portal-type-caption font-semibold uppercase tracking-wide text-body">Phụ lục số {{ amendment.sequenceNo }}</p>
               <h3 class="portal-type-heading mt-0.5 text-title">{{ amendment.title }}</h3>
             </div>
-            <span class="rounded-full px-2.5 py-1 portal-type-caption font-semibold" :class="STATUS_CLASS[amendment.status]">
-              {{ STATUS_LABEL[amendment.status] }}
+            <span class="rounded-full px-2.5 py-1 portal-type-caption font-semibold" :class="PORTAL_AMENDMENT_STATUS_STYLES[amendment.status].className">
+              {{ PORTAL_AMENDMENT_STATUS_STYLES[amendment.status].label }}
             </span>
           </div>
           <p class="portal-type-caption mt-2 text-body">Hiệu lực {{ formatViDate(amendment.effectiveDate) }}</p>

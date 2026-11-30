@@ -8,7 +8,8 @@ const spec = readFileSync(resolve('docs/capabilities/tenant-portal-ui.md'), 'utf
 describe('portal home refreshed statement UI', () => {
   it('uses the shared portal page and type rhythm', () => {
     expect(page).toContain('space-y-5 px-4 py-5')
-    expect(page).toContain('portal-type-display')
+    // The display role belongs to the debt figure (PortalDebtSummary), the one hero amount.
+    expect(page).not.toContain('portal-type-display')
     expect(page).toContain('portal-type-heading')
     expect(page).toContain('portal-type-caption')
   })
@@ -20,8 +21,12 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain('class="portal-money-unit"')
   })
 
-  it('matches the room keycard height while the hero is loading', () => {
-    expect(page).toContain('<PortalSkeleton v-if="loading" variant="statement" class="h-40"')
+  it('keeps the room keycard compact so the debt summary stays near the top', () => {
+    expect(page).toContain('<PortalSkeleton v-if="loading" variant="card" />')
+    expect(page).not.toContain('Nơi ở hiện tại')
+    expect(page).not.toContain('contract.monthlyRent')
+    expect(page).not.toContain('IconDoor')
+    expect(page.indexOf('<!-- Identity hero')).toBeLessThan(page.indexOf('<PortalDebtSummary'))
   })
 
   it('labels roommate access and names the primary tenant', () => {
