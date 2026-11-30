@@ -179,12 +179,6 @@ begin
     join pg_temp.qa_clone_map m on m.old_id = item.room_id and m.kind = 'room';
 
   insert into pg_temp.qa_clone_map (kind, old_id, new_id)
-  select 'meter_device', device.id, pg_catalog.gen_random_uuid()
-    from public.meter_devices device
-    join pg_temp.qa_clone_map m on m.old_id = device.room_id and m.kind = 'room'
-   where device.building_id = v_source.id;
-
-  insert into pg_temp.qa_clone_map (kind, old_id, new_id)
   select 'billing_period', period.id, pg_catalog.gen_random_uuid()
     from public.billing_periods period
    where period.building_id = v_source.id;
@@ -237,9 +231,9 @@ begin
    where contract.status <> 'renewed';
 
   insert into pg_temp.qa_clone_map (kind, old_id, new_id)
-  select 'contract_inventory_item', item.id, pg_catalog.gen_random_uuid()
-    from public.contract_inventory_items item
-    join pg_temp.qa_clone_map m on m.old_id = item.contract_id and m.kind = 'contract';
+  select 'contract_inventory_item', contract_item.id, pg_catalog.gen_random_uuid()
+    from public.contract_inventory_items contract_item
+    join pg_temp.qa_clone_map m on m.old_id = contract_item.contract_id and m.kind = 'contract';
 
   insert into pg_temp.qa_clone_map (kind, old_id, new_id)
   select 'meter_reading', reading.id, pg_catalog.gen_random_uuid()
@@ -397,18 +391,6 @@ begin
   get diagnostics v_rows = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('room_inventory_item', v_rows);
 
-  insert into public.meter_devices (
-    id, building_id, room_id, meter_type, meter_code, start_reading, end_reading, installed_at,
-    removed_at, status, notes
-  )
-  select m.new_id, v_qa_id, room_map.new_id, device.meter_type, device.meter_code, device.start_reading,
-         device.end_reading, device.installed_at, device.removed_at, device.status, device.notes
-    from public.meter_devices device
-    join pg_temp.qa_clone_map m on m.old_id = device.id and m.kind = 'meter_device'
-    join pg_temp.qa_clone_map room_map on room_map.old_id = device.room_id and room_map.kind = 'room';
-  get diagnostics v_rows = row_count;
-  v_counts := v_counts || pg_catalog.jsonb_build_object('meter_device', v_rows);
-
   -- ── Fake tenants ────────────────────────────────────────────────────────────
   -- No identity number, documents, birth date or address. `01` + 8 digits is a valid 10-digit
   -- number in the app's format that is no longer assigned to Vietnamese mobiles.
@@ -444,7 +426,8 @@ begin
   v_counts := v_counts || pg_catalog.jsonb_build_object('tenant', v_tenant_count);
 
   -- ── Contracts ───────────────────────────────────────────────────────────────
-  -- Free-text notes may name real people, so they are not copied.
+  -- Free-text notes and reasons may name real people, so they are never copied; where a reason is
+  -- required (void invoices, deleted payments) the neutral text 'Bản sao QA' replaces it.
   insert into public.contracts (
     id, room_id, tenant_id, building_id, contract_code, start_date, end_date, monthly_rent, deposit, status,
     notes, occupant_count, discount_amount, surcharge_amount, previous_contract_id, original_end_date,
@@ -487,7 +470,7 @@ begin
     id, contract_id, catalog_id, amount, quantity, is_enabled, notes
   )
   select m.new_id, contract_map.new_id, coalesce(catalog_map.new_id, service.catalog_id), service.amount,
-         service.quantity, service.is_enabled, service.notes
+         service.quantity, service.is_enabled, null
     from public.contract_services service
     join pg_temp.qa_clone_map m on m.old_id = service.id and m.kind = 'contract_service'
     join pg_temp.qa_clone_map contract_map on contract_map.old_id = service.contract_id and contract_map.kind = 'contract'
@@ -510,11 +493,11 @@ begin
   insert into public.contract_inventory_items (
     id, contract_id, name, quantity, condition, unit_value, note, sort_order
   )
-  select m.new_id, contract_map.new_id, item.name, item.quantity, item.condition, item.unit_value, item.note,
-         item.sort_order
-    from public.contract_inventory_items item
-    join pg_temp.qa_clone_map m on m.old_id = item.id and m.kind = 'contract_inventory_item'
-    join pg_temp.qa_clone_map contract_map on contract_map.old_id = item.contract_id and contract_map.kind = 'contract';
+  select m.new_id, contract_map.new_id, contract_item.name, contract_item.quantity, contract_item.condition, contract_item.unit_value, null,
+         contract_item.sort_order
+    from public.contract_inventory_items contract_item
+    join pg_temp.qa_clone_map m on m.old_id = contract_item.id and m.kind = 'contract_inventory_item'
+    join pg_temp.qa_clone_map contract_map on contract_map.old_id = contract_item.contract_id and contract_map.kind = 'contract';
   get diagnostics v_rows = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('contract_inventory_item', v_rows);
 
@@ -525,7 +508,7 @@ begin
   )
   select m.new_id, room_map.new_id, v_qa_id, contract_map.new_id, reading.meter_type, reading.reading_type,
          reading.period_year, reading.period_month, reading.reading_date, reading.reading_value,
-         reading.is_estimated, reading.notes, reading.recorded_by
+         reading.is_estimated, null, reading.recorded_by
     from public.meter_readings reading
     join pg_temp.qa_clone_map m on m.old_id = reading.id and m.kind = 'meter_reading'
     join pg_temp.qa_clone_map room_map on room_map.old_id = reading.room_id and room_map.kind = 'room'
@@ -591,7 +574,7 @@ begin
   )
   select m.new_id, period_map.new_id, contract_map.new_id, room_map.new_id, tenant_map.new_id, invoice.status,
          invoice.due_date, invoice.issued_at, invoice.paid_at, invoice.voided_at, invoice.voided_by,
-         invoice.void_reason, superseded_map.new_id, supersedes_map.new_id, invoice.subtotal_amount,
+         case when invoice.status = 'void' then 'Bản sao QA' end, superseded_map.new_id, supersedes_map.new_id, invoice.subtotal_amount,
          invoice.discount_amount, invoice.surcharge_amount, invoice.total_amount, invoice.paid_amount,
          invoice.balance_amount, null, 'qa-' || v_short || '-' || invoice.invoice_code,
          invoice.invoice_profile_snapshot, invoice.grace_period_days
@@ -640,7 +623,8 @@ begin
            when payment.funding_source = 'deposit' then 'Bản sao QA: khấu trừ từ tiền cọc'
            when payment.funding_source = 'credit' then 'Bản sao QA: khấu trừ từ số dư'
          end,
-         payment.recorded_by, payment.deleted_at, payment.deleted_by, payment.delete_reason,
+         payment.recorded_by, payment.deleted_at, payment.deleted_by,
+         case when payment.deleted_at is not null then 'Bản sao QA' end,
          'cash'
     from public.invoice_payments payment
     join pg_temp.qa_clone_map m on m.old_id = payment.id and m.kind = 'invoice_payment'

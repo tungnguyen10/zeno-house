@@ -15,6 +15,7 @@ const read = (path: string) => {
 }
 
 const sql = read(`supabase/migrations/${MIGRATION}`)
+const generatedTypes = read('app/types/database.types.ts')
 const verification = read('supabase/verification/qa_building_clone.sql')
 
 function stripComments(text: string): string {
@@ -69,6 +70,9 @@ function priorSchema(): Map<string, TableShape> {
     const text = stripComments(readFileSync(resolve(migrationsDir, file), 'utf8'))
     const statements = text.split(/;\s*(?:\n|$)/)
     for (const statement of statements) {
+      for (const dropped of statement.matchAll(/drop table (?:if exists )?public\.([a-z_]+)/gi)) {
+        tables.delete(dropped[1]!.toLowerCase())
+      }
       const create = statement.match(/create table (?:if not exists )?public\.([a-z_]+)\s*\(([\s\S]*)\)\s*$/i)
       if (create) {
         const name = create[1]!.toLowerCase()
@@ -120,6 +124,16 @@ function priorSchema(): Map<string, TableShape> {
     }
   }
   return tables
+}
+
+/** Insert columns per public table from the generated (cloud) types; reflects what really exists. */
+function generatedInsertColumns(table: string): Set<string> | null {
+  const start = generatedTypes.indexOf(`\n      ${table}: {\n        Row: {`)
+  if (start < 0) return null
+  const insertStart = generatedTypes.indexOf('        Insert: {', start)
+  const insertEnd = generatedTypes.indexOf('\n        }', insertStart)
+  const block = generatedTypes.slice(insertStart, insertEnd)
+  return new Set([...block.matchAll(/^ {10}([a-z_]+)\??:/gm)].map(match => match[1]!))
 }
 
 function cloneInserts(): { table: string, columns: string[] }[] {
@@ -187,7 +201,8 @@ describe('QA building clone migration', () => {
       'tenant_push_subscriptions', 'tenant_push_deliveries', 'tenant_announcements',
       'invoice_email_deliveries', 'tenant_user_links', 'contract_documents', 'contract_vehicles',
       'billing_audit_events', 'reserve_fund_transactions', 'reserve_funds', 'building_reserve_fund_rates',
-      'contract_checkouts', 'contract_checkout_sources', 'support_requests',
+      'contract_checkouts', 'contract_checkout_sources', 'support_requests', 'meter_devices',
+      'room_assignments',
     ]) {
       expect(written.has(table), table).toBe(false)
     }
@@ -199,7 +214,7 @@ describe('QA building clone migration', () => {
     for (const table of [
       'buildings', 'service_catalog', 'building_services', 'building_invoice_profiles',
       'building_contract_profiles', 'building_inventory_templates', 'user_building_assignments', 'rooms',
-      'room_inventory_items', 'meter_devices', 'tenants', 'contracts', 'contract_occupants',
+      'room_inventory_items', 'tenants', 'contracts', 'contract_occupants',
       'contract_services', 'contract_payments', 'contract_inventory_items', 'meter_readings',
       'billing_periods', 'billing_utility_usages', 'billing_incidental_charges', 'invoices',
       'invoice_charges', 'invoice_payments', 'audit_operations',
@@ -271,6 +286,32 @@ describe('QA building clone migration', () => {
     }
   })
 
+  it('only writes tables and columns that exist in the generated cloud schema', () => {
+    expect(generatedTypes.length).toBeGreaterThan(0)
+    for (const { table, columns } of cloneInserts()) {
+      const generated = generatedInsertColumns(table)
+      expect(generated, `${table} missing from database.types.ts`).not.toBeNull()
+      for (const column of columns) {
+        if (table === 'buildings' && ['is_qa', 'qa_source_building_id'].includes(column)) continue
+        expect(generated!.has(column), `${table}.${column} missing from database.types.ts`).toBe(true)
+      }
+    }
+    expect(cloneBody()).not.toMatch(/public\.meter_devices/)
+  })
+
+  it('never copies free text that may name a real person', () => {
+    const body = cloneBody()
+    for (const source of [
+      'invoice.void_reason', 'payment.delete_reason', 'reading.notes', 'service.notes', 'contract_item.note',
+      'utility_usage.note', 'contract.notes', 'incidental.note', 'invoice.notes', 'payment.note',
+    ]) {
+      expect(body, source).not.toContain(source)
+    }
+    // Void invoices must keep a non-empty reason (invoices_void_reason_required).
+    expect(body).toMatch(/case when invoice\.status = 'void' then 'Bản sao QA' end/)
+    expect(body).toMatch(/case when payment\.deleted_at is not null then 'Bản sao QA' end/)
+  })
+
   it('does not depend on columns that exist only in the cloud schema', () => {
     const body = cloneBody()
     for (const column of ['reserve_fund_rate_percent', 'is_adjusted', 'adjustment_reason', 'old_reading', 'new_reading', 'consumption']) {
@@ -294,6 +335,10 @@ describe('schema parser used by the column check', () => {
     expect(schema.get('invoices')!.generated.has('overdue_date')).toBe(true)
     expect(schema.get('rooms')!.required.has('code')).toBe(true)
     expect(schema.get('meter_readings')!.columns.has('meter_device_id')).toBe(false)
+    expect(schema.has('meter_devices')).toBe(false)
+    expect(schema.has('room_assignments')).toBe(false)
+    expect(generatedInsertColumns('meter_devices')).toBeNull()
+    expect(generatedInsertColumns('invoices')!.has('invoice_code')).toBe(true)
   })
 })
 

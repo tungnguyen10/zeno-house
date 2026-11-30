@@ -33,7 +33,7 @@ có chủ đích: tòa QA không tích lũy quỹ.
 | `user_building_assignments` | Copy | `approval_claim_token = null`, `created_by = p_actor` |
 | `rooms` | Copy | `code = <qa building code>-<slug>` (code phòng toàn cục duy nhất) |
 | `room_inventory_items` | Copy | |
-| `meter_devices` | Copy | |
+| `meter_devices` | Không tồn tại | Bị xóa ở `20260530400000_simplify_meter_readings.sql`, không tạo lại (không có trong `database.types.ts`) |
 | `tenants` | Tạo người thuê giả | "QA Người thuê N", SĐT `01xxxxxxxx` chưa tồn tại, email `qa+<short>-N@zenohouse.invalid`, code `qa-<short>-NNNN`; không CCCD/ảnh/địa chỉ/ngày sinh |
 | `contracts` | Copy (đang hiệu lực + được hóa đơn/phí phát sinh tham chiếu) | `contract_code = qa-<short>-<code>`; `previous_contract_id` chỉ giữ khi hợp đồng trước cũng được copy |
 | `contract_occupants` | Copy (của hợp đồng được copy) | Người ở của hợp đồng không còn hiệu lực mà chưa có ngày rời được đóng ở `greatest(move_in_date, end_date)` |
@@ -44,7 +44,7 @@ có chủ đích: tòa QA không tích lũy quỹ.
 | `contract_documents`, `contract_create_drafts` | Không copy | Tài liệu đã phát hành/bản nháp chứa dữ liệu thật |
 | `contract_amendments`, `contract_renewals` | Không copy | Lịch sử thao tác; không cần cho hóa đơn |
 | `contract_checkouts`, `contract_checkout_sources/statements/final_bills/refunds` | Không copy | Sổ checkout; hóa đơn checkout vẫn được copy như hóa đơn thường (xem `invoice_charges`, `invoice_payments`) |
-| `room_assignments` | Không copy | Bảng cũ, không dùng |
+| `room_assignments` | Không tồn tại | Bị xóa ở `20260530000000_drop_room_assignments.sql` |
 | `meter_readings` | Copy (tháng + bàn giao của hợp đồng được copy) | |
 | `billing_periods` | Copy | Kỳ `closed` được insert là `collecting`, đóng lại sau khi copy thanh toán |
 | `billing_utility_usages` | Copy | Tham chiếu chỉ số không được copy → null |
@@ -60,6 +60,16 @@ có chủ đích: tòa QA không tích lũy quỹ.
 | `building_expenses`, `building_fixed_costs`, `recurring_expenses`, `prepaid_expenses`, `building_other_incomes`, `operations_report_periods` | Không copy | Báo cáo vận hành ngoài phạm vi |
 | `reserve_funds`, `reserve_fund_transactions`, `building_reserve_fund_rates`, `shared_expenses`, `shared_expense_buildings` | Không copy | Tránh tích lũy quỹ cho tòa QA; sổ quỹ tòa gốc không bị chạm |
 | `ai_conversations`, `ai_messages`, `ai_action_plans` | Không copy | |
+
+## Văn bản tự do
+
+Không copy văn bản có thể chứa tên người thật: `contracts.notes`, `contract_services.notes`,
+`contract_payments.note`, `contract_inventory_items.note`, `meter_readings.notes`,
+`billing_utility_usages.note`, `billing_incidental_charges.note`, `invoices.notes`,
+`invoice_payments.note`, `invoices.void_reason`, `invoice_payments.delete_reason`. Nơi bắt buộc có lý
+do (`invoices_void_reason_required` cho hóa đơn hủy; thanh toán đã xóa) dùng chữ trung tính "Bản sao QA".
+`billing_utility_usages.reason` là danh mục có check (`normal`, `replacement`, …), không phải văn bản tự
+do, nên giữ nguyên. Ghi chú đồ đạc phòng/mẫu và mô tả phòng/tòa là dữ liệu tài sản, giữ nguyên.
 
 ## Trigger trên các bảng được insert
 
@@ -82,13 +92,15 @@ có chủ đích: tòa QA không tích lũy quỹ.
 | `invoice_charges` | `checkout_charge_append_scope` | Tránh: bỏ `statement_id`, `final_bill_id`, `checkout_id`, `checkout_charge_key`, `checkout_correction_operation_id` khỏi metadata (cũng tránh trùng index duy nhất `checkout_final_charge_identity`, `checkout_correction_operation`) |
 | `invoice_payments` | `billing_period_closed_guard` | Tránh: kỳ đóng được insert ở `collecting`, đóng lại sau khi copy thanh toán (update `billing_periods` chỉ có trigger `updated_at`, không tích lũy quỹ) |
 | `invoice_payments` | `checkout_allocation_balance` (deferred) | Chịu được: mọi thanh toán bản sao là `cash`, `checkout_source_id` null |
-| `user_building_assignments`, `room_inventory_items`, `meter_devices`, `building_*`, `service_catalog`, `billing_incidental_charges`, `billing_periods` | chỉ `*_set_updated_at` (update) | Không ảnh hưởng insert |
+| `user_building_assignments`, `room_inventory_items`, `building_*`, `service_catalog`, `billing_incidental_charges`, `billing_periods` | chỉ `*_set_updated_at` (update) | Không ảnh hưởng insert |
 
 Không có trigger insert nào ghi vào `audit_events`, `reserve_fund_transactions` hay bảng của tòa gốc.
 
 ## Bằng chứng
 
-- Static: `tests/server/buildings/qa-clone-sql.test.ts` (migration + script verification).
+- Static: `tests/server/buildings/qa-clone-sql.test.ts` (migration + script verification). Mỗi bảng/cột
+  được insert phải tồn tại trong schema dựng từ migration (có xử lý `drop table`) **và** trong
+  `app/types/database.types.ts` (schema cloud đã sinh).
 - Chạy trên cloud (`supabase/verification/qa_building_clone.sql`, clone thử): **chưa chạy** — bước 6
   của kế hoạch, do người dùng thực hiện.
 
