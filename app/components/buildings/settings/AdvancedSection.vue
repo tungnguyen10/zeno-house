@@ -14,7 +14,7 @@ const emit = defineEmits<{ 'update:openId': [id: string | null] }>()
     <div>
       <h2 id="advanced-heading" class="text-sm font-semibold text-ui-primary">Nâng cao</h2>
       <p class="mt-0.5 text-xs text-ui-muted">
-        Dùng khi đã vận hành: mã tòa nhà, phân quyền, quy tắc tài chính và dịch vụ theo từng hợp đồng.
+        Dùng khi đã vận hành: mã tòa nhà, phân quyền, liên hệ cho người thuê, quy tắc tài chính và dịch vụ theo từng hợp đồng.
       </p>
     </div>
     <SettingsStepList
@@ -25,6 +25,9 @@ const emit = defineEmits<{ 'update:openId': [id: string | null] }>()
     >
       <template #step-identity-access>
         <IdentityAccessSection />
+      </template>
+      <template #step-tenant-contact>
+        <ManagementContactSection />
       </template>
       <template v-if="steps.some(step => step.id === 'finance-rules')" #step-finance-rules>
         <FinanceRulesSection />

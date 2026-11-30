@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mapTenant } from '~/utils/mappers/tenants'
 import {
@@ -156,6 +158,42 @@ describe('tenant portal mappers', () => {
     expect(summary.paymentDueDay).toBe(12)
     expect(summary.paymentDueDaySource).toBe('building')
     expect(summary).not.toHaveProperty('notes')
+  })
+
+  it('exposes only the building management phone and Zalo to the tenant (D7)', () => {
+    const base = {
+      id: 'contract-1', contract_code: 'C-001', start_date: '2026-01-01', end_date: '2026-12-31',
+      monthly_rent: 5_000_000, deposit: 5_000_000, payment_due_day: null,
+      occupant_count: 1, discount_amount: 0, surcharge_amount: 0, status: 'active',
+    }
+    const withContact = mapTenantContractSummary({
+      ...base,
+      rooms: {
+        room_number: 'A101',
+        buildings: {
+          name: 'Zeno One',
+          payment_due_day: 12,
+          management_contact_phone: '0901234567',
+          management_contact_zalo: null,
+          address: '12 Private Street',
+          owner_user_id: 'owner-1',
+        },
+      },
+    } as never)
+    expect(withContact.managementContact).toEqual({ phone: '0901234567', zalo: null })
+    expect(JSON.stringify(withContact)).not.toContain('12 Private Street')
+    expect(JSON.stringify(withContact)).not.toContain('owner-1')
+
+    const without = mapTenantContractSummary({
+      ...base,
+      rooms: { room_number: 'A101', buildings: { name: 'Zeno One', payment_due_day: 12, management_contact_phone: null, management_contact_zalo: null } },
+    } as never)
+    expect(without.managementContact).toBeNull()
+  })
+
+  it('selects only the two contact columns from the building for the housing DTO (D7)', () => {
+    const housing = readFileSync(resolve('server/repositories/tenant-portal/housing.ts'), 'utf8')
+    expect(housing).toContain('buildings!inner(name, payment_due_day, management_contact_phone, management_contact_zalo)')
   })
 
   it('maps invoice list and detail into camel-case DTOs', () => {

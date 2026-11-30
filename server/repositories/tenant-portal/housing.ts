@@ -12,6 +12,13 @@ export interface TenantHousingContext {
   contract: TenantContractSummary
 }
 
+interface HousingBuildingRow {
+  name: string | null
+  payment_due_day: number | null
+  management_contact_phone: string | null
+  management_contact_zalo: string | null
+}
+
 interface ContractRow {
   id: string
   tenant_id: string
@@ -29,10 +36,10 @@ interface ContractRow {
   tenants: { full_name: string | null } | Array<{ full_name: string | null }> | null
   rooms: {
     room_number: string | null
-    buildings: { name: string | null; payment_due_day: number | null } | Array<{ name: string | null; payment_due_day: number | null }> | null
+    buildings: HousingBuildingRow | HousingBuildingRow[] | null
   } | Array<{
     room_number: string | null
-    buildings: { name: string | null; payment_due_day: number | null } | Array<{ name: string | null; payment_due_day: number | null }> | null
+    buildings: HousingBuildingRow | HousingBuildingRow[] | null
   }> | null
 }
 
@@ -55,7 +62,7 @@ const CONTRACT_SELECT = `
   surcharge_amount,
   status,
   tenants(full_name),
-  rooms!inner(room_number, buildings!inner(name, payment_due_day))
+  rooms!inner(room_number, buildings!inner(name, payment_due_day, management_contact_phone, management_contact_zalo))
 `
 
 function one<T>(value: T | T[] | null): T | null {

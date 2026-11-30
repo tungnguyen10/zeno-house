@@ -83,6 +83,13 @@ async function pullRefresh() {
           </p>
         </PortalCard>
 
+        <section v-if="contract.managementContact" aria-labelledby="portal-room-contact-heading" class="space-y-3">
+          <h2 id="portal-room-contact-heading" class="portal-type-heading px-1 text-portal-title">Liên hệ ban quản lý</h2>
+          <PortalCard class="py-2">
+            <PortalManagementContact :contact="contract.managementContact" />
+          </PortalCard>
+        </section>
+
         <PortalCard :padded="false">
           <div class="px-4 pb-2 pt-4">
             <h2 class="portal-type-heading text-portal-title">Điều khoản hiện tại</h2>

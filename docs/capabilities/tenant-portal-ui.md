@@ -266,6 +266,23 @@ The portal home SHALL open with a single-line identity (room, building and greet
 
 ---
 
+### Requirement: Building management contact in the portal
+The housing contract DTO SHALL carry `managementContact: { phone, zalo } | null`, populated only from the building's published `management_contact_phone`/`management_contact_zalo` and null when neither is set; no other building data is added. The portal SHALL show tap-to-call (`tel:`) and Zalo (`https://zalo.me/<number>`, new tab) actions only for the numbers that exist: on Phòng under "Liên hệ ban quản lý", when an invoice of the current contract lacks a payment snapshot, and when an invoice notification can no longer be opened. Owners and assigned managers edit the numbers in the building settings ("Liên hệ cho người thuê").
+
+#### Scenario: Management published a contact
+- **WHEN** the tenant's building has a phone and/or Zalo number
+- **THEN** Phòng shows a "Gọi ban quản lý" and/or "Nhắn Zalo" action with the grouped number, each at least 44 px tall
+
+#### Scenario: No contact is published
+- **WHEN** neither number is set
+- **THEN** no contact block, empty heading or placeholder is shown and dead-end copy keeps pointing to a request where possible
+
+#### Scenario: Invoice from another contract
+- **WHEN** an invoice without a payment snapshot belongs to an earlier contract
+- **THEN** the current building's contact is not offered for it
+
+---
+
 ### Requirement: Tenant invoice transfer instructions
 The portal invoice detail SHALL present transfer instructions only from the immutable invoice payment-profile snapshot. Outstanding invoices SHALL make payment instructions prominent and copyable; paid invoices SHALL retain the snapshot as secondary read-only history; void invoices SHALL hide payment instructions. The UI SHALL never replace a missing historical snapshot with the current building profile.
 

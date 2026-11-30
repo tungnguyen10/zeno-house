@@ -74,6 +74,7 @@ const advancedSteps = computed(() => deriveAdvancedSteps({
   financeRuleCount: settings.value ? countActiveFinanceRules(settings.value) : 0,
   contractCount: contractRows.value.length,
   canQaClone: authStore.can('buildings.qa_clone') && building.value?.isQa === false,
+  hasManagementContact: Boolean(building.value?.managementContactPhone || building.value?.managementContactZalo),
 }))
 
 const openStepId = ref<string | null>(setupFlow.value.nextStepId)

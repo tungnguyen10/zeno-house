@@ -37,6 +37,7 @@ vi.stubGlobal('useRoute', () => ({ params: { id: 'n1' }, path: '/portal/notifica
 vi.stubGlobal('usePortalChrome', () => ({ chrome: ref({ title: '', back: null }), setChrome }))
 vi.stubGlobal('usePortalNotificationInbox', () => inbox)
 vi.stubGlobal('usePortalNotificationDetail', () => detailState)
+vi.stubGlobal('usePortalContract', () => ({ contract: ref(null) }))
 vi.stubGlobal('usePortalNotifications', () => ({ unreadCount, revision: ref('r1'), stale: ref(false), invalidate }))
 vi.stubGlobal('usePortalConnection', () => ({ online, reconnected: ref(false) }))
 vi.stubGlobal('usePortalToast', () => toast)

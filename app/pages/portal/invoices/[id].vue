@@ -19,6 +19,11 @@ const { setChrome } = usePortalChrome()
 setChrome({ title: 'Chi tiết hóa đơn', back: '/portal/invoices' })
 
 const { invoice, status, error, refresh } = usePortalInvoiceDetail(id)
+const { contract } = usePortalContract()
+// The tenant's current building contact applies only to invoices of the current contract.
+const invoiceContact = computed(() => (
+  contract.value?.id === invoice.value?.contractId ? contract.value?.managementContact ?? null : null
+))
 const toast = usePortalToast()
 const paymentCheckSession = usePortalSessionKey('payment-check')
 const checking = ref(false)
@@ -243,6 +248,7 @@ function chargeLineUnit(chargeType: string): string | null {
         :profile="invoice.invoiceProfile"
         :amount="invoice.balanceAmount"
         mode="outstanding"
+        :contact="invoiceContact"
       />
 
       <section v-if="showOutstandingPayment" aria-labelledby="portal-payment-check-heading" class="space-y-3">
@@ -315,6 +321,7 @@ function chargeLineUnit(chargeType: string): string | null {
         :profile="invoice.invoiceProfile"
         :amount="invoice.balanceAmount"
         mode="history"
+        :contact="invoiceContact"
       />
 
       <!-- Notes -->

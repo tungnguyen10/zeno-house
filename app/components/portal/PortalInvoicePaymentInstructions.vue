@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { InvoiceProfileDisplay } from '~/types/building-invoice-profile'
+import type { TenantManagementContact } from '~/types/tenant-portal'
 import { usePortalToast } from '~/composables/tenant-portal/usePortalToast'
 import { formatCurrencyNumber } from '~/utils/format/currency'
 
@@ -7,6 +8,8 @@ const props = defineProps<{
   profile: InvoiceProfileDisplay | null
   amount: number
   mode: 'outstanding' | 'history'
+  /** Published management contact for this invoice's building, when known. */
+  contact?: TenantManagementContact | null
 }>()
 
 const toast = usePortalToast()
@@ -250,5 +253,6 @@ onBeforeUnmount(() => {
       Liên hệ quản lý để xác nhận tài khoản nhận tiền của hóa đơn này.
       <template v-if="mode === 'outstanding'">Bạn cũng có thể gửi Yêu cầu đối chiếu ở bên dưới.</template>
     </p>
+    <PortalManagementContact v-if="contact" :contact="contact" class="mt-2" />
   </PortalCard>
 </template>

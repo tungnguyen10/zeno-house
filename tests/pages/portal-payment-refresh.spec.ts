@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.stubGlobal('definePageMeta', vi.fn())
   vi.stubGlobal('useRoute', () => ({ params: { id: 'invoice-1' } }))
   vi.stubGlobal('usePortalChrome', () => ({ setChrome: vi.fn() }))
+  vi.stubGlobal('usePortalContract', () => ({ contract: ref(null) }))
   vi.stubGlobal('usePortalInvoiceDetail', () => ({ invoice, status: ref('success'), error, refresh }))
   vi.stubGlobal('usePortalToast', () => ({ info, success, error: toastError }))
   vi.stubGlobal('usePortalSessionKey', () => sessionKey)

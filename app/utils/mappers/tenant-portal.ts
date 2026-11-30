@@ -60,7 +60,13 @@ interface TenantContractSummaryRow {
   status: string
   rooms: {
     room_number: string | null
-    buildings: { name: string | null; payment_due_day: number | null } | null
+    buildings: {
+      name: string | null
+      payment_due_day: number | null
+      // Added by 20261206090000_building_management_contact.sql; not yet in the generated types.
+      management_contact_phone?: string | null
+      management_contact_zalo?: string | null
+    } | null
   } | null
 }
 
@@ -177,7 +183,17 @@ export function mapTenantContractSummary(
     status: row.status as ContractStatus,
     assignmentRole,
     primaryTenantName,
+    managementContact: tenantManagementContact(row.rooms?.buildings ?? null),
   }
+}
+
+// Only the two published numbers leave the building row; nothing else about the building.
+function tenantManagementContact(
+  building: { management_contact_phone?: string | null; management_contact_zalo?: string | null } | null,
+): TenantContractSummary['managementContact'] {
+  const phone = building?.management_contact_phone ?? null
+  const zalo = building?.management_contact_zalo ?? null
+  return phone || zalo ? { phone, zalo } : null
 }
 
 export function mapTenantInvoiceListItem(row: InvoiceListItem): TenantInvoiceListItem {

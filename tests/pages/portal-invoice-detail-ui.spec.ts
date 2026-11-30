@@ -18,6 +18,11 @@ describe('portal invoice detail refreshed UI', () => {
     expect(page).not.toContain('text-xl font-semibold')
   })
 
+  it('passes the management contact only for invoices of the current contract (D7)', () => {
+    expect(page).toContain('contract.value?.id === invoice.value?.contractId')
+    expect(page).toContain(':contact="invoiceContact"')
+  })
+
   it('renders an accessible payment progress rail and compact totals', () => {
     expect(page).toContain('tenantInvoicePaymentProgress')
     expect(page).toContain('const paymentProgress = computed')

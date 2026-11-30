@@ -14,6 +14,8 @@ const { setChrome } = usePortalChrome()
 setChrome({ title: 'Thông báo', back: '/portal/notifications' })
 
 const { notification, status, error, refresh } = usePortalNotificationDetail(id)
+// Bootstrap-backed (shared cache): used only to offer the management contact in the dead end.
+const { contract } = usePortalContract()
 
 const receivedAt = computed(() => {
   if (!notification.value) return ''
@@ -110,6 +112,7 @@ function openInvoice(invoiceId: string) {
       <div v-else class="mt-4 rounded-xl border border-portal-border bg-portal-surface-muted px-4 py-3">
         <p class="portal-type-body font-semibold text-portal-title">Hóa đơn không còn khả dụng</p>
         <p class="portal-type-caption mt-1 text-portal-body">Nếu cần thêm thông tin về hóa đơn này, hãy gửi yêu cầu cho ban quản lý.</p>
+        <PortalManagementContact :contact="contract?.managementContact ?? null" class="mt-2" />
         <NuxtLink
           to="/portal/requests?compose=1"
           class="mt-2 inline-flex min-h-11 items-center gap-1 rounded-md px-1 portal-type-label text-portal-title underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"

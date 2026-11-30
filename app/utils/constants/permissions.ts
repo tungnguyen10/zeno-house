@@ -12,6 +12,8 @@ export const OWNER_CAPABILITIES = [
   'buildings.delete',
   // Copy a building in scope into a QA building with fake tenants (owner of the source, or admin).
   'buildings.qa_clone',
+  // Publish the management phone/Zalo tenants see in the portal (also granted to managers).
+  'building-management-contact.write',
   'rooms.read',
   'rooms.create',
   'rooms.update',
@@ -139,6 +141,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly string[]> = {
     'building-services.write',
     'building-invoice-profile.read',
     'building-contract-profile.read',
+    'building-management-contact.write',
     'invoice-email-settings.read',
     'contract-services.read',
     'contract-services.write',

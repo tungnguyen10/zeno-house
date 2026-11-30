@@ -20,7 +20,7 @@ const stubs = {
 
 const mountAdvanced = (canViewFinanceRules: boolean, openId: string | null, canQaClone = false) => mount(AdvancedSection, {
   props: {
-    steps: deriveAdvancedSteps({ buildingCode: 'qav2', managerCount: 1, canViewFinanceRules, financeRuleCount: 2, contractCount: 3, canQaClone }),
+    steps: deriveAdvancedSteps({ buildingCode: 'qav2', managerCount: 1, canViewFinanceRules, financeRuleCount: 2, contractCount: 3, canQaClone, hasManagementContact: false }),
     openId,
   },
   global: {
@@ -30,6 +30,7 @@ const mountAdvanced = (canViewFinanceRules: boolean, openId: string | null, canQ
       FinanceRulesSection: Probe('finance'),
       ServiceOverridesSection: Probe('overrides'),
       QaCloneSection: Probe('qa-clone'),
+      ManagementContactSection: Probe('tenant-contact'),
     },
     stubs,
   },
@@ -40,7 +41,7 @@ describe('AdvancedSection', () => {
     const w = mountAdvanced(true, null)
 
     expect(w.text()).toContain('Nâng cao')
-    expect(w.findAll('li')).toHaveLength(3)
+    expect(w.findAll('li')).toHaveLength(4)
     expect(w.find('[data-test="identity"]').exists()).toBe(false)
   })
 
@@ -54,7 +55,13 @@ describe('AdvancedSection', () => {
   it('leaves out finance rules when the user cannot see them', () => {
     const w = mountAdvanced(false, null)
 
-    expect(w.findAll('li').map(li => li.element.id)).toEqual(['identity-access', 'service-overrides'])
+    expect(w.findAll('li').map(li => li.element.id)).toEqual(['identity-access', 'tenant-contact', 'service-overrides'])
+  })
+
+  it('renders the tenant contact group when it is open (D7)', () => {
+    const w = mountAdvanced(true, 'tenant-contact')
+
+    expect(w.find('[data-test="tenant-contact"]').exists()).toBe(true)
   })
 
   it('renders the QA copy group when it is offered', () => {

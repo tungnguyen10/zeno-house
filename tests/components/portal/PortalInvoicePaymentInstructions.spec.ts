@@ -82,6 +82,24 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(wrapper.text()).toContain('Liên hệ quản lý để xác nhận tài khoản nhận tiền')
   })
 
+  it('offers the management contact when the transfer snapshot is missing (D7)', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile: null, amount: 1_500_000, mode: 'outstanding', contact: { phone: '0901234567', zalo: null } },
+      global: { stubs: { ...stubs, PortalManagementContact: { props: ['contact'], template: '<a data-contact :href="`tel:${contact.phone}`" />' } } },
+    })
+
+    expect(wrapper.get('[data-contact]').attributes('href')).toBe('tel:0901234567')
+  })
+
+  it('does not render a contact block for a missing snapshot without a published contact (D7)', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile: null, amount: 1_500_000, mode: 'outstanding', contact: null },
+      global: { stubs: { ...stubs, PortalManagementContact: { props: ['contact'], template: '<a data-contact />' } } },
+    })
+
+    expect(wrapper.find('[data-contact]').exists()).toBe(false)
+  })
+
   it('keeps text details available when the QR asset is unavailable', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: {

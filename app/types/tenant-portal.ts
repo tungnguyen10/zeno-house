@@ -63,6 +63,12 @@ export interface TenantSupportRequest {
   updatedAt: string
 }
 
+/** Numbers the building's management publishes to its tenants; null when none is set. */
+export interface TenantManagementContact {
+  phone: string | null
+  zalo: string | null
+}
+
 export interface TenantContractSummary {
   id: string
   contractCode: string
@@ -80,6 +86,7 @@ export interface TenantContractSummary {
   status: ContractStatus
   assignmentRole: 'primary' | 'roommate'
   primaryTenantName: string | null
+  managementContact: TenantManagementContact | null
 }
 
 export interface TenantInvoiceListItem {

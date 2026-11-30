@@ -22,6 +22,12 @@ describe('portal room refreshed UI', () => {
     expect(page).toContain('Số người ở')
   })
 
+  it('offers the building management contact when it is published (D7)', () => {
+    expect(page).toContain('<PortalManagementContact')
+    expect(page).toContain('v-if="contract.managementContact"')
+    expect(page).toContain(':contact="contract.managementContact"')
+  })
+
   it('only renders contract adjustments when the signed terms include them', () => {
     expect(page).toContain('contract.discountAmount !== 0')
     expect(page).toContain('contract.surchargeAmount !== 0')
