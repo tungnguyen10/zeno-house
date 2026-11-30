@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isPortalDevice } from '~/utils/auth/portal-device-hint'
+
 definePageMeta({
   layout: 'auth',
   title: 'Đăng nhập',
@@ -9,6 +11,13 @@ const { login, loginWithGoogle } = useAuth()
 // Internal portal target kept by the auth middleware; useAuth re-validates it.
 const route = useRoute()
 const redirect = computed(() => (typeof route.query.redirect === 'string' ? route.query.redirect : undefined))
+
+// Tenant accounts are created by management, so self-registration is hidden when the
+// sign-in is for the portal or this device has opened the portal before. Decided after
+// mount: the device hint lives in local storage and must not cause a hydration mismatch.
+const portalDevice = ref(true)
+onMounted(() => { portalDevice.value = isPortalDevice() })
+const showRegister = computed(() => !portalDevice.value && !redirect.value?.startsWith('/portal'))
 
 const email = ref('')
 const password = ref('')
@@ -59,24 +68,6 @@ async function handleGoogleLogin() {
       title="Đăng nhập Zeno House"
       subtitle="Đăng nhập bằng tài khoản của bạn để tiếp tục."
     >
-      <UiButton
-        class="w-full"
-        variant="secondary"
-        size="md"
-        :loading="googleLoading"
-        :disabled="loading"
-        @click="handleGoogleLogin"
-      >
-        <IconGoogle v-if="!googleLoading" class="h-4 w-4 shrink-0" aria-hidden="true" />
-        Đăng nhập với Google
-      </UiButton>
-
-      <div class="my-5 flex items-center gap-3">
-        <div class="h-px flex-1 bg-dark-border" />
-        <span class="text-xs text-muted">hoặc</span>
-        <div class="h-px flex-1 bg-dark-border" />
-      </div>
-
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <UiInput
           v-model="email"
@@ -112,12 +103,30 @@ async function handleGoogleLogin() {
           Đăng nhập
         </UiButton>
       </form>
+
+      <div class="my-5 flex items-center gap-3">
+        <div class="h-px flex-1 bg-dark-border" />
+        <span class="text-xs text-muted">hoặc</span>
+        <div class="h-px flex-1 bg-dark-border" />
+      </div>
+
+      <UiButton
+        class="w-full"
+        variant="secondary"
+        size="md"
+        :loading="googleLoading"
+        :disabled="loading"
+        @click="handleGoogleLogin"
+      >
+        <IconGoogle v-if="!googleLoading" class="h-4 w-4 shrink-0" aria-hidden="true" />
+        Đăng nhập với Google
+      </UiButton>
     </AuthConsoleCard>
 
     <p class="mt-6 text-center text-sm text-muted">
       Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn.
     </p>
-    <p class="mt-2 text-center text-sm text-muted">
+    <p v-if="showRegister" class="mt-2 text-center text-sm text-muted">
       Chưa có tài khoản?
       <NuxtLink to="/register" class="font-medium text-cyan hover:text-cyan/80">Đăng ký</NuxtLink>
     </p>

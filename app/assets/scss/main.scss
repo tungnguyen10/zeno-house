@@ -271,6 +271,8 @@ input[type='number'] {
   --portal-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --portal-ease-in: cubic-bezier(0.32, 0, 0.67, 0);
 
+  /* Native controls and scrollbars follow the portal theme. */
+  color-scheme: dark;
   min-height: 100dvh;
   background: var(--portal-backdrop);
   color: var(--portal-title);
@@ -295,6 +297,7 @@ input[type='number'] {
    choice on <html> decides. After mount the shell's own attribute wins. */
 .portal-shell[data-theme='light'],
 html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
+  color-scheme: light;
   --portal-bg: #f8fafc;
   --portal-bg-rgb: 248 250 252;
   --portal-backdrop: #e8f1f3;

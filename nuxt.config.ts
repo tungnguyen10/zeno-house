@@ -128,7 +128,8 @@ export default defineNuxtConfig({
           name: "description",
           content: "Zeno House - Hệ thống quản lý bất động sản",
         },
-        { name: "theme-color", content: "#ffffff" },
+        // Keyed so the tenant portal layout can replace it with its chrome colour.
+        { key: "theme-color", name: "theme-color", content: "#ffffff" },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "Zeno House" },
         { property: "og:locale", content: "vi_VN" },
@@ -204,7 +205,7 @@ export default defineNuxtConfig({
       orientation: "portrait",
       start_url: "/",
       scope: "/",
-      theme_color: "#0b59db",
+      theme_color: "#1e3a5f",
       background_color: "#f8fafc",
       icons: [
         { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

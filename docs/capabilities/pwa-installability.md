@@ -56,7 +56,7 @@ In-place updates SHALL be allowed only on explicitly audited routes. Other route
 ---
 
 ### Requirement: Install prompt and iOS support
-The app SHALL present one app-scoped, custom, dismissible install prompt driven by `beforeinstallprompt` on supporting platforms, and SHALL NOT show it before authentication, on first paint, or when already running in `display-mode: standalone`. The app-scoped host MAY capture install availability before authentication so the prompt remains usable after sign-in, but its UI SHALL only become visible to an authenticated user on the portal or dashboard. For iOS and iPadOS, where `beforeinstallprompt` is not fired, the app SHALL recognize both mobile and desktop-class iPad user agents and provide a browser-neutral "Add to Home Screen" instruction sheet. The sheet SHALL cover the current Share → Add to Home Screen → Open as Web App → Add flow and direct users to Safari when their current browser does not expose the action. The app SHALL set `apple-touch-icon`, `apple-mobile-web-app-capable`, a status-bar style, and media-qualified light and dark startup images for supported iPhone and iPad sizes in portrait and landscape. Startup imagery SHALL use the portal canvas colors and Zeno mark so an installed tenant transitions continuously into the portal bootstrap splash, while dashboard and auth layouts SHALL NOT gain an application-managed splash.
+The app SHALL present one app-scoped, custom, dismissible install prompt driven by `beforeinstallprompt` on supporting platforms, and SHALL NOT show it before authentication, on first paint, or when already running in `display-mode: standalone`. The app-scoped host MAY capture install availability before authentication so the prompt remains usable after sign-in, but its UI SHALL only become visible to an authenticated user on the portal or dashboard. For iOS and iPadOS, where `beforeinstallprompt` is not fired, the app SHALL recognize both mobile and desktop-class iPad user agents and provide a browser-neutral "Add to Home Screen" instruction sheet. The sheet SHALL cover the current Share → Add to Home Screen → Open as Web App → Add flow and direct users to Safari when their current browser does not expose the action. The app SHALL set `apple-touch-icon`, `apple-mobile-web-app-capable`, a status-bar style, and media-qualified light and dark startup images for supported iPhone and iPad sizes in portrait and landscape. Startup imagery SHALL use the portal canvas colors and Zeno mark so an installed tenant transitions continuously into the portal bootstrap splash, while dashboard and auth layouts SHALL NOT gain an application-managed splash. The portal splash SHALL appear only when the installed app cold-starts into the portal (standalone display, first document) while shared bootstrap is still pending, with no minimum interval and a 150 ms fade-out; browser tabs, reloads whose data is already loaded and in-app navigation (including right after sign-in) SHALL go straight to content. While the portal is mounted, `theme-color` SHALL match the portal chrome of the active theme (following the system scheme until the tenant's theme is known).
 
 #### Scenario: Custom install prompt on supported platforms
 - **WHEN** `beforeinstallprompt` fires and the app is not already installed
@@ -79,8 +79,16 @@ The app SHALL present one app-scoped, custom, dismissible install prompt driven 
 - **THEN** iOS selects a startup image with matching dimensions, orientation, pixel density, and color scheme
 
 #### Scenario: Tenant launch continues into bootstrap splash
-- **WHEN** the native startup image yields to a tenant portal whose bootstrap is still pending or within its minimum brand interval
-- **THEN** the portal-scoped splash continues with matching canvas and centered Zeno mark until bootstrap is ready
+- **WHEN** the native startup image of the installed app yields to a tenant portal whose bootstrap is still pending
+- **THEN** the portal-scoped splash continues with matching canvas and centered Zeno mark until bootstrap is ready, then fades out in 150 ms
+
+#### Scenario: No splash in a browser tab or after in-app navigation
+- **WHEN** the portal opens in a browser tab, reloads with its data already loaded, or is reached by in-app navigation such as sign-in
+- **THEN** no application-managed splash covers the content
+
+#### Scenario: Status bar follows the portal theme
+- **WHEN** a tenant uses the portal with a light or dark theme
+- **THEN** the document `theme-color` matches that theme's portal chrome, and the portal shell declares the matching `color-scheme`
 
 #### Scenario: No managed splash outside tenant portal
 - **WHEN** an authenticated admin, owner, or manager is routed to the dashboard, or a guest opens an auth page
@@ -106,7 +114,7 @@ The PWA SHALL precache only declared non-sensitive static assets and the offline
 ---
 
 ### Requirement: Offline shell fallback
-The custom `injectManifest` worker SHALL use `NetworkOnly` for navigations and fall back to the precached `/offline` shell when the network fails. API and auth navigations SHALL be excluded from that navigation fallback. The shell SHALL contain only branding and retry, never authenticated personal data. The portal SHALL explain offline/stale-information state and attempt a current-session server refresh after reconnecting, with normal error/retry handling if the read fails; it SHALL NOT queue financial or support mutations for background replay.
+The custom `injectManifest` worker SHALL use `NetworkOnly` for navigations and fall back to the precached `/offline` shell when the network fails. API and auth navigations SHALL be excluded from that navigation fallback. The shell SHALL contain only branding and retry, never authenticated personal data, and SHALL be role-neutral, using the portal canvas palette for the system light/dark scheme rather than operations-console chrome. The portal SHALL explain offline/stale-information state and attempt a current-session server refresh after reconnecting, with normal error/retry handling if the read fails; it SHALL NOT queue financial or support mutations for background replay.
 
 #### Scenario: Offline fallback is non-sensitive
 - **WHEN** an offline navigation fallback is served

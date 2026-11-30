@@ -73,7 +73,8 @@ describe('PWA manifest + registration config', () => {
 
   it('uses the portal light canvas as the manifest fallback without changing manifest icons', () => {
     expect(config).toMatch(/background_color:\s*"#f8fafc"/)
-    expect(config).toMatch(/theme_color:\s*"#0b59db"/)
+    // Android task switcher/splash use the portal navy chrome instead of the unused brand blue.
+    expect(config).toMatch(/theme_color:\s*"#1e3a5f"/)
     expect(config).toContain('{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }')
     expect(config).toContain('{ src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }')
     expect(config).toContain('src: "/icons/maskable-512.png"')
@@ -190,5 +191,17 @@ describe('offline shell — non-sensitive', () => {
     expect(offline).not.toContain('/api/tenant')
     expect(offline).not.toContain('supabase')
     expect(offline.toLowerCase()).not.toContain('signedurl')
+  })
+
+  it('uses the role-neutral portal canvas instead of the ops-console chrome (D8)', () => {
+    expect(offline).not.toContain('HỆ VẬN HÀNH')
+    expect(offline).not.toMatch(/class="dots?\b/)
+    expect(offline).not.toContain('#00e5ff')
+    expect(offline).toContain('#f8fafc')
+    expect(offline).toContain('#0b1624')
+    expect(offline).toContain('@media (prefers-color-scheme: light)')
+    expect(offline).toMatch(/<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#1e3a5f"/)
+    expect(offline).toMatch(/<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#102a46"/)
+    expect(offline).not.toContain('...')
   })
 })

@@ -14,6 +14,9 @@ vi.stubGlobal('usePortalRefreshOnReturn', vi.fn())
 vi.stubGlobal('usePortalSessionKey', () => ref('portal-tenant-a-shell'))
 vi.stubGlobal('useRoute', () => route)
 vi.stubGlobal('usePortalTabBarVisibility', () => ({ hidden: ref(false) }))
+vi.stubGlobal('usePortalThemeColor', vi.fn())
+vi.stubGlobal('useNuxtApp', () => ({ isHydrating: true }))
+vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === '(display-mode: standalone)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
 afterEach(() => vi.useRealTimers())
 
 describe('tenant layout initial loading', () => {
@@ -21,9 +24,12 @@ describe('tenant layout initial loading', () => {
     vi.useFakeTimers()
     status.value = 'pending'
     const wrapper = mount(TenantLayout, { slots: { default: 'Current content' }, global: { stubs: { PortalSidebar: true, PortalHeader: true, PortalTabBar: true, PortalToastHost: true, PortalSplash: { template: '<div data-splash />' } } } })
+    await nextTick()
     expect(wrapper.find('[data-splash]').exists()).toBe(true)
     status.value = 'success'
+    await nextTick()
     await vi.advanceTimersByTimeAsync(300)
+    await nextTick()
     expect(wrapper.find('[data-splash]').exists()).toBe(false)
     status.value = 'pending'
     await nextTick()

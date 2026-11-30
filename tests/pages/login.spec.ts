@@ -122,4 +122,39 @@ describe('login page', () => {
     expect(submit.attributes('disabled')).toBeUndefined()
     expect(submit.attributes('data-loading')).toBe('false')
   })
+
+  it('puts the email form first and offers Google as the alternative (D8)', () => {
+    const wrapper = mountLogin()
+    const html = wrapper.html()
+    expect(html.indexOf('<form')).toBeGreaterThan(-1)
+    expect(html.indexOf('<form')).toBeLessThan(html.indexOf('Đăng nhập với Google'))
+  })
+
+  it('keeps the copy role-neutral and tells tenants which account to use (D8)', () => {
+    const text = mountLogin().text()
+    expect(text).not.toMatch(/công việc|vận hành/i)
+    expect(text).toContain('Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn.')
+  })
+
+  it('offers self-registration on a device with no tenant context', async () => {
+    window.localStorage.removeItem('zeno-portal-device')
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(true)
+  })
+
+  it('hides the register link when the sign-in is for the tenant portal (D8)', async () => {
+    routeQuery.redirect = '/portal/invoices'
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(false)
+  })
+
+  it('hides the register link on a device that has opened the tenant portal (D8)', async () => {
+    window.localStorage.setItem('zeno-portal-device', '1')
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(false)
+    window.localStorage.removeItem('zeno-portal-device')
+  })
 })

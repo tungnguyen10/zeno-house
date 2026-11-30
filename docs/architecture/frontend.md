@@ -97,7 +97,10 @@ All auth pages use `layouts/auth.vue`. Desktop renders a brand/operational-illus
 the form; mobile reduces the illustration to a compact top band. The layout and forms reuse the
 existing dark/cyan/Inter tokens and `UiInput`, `UiButton`, `UiAlert`, and related primitives.
 `AuthPasswordField` composes `UiInput` with an accessible suffix toggle; it does not introduce a
-new input primitive. Auth business calls remain in `auth/useAuth`, while the pending queue uses
+new input primitive. Login puts the email/password form first and Google second; copy is
+role-neutral with a tenant hint, and the "Đăng ký" link is hidden when the redirect targets
+`/portal` or the device has opened the portal (`utils/auth/portal-device-hint.ts`, a
+non-personal localStorage flag set by the tenant layout). Auth business calls remain in `auth/useAuth`, while the pending queue uses
 the authenticated self-status API rather than browser-side table access.
 
 ## PWA Launch Splash
@@ -110,8 +113,14 @@ appearance; `pwa/apple-startup.ts` is the shared source for generator names and 
 
 Native launch imagery uses the portal light (`#f8fafc`) and dark (`#0b1624`) canvases and the same
 centered Zeno wordmark footprint as `PortalSplash`. The tenant layout alone continues the brand
-moment while shared bootstrap is pending, with a 300 ms minimum interval and a 150 ms fade-out;
-when bootstrap is already resolved at mount (SSR or cached payload) the splash is not rendered.
+moment, and only on a cold launch of the installed app (`isStandaloneDisplay()` and the layout
+hydrating the first document) while shared bootstrap is still pending; it has no minimum interval
+and fades out in 150 ms. Browser tabs, reloads with resolved data and in-app navigation (including
+sign-in) never show it. `usePortalThemeColor` replaces the app-wide keyed `theme-color` meta with
+the portal chrome colour of the active theme (media-qualified until mount); the manifest
+`theme_color` is the light portal chrome `#1e3a5f`. The `/offline` shell is role-neutral and uses
+the portal canvas palette for the system scheme. The splash and startup images contain no accent
+colour, so the D1 accent change needed no asset regeneration.
 Do not mount the portal splash in dashboard or auth layouts. If the wordmark or Apple device matrix
 changes, regenerate assets and run `tests/pwa/pwa-config.test.ts` before committing the PNG output.
 

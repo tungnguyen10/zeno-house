@@ -19,6 +19,17 @@ vi.stubGlobal('usePortalSessionKey', () => ref('portal-tenant-fixture-shell'))
 vi.stubGlobal('useRoute', () => ({ path: '/portal' }))
 const tabBarHidden = ref(false)
 vi.stubGlobal('usePortalTabBarVisibility', () => ({ hidden: tabBarHidden }))
+const portalThemeColor = vi.fn()
+vi.stubGlobal('usePortalThemeColor', portalThemeColor)
+const nuxtApp = { isHydrating: true }
+vi.stubGlobal('useNuxtApp', () => nuxtApp)
+const standalone = { value: true }
+vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+  matches: query === '(display-mode: standalone)' ? standalone.value : false,
+  media: query,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+})))
 
 function mountTenantLayout() {
   return mount(TenantLayout, {
@@ -38,6 +49,8 @@ function mountTenantLayout() {
 
 afterEach(() => {
   tabBarHidden.value = false
+  nuxtApp.isHydrating = true
+  standalone.value = true
   bootstrapStatus.value = 'success'
   vi.useRealTimers()
   vi.clearAllMocks()
@@ -62,6 +75,13 @@ describe('tenant layout', () => {
     expect(wrapper.get('[data-portal-safe-spacer]').classes()).toEqual(expect.arrayContaining(['portal-safe-bottom', 'lg:hidden']))
   })
 
+  it('remembers that this device opens the tenant portal for the sign-in screen (D8)', async () => {
+    window.localStorage.removeItem('zeno-portal-device')
+    mountTenantLayout()
+    await nextTick()
+    expect(window.localStorage.getItem('zeno-portal-device')).toBe('1')
+  })
+
   it('applies the resolved appearance only to the portal shell after mount', async () => {
     const wrapper = mountTenantLayout()
     await nextTick()
@@ -70,37 +90,50 @@ describe('tenant layout', () => {
     expect(initialize).toHaveBeenCalledOnce()
   })
 
-  it('keeps the portal splash mounted while shared bootstrap is pending', async () => {
+  it('shows the splash on a cold launch of the installed app while bootstrap is pending (D5)', async () => {
     vi.useFakeTimers()
     bootstrapStatus.value = 'pending'
     const wrapper = mountTenantLayout()
-
-    await vi.advanceTimersByTimeAsync(300)
+    await nextTick()
 
     expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(true)
-  })
 
-  it('keeps the splash for the full 300 ms brand interval when bootstrap resolves during launch', async () => {
-    vi.useFakeTimers()
-    bootstrapStatus.value = 'pending'
-    const wrapper = mountTenantLayout()
+    // No minimum brand interval: it leaves as soon as data arrives, with a 150 ms fade.
     bootstrapStatus.value = 'success'
-
-    await vi.advanceTimersByTimeAsync(299)
-    expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(true)
-
-    // 1 ms completes the brand interval; the rest lets the 150 ms fade-out finish.
-    await vi.advanceTimersByTimeAsync(1)
     await nextTick()
     await vi.advanceTimersByTimeAsync(200)
     await nextTick()
     expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(false)
   })
 
-  it('never covers content that is already loaded when the layout mounts', () => {
+  it('never shows the splash in a browser tab (D5)', async () => {
+    standalone.value = false
+    bootstrapStatus.value = 'pending'
     const wrapper = mountTenantLayout()
+    await nextTick()
 
     expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(false)
+  })
+
+  it('never shows the splash after an in-app navigation such as sign-in (D5)', async () => {
+    nuxtApp.isHydrating = false
+    bootstrapStatus.value = 'pending'
+    const wrapper = mountTenantLayout()
+    await nextTick()
+
+    expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(false)
+  })
+
+  it('never covers content that is already loaded when the layout mounts', async () => {
+    const wrapper = mountTenantLayout()
+    await nextTick()
+
+    expect(wrapper.find('[data-test="portal-splash"]').exists()).toBe(false)
+  })
+
+  it('keeps the installed status bar on the portal chrome colour of the active theme (D8)', () => {
+    mountTenantLayout()
+    expect(portalThemeColor).toHaveBeenCalledOnce()
   })
 
   it('uses PortalSplash only as the tenant layout\'s conditional portal mount', () => {
@@ -109,7 +142,8 @@ describe('tenant layout', () => {
 
     expect(tenantLayout).toContain('<PortalSplash v-if="showSplash" />')
     expect(tenantLayout).toContain('leave-to-class="opacity-0"')
-    expect(tenantLayout).toContain('!initialResolved.value || !minDelayElapsed.value')
+    expect(tenantLayout).toContain('leave-active-class="transition-opacity duration-150')
+    expect(tenantLayout).not.toContain('minDelayElapsed')
 
     for (const layoutFile of readdirSync(layoutsDirectory)) {
       if (!layoutFile.endsWith('.vue') || layoutFile === 'tenant.vue') continue

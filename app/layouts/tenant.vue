@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { rememberPortalDevice } from '~/utils/auth/portal-device-hint'
+import { isStandaloneDisplay } from '~/utils/pwa/install-environment'
+
 // Tenant portal shell — responsive app frame. On mobile it renders a native-like
 // stack (sticky header + fixed bottom tab bar). On web (lg+) it becomes a
 // centered app with a left navigation rail and a comfortable reading column.
@@ -16,17 +19,19 @@ watch(() => route.path, () => {
   if (mainRef.value) mainRef.value.scrollTop = 0
 }, { flush: 'post' })
 
-// Branded loading splash: shown while the shared bootstrap fetch is pending, for at
-// least 300 ms, then faded out. Content that is already loaded (SSR or cached) is
-// never covered. Consuming the fetch here dedupes with pages via its cache key.
+// Launch splash: only when the installed app cold-starts (this layout hydrates the
+// first document) and shared bootstrap is still pending, so it continues the native
+// startup image. Browser tabs, refreshes with loaded data and in-app navigation (for
+// example right after sign-in) go straight to content. It fades out in 150 ms.
+const coldLaunch = useNuxtApp().isHydrating === true
 const { status, refresh } = usePortalBootstrap()
-const resolvedAtMount = status.value === 'success' || status.value === 'error'
-const minDelayElapsed = ref(resolvedAtMount)
-const initialResolved = ref(resolvedAtMount)
+const pendingAtLaunch = status.value !== 'success' && status.value !== 'error'
+const splashEligible = ref(false)
+const initialResolved = ref(!pendingAtLaunch)
 watch(status, value => {
   if (value === 'success' || value === 'error') initialResolved.value = true
 })
-const showSplash = computed(() => !initialResolved.value || !minDelayElapsed.value)
+const showSplash = computed(() => splashEligible.value && !initialResolved.value)
 const { online, reconnected } = usePortalConnection()
 // Single notification coordinator for the shell; the header bell and inbox read it.
 providePortalNotifications(online)
@@ -34,14 +39,14 @@ const viewport = usePortalViewport()
 const { hidden: tabBarHidden } = usePortalTabBarVisibility()
 const viewportStyle = computed(() => viewport.height.value ? { height: `${viewport.height.value}px`, minHeight: '0' } : undefined)
 usePortalRefreshOnReturn(refresh, usePortalSessionKey('shell-return'))
-let splashTimer: ReturnType<typeof setTimeout> | undefined
+usePortalThemeColor(resolvedTheme, themeReady)
 
 onMounted(() => {
   initialize()
   themeReady.value = true
-  if (!minDelayElapsed.value) splashTimer = setTimeout(() => { minDelayElapsed.value = true }, 300)
+  splashEligible.value = coldLaunch && pendingAtLaunch && isStandaloneDisplay()
+  rememberPortalDevice()
 })
-onBeforeUnmount(() => { if (splashTimer) clearTimeout(splashTimer) })
 </script>
 
 <template>

@@ -22,3 +22,10 @@ export function detectPwaInstallEnvironment(
 
   return { isAppleMobile, isSafari }
 }
+
+/** True when running as the installed app (Android/desktop display-mode, iOS home-screen web app). */
+export function isStandaloneDisplay(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.matchMedia?.('(display-mode: standalone)').matches === true
+    || (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+}
