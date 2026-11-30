@@ -8,3 +8,4 @@ phát hành hóa đơn, thông báo và Web Push mà không chạm tới cư dâ
 
 - [Thiết kế](./design.md)
 - [Kế hoạch triển khai](./implementation-plan.md)
+- [Kiểm kê bảng/trigger và bằng chứng xác minh](./verification.md)
