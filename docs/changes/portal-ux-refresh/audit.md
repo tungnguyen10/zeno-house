@@ -141,3 +141,84 @@ Honourable mentions: F61 orthography sweep (S, trust), F42 one discard pattern (
 | D9 | Theme setting relocation (F08) | Header toggle wastes a primary slot; no way back to "system". | 3-way setting in Tài khoản; remove header toggle. | Cleaner header; respects OS preference. | Minor IA change; discoverability of theme switch. | Keep toggle, add long-press/menu for "Theo hệ thống". |
 | D10 | Status side-stripe (F35) | Hallmark "side-stripe card" tell; colours off-theme. | Keep stripe (spec) with D2 colours, **or** replace with status-coloured amount + badge only. | Less templated look if removed. | Requirement "thin status-coloured accent" must change if removed. | Keep stripe; fix colours via D2. |
 | D11 | Optional "title" type role (F03) | Ledger/detail wanted a size between display (28 px) and heading (16 px). | Either map to existing roles (no DS change) or add `portal-type-title` (≈20/28, 600). | Clearer statement hierarchy. | Adds a sixth role to the "explicit, reused type scale". | Map to `portal-type-heading` + numeral `text-xl font-semibold`. |
+
+---
+
+## 5. Trạng thái sau Đợt 1 (30/11/2026)
+
+Ký hiệu: **Xong** = làm theo khuyến nghị; **Fallback** = chỉ làm cột “Safe fallback” của 4b; **Một phần** =
+làm phần không cần API/DS, phần còn lại ghi rõ; **Hoãn** = chưa làm, lý do kèm theo. Commit:
+`330197e7` (tiền/thanh toán), `1947405b` (truy cập/focus), `3746474a` (điều hướng/chuyển động),
+`0c7e6513` (thời gian/chữ), `16d8d2a8` (còn lại). Kiểm tra trình duyệt (1.6) chưa làm.
+
+| ID | Trạng thái | Ghi chú |
+|---|---|---|
+| F01 | Hoãn | D1 đã duyệt cho Đợt 2; không đổi token `--portal-accent` ở Đợt 1. |
+| F02 | Xong | Vòng focus đặc `var(--portal-accent)`, bỏ alpha và `ring-cyan`; có test chặn tái phát. |
+| F03 | Fallback | D11: tiêu đề chi tiết/số tháng dùng `text-xl font-semibold`; bỏ h1 trùng ở sổ hóa đơn. |
+| F04 | Xong | Bỏ `opacity-*` trên chữ số liệu; dùng `text-body`/`text-portal-muted`. |
+| F05 | Fallback | D2: thêm cầu nối cho vệt trạng thái, vòng focus danger, hover có điều kiện; skeleton `/50` đổi sang `bg-smoke-card`. |
+| F06 | Xong | Script pre-paint `html[data-portal-theme]`; `data-theme` của shell chỉ gắn sau mount. |
+| F07 | Hoãn | D8 (theme-color theo theme) thuộc Đợt 2. |
+| F08 | Hoãn | D9 đã duyệt cho Đợt 2 (cài đặt 3 chế độ); không làm fallback nhấn giữ. |
+| F09 | Xong | Chỉ h1 ở header; h2/h3 cho mục; tiêu đề `<p>` ở Phòng/Yêu cầu thành heading. |
+| F10 | Xong | Tab gốc `pageTransition: false`; màn đẩy dùng `portal-push` chỉ có enter. |
+| F11 | Fallback | D5: không hiện splash khi bootstrap đã xong lúc mount; mờ dần 150 ms. |
+| F12 | Xong | Hover gắn `[@media(hover:hover)]` kèm cầu nối theme. |
+| F13 | Xong | `touch-action: manipulation`, tắt tap highlight trong `.portal-shell`. |
+| F14 | Xong | `PortalCard` có prop `to` (NuxtLink); hàng hóa đơn là link; hàng yêu cầu bỏ `aria-label` ghi đè. |
+| F15 | Xong | Lỗi giữ 10 s với `role="alert"`; bỏ live region lồng; sao chép thành công im lặng. |
+| F16 | Xong | Skeleton `aria-hidden`; mỗi vùng tải thông báo một lần. |
+| F17 | Xong | Bỏ icon chung chung mặc định; tiêu đề dùng `portal-type-heading`. |
+| F18 | Xong | Bỏ ô icon trang trí ở trang chủ, Phòng, Tài khoản, mật khẩu, thanh toán, opt-in; giữ icon phân biệt loại thông báo/tài liệu. |
+| F19 | Xong | Tab bar `py-2`, `px-2.5`. |
+| F20 | Một phần | Bỏ safe-area lặp ở thanh lưu của Sửa thông tin; ẩn tab bar (D4) để Đợt 2 vì Đợt 1 không đổi hành vi tab bar. |
+| F21 | Fallback | D3: giữ thứ tự, thẻ phòng gọn (phòng, tòa, lời chào, người đứng hợp đồng). |
+| F22 | Xong | `portalGreeting()` theo giờ Việt Nam. |
+| F23 | Xong | Số nợ tô màu due/overdue. |
+| F24 | Hoãn | Di chuyển opt-in làm đổi thứ tự trang chủ — ngoài phạm vi Đợt 1. |
+| F25 | Xong | Bảng sr-only tháng → tổng; bỏ chú giải một chuỗi. |
+| F26 | Xong | Fallback biểu đồ theo theme; vòng thanh toán dùng class kích thước tĩnh. |
+| F27 | Xong | Chỉ số trang chủ dùng số + đơn vị; văn xuôi giữ Intl đầy đủ. |
+| F28 | Xong | Một dòng “N hóa đơn” + nút Làm mới. |
+| F29 | Xong | “Còn lại” theo tông trạng thái trong dòng tổng/đã trả; số chính ở phần tóm tắt. |
+| F30 | Xong | Nút sao chép số tiền (chỉ chữ số). |
+| F31 | Fallback | D6: giữ thứ tự, QR 208 px, nút “Lưu mã QR” (share sheet → tải xuống → hướng dẫn nhấn giữ). |
+| F32 | Xong | Nội dung chuyển khoản 16 px, `text-title`, nền trung tính, `break-all`. |
+| F33 | Xong | Bỏ spinner khi sao chép; biểu tượng ✓ + trạng thái polite. |
+| F34 | Xong | Tách 403/404 với lỗi kết nối; thêm “Về danh sách hóa đơn”. |
+| F35 | Fallback | D10: giữ vệt trạng thái; màu theo theme qua cầu nối. |
+| F36 | Xong | `PORTAL_CONTRACT_STATUS_STYLES`, `PORTAL_AMENDMENT_STATUS_STYLES`. |
+| F37 | Xong | “Còn N ngày” khi hợp đồng đang hiệu lực kết thúc trong 60 ngày. |
+| F38 | Xong | “Mở phụ lục” / “Mở hợp đồng”. |
+| F39 | Xong | sr-only “Trước:” / “Sau:”. |
+| F40 | Xong | Soạn yêu cầu trong URL (`?compose=1` hoặc intent), back header/OS đi qua guard nháp. |
+| F41 | Một phần | Ô số tiền (bàn phím số) + thời gian chuyển ghép vào mô tả; điền sẵn số dư cần trường API mới. |
+| F42 | Xong | Một mẫu xác nhận: hành động an toàn chính, đứng trước, tự focus; hành động phá hủy là secondary tông danger. |
+| F43 | Fallback | D7: chép lại câu, chỉ tới “Tạo yêu cầu” khi có thể; thêm dấu chấm. |
+| F44 | Xong | Danh sách yêu cầu dạng hàng chia vạch, dẫn đầu bằng trạng thái và “Đã phản hồi”. |
+| F45 | Xong | Dấu bắt buộc, bỏ nhiều `role="alert"`, focus ô lỗi đầu tiên (form yêu cầu), ô `username` ẩn cho trình quản lý mật khẩu. |
+| F46 | Xong | Formatter dùng chung cố định `Asia/Ho_Chi_Minh`. |
+| F47 | Một phần | Nhóm “Hôm nay / Trước đó”; dòng xem trước số tiền/hạn cần trường API. |
+| F48 | Một phần | CTA “Xem và thanh toán” khi hóa đơn chưa trả; badge quá hạn suy ra cần hạn thanh toán trong DTO thông báo. |
+| F49 | Xong | Núm công tắc `bg-ui-knob`. |
+| F50 | Xong | Tách câu bước 1. |
+| F51 | Xong | Viên thu gọn ở route bị hoãn sau lần hiển thị đầy đủ đầu tiên. |
+| F52 | Fallback | D8: chỉ sửa “…”; giao diện offline để Đợt 2. |
+| F53 | Xong | Trường hồ sơ là hàng `dl` chia vạch. |
+| F54 | Xong | Số giấy tờ, ảnh CCCD và một “Yêu cầu chỉnh sửa” trong cùng mục. |
+| F55 | Xong | Bỏ `animate-ping` và chip bị comment. |
+| F56 | Xong | Alt “Ảnh CCCD mặt trước/sau”; chạm mở ảnh cỡ lớn ở tab mới (không làm sheet riêng). |
+| F57 | Xong | Nhãn xóa có tên tệp; Đăng xuất là secondary trung tính. |
+| F58 | Fallback | D8: phụ đề trung tính + gợi ý cho người thuê; giữ Google/Đăng ký đến Đợt 2. |
+| F59 | Hoãn | D8 (giao diện auth) thuộc Đợt 2. |
+| F60 | Xong | “Quên mật khẩu?” cao 44 px. |
+| F61 | Xong | Quy ước hóa/hủy/xóa/tòa cho chữ hướng tới người thuê (kể cả lỗi API hóa đơn của tenant); có test chặn. |
+| F62 | Một phần | Vùng kéo gồm tiêu đề, vuốt nhanh để đóng, không render h2 rỗng; teleport vào `#portal-overlay-root` hoãn vì sheet cài đặt được mount ngoài layout tenant. |
+| F63 | Xong | Skeleton theo cấu trúc hàng thật. |
+| F64 | Xong | “Đã cập nhật”/gợi ý thử lại, hiển thị và đọc cho trình đọc màn hình. |
+
+Đối chiếu yêu cầu đã chấp nhận cần làm khi promote (chưa sửa `docs/capabilities/**` vì 1.6 chưa xác minh):
+`tenant-portal-ui` nói “route changes SHALL use page transitions” — Đợt 1 bỏ chuyển động ở tab gốc (F10) nên
+cần đổi câu thành “pushed routes use transitions; tab roots switch instantly”; yêu cầu “Action-first portal
+home” vẫn đúng (thẻ phòng gọn vẫn đứng đầu).

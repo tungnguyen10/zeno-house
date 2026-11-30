@@ -110,7 +110,8 @@ appearance; `pwa/apple-startup.ts` is the shared source for generator names and 
 
 Native launch imagery uses the portal light (`#f8fafc`) and dark (`#0b1624`) canvases and the same
 centered Zeno wordmark footprint as `PortalSplash`. The tenant layout alone continues the brand
-moment while shared bootstrap is pending, with a 300 ms minimum interval and no extra leave delay.
+moment while shared bootstrap is pending, with a 300 ms minimum interval and a 150 ms fade-out;
+when bootstrap is already resolved at mount (SSR or cached payload) the splash is not rendered.
 Do not mount the portal splash in dashboard or auth layouts. If the wordmark or Apple device matrix
 changes, regenerate assets and run `tests/pwa/pwa-config.test.ts` before committing the PNG output.
 
@@ -175,6 +176,8 @@ The app is a dense operational tool, not a marketing site.
 - Use design-system tokens from `tailwind.config.ts`.
 - Dashboard UI uses semantic `ui.*` and `status.*` tokens backed by CSS variables. Do not add appearance-specific dark/light utilities to dashboard-bound code.
 - Dashboard theme defaults to the operating system, persists explicit light/dark choices, and is owned by `useDashboardTheme`. Auth keeps its dark treatment and tenant portal keeps its independent `--portal-*` theme contract.
+- Portal theme: `usePortalTheme` owns the preference; `PORTAL_THEME_BOOTSTRAP_SCRIPT` sets `html[data-portal-theme]` before first paint on `/portal/**`, and the tenant layout renders `data-theme` on `.portal-shell` only after mount so SSR and hydration never disagree.
+- Portal route motion: tab roots use `pageTransition: false`; pushed screens use the `portal-push` enter-only slide (220 ms, reduced motion = fade). Request compose is URL state (`?compose=1` or a supported `intent`).
 - Use `docs/ui-patterns/design-system.md` for component and layout rules.
 - Avoid inline styles unless there is no practical Tailwind or component alternative.
 

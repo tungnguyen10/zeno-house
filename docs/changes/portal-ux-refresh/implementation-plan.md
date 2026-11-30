@@ -11,17 +11,34 @@ Nguồn: [audit.md](./audit.md). Checklist duy nhất. Mã F.. và D.. theo audi
 
 ## Đợt 1 — trong theme hiện có (không cần quyết định design system)
 
-- [ ] **1.1 Tiền và thanh toán:** nút sao chép số tiền (F30); sửa class `portal-type-title` không tồn
+- [x] **1.1 Tiền và thanh toán:** nút sao chép số tiền (F30); sửa class `portal-type-title` không tồn
   tại bằng vai trò type hiện có (F03, phương án fallback của D11); bỏ chữ số liệu bị mờ bằng opacity (F04);
   QR lớn hơn + nút “Lưu mã QR” giữ thứ tự hiện tại (fallback D6); nội dung chuyển khoản dễ đọc (F32).
-- [ ] **1.2 Truy cập:** focus ring rõ, đặc (F02); label/landmark/live region theo audit.
-- [ ] **1.3 Điều hướng và chuyển động:** bỏ hiệu ứng slide khi đổi tab gốc (F10); màn tạo yêu cầu có URL
+- [x] **1.2 Truy cập:** focus ring rõ, đặc (F02); label/landmark/live region theo audit.
+- [x] **1.3 Điều hướng và chuyển động:** bỏ hiệu ứng slide khi đổi tab gốc (F10); màn tạo yêu cầu có URL
   và nút quay lại (F40); một kiểu xác nhận hủy/xóa (F42); motion chỉ cho sheet/push-pop, tôn trọng
   reduced motion.
-- [ ] **1.4 Thời gian và chữ:** cố định múi giờ Việt Nam cho lời chào và formatter (F22, F46); rà chính
+- [x] **1.4 Thời gian và chữ:** cố định múi giờ Việt Nam cho lời chào và formatter (F22, F46); rà chính
   tả tiếng Việt (F61).
-- [ ] **1.5 Các phát hiện Med/Low còn lại không cần quyết định design system**, theo bảng audit.
+- [x] **1.5 Các phát hiện Med/Low còn lại không cần quyết định design system**, theo bảng audit.
 - [ ] **1.6 Xác minh:** test/typecheck/lint; kiểm tra trình duyệt 320/390 px, tablet, desktop, sáng/tối.
+  Đã chạy (30/11/2026): vitest toàn bộ (chỉ còn test server chập chờn do timeout, chạy lại riêng đều đạt),
+  `npm run typecheck`, `npm run knowledge:check`, ESLint trên file thay đổi (cấu hình ép TypeScript vì
+  sandbox EPERM `~/package.json`). **Chưa kiểm tra trình duyệt** — cần xem tay:
+  - 320/390 px sáng và tối: trang chủ (thẻ phòng gọn, số nợ tô màu), sổ hóa đơn (tiêu đề một dòng, skeleton
+    khớp hàng thật, số tháng `text-xl`), chi tiết hóa đơn (QR 208 px, nút “Lưu mã QR”, nút sao chép số tiền,
+    nội dung chuyển khoản 16 px), yêu cầu (danh sách dạng hàng, form đối chiếu có ô số tiền/thời gian).
+  - Focus bằng bàn phím (tablet/desktop): vòng focus đặc màu accent trên thẻ, hàng hóa đơn, tab bar, header,
+    sheet, input; không còn vòng cyan.
+  - Đổi tab gốc không có chuyển động; mở chi tiết trượt vào; bật reduced motion chỉ còn mờ dần.
+  - Yêu cầu: “Mới” → URL `?compose=1` + nút quay lại header; nút back hệ điều hành đóng form, hỏi xác nhận khi
+    có nháp; vào từ “Yêu cầu đối chiếu” rồi “Hủy” về danh sách, back tiếp về hóa đơn.
+  - Sheet xác nhận (bỏ nháp, bỏ thay đổi, mật khẩu, xóa tài liệu): nút an toàn chính và đứng trước; kéo/vuốt
+    nhanh tiêu đề sheet để đóng; nút Đóng vẫn bấm được.
+  - Lưu mã QR trên iOS standalone và Android (share sheet/tải xuống), kéo để làm mới hiện “Đã cập nhật”.
+  - Theme sáng: tải lại trang không còn nháy nền tối; splash chỉ hiện khi bootstrap đang chờ và mờ dần.
+  - Hồ sơ: các trường là hàng chia vạch, ảnh CCCD nằm trong mục Giấy tờ tùy thân, mở ảnh cỡ lớn.
+  - Thời gian thông báo/hóa đơn khớp giờ Việt Nam ngay từ SSR (không nhảy giờ sau hydrate).
 
 ## Đợt 2 — cần quyết định design system/sản phẩm (D1–D11)
 
