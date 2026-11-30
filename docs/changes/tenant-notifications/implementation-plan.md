@@ -25,6 +25,11 @@ thông báo hóa đơn trong portal; thiết bị đã bật push nhận thêm t
 | Chuông/badge | Worker invalidation + API polling 30 giây chỉ khi visible/online + focus/reconnect; một coordinator; chưa thêm Supabase Realtime | Đã chốt trong kế hoạch; chưa triển khai |
 | Push khi app đang mở | Luôn gọi showNotification cho push hợp lệ, rồi invalidation; không thêm toast hoặc tự đánh dấu đọc | Đã chốt trong kế hoạch; chưa triển khai |
 | Ai nhận hóa đơn | Người đứng tên + roommate hiện tại đủ quyền; mỗi người có inbox/read state riêng, push theo opt-in của từng thiết bị | **Người dùng đã xác nhận ngày 30/11/2026; chưa triển khai** |
+| Hóa đơn chốt trả phòng | Có tạo thông báo; sau khi chốt, revoke tài khoản portal và tắt mọi thiết bị push | **Người dùng đã xác nhận ngày 30/11/2026** |
+| Quy tắc quyền | Một hàm SQL dùng cho snapshot/recheck/mở + parity test với resolver TypeScript hiện có | Chốt sau review |
+| Chia bản giao | V1a inbox + hóa đơn (chưa push) → V1b Web Push → V1c thông báo quản lý | Chốt sau review |
+| Chặn ghi từ local | Chỉ có production + local dùng chung DB production; change tiên quyết riêng chặn local phát hành/gửi tới tòa thật, bắt buộc trước khi bật cho tòa có cư dân thật | Chốt sau review |
+| Đồng bộ giữa tab | Bỏ BroadcastChannel ở V1; polling/focus đủ để hội tụ | Chốt sau review |
 
 ## Kết quả cần đạt
 
@@ -38,41 +43,48 @@ thông báo hóa đơn trong portal; thiết bị đã bật push nhận thêm t
 
 | Mục | Kết quả review được | Giờ công |
 | --- | --- | ---: |
-| 1. Dữ liệu, API và hộp thông báo | Phân quyền, read state, chuông, danh sách mobile | 10–14 |
-| 2. Đăng ký thiết bị và Web Push | Bật/tắt, worker, gửi có retry, an toàn khi đổi tài khoản | 12–18 |
-| 3. Tự động theo hóa đơn | Hook atomic, người đứng tên và roommate đủ quyền, đúng trạng thái, chống tạo trùng | 10–16 |
+| 1. Dữ liệu, API và hộp thông báo | Phân quyền, read state, chuông, danh sách mobile, job retention | 12–16 |
+| 2. Đăng ký thiết bị và Web Push | Bật/tắt, worker, gửi có retry, an toàn khi đổi/thu hồi tài khoản | 16–22 |
+| 3. Tự động theo hóa đơn | Hàm quyền SQL + parity test, hook atomic, hóa đơn chốt trả phòng, chống tạo trùng | 12–18 |
 | 4. Gửi thông báo của quản lý | Form gọn, audience preview, publish có audit, lịch sử | 8–12 |
-| 5. Kiểm thử tích hợp và rollout | SQL/CI, tải hàng đợi, iPhone/Android, pilot production | 12–16 |
-| **Tổng** | **Bản đầu gồm cả nghiệm thu** | **52–76** |
+| 5. Kiểm thử tích hợp và rollout | SQL/CI, tải hàng đợi, iPhone/Android, pilot production (chia theo bản) | 15–18 |
+| **Tổng change này** | **V1a + V1b + V1c gồm cả nghiệm thu** | **63–86** |
+| Change tiên quyết [`local-production-write-guard`](../local-production-write-guard/index.md) | Chặn app local phát hành/publish vào tòa thật trên DB production; dữ liệu QA | 9–13 (riêng) |
 
-Tương đương khoảng **7–10 ngày công**, với một kỹ sư tập trung 8 giờ/ngày, đã quen codebase.
-Đây là ước lượng lập kế hoạch, không phải lời hứa ngày hoàn thành. Bao gồm kiểm thử theo từng
-phần và một vòng sửa lỗi tích hợp thông thường. Thời gian chờ quyền truy cập, thiết bị, phản hồi
-hoặc pipeline nằm ngoài giờ công. Điều chỉnh kiến trúc auth, thay nền tảng push, môi trường có
+Tương đương khoảng **8–11 ngày công** cho change này, với một kỹ sư tập trung 8 giờ/ngày, đã quen
+codebase. Đây là ước lượng lập kế hoạch, không phải lời hứa ngày hoàn thành. Bao gồm kiểm thử theo
+từng phần và một vòng sửa lỗi tích hợp thông thường. Thời gian chờ quyền truy cập, thiết bị, phản
+hồi hoặc pipeline nằm ngoài giờ công. Điều chỉnh kiến trúc auth, thay nền tảng push, môi trường có
 schema khác đáng kể hoặc thêm các loại thông báo làm thay đổi ước lượng.
 
-Ước lượng đã bao gồm foreground polling/worker invalidation trong phần 1–2 và **4–6 giờ** bổ
-sung trong phần 3 cho việc xác định/snapshot roommate, kiểm thử thay đổi quan hệ và tải nhiều
-người nhận theo quyết định đã chốt. Đây là ước lượng trước triển khai, chưa phải thời gian đo thực.
-
 Giả định: tiếp tục stack Nuxt/Supabase và một origin PWA; baseline production đã sẵn sàng như
-người dùng báo, nhưng preflight vẫn kiểm tra trước migration mới; có một tòa/tài khoản thử;
-có thiết bị iPhone và Android để kiểm thử. Đo quy mô gửi thật trong task 1 trước khi chọn batch.
+người dùng báo, nhưng preflight vẫn kiểm tra trước migration mới; có một tòa/tài khoản thử không có
+cư dân thật; có thiết bị iPhone và Android để kiểm thử. Đo quy mô gửi thật trước khi chọn batch.
 
-## Trình tự và mốc giao
+## Trình tự và bản giao
 
-Bắt đầu chuẩn bị task 5.1 cùng task 1. Task 2 và 3 có thể đi song song sau khi chốt dữ liệu/API
-nếu có nhiều người làm; task 4 dùng chung nền từ task 1. Một người làm theo thứ tự 1 → 2 → 3 → 4 → 5.
+Ba bản giao tuần tự, mỗi bản là một PR review được và có nghiệm thu riêng:
 
-- **Mốc A — hóa đơn dùng được:** 1–3 hoàn thành ở nguồn, test riêng đạt; có demo hóa đơn → inbox → push → mở đúng hóa đơn trên tài khoản thử. Chưa gọi là production hoàn tất.
-- **Mốc B — quản lý gửi được:** 4 hoàn thành, đủ luồng thông báo chủ động và báo cáo trung thực.
-- **Mốc C — phát hành:** 5 đạt, ghi SHA/schema/origin/thiết bị và pilot; sau đó mở rộng theo tòa.
+| Bản | Gồm task | Giờ công | Giá trị và rủi ro |
+| --- | --- | ---: | --- |
+| **V1a — Inbox + hóa đơn** | 1 (trừ phần worker ở 1.6), 3, 5.1–5.3 phần liên quan | 30–40 | Người thuê thấy hóa đơn mới trong portal; không cần VAPID, Cron hay thiết bị thật |
+| **V1b — Web Push** | 2, phần worker ở 1.6, 5.4–5.5 | 22–30 | Thêm kênh nhắc trên thiết bị; rủi ro vận hành nằm gọn trong bản này |
+| **V1c — Thông báo quản lý** | 4, phần liên quan của 5.5 | 11–16 | Dùng lại inbox và push đã ổn định |
 
-Mỗi mục là một nhóm commit có thể review; giữ change này tách biệt về nội dung với các sửa lỗi
-portal trước đó. Khi bắt đầu triển khai, đối chiếu trạng thái merge của branch hiện tại để chọn
-base đúng, không đưa lại những commit đã merge vào PR mới.
+Sau V1a có thể bật tạo thông báo cho tòa thử. Pilot trên tòa có cư dân thật (5.6) chỉ sau khi
+change `local-production-write-guard` đã deploy. Change chặn local có thể làm song song với V1a.
 
-## 1. Dữ liệu, API và hộp thông báo — 10–14 giờ
+- **Mốc A — hóa đơn trong inbox (V1a):** tài khoản thử thấy hóa đơn mới, kể cả hóa đơn chốt trả
+  phòng, đúng người, đúng read state. Chưa gọi là production hoàn tất.
+- **Mốc B — push (V1b):** hóa đơn → inbox → push → mở đúng hóa đơn trên iPhone/Android thử.
+- **Mốc C — quản lý gửi được (V1c):** luồng thông báo chủ động và báo cáo trung thực.
+- **Mốc D — phát hành:** change chặn local đã deploy; 5.6 đạt, ghi SHA/schema/origin/thiết bị và
+  pilot; sau đó mở rộng theo tòa.
+
+Giữ change này tách biệt về nội dung với các sửa lỗi portal trước đó. Khi bắt đầu triển khai, đối
+chiếu trạng thái merge của branch hiện tại để chọn base đúng, không đưa lại commit đã merge vào PR mới.
+
+## 1. Dữ liệu, API và hộp thông báo — 12–16 giờ (V1a)
 
 - [ ] **1.1 Hoàn thiện các thông số triển khai:** dùng chính sách người nhận hóa đơn đã được người
   dùng chốt (người đứng tên + roommate hiện tại đủ quyền); thông báo chung tới cư dân hiện tại
@@ -83,7 +95,9 @@ base đúng, không đưa lại những commit đã merge vào PR mới.
   account/role/onboarding, người đã chuyển đi, primary→roommate, không đủ quyền invoice.
 - [ ] **1.3 Migration bổ sung:** bốn bảng ở design, FK/index/unique/lease/checkpoint, RLS/grants,
   service-role RPC tối thiểu và gate tạo thông báo ngay trong DB/RPC, mặc định tắt theo tòa;
-  transaction và timeout có giới hạn. Không sửa tay generated types.
+  transaction và timeout có giới hạn. Job pg_cron retention hằng ngày chạy thuần SQL (inbox/sự kiện
+  12 tháng, delivery 90 ngày, xóa theo batch). Bảng thiết bị/delivery có thể tạo ở V1b. Không sửa
+  tay generated types.
 - [ ] **1.4 API theo lớp:** list/count/detail, mark-read/mark-all của chính người gọi. Dùng DTO/Zod,
   server-resolved identity, private/no-store. Summary có count và revision phản ánh thay đổi ngay
   khi count giữ nguyên; summary/list cùng quy tắc quyền, phân trang có giới hạn.
@@ -91,9 +105,9 @@ base đúng, không đưa lại những commit đã merge vào PR mới.
   offline/retry, trạng thái đã đọc. Dùng tokens/primitives hiện hành; giữ năm tab; guard đúng session.
 - [ ] **1.6 Cập nhật khi đang dùng:** coordinator duy nhất trong portal shell; polling summary mỗi
   30 giây chỉ authenticated/visible/online; focus/visibility/reconnect/mark-read refresh ngay;
-  worker message invalidates. Gộp burst, không request chồng, backoff và giữ count khi lỗi. Dừng/
+  worker message invalidates (V1b). Gộp burst, không request chồng, backoff và giữ count khi lỗi. Dừng/
   abort khi hidden/offline/logout/dispose, chặn kết quả A→B→A; test count không đổi nhưng list đổi.
-  BroadcastChannel invalidation khi hỗ trợ, fallback polling/focus; không thêm Supabase Realtime V1.
+  Không dùng BroadcastChannel và không thêm Supabase Realtime ở V1; các tab hội tụ qua polling/focus.
 
 **Nghiệm thu:** người không bật push vẫn đọc được thông báo; hai thiết bị dùng chung read state;
 foreground tab không cần reload/focus lại để thấy thay đổi; không đọc/đổi trạng thái được nội
@@ -104,13 +118,15 @@ không tràn; dark/light, focus, label và tap target được kiểm tra theo U
 **Vị trí dự kiến:** API `/api/tenant/notifications/**`, services/repositories notifications,
 DTO/validators/mappers, portal header/pages/composables và migrations/verification.
 
-## 2. Đăng ký thiết bị và Web Push — 12–18 giờ
+## 2. Đăng ký thiết bị và Web Push — 16–22 giờ (V1b)
 
 - [ ] **2.1 Kiểm thử vòng đời:** subscribe/unsubscribe, nhiều thiết bị, endpoint trùng, binding
-  version, A→B→A, account disable, denied/unsupported và logout khi request đang chờ.
+  version, A→B→A, account disable, revoke sau chốt trả phòng (hard và soft delete), denied/unsupported
+  và logout khi request đang chờ.
 - [ ] **2.2 API thiết bị:** upsert/delete theo user/tenant server xác định; một installation một
   account; ghi binding version và `eligible_from` mới khi bật lại/đổi account; validate endpoint/keys,
-  CSRF, rate limit và hạn mức thiết bị hợp lý; không log secrets.
+  CSRF, rate limit và hạn mức thiết bị hợp lý; không log secrets. `TenantAccountService.revoke` và
+  `setStatus(disabled)` vô hiệu hóa mọi subscription của tài khoản trong cùng thao tác.
 - [ ] **2.3 UI opt-in:** nút Bật thông báo/Để sau, setting thiết bị, hướng dẫn iOS dùng install sheet
   hiện có. Không popup tự động, không chồng prompts, không tiếp tục nhắc khi đã từ chối.
 - [ ] **2.4 Worker:** nhận push, hiển thị payload trung tính, click qua route nội bộ có auth/scope,
@@ -118,6 +134,7 @@ DTO/validators/mappers, portal header/pages/composables và migrations/verificat
   Dùng event.waitUntil, luôn gọi showNotification cho push hợp lệ cả khi tab focus; invalidation
   qua postMessage không thay thế hiển thị. Payload parse lỗi có generic fallback. Test lỗi gửi
   message/client enumeration không ngăn showNotification; không toast trùng hoặc tự đánh dấu đọc.
+  Xử lý `pushsubscriptionchange`: gửi subscription mới khi phiên hợp lệ, nếu không để endpoint cũ hết hạn.
 - [ ] **2.5 Delivery adapter và queue:** VAPID server-only, expand delivery idempotent có checkpoint,
   claim/lease/time budget/concurrency, retry/backoff/expiry, dừng endpoint hỏng. Hạn chế bản ghi trùng
   bằng unique và notification tag; ghi rõ có thể lặp alert sau crash provider-accepted/DB-not-saved.
@@ -125,7 +142,8 @@ DTO/validators/mappers, portal header/pages/composables và migrations/verificat
   theo dõi oldest job/backlog/accepted/failed/expired. Fan-out và retry kiểm tra thời điểm binding
   có hiệu lực; kiểm thử bật lại và A→B→A không phát lại các push cũ. Scheduler Supabase mỗi 60 giây;
   SQL có index kiểm tra việc đến hạn/lease hết hạn trước khi gọi pg_net, queue rỗng không gọi Nitro.
-  Xác minh Functions runtime/usage; không cấu hình lịch mỗi phút bằng Vercel Cron Hobby.
+  Xác minh Functions runtime/usage; không cấu hình lịch mỗi phút bằng Vercel Cron Hobby. Ghi runbook
+  đổi khóa VAPID: đánh dấu subscription cũ hết hạn, client đăng ký lại ở lần mở portal kế tiếp.
 
 **Nghiệm thu:** push trên thiết bị thử mở đúng nội dung được phép; logout/đổi account không chuyển
 binding cũ cho người mới. Provider lỗi không mất inbox. Không hiển thị dữ liệu riêng tư từ payload
@@ -135,12 +153,16 @@ hoặc cache. Không gắn trạng thái “đã đọc” vào việc provider 
 `/api/tenant/push-subscriptions/**`, `/api/internal/tenant-notifications/dispatch`, server adapter,
 repository/RPC queue, runtime env và Cron/Vault configuration.
 
-## 3. Tự động theo hóa đơn — 10–16 giờ
+## 3. Tự động theo hóa đơn — 12–18 giờ (V1a)
 
-- [ ] **3.1 Kiểm thử các đường phát hành:** tính nháp, issue, issue-and-pay, reissue, void trước
-  dispatch, rollback, gọi lặp và không có recipient/thiết bị.
+- [ ] **3.1 Kiểm thử các đường phát hành:** tính nháp, issue, issue-and-pay, hóa đơn AI, hóa đơn
+  chốt trả phòng, reissue, void trước dispatch, rollback, gọi lặp và không có recipient/thiết bị.
+- [ ] **3.1a Hàm quyền SQL dùng chung:** `tenant_can_read_invoice(tenant, invoice, as_of)` và biến thể
+  liệt kê người nhận theo invoice, dùng cho snapshot, recheck khi gửi và kiểm tra khi mở. Parity test
+  với `resolveTenantInvoiceScope` trên cùng fixture (primary, roommate, chuyển đi, chưa tới ngày vào,
+  primary→roommate nơi khác); lệch kết quả chặn merge. Không đổi đường đọc hóa đơn hiện có.
 - [ ] **3.2 Gắn sự kiện nguyên tử:** source hook bao phủ invoice insertion hợp lệ từ các RPC hiện
-  có; loại draft/import không đủ điều kiện. Chỉ ghi ý định và recipient nhỏ trong transaction,
+  có, gồm hóa đơn chốt trả phòng; loại draft/import không đủ điều kiện. Chỉ ghi ý định và recipient nhỏ trong transaction,
   không gọi mạng hoặc fan-out thiết bị trong billing transaction.
 - [ ] **3.3 Lọc người nhận:** người đứng tên + roommate hiện tại đủ quyền, active account/link +
   live invoice scope; snapshot tập người nhận tại sự kiện và recheck khi gửi/mở. Loại trùng tenant.
@@ -161,7 +183,7 @@ không tạo thông báo. Một hóa đơn mới được phát hành lại cùn
 **Vị trí dự kiến:** billing issue/issue-and-pay repositories/RPC migrations, notification services,
 shared invoice-scope resolver, billing/portal regression tests và SQL rollback fixtures.
 
-## 4. Gửi thông báo của quản lý — 8–12 giờ
+## 4. Gửi thông báo của quản lý — 8–12 giờ (V1c)
 
 - [ ] **4.1 Kiểm thử scope và audience:** admin/owner/manager, sai tòa, phòng ngoài scope,
   primary+roommate trùng, chuyển đi/tới trong tương lai, account thiếu/disabled, audience thay đổi.
@@ -181,19 +203,21 @@ Audit fail không để lại một đợt thông báo đã phát hành dở dan
 **Vị trí dự kiến:** dashboard notifications page/components, permissions, operator API/service,
 audience repository/RPC, scoped audit và component/service/SQL tests.
 
-## 5. Kiểm thử tích hợp và rollout — 12–16 giờ
+## 5. Kiểm thử tích hợp và rollout — 15–18 giờ (chia theo V1a/V1b/V1c)
 
-- [ ] **5.1 Chuẩn bị sớm:** xác định origin HTTPS, quyền cloud/env, account/tòa thử, thiết bị iOS và
+- [ ] **5.1 Chuẩn bị sớm:** khi bắt đầu QA, tạo dữ liệu QA riêng (tòa, người đứng tên, roommate,
+  tài khoản portal do người QA kiểm soát) hoặc dùng lại tòa QA của `local-production-write-guard`.
+  Xác định origin HTTPS, quyền cloud/env, thiết bị iOS và
   Android, mức tải pilot. Baseline Supabase production được phép dùng; preflight không sửa dữ liệu
   thật và không phát thông báo tới cư dân trong lúc chuẩn bị fixture.
 - [ ] **5.2 Kiểm tra candidate:** test hẹp cho từng phần, rồi typecheck, suite, lint, production
   build/PWA và knowledge check trên đúng SHA. Review quyền, billing atomicity và session races.
 - [ ] **5.3 SQL và cấu hình:** apply migration bổ sung với flags off, grants/privileges/read-only
   catalog checks và rollback fixture tests; regenerate types từ schema thực. Xác minh Cron/Vault,
-  secret endpoint, VAPID và origin; không suy diễn cloud success từ test SQL text. Preview dùng DB
-  production chỉ được phát hành/publish vào tòa và tài khoản thử; chặn mutation khác tại server,
-  bao gồm luồng AI/automation. Kiểm thử preview issue không enqueue cho cư dân thật: production
-  Cron có thể đọc job chung dù preview không có khóa gửi.
+  secret endpoint, VAPID và origin; không suy diễn cloud success từ test SQL text. Đo thời gian
+  trigger trên đợt phát hành lớn nhất của một tòa. Trước pilot trên tòa thật: xác nhận change
+  `local-production-write-guard` đã deploy và có bằng chứng app local phát hành không enqueue cho
+  cư dân thật.
 - [ ] **5.4 Đo hàng đợi:** nhiều hóa đơn và nhiều thiết bị, hai dispatcher chạy cùng, lease timeout,
   provider lỗi/hết hạn/crash sau accept, backlog lớn. Chọn batch theo ngân sách runtime đã xác minh;
   đo ≥95% delivery hợp lệ accepted ≤120 giây ở tải pilot đã chốt và oldest job. Dùng outbox timestamp
@@ -207,7 +231,8 @@ audience repository/RPC, scoped audit và component/service/SQL tests.
   Foreground vẫn có lời gọi showNotification và badge refetch, không toast trùng; không cấp quyền
   push vẫn thấy inbox/badge đổi qua polling. Ghi riêng ảnh hưởng Focus/DND, không coi provider
   accepted là bằng chứng điện thoại đã hiển thị hoặc người thuê đã đọc.
-- [ ] **5.6 Pilot và mở rộng:** bật một tòa/tài khoản thử, kiểm tra hóa đơn thực trong fixture và
+- [ ] **5.6 Pilot và mở rộng:** bật trước cho tòa thử không có cư dân thật; tòa thật chỉ sau khi
+  change chặn local đã deploy. Bật một tòa/tài khoản thử, kiểm tra hóa đơn thực trong fixture và
   thông báo chủ động; theo dõi một đợt phát hành/sending có tải đại diện; xác nhận kill switch và
   stale-job expiry trước khi mở các tòa tiếp theo. Không gửi bù hóa đơn cũ.
 - [ ] **5.7 Bằng chứng và tài liệu:** ghi SHA, migration, deployment, số liệu, thiết bị và lỗi còn
@@ -227,5 +252,7 @@ quyền cấu hình môi trường và người hỗ trợ kiểm thử iPhone/A
 ## Trạng thái ở thời điểm lập kế hoạch
 
 Tất cả task tính năng ở trên chưa bắt đầu. Người dùng đã chốt kế hoạch và yêu cầu ghi lên branch
-ngày 30/11/2026, bao gồm quyết định người nhận. Đợt này chỉ cập nhật, xác minh và lưu bộ tài liệu.
+ngày 30/11/2026, bao gồm quyết định người nhận; cùng ngày cập nhật sau review (hóa đơn chốt trả
+phòng, hàm quyền SQL dùng chung, chia V1a/V1b/V1c, tách change chặn local). Đợt này chỉ cập
+nhật, xác minh và lưu bộ tài liệu.
 Không có migration, deploy, đăng ký thiết bị hoặc gửi thông báo trong đợt này.

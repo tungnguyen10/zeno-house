@@ -1,11 +1,23 @@
 # Tenant notifications and Web Push
 
-Kế hoạch ngày 30/11/2026 cho hóa đơn mới, thông báo do quản lý gửi và hộp thông báo trong portal.
-Trạng thái: **người dùng đã chốt kế hoạch và yêu cầu lưu trên branch hiện tại**; chưa triển khai
+Kế hoạch cho hóa đơn mới, thông báo do quản lý gửi và hộp thông báo trong portal.
+Trạng thái: **đã chốt kế hoạch ngày 30/11/2026, cập nhật sau review cùng ngày; chưa triển khai**
 tính năng hoặc bật gửi thông báo.
-Đã chốt ngày 30/11/2026: thông báo hóa đơn dành cho cả người đứng tên và roommate hiện tại đủ
-quyền; mỗi người có inbox/read state riêng, push chỉ tới thiết bị đã cho phép nhận. Ước lượng
-cập nhật: 52–76 giờ, khoảng 7–10 ngày công.
+
+Quyết định đã chốt:
+
+- Thông báo hóa đơn cho người đứng tên và roommate hiện tại đủ quyền; mỗi người có inbox/read
+  state riêng, push chỉ tới thiết bị đã cho phép nhận.
+- Hóa đơn chốt trả phòng cũng tạo thông báo. Sau khi chốt xong, quản lý thu hồi tài khoản portal;
+  thu hồi phải tắt mọi thiết bị push của tài khoản đó.
+- Giao theo ba bản: **V1a** inbox + hóa đơn (chưa push) → **V1b** Web Push → **V1c** thông báo
+  của quản lý.
+- Dự án chỉ có production và local, dùng chung DB Supabase production (không có preview/staging).
+  Chặn app local phát hành/gửi tới tòa thật là change tiên quyết riêng
+  ([local-production-write-guard](../local-production-write-guard/index.md)), bắt buộc trước khi
+  bật thông báo cho tòa có cư dân thật; không chặn việc phát triển V1a/V1b.
+
+Ước lượng: **63–86 giờ** cho change này, cộng **9–13 giờ** cho change chặn local (gồm tạo dữ liệu QA).
 
 - [Thiết kế và phạm vi bản đầu](./design.md)
 - [Kế hoạch triển khai, ước lượng và nghiệm thu](./implementation-plan.md)

@@ -95,6 +95,31 @@ sang roommate ở nơi khác phải theo đúng resolver hiện tại, không t�
 | Hóa đơn bị hủy sau khi đã gửi | Khi mở phải đọc trạng thái mới; không hứa thu hồi được thông báo hệ điều hành |
 | Chưa có tài khoản portal hợp lệ | Ghi lý do không đủ điều kiện; không tự tạo tài khoản hoặc gửi sang người khác |
 | Có portal, chưa bật push | Vẫn có mục trong hộp thông báo; không coi thiếu thiết bị là lỗi phát hành |
+| Hóa đơn chốt trả phòng | Có tạo thông báo, theo cùng quy tắc người nhận như hóa đơn thường |
+| Thu hồi tài khoản sau khi chốt | Tắt mọi subscription của tài khoản trong cùng thao tác revoke; job còn chờ bị bỏ qua khi recheck |
+
+**Đã chốt ngày 30/11/2026:** hóa đơn chốt trả phòng
+([contract checkout settlement](../../../supabase/migrations/20261001143337_contract_checkout_settlement.sql))
+cũng tạo thông báo. Sau khi chốt xong, quản lý thu hồi tài khoản portal qua luồng
+[revoke](../../../server/services/tenant-portal/accounts.ts) hiện có. Luồng này phải vô hiệu hóa
+mọi push subscription của tài khoản, không chỉ dựa vào cascade khi xóa Auth vì soft-delete vẫn giữ
+Auth row. Người thuê có thể không kịp xem thông báo trước khi bị thu hồi; đó là hành vi chấp nhận.
+Recipient gắn với tenant, nên nếu tenant được cấp tài khoản mới sau này (thuê lại), các mục cũ chỉ
+hiển thị khi resolver quyền hóa đơn hiện hành vẫn cho phép đọc nội dung liên kết.
+
+### 3.1a Một nguồn quy tắc quyền hóa đơn
+
+[resolveTenantInvoiceScope](../../../server/services/tenant-portal/invoice-scope.ts) đang viết bằng
+TypeScript và phụ thuộc ngày hiện tại. Việc snapshot người nhận chạy trong SQL ở transaction
+phát hành. Để tránh hai bản quy tắc trôi lệch nhau:
+
+- Thêm một hàm SQL `tenant_can_read_invoice(tenant_id, invoice_id, as_of)` (và biến thể liệt kê
+  người nhận theo invoice) làm nguồn duy nhất cho snapshot, recheck khi gửi và kiểm tra khi mở.
+- Không đổi đường đọc hóa đơn hiện có trong change này; thêm **parity test** đối chiếu hàm SQL với
+  resolver TypeScript trên cùng bộ fixture (primary, roommate, chuyển đi, chưa tới ngày vào,
+  primary→roommate nơi khác). Lệch kết quả là lỗi chặn merge.
+- Truy vấn trong trigger chỉ dùng lookup có index theo contract/tenant; đo thời gian trên đợt phát
+  hành lớn nhất của một tòa (task 5.4) trước khi bật pilot.
 
 Payload ngoài màn hình khóa dùng nội dung trung tính: **“Zeno House — Bạn có thông báo mới”**.
 Tiêu đề tháng, số tiền, trạng thái thanh toán và nội dung quản lý được hiển thị trong portal sau
@@ -146,7 +171,8 @@ thành công trong portal hoặc khi người thuê chủ động đánh dấu; 
 ### Cập nhật chuông và badge khi đang mở portal
 
 Phương án V1 là **gần thời gian thực qua API**, dùng ba đường cập nhật sau; chưa thêm Supabase
-Realtime channel hoặc quyền đọc trực tiếp bảng từ browser:
+Realtime channel hoặc quyền đọc trực tiếp bảng từ browser. V1a chưa có push nên chỉ dùng polling
+và focus/reconnect; đường worker được thêm ở V1b:
 
 | Tín hiệu | Hành vi |
 | --- | --- |
@@ -163,9 +189,9 @@ hoạt động, không cam kết đồng hồ thực khi browser throttling ho�
 Polling chỉ lấy summary nhỏ gồm count và revision/version thay đổi do server tính; refresh danh
 sách đang mở khi cần. Revision phải phản ánh tập thông báo/read state hợp lệ, không chỉ dựa vào
 count vì một thông báo mới và một thông báo vừa đọc có thể giữ nguyên count. Tab ẩn nhận worker
-message chỉ đánh dấu cần làm mới và fetch khi quay lại. Có thể dùng BroadcastChannel khi có hỗ
-trợ để truyền invalidation sau mark-read giữa các tab; không truyền nội dung riêng tư hoặc tin vào
-count phía tab khác. Fallback là polling/focus. Một vòng cho mỗi cửa sổ đang visible được chấp nhận
+message chỉ đánh dấu cần làm mới và fetch khi quay lại. Revision là giá trị server tính đơn giản
+(ví dụ mốc thay đổi mới nhất của recipient của người gọi), không thêm bảng hoặc trigger riêng.
+Không dùng BroadcastChannel ở V1; các tab khác hội tụ qua polling/focus. Một vòng cho mỗi cửa sổ đang visible được chấp nhận
 ở V1; không thêm cơ chế bầu tab điều phối. Đây là badge trong portal; badge trên icon hệ điều hành
 không thuộc tiêu chí V1.
 
@@ -283,6 +309,13 @@ payload trung tính và phân quyền khi mở là yêu cầu bắt buộc. Khô
 duy nhất bảo vệ dữ liệu. Endpoint là dữ liệu nhạy cảm; che khỏi log, bảo vệ mutation chống CSRF,
 kiểm tra HTTPS/đích push hợp lệ và ngăn dispatcher bị dùng để truy cập URL nội bộ tùy ý.
 
+Luồng revoke tài khoản portal (dùng sau khi chốt trả phòng) và disable account phải vô hiệu hóa
+subscription ngay trong service, không chờ dispatcher phát hiện. Worker xử lý
+`pushsubscriptionchange`: gửi subscription mới lên API khi phiên còn hợp lệ, nếu không thì để
+endpoint cũ hết hạn. Đổi khóa VAPID làm mọi subscription cũ mất hiệu lực; quy trình đổi khóa là
+đánh dấu subscription cũ hết hạn và để client đăng ký lại ở lần mở portal kế tiếp, không cố gửi
+bằng khóa mới tới endpoint cũ.
+
 ### Tối ưu tải và dữ liệu
 
 Đọc summary gọn, phân trang inbox, cập nhật theo worker invalidation, foreground polling 30 giây
@@ -292,8 +325,11 @@ pilot để theo dõi chi phí. Không polling liên tục ở nền. Thông bá
 tự kích hoạt worker mới. Không cache nội dung riêng tư, không lưu inbox/endpoint vào localStorage
 và không thêm hàng đợi
 ghi dữ liệu tài chính khi offline. Retention mặc định đề xuất: inbox/sự kiện 12 tháng, delivery log
-90 ngày; xóa theo batch và giữ audit nghiệp vụ theo chính sách hiện có. Chốt thời hạn trong task 1
-trước migration; không xóa dữ liệu lịch sử đang có.
+90 ngày; xóa theo batch bằng một job pg_cron hằng ngày chạy hoàn toàn trong SQL (không gọi Nitro),
+giữ audit nghiệp vụ theo chính sách hiện có. Không xóa dữ liệu lịch sử đang có.
+
+Change này không sửa lịch Cron email hiện tại (gọi Nitro mỗi phút kể cả khi rỗng); cải tiến đó
+nếu cần là change riêng.
 
 ## 6. Rollout trên baseline Supabase production
 
@@ -305,17 +341,27 @@ chỉ nhận các sự kiện mới; inbox đã có vẫn xem được. Xác đ�
 sự kiện để không phát lại job cũ sang một subscription vừa đăng ký.
 
 Thứ tự: schema/privileges → deploy app và worker với flag tắt → fixture/account thử được chỉ định
-→ kiểm tra thật trên iPhone/Android → bật một tòa pilot → theo dõi → mở rộng. Preview không giữ
-private key/dispatch secret production; Cron trỏ đúng origin canonical. Điều này chỉ chặn preview
-gửi trực tiếp: production Cron vẫn có thể gửi job do preview ghi vào DB chung.
+→ kiểm tra thật trên iPhone/Android → bật một tòa pilot → theo dõi → mở rộng.
 
-Vì vậy, khi dùng DB production, preview phải chặn server-side các mutation phát hành hóa đơn và
-publish thông báo cho tòa/cư dân thật. Ngoại lệ thử nghiệm chỉ dành cho tòa và tài khoản thử đã chỉ
-định; môi trường được xác định từ cấu hình server đáng tin cậy, không từ header hay cờ phía client.
-Áp dụng cùng giới hạn cho luồng tự động/AI có thể phát hành hóa đơn. Gate DB/RPC vẫn kiểm tra cấu
-hình tạo thông báo theo tòa. Kiểm thử phải chứng minh thao tác preview không tạo job cho cư dân
-thật; chỉ thiếu VAPID key không được coi là đã cách ly môi trường. Mọi fixture và thử gửi cũng
-phải giới hạn vào dữ liệu/tài khoản thử này.
+Dự án chỉ có deployment production và môi trường phát triển local, **dùng chung một DB Supabase
+production**; không có preview hay staging. Máy local không giữ VAPID private key hay dispatch secret,
+và Cron chỉ trỏ tới origin production. Điều này chỉ ngăn local gửi trực tiếp: Cron production vẫn
+gửi mọi job mà app local ghi vào DB chung.
+
+**Chặn ghi từ local là change tiên quyết riêng** ([local-production-write-guard](../local-production-write-guard/index.md),
+ước lượng 9–13 giờ, gồm tạo dữ liệu QA). Lý do tách: app local ghi hóa đơn thật vào DB production đã là rủi ro có sẵn
+(email outbox cũng bị ảnh hưởng), và việc chặn đụng tới mọi luồng phát hành billing/AI, không thuộc
+riêng thông báo. Change đó chặn server-side các mutation phát hành hóa đơn và publish thông báo cho
+tòa/cư dân thật khi app không chạy ở production; ngoại lệ chỉ cho tòa/tài khoản thử; môi trường lấy
+từ cấu hình server đáng tin cậy, không từ header hay cờ phía client.
+
+Quan hệ với change này:
+
+- Không chặn phát triển và kiểm thử V1a/V1b: flag tạo thông báo theo tòa mặc định tắt, và pilot đầu
+  tiên chỉ bật cho **tòa thử không có cư dân thật**, nên local ghi vào tòa thật không tạo job thông báo.
+- **Bắt buộc hoàn tất trước khi bật flag cho bất kỳ tòa có cư dân thật nào** (bước mở rộng 5.6).
+  Chỉ thiếu VAPID key ở local không được coi là đã cách ly môi trường.
+- Mọi fixture và thử gửi giới hạn vào dữ liệu/tài khoản thử.
 
 Nút dừng gửi chỉ dừng push; inbox và billing vẫn hoạt động. Tắt tính năng khi cần rồi sửa source,
 giữ migration bổ sung tương thích; không rollback bằng cách xóa bảng hoặc dữ liệu trên production.

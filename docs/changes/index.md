@@ -4,7 +4,9 @@
 
 ## In progress / planned
 
-- [Tenant notifications and Web Push](./tenant-notifications/implementation-plan.md) — kế hoạch đã được người dùng chốt ngày 30/11/2026: hóa đơn cho người đứng tên và roommate đủ quyền, thông báo quản lý và hộp thông báo; 52–76 giờ, chưa triển khai hoặc bật gửi.
+- [Tenant notifications and Web Push](./tenant-notifications/implementation-plan.md) — kế hoạch đã chốt ngày 30/11/2026 và cập nhật sau review: hóa đơn (kể cả chốt trả phòng) cho người đứng tên và roommate đủ quyền, thông báo quản lý và hộp thông báo; giao theo V1a inbox → V1b Web Push → V1c thông báo quản lý; 63–86 giờ, cộng change tiên quyết chặn ghi từ local (9–13 giờ); chưa triển khai hoặc bật gửi.
+
+- [local-production-write-guard](./local-production-write-guard/index.md) — change tiên quyết của tenant notifications: dự án chỉ có production và local dùng chung DB production; chặn phía server việc app local phát hành hóa đơn/gửi nội dung tới cư dân thật, trừ tòa QA tạo khi QA (đã chốt); 9–13 giờ, chưa triển khai.
 
 - [contract-handover-editor](./contract-handover-editor/implementation-plan.md) — edit handover inventory and preview current room inventory; focused tests/typecheck/lint passed; full-suite verification affected by concurrent Settings changes, browser/deployment verification pending.
 
