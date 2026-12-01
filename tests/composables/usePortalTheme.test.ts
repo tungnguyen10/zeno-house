@@ -65,4 +65,45 @@ describe('usePortalTheme', () => {
     media.emit(true)
     expect(theme.resolvedTheme.value).toBe('light')
   })
+
+  it('keeps a stored explicit choice across reloads', async () => {
+    mockMatchMedia(true)
+    window.localStorage.setItem('portal-theme-preference', 'light')
+    const { usePortalTheme } = await import('~/composables/tenant-portal/usePortalTheme')
+    const theme = usePortalTheme()
+    theme.initialize()
+
+    expect(theme.preference.value).toBe('light')
+    expect(theme.resolvedTheme.value).toBe('light')
+  })
+
+  it('migrates an unknown stored value to the system default and cleans it up', async () => {
+    mockMatchMedia(false)
+    window.localStorage.setItem('portal-theme-preference', '"dark"')
+    const { usePortalTheme } = await import('~/composables/tenant-portal/usePortalTheme')
+    const theme = usePortalTheme()
+    theme.initialize()
+
+    expect(theme.preference.value).toBe('system')
+    expect(theme.resolvedTheme.value).toBe('light')
+    expect(window.localStorage.getItem('portal-theme-preference')).toBeNull()
+  })
+
+  it('follows the current system scheme when switching back to "Theo hệ thống"', async () => {
+    const media = mockMatchMedia(false)
+    const { usePortalTheme } = await import('~/composables/tenant-portal/usePortalTheme')
+    const theme = usePortalTheme()
+    theme.initialize()
+    theme.setPreference('light')
+
+    // The OS turns dark while the tenant has an explicit choice.
+    media.emit(true)
+    theme.setPreference('system')
+
+    expect(window.localStorage.getItem('portal-theme-preference')).toBe('system')
+    expect(theme.resolvedTheme.value).toBe('dark')
+
+    media.emit(false)
+    expect(theme.resolvedTheme.value).toBe('light')
+  })
 })

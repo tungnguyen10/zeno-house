@@ -1,7 +1,10 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  /** Called when the user pulls past the threshold. Resolve to end the spinner. */
-  onRefresh: () => Promise<unknown>
+  /**
+   * Called when the user pulls past the threshold. Resolve `true` only when fresh
+   * data arrived: Nuxt useFetch/useAsyncData refreshes resolve even on failure.
+   */
+  onRefresh: () => Promise<boolean>
   disabled?: boolean
   threshold?: number
 }>(), {
@@ -13,8 +16,19 @@ const root = ref<HTMLElement | null>(null)
 const pull = ref(0)
 const refreshing = ref(false)
 const active = ref(false)
+const statusMessage = ref('')
+const REFRESH_FAILED = 'Chưa cập nhật được. Kéo xuống để thử lại.'
 let startY = 0
 let scrollParent: HTMLElement | null = null
+let statusTimer: ReturnType<typeof setTimeout> | undefined
+
+function announce(message: string) {
+  statusMessage.value = message
+  if (statusTimer) clearTimeout(statusTimer)
+  statusTimer = setTimeout(() => { statusMessage.value = '' }, 2000)
+}
+
+onBeforeUnmount(() => { if (statusTimer) clearTimeout(statusTimer) })
 
 function findScrollParent(el: HTMLElement | null): HTMLElement | null {
   let node = el?.parentElement ?? null
@@ -58,7 +72,11 @@ async function onTouchEnd() {
     refreshing.value = true
     pull.value = props.threshold
     try {
-      await props.onRefresh()
+      const succeeded = await props.onRefresh()
+      announce(succeeded ? 'Đã cập nhật' : REFRESH_FAILED)
+    }
+    catch {
+      announce(REFRESH_FAILED)
     }
     finally {
       refreshing.value = false
@@ -96,15 +114,30 @@ const spinnerStyle = computed(() =>
       class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center"
       :style="indicatorStyle"
     >
-      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md">
+      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-portal-surface shadow-md">
         <IconRefresh
-          class="h-5 w-5 text-theme"
+          class="h-5 w-5 text-portal-accent"
           :class="refreshing ? 'animate-spin motion-reduce:animate-none' : ''"
           :style="spinnerStyle"
           aria-hidden="true"
         />
       </span>
     </div>
+    <Transition
+      enter-active-class="transition-opacity duration-150 motion-reduce:transition-none"
+      leave-active-class="transition-opacity duration-150 motion-reduce:transition-none"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <p
+        v-if="statusMessage"
+        class="pointer-events-none absolute inset-x-0 top-2 z-10 mx-auto w-max max-w-[calc(100%-2rem)] rounded-full border border-portal-border bg-portal-surface px-3 py-1 text-center portal-type-caption text-portal-title shadow-[var(--portal-elevation-resting)]"
+        aria-hidden="true"
+      >
+        {{ statusMessage }}
+      </p>
+    </Transition>
+    <p data-refresh-status class="sr-only" role="status" aria-live="polite">{{ statusMessage }}</p>
     <div
       :class="!active && 'transition-transform duration-[220ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none'"
       :style="contentStyle"

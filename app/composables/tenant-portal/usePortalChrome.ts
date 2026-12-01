@@ -1,8 +1,7 @@
 /**
  * Portal chrome (sticky header) state shared between the tenant layout header
  * and the active portal page. Pages declare their contextual title and whether
- * an in-app back affordance should be shown. The single primary action is
- * provided by pages via a `<Teleport to="#portal-header-action">`.
+ * an in-app back affordance should be shown.
  */
 export interface PortalChromeState {
   title: string

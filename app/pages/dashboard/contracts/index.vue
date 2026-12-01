@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 
 import type { Building } from '~/types/buildings'
 import type { ApiSuccess } from '~/types/api'
@@ -67,7 +68,7 @@ const { data: buildingsData } = useLazyFetch<ApiSuccess<Building[]> & { meta: { 
 const buildingOptions = computed(() =>
   (buildingsData.value?.data ?? []).map(building => ({
     value: building.id,
-    label: building.name,
+    label: buildingOptionLabel(building),
   })),
 )
 

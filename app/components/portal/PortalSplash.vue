@@ -7,13 +7,13 @@
 
 <template>
   <div
-    class="portal-splash fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-[color:var(--portal-bg)] text-[color:var(--portal-title)]"
+    class="portal-splash fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-portal-canvas text-portal-title"
     role="status"
     aria-label="Đang mở không gian của bạn"
   >
     <IconLogo class="portal-splash__mark h-11 w-auto" />
-    <div class="portal-splash__track relative h-1 w-40 overflow-hidden rounded-full bg-[color:var(--portal-accent-soft)]">
-      <span class="portal-splash__beam absolute inset-y-0 left-0 w-10 rounded-full bg-[color:var(--portal-accent)]" />
+    <div class="portal-splash__track relative h-1 w-40 overflow-hidden rounded-full bg-portal-accent-soft">
+      <span class="portal-splash__beam absolute inset-y-0 left-0 w-10 rounded-full bg-portal-accent" />
     </div>
   </div>
 </template>

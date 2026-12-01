@@ -171,6 +171,7 @@ const ACTION_SUFFIX_LABELS: Record<string, string> = {
 
 const ACTION_LABELS: Record<string, string> = {
   'support_request.status_updated': 'Cập nhật trạng thái yêu cầu',
+  'tenant_announcement.published': 'Gửi thông báo cho người thuê',
   'contract.checkout_source.transferred': 'Chuyển nguồn tiền tất toán',
   'contract.renewal.repaired': 'Sửa dữ liệu chuỗi gia hạn',
   'user.access_request.reconciled': 'Đối soát yêu cầu truy cập',
@@ -180,6 +181,7 @@ const ACTION_LABELS: Record<string, string> = {
   'room.inventory.updated': 'Cập nhật nội thất phòng',
   'room.inventory.template_applied': 'Áp dụng nội thất mẫu cho phòng',
   'building.visibility_changed': 'Đổi hiển thị tòa nhà',
+  'building.qa_cloned': 'Tạo bản sao QA',
   'tenant.identity_conflict': 'Xung đột định danh khách thuê',
   'tenant.link_verified': 'Xác minh khách thuê cũ',
   'tenant.link_verify_failed': 'Xác minh khách thuê cũ thất bại',

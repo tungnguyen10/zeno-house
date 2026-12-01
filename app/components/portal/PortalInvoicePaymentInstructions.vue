@@ -1,35 +1,50 @@
 <script setup lang="ts">
 import type { InvoiceProfileDisplay } from '~/types/building-invoice-profile'
+import type { TenantManagementContact } from '~/types/tenant-portal'
 import { usePortalToast } from '~/composables/tenant-portal/usePortalToast'
 import { formatCurrencyNumber } from '~/utils/format/currency'
 
-defineProps<{
+const props = defineProps<{
   profile: InvoiceProfileDisplay | null
   amount: number
   mode: 'outstanding' | 'history'
+  /** Published management contact for this invoice's building, when known. */
+  contact?: TenantManagementContact | null
 }>()
 
 const toast = usePortalToast()
-type CopyField = 'account' | 'content'
+type CopyField = 'amount' | 'account' | 'content'
+const COPY_CONFIRMATION: Record<CopyField, string> = {
+  amount: 'Đã sao chép số tiền',
+  account: 'Đã sao chép số tài khoản',
+  content: 'Đã sao chép nội dung chuyển khoản',
+}
 const copying = ref<CopyField | null>(null)
 const copied = ref<CopyField | null>(null)
+const copyStatus = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
-async function copyValue(field: CopyField, value: string, successMessage: string) {
+// Bank apps expect plain digits; separators and the currency unit cause typos.
+const amountDigits = computed(() => String(Math.max(0, Math.round(props.amount))))
+
+async function copyValue(field: CopyField, value: string) {
   if (copying.value) return
   copying.value = field
   copied.value = null
+  copyStatus.value = ''
   try {
     await navigator.clipboard.writeText(value)
     copied.value = field
-    toast.success(successMessage)
+    copyStatus.value = COPY_CONFIRMATION[field]
     if (copiedTimer) clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => {
       copied.value = null
     }, 2000)
-  } catch {
+  }
+  catch {
     toast.error('Không thể sao chép. Hãy nhấn giữ để sao chép thủ công.')
-  } finally {
+  }
+  finally {
     copying.value = null
   }
 }
@@ -40,126 +55,96 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PortalCard v-if="profile">
-    <div class="flex min-w-0 items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h2 class="portal-type-heading text-title">
-          {{ mode === 'outstanding' ? 'Thanh toán chuyển khoản' : 'Thông tin chuyển khoản khi phát hành' }}
-        </h2>
-        <p class="portal-type-caption mt-1 text-body">
-          {{ mode === 'outstanding'
-            ? 'Dùng đúng nội dung bên dưới để quản lý đối soát nhanh hơn.'
-            : 'Thông tin được lưu cùng hoá đơn và không thay đổi theo cấu hình hiện tại.' }}
-        </p>
-      </div>
-      <span
-        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
-        aria-hidden="true"
-      >
-        <IconReceipt class="size-5" />
-      </span>
-    </div>
-
-    <div
-      v-if="mode === 'outstanding'"
-      class="mt-4 border-y border-border-light py-3"
-    >
-      <p class="portal-type-caption text-body">Số tiền cần chuyển</p>
-      <p class="portal-money portal-type-display mt-0.5 text-title">
-        <span>{{ formatCurrencyNumber(amount) }}</span><span class="portal-money-unit">₫</span>
+  <PortalCard v-if="profile" :padded="false">
+    <div class="px-4 pt-4">
+      <h2 class="portal-type-heading text-portal-title">
+        {{ mode === 'outstanding' ? 'Thanh toán chuyển khoản' : 'Thông tin chuyển khoản khi phát hành' }}
+      </h2>
+      <p v-if="mode === 'history'" class="portal-type-caption mt-1 text-portal-body">
+        Thông tin được lưu cùng hóa đơn và không thay đổi theo cấu hình hiện tại.
       </p>
     </div>
 
-    <div
-      class="mt-4 grid min-w-0 gap-4"
-      :class="mode === 'outstanding' ? 'sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-start' : ''"
-    >
-      <dl class="min-w-0 divide-y divide-border-light">
-        <div class="grid min-w-0 gap-1 py-2.5 first:pt-0 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Ngân hàng</dt>
-          <dd class="portal-type-body min-w-0 break-words font-medium text-title">{{ profile.bankName }}</dd>
-        </div>
-        <div class="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Chủ tài khoản</dt>
-          <dd class="portal-type-body min-w-0 break-words font-medium text-title">{{ profile.accountHolder }}</dd>
-        </div>
-        <div class="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Số tài khoản</dt>
-          <dd class="flex min-w-0 items-center justify-between gap-2">
-            <span class="portal-money min-w-0 break-all text-sm font-semibold text-title">
-              {{ profile.accountNumber }}
-            </span>
-            <PortalButton
-              v-if="mode === 'outstanding'"
-              variant="ghost"
-              size="md"
-              icon-only
-              aria-label="Sao chép số tài khoản"
-              class="shrink-0"
-              :loading="copying === 'account'"
-              @click="copyValue('account', profile.accountNumber, 'Đã sao chép số tài khoản')"
-            >
-              <IconCheckSmall v-if="copied === 'account'" class="size-4" aria-hidden="true" />
-              <IconCopy v-else-if="copying !== 'account'" class="size-4" aria-hidden="true" />
-            </PortalButton>
-          </dd>
-        </div>
-        <div class="grid min-w-0 gap-1 py-2.5 last:pb-0 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-          <dt class="portal-type-caption text-body">Nội dung</dt>
-          <dd class="flex min-w-0 items-center justify-between gap-2">
-            <span class="min-w-0 break-all rounded-lg bg-smoke-blue px-2.5 py-2 font-mono text-xs font-semibold text-theme">
-              {{ profile.transferContent }}
-            </span>
-            <PortalButton
-              v-if="mode === 'outstanding'"
-              variant="ghost"
-              size="md"
-              icon-only
-              aria-label="Sao chép nội dung chuyển khoản"
-              class="shrink-0"
-              :loading="copying === 'content'"
-              @click="copyValue('content', profile.transferContent, 'Đã sao chép nội dung chuyển khoản')"
-            >
-              <IconCheckSmall v-if="copied === 'content'" class="size-4" aria-hidden="true" />
-              <IconCopy v-else-if="copying !== 'content'" class="size-4" aria-hidden="true" />
-            </PortalButton>
-          </dd>
-        </div>
-      </dl>
+    <p data-copy-status class="sr-only" role="status" aria-live="polite">{{ copyStatus }}</p>
 
-      <figure v-if="mode === 'outstanding'" class="mx-auto w-36">
-        <img
-          v-if="profile.qrImageUrl"
-          :src="profile.qrImageUrl"
-          alt="Mã QR chuyển khoản"
-          width="144"
-          height="144"
-          class="aspect-square w-36 rounded-xl border border-border-light bg-white object-contain p-1.5"
-        >
-        <div
-          v-else
-          class="flex aspect-square w-36 items-center justify-center rounded-xl border border-dashed border-border-light bg-smoke-card px-4 text-center portal-type-caption text-body"
-        >
-          QR chưa khả dụng
+    <div class="mt-2 min-w-0 divide-y divide-portal-border">
+      <div v-if="mode === 'outstanding'" class="flex min-w-0 items-center justify-between gap-2 px-4 py-2.5">
+        <div class="min-w-0">
+          <p class="portal-type-caption text-portal-body">Số tiền cần chuyển</p>
+          <p class="portal-money mt-0.5 text-base font-semibold text-portal-title">
+            <span>{{ formatCurrencyNumber(amount) }}</span><span class="portal-money-unit">₫</span>
+          </p>
         </div>
-        <figcaption class="portal-type-caption mt-1.5 text-center text-body">
-          {{ profile.qrImageUrl ? 'Quét mã để thanh toán' : 'Dùng thông tin tài khoản' }}
-        </figcaption>
-      </figure>
+        <PortalButton
+          variant="ghost"
+          size="md"
+          icon-only
+          aria-label="Sao chép số tiền"
+          class="-mr-2 shrink-0"
+          @click="copyValue('amount', amountDigits)"
+        >
+          <IconCheckSmall v-if="copied === 'amount'" class="size-4" aria-hidden="true" />
+          <IconCopy v-else class="size-4" aria-hidden="true" />
+        </PortalButton>
+      </div>
+      <div class="flex min-w-0 items-center justify-between gap-2 px-4 py-2.5">
+        <div class="min-w-0">
+          <p class="portal-type-caption text-portal-body">Số tài khoản</p>
+          <p class="portal-money mt-0.5 break-all text-base font-semibold text-portal-title" translate="no">
+            {{ profile.accountNumber }}
+          </p>
+        </div>
+        <PortalButton
+          v-if="mode === 'outstanding'"
+          variant="ghost"
+          size="md"
+          icon-only
+          aria-label="Sao chép số tài khoản"
+          class="-mr-2 shrink-0"
+          @click="copyValue('account', profile.accountNumber)"
+        >
+          <IconCheckSmall v-if="copied === 'account'" class="size-4" aria-hidden="true" />
+          <IconCopy v-else class="size-4" aria-hidden="true" />
+        </PortalButton>
+      </div>
+      <div class="flex min-w-0 items-center justify-between gap-2 px-4 py-2.5">
+        <div class="min-w-0">
+          <p class="portal-type-caption text-portal-body">Nội dung chuyển khoản</p>
+          <p
+            data-transfer-content
+            class="mt-0.5 break-all font-mono text-base font-semibold text-portal-title"
+            translate="no"
+          >{{ profile.transferContent }}</p>
+        </div>
+        <PortalButton
+          v-if="mode === 'outstanding'"
+          variant="ghost"
+          size="md"
+          icon-only
+          aria-label="Sao chép nội dung chuyển khoản"
+          class="-mr-2 shrink-0"
+          @click="copyValue('content', profile.transferContent)"
+        >
+          <IconCheckSmall v-if="copied === 'content'" class="size-4" aria-hidden="true" />
+          <IconCopy v-else class="size-4" aria-hidden="true" />
+        </PortalButton>
+      </div>
+      <div class="min-w-0 px-4 py-2.5 pb-4">
+        <p class="portal-type-caption text-portal-body">Người nhận</p>
+        <p class="mt-0.5 min-w-0">
+          <span class="block break-words portal-type-body font-semibold text-portal-title">{{ profile.accountHolder }}</span>
+          <span class="block break-words portal-type-caption text-portal-body">{{ profile.bankName }}</span>
+        </p>
+      </div>
     </div>
   </PortalCard>
 
   <PortalCard v-else>
-    <div class="flex items-start gap-3">
-      <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme">
-        <IconAlertCircle class="size-5" aria-hidden="true" />
-      </span>
-      <div class="min-w-0">
-        <h2 class="portal-type-heading text-title">Chưa có thông tin chuyển khoản</h2>
-        <p class="portal-type-caption mt-1 leading-relaxed text-body">
-          Liên hệ quản lý để nhận thông tin thanh toán. Hệ thống không dùng cấu hình hiện tại để thay thế dữ liệu lịch sử của hoá đơn.
-        </p>
-      </div>
-    </div>
+    <h2 class="portal-type-heading text-portal-title">Chưa có thông tin chuyển khoản</h2>
+    <p class="portal-type-caption mt-1 leading-relaxed text-portal-body">
+      Liên hệ quản lý để xác nhận tài khoản nhận tiền của hóa đơn này.
+      <template v-if="mode === 'outstanding'">Bạn cũng có thể bấm Đối chiếu ở cuối màn hình.</template>
+    </p>
+    <PortalManagementContact v-if="contact" :contact="contact" class="mt-2" />
   </PortalCard>
 </template>

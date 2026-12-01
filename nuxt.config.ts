@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { appleStartupImages } from './pwa/apple-startup'
 import { DASHBOARD_THEME_BOOTSTRAP_SCRIPT } from './app/utils/theme/dashboard-theme-bootstrap'
+import { PORTAL_THEME_BOOTSTRAP_SCRIPT } from './app/utils/theme/portal-theme-bootstrap'
 
 // Bumped by .github/workflows/release.yml on every merge to main.
 const appVersion: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version ?? ""
@@ -36,6 +37,8 @@ export default defineNuxtConfig({
 
   // Runtime config — NUXT_* env vars are auto-mapped
   runtimeConfig: {
+    deploymentEnv: process.env.NUXT_DEPLOYMENT_ENV || process.env.VERCEL_ENV || "", // NUXT_DEPLOYMENT_ENV (fallback VERCEL_ENV); only "production" may issue invoices/send tenant content to any building
+    nonprodWriteBuildingIds: process.env.NUXT_NONPROD_WRITE_BUILDING_IDS || "", // NUXT_NONPROD_WRITE_BUILDING_IDS; comma-separated QA building UUIDs writable outside production
     checkoutEnabled: process.env.NUXT_CHECKOUT_ENABLED === "true", // NUXT_CHECKOUT_ENABLED; opt-in after cloud verification
     checkoutBuildingIds: process.env.NUXT_CHECKOUT_BUILDING_IDS || "", // NUXT_CHECKOUT_BUILDING_IDS; comma-separated UUIDs
     resendApiKey: process.env.NUXT_RESEND_API_KEY || "", // NUXT_RESEND_API_KEY
@@ -43,6 +46,11 @@ export default defineNuxtConfig({
     resendReplyTo: process.env.NUXT_RESEND_REPLY_TO || "", // NUXT_RESEND_REPLY_TO
     resendWebhookSecret: process.env.NUXT_RESEND_WEBHOOK_SECRET || "", // NUXT_RESEND_WEBHOOK_SECRET
     invoiceEmailDispatchSecret: process.env.NUXT_INVOICE_EMAIL_DISPATCH_SECRET || "", // NUXT_INVOICE_EMAIL_DISPATCH_SECRET
+    vapidPrivateKey: process.env.NUXT_VAPID_PRIVATE_KEY || "", // NUXT_VAPID_PRIVATE_KEY; pairs with NUXT_PUBLIC_VAPID_PUBLIC_KEY
+    vapidSubject: process.env.NUXT_VAPID_SUBJECT || "", // NUXT_VAPID_SUBJECT; mailto: contact sent to push services
+    tenantNotificationsDispatchSecret: process.env.NUXT_TENANT_NOTIFICATIONS_DISPATCH_SECRET || "", // NUXT_TENANT_NOTIFICATIONS_DISPATCH_SECRET; same value as Vault tenant_notifications_dispatch_secret
+    tenantPushDispatchEnabled: process.env.NUXT_TENANT_PUSH_DISPATCH_ENABLED === "true", // NUXT_TENANT_PUSH_DISPATCH_ENABLED; global Web Push kill switch, off by default
+    tenantPushDispatchBatchSize: Number(process.env.NUXT_TENANT_PUSH_DISPATCH_BATCH_SIZE) || 50, // NUXT_TENANT_PUSH_DISPATCH_BATCH_SIZE; deliveries per claim, tune after the pilot load test
     contractAmendmentsApplySecret: process.env.NUXT_CONTRACT_AMENDMENTS_APPLY_SECRET || "", // NUXT_CONTRACT_AMENDMENTS_APPLY_SECRET
     contractDocumentsCleanupSecret: process.env.NUXT_CONTRACT_DOCUMENTS_CLEANUP_SECRET || "", // NUXT_CONTRACT_DOCUMENTS_CLEANUP_SECRET
     tenantLinkSecret: process.env.NUXT_TENANT_LINK_SECRET || "", // NUXT_TENANT_LINK_SECRET; >= 32 chars, cross-owner tenant linking is off without it
@@ -103,6 +111,7 @@ export default defineNuxtConfig({
       // the client can gate the row action; default off until staging-verified.
       billingAutoIssueEnabled: process.env.NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED === "true", // NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED
       invoiceEmailEnabled: process.env.NUXT_PUBLIC_INVOICE_EMAIL_ENABLED === "true", // NUXT_PUBLIC_INVOICE_EMAIL_ENABLED
+      vapidPublicKey: process.env.NUXT_PUBLIC_VAPID_PUBLIC_KEY || "", // NUXT_PUBLIC_VAPID_PUBLIC_KEY; empty → device push shows "not configured", inbox still works
     },
   },
 
@@ -119,7 +128,8 @@ export default defineNuxtConfig({
           name: "description",
           content: "Zeno House - Hệ thống quản lý bất động sản",
         },
-        { name: "theme-color", content: "#ffffff" },
+        // Keyed so the tenant portal layout can replace it with its chrome colour.
+        { key: "theme-color", name: "theme-color", content: "#ffffff" },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "Zeno House" },
         { property: "og:locale", content: "vi_VN" },
@@ -133,6 +143,11 @@ export default defineNuxtConfig({
         {
           id: 'dashboard-theme-bootstrap',
           innerHTML: DASHBOARD_THEME_BOOTSTRAP_SCRIPT,
+          tagPosition: 'head',
+        },
+        {
+          id: 'portal-theme-bootstrap',
+          innerHTML: PORTAL_THEME_BOOTSTRAP_SCRIPT,
           tagPosition: 'head',
         },
       ],
@@ -171,7 +186,8 @@ export default defineNuxtConfig({
   pwa: {
     // Single installable PWA for the whole app on one domain. Install once,
     // then `getRedirectByRole` routes the user to /portal or /dashboard.
-    registerType: "autoUpdate",
+    registerType: "prompt",
+    injectRegister: false,
     // Custom SW so authenticated SSR pages + /api/tenant/** payloads (including
     // signed URLs) are NEVER cached; only static assets + offline shell are.
     strategies: "injectManifest",
@@ -189,7 +205,7 @@ export default defineNuxtConfig({
       orientation: "portrait",
       start_url: "/",
       scope: "/",
-      theme_color: "#0b59db",
+      theme_color: "#1e3a5f",
       background_color: "#f8fafc",
       icons: [
         { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -203,6 +219,8 @@ export default defineNuxtConfig({
       ],
     },
     client: {
+      // Custom registration keeps another tab's update from discarding unsaved forms.
+      registerPlugin: false,
       // We present our own dismissible install prompt (PortalInstallPrompt).
       installPrompt: false,
     },

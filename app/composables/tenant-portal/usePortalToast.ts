@@ -10,11 +10,14 @@ export type PortalToastSeverity = 'success' | 'error' | 'info'
 export type PortalToast = ToastItem<PortalToastSeverity>
 
 const DEFAULT_TIMEOUT = 3500
+// Errors explain what to do next, so they stay long enough to read and act on.
+const ERROR_TIMEOUT = 10000
 
 export function usePortalToast() {
   const { toasts, push, dismiss } = createToastController<PortalToastSeverity>({
     stateKey: 'portal-toasts',
     timeout: DEFAULT_TIMEOUT,
+    timeoutFor: severity => severity === 'error' ? ERROR_TIMEOUT : DEFAULT_TIMEOUT,
   })
 
   return {

@@ -25,6 +25,7 @@ import { BillingDraftService } from './drafts'
 import { BillingDisplayResolver } from './display'
 import { validateAdjustment } from './rules'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertTenantFacingWriteAllowed } from '../../utils/tenant-facing-write-guard'
 import { BuildingInvoiceProfileRepository } from '../../repositories/building-invoice-profiles'
 import { BuildingRepository } from '../../repositories/buildings'
 import { InvoiceProfileDisplayService } from './invoice-profile-display'
@@ -118,6 +119,7 @@ export const InvoiceService = {
     const period = await BillingPeriodRepository.findById(event, periodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
+    await assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice.issue')
     if (period.status === 'closed') throwConflict('Kỳ đã chốt — không thể phát hành thêm hoá đơn')
 
     const draftResp = operation.draftResponse ?? await BillingDraftService.calculateDraft(event, user, periodId)
@@ -260,6 +262,7 @@ export const InvoiceService = {
     const period = await BillingPeriodRepository.findById(event, voided.billingPeriodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành của hoá đơn')
     await assertBuildingScope(event, user, period.buildingId, 'write')
+    await assertTenantFacingWriteAllowed(event, period.buildingId, 'invoice.reissue')
     if (period.status === 'closed') throwConflict('Kỳ đã chốt — không thể phát hành lại')
 
     // Ensure no other active invoice already exists for this contract in this period.

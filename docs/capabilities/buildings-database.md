@@ -119,3 +119,11 @@ The `buildings` table SHALL include nullable columns `operational_start_year` an
 #### Scenario: Types include operational start columns
 - **WHEN** `database.types.ts` is regenerated after migration
 - **THEN** `Tables<'buildings'>` Row/Insert/Update shapes include operational start columns
+
+### Requirement: Buildings store an optional tenant-facing management contact
+`buildings` SHALL have nullable `management_contact_phone` and `management_contact_zalo` text columns holding Vietnamese numbers normalised to `0` followed by nine digits, enforced by CHECK constraints. They are the building management's numbers published to tenants, never a system user's personal phone. Migration `20261206090000_building_management_contact.sql` adds them without backfill or new browser-role grants; `supabase/verification/building_management_contact.sql` checks the columns, constraints and RLS after cloud rollout.
+
+#### Scenario: Contact numbers are normalised
+- **WHEN** a contact value is stored
+- **THEN** it is null or matches `^0[0-9]{9}$`, otherwise the row is rejected
+

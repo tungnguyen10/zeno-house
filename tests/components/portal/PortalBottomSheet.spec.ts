@@ -102,4 +102,77 @@ describe('PortalBottomSheet', () => {
 
     wrapper.unmount()
   })
+
+  it('blocks background interaction and restores the original overflow on unmount', async () => {
+    const root = document.createElement('div')
+    root.id = '__nuxt'
+    root.inert = false
+    document.body.appendChild(root)
+    document.body.style.overflow = 'clip'
+    const wrapper = mount(PortalBottomSheet, { props: { modelValue: true, title: 'Chi tiết' }, global: { stubs: { IconX: true } } })
+    await nextTick()
+    expect(root.inert).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    wrapper.unmount()
+    expect(root.inert).toBe(false)
+    expect(document.body.style.overflow).toBe('clip')
+    document.body.style.overflow = ''
+  })
+
+  it('keeps the dialog above a mobile keyboard within the visible viewport', async () => {
+    const previous = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const viewport = Object.assign(new EventTarget(), { height: 420, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    const wrapper = mount(PortalBottomSheet, { props: { modelValue: true }, global: { stubs: { IconX: true } } })
+    await nextTick()
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.style.maxHeight).toBe('408px')
+    expect(dialog.style.bottom).toBe(`${Math.max(0, window.innerHeight - 420)}px`)
+    viewport.height = 680
+    viewport.dispatchEvent(new Event('resize'))
+    await nextTick()
+    expect(dialog.style.maxHeight).toBe('668px')
+    wrapper.unmount()
+    if (previous) Object.defineProperty(window, 'visualViewport', previous)
+    else Reflect.deleteProperty(window, 'visualViewport')
+  })
+
+  it('omits an empty heading when only an accessible label is provided', () => {
+    const wrapper = mount(PortalBottomSheet, {
+      props: { modelValue: true, ariaLabel: 'Hướng dẫn cài đặt' },
+      global: { stubs: { IconX: true, transition: false } },
+    })
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-label')).toBe('Hướng dẫn cài đặt')
+    expect(dialog.querySelector('h2')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('dismisses on a quick downward flick from the header, not only on long drags', async () => {
+    const wrapper = mount(PortalBottomSheet, {
+      props: { modelValue: true, title: 'Chi tiết yêu cầu' },
+      global: { stubs: { IconX: true, transition: false } },
+    })
+    const handle = document.body.querySelector<HTMLElement>('[data-sheet-drag]')!
+    handle.setPointerCapture = vi.fn()
+    handle.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, pointerId: 1, bubbles: true }))
+    handle.dispatchEvent(new PointerEvent('pointermove', { clientY: 160, pointerId: 1, bubbles: true }))
+    handle.dispatchEvent(new PointerEvent('pointerup', { clientY: 160, pointerId: 1, bubbles: true }))
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    wrapper.unmount()
+  })
+
+  it('keeps the close button clickable instead of starting a drag from it', async () => {
+    const wrapper = mount(PortalBottomSheet, {
+      props: { modelValue: true, title: 'Chi tiết yêu cầu' },
+      global: { stubs: { IconX: true, transition: false } },
+    })
+    const handle = document.body.querySelector<HTMLElement>('[data-sheet-drag]')!
+    handle.setPointerCapture = vi.fn()
+    const close = document.body.querySelector<HTMLElement>('[aria-label="Đóng"]')!
+    close.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, pointerId: 1, bubbles: true }))
+    expect(handle.setPointerCapture).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

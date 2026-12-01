@@ -223,6 +223,10 @@ export interface AdvancedStepsInput {
   canViewFinanceRules: boolean
   financeRuleCount: number
   contractCount: number
+  /** Admin or owner of this (non-QA) building may create a QA copy. */
+  canQaClone?: boolean
+  /** A management phone or Zalo is published to tenants. */
+  hasManagementContact: boolean
 }
 
 export function deriveAdvancedSteps(input: AdvancedStepsInput): StepListItem[] {
@@ -234,11 +238,20 @@ export function deriveAdvancedSteps(input: AdvancedStepsInput): StepListItem[] {
 
   const steps: StepListItem[] = [
     { ...group, id: 'identity-access', label: 'Mã tòa nhà và phân quyền', summary: identity || 'Mã tòa nhà' },
+    {
+      ...group,
+      id: 'tenant-contact',
+      label: 'Liên hệ cho người thuê',
+      summary: input.hasManagementContact ? 'Người thuê có số để liên hệ' : 'Chưa có số liên hệ',
+    },
   ]
   if (input.canViewFinanceRules) {
     steps.push({ ...group, id: 'finance-rules', label: 'Quy tắc vận hành', summary: `${input.financeRuleCount} mục đang áp dụng` })
   }
   steps.push({ ...group, id: 'service-overrides', label: 'Dịch vụ theo hợp đồng', summary: `${input.contractCount} hợp đồng active` })
+  if (input.canQaClone) {
+    steps.push({ ...group, id: 'qa-clone', label: 'Bản sao QA', summary: 'Tòa thử nghiệm với người thuê giả' })
+  }
   return steps
 }
 

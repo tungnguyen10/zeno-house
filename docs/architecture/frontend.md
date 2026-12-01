@@ -97,7 +97,11 @@ All auth pages use `layouts/auth.vue`. Desktop renders a brand/operational-illus
 the form; mobile reduces the illustration to a compact top band. The layout and forms reuse the
 existing dark/cyan/Inter tokens and `UiInput`, `UiButton`, `UiAlert`, and related primitives.
 `AuthPasswordField` composes `UiInput` with an accessible suffix toggle; it does not introduce a
-new input primitive. Auth business calls remain in `auth/useAuth`, while the pending queue uses
+new input primitive. Login puts the email/password form first and Google second; copy is
+role-neutral with a tenant hint, and the "Đăng ký" link is hidden when the redirect targets
+`/portal` or the device has opened the portal (`utils/auth/portal-device-hint.ts`, a
+non-personal localStorage flag set by the tenant layout, never cleared; `/register` stays reachable
+directly). The register line is always laid out so revealing the link after mount causes no shift. Auth business calls remain in `auth/useAuth`, while the pending queue uses
 the authenticated self-status API rather than browser-side table access.
 
 ## PWA Launch Splash
@@ -110,7 +114,18 @@ appearance; `pwa/apple-startup.ts` is the shared source for generator names and 
 
 Native launch imagery uses the portal light (`#f8fafc`) and dark (`#0b1624`) canvases and the same
 centered Zeno wordmark footprint as `PortalSplash`. The tenant layout alone continues the brand
-moment while shared bootstrap is pending, with a 300 ms minimum interval and no extra leave delay.
+moment, and only on a cold launch of the installed app (`isStandaloneDisplay()` and the layout
+hydrating the first document) while shared bootstrap is still pending; it has no minimum interval
+and fades out in 150 ms. Browser tabs, reloads with resolved data and in-app navigation (including
+sign-in) never show it. `usePortalThemeColor` replaces the app-wide keyed `theme-color` meta with
+the portal header surface colour of the active theme (`#ffffff` light, `#16201d` dark; media-qualified until mount); the manifest
+`theme_color` stays `#1e3a5f`: it is a product-wide colour, not a portal chrome colour, so installed dashboard users also
+see it in the Android launch splash/task switcher and the pre-load bar before the dashboard's own
+`theme-color` meta applies (accepted under D8). Because portal SSR resolves the bootstrap before render, the
+D5 splash rarely appears in practice; a cold launch normally goes from the native startup image straight to
+content. The `/offline` shell is role-neutral and uses
+the portal canvas palette for the system scheme. The splash and startup images contain no accent
+colour, so the D1 accent change needed no asset regeneration.
 Do not mount the portal splash in dashboard or auth layouts. If the wordmark or Apple device matrix
 changes, regenerate assets and run `tests/pwa/pwa-config.test.ts` before committing the PNG output.
 
@@ -131,6 +146,42 @@ Add. The prompt stays hidden on first paint, after dismissal for the current app
 running in standalone mode. `PortalBottomSheet` owns dialog naming, focus containment, Escape close,
 scroll locking, and focus restoration for the manual guide.
 
+## Portal Session And PWA Updates
+
+Portal `useFetch` keys use `portal-<auth-identity>-<resource>`. The session plugin clears all portal
+async data synchronously on account changes, and successful logout clears it as well. Imperative
+profile/document/request mutations and paginated reads guard account identity and invalidated
+operation generations so an old response, error, rollback or progress callback cannot update the
+next tenant's state. Private drafts remain in memory and reset on identity changes. HTTP no-store
+headers complement these client safeguards; neither memory-only keys nor service-worker policy
+alone protects shared HTTP caches.
+
+`pwa-update.client.ts` owns registration with `registerType: prompt` and the module registration
+plugin disabled. `usePwaWorkGuard` registers independent reactive dirty/busy refs and supplies
+operation tokens that remain active to settlement even when an editor unmounts. Shared client
+`apiFetch` mutations and upload transports also register tokens. The registry contains only
+flags/counters; never register draft values, credentials or URLs. Save/cancel releases the owning
+editor's state without clearing another editor's state.
+
+`PortalUpdatePrompt` offers update/defer; activation and reload both recheck online, registered
+work and the explicit route policy in `app/utils/pwa/route-policy.ts`. Audited portal routes,
+dashboard overview/settings/profile/security/managers/support are eligible; all other routes
+defer in-place updates. The explicit overview action uses normal guarded navigation, never automatic
+navigation or draft discard. Worker activation in another tab does not reload this tab. The plugin
+sends `SKIP_WAITING` only to the current waiting worker after its safety recheck; failure and timeout
+leave a retryable prompt.
+
+The custom worker precaches only the configured offline shell/icons/favicon and serves navigations
+through `NetworkOnly`, falling back to `/offline` without caching authenticated HTML. API/auth
+navigations are excluded. The portal labels offline data as potentially stale and uses
+`usePortalRefreshOnReturn` to attempt current-generation reads after reconnect, visibility return or a
+persisted page return. Identity changes reset throttle/in-flight bookkeeping, including A→B→A.
+Password, payment-check and personal/official document-open handlers invalidate local side effects
+on identity change or disposal; aborting local handling does not reverse an accepted server mutation.
+The portal does not infer that a bank transfer succeeded or replay mutations offline.
+Source/unit checks do not replace installed iOS/Android update, keyboard, safe-area and offline
+testing; those gates remain in the [active portal change](../changes/tenant-portal-production/index.md).
+
 ## Styling
 
 The app is a dense operational tool, not a marketing site.
@@ -139,6 +190,11 @@ The app is a dense operational tool, not a marketing site.
 - Use design-system tokens from `tailwind.config.ts`.
 - Dashboard UI uses semantic `ui.*` and `status.*` tokens backed by CSS variables. Do not add appearance-specific dark/light utilities to dashboard-bound code.
 - Dashboard theme defaults to the operating system, persists explicit light/dark choices, and is owned by `useDashboardTheme`. Auth keeps its dark treatment and tenant portal keeps its independent `--portal-*` theme contract.
+- Portal colours: templates use the `portal.*` Tailwind colours (`bg-portal-surface`, `text-portal-title`, `ring-portal-accent`, …), which resolve through `--portal-*-rgb` channels on `.portal-shell` so every utility and opacity variant follows the active theme. Do not use the admin/light aliases (`bg-white`, `text-title`, `bg-theme`, …) in portal code; the old alias bridge is retired. Status is carried by the coloured amount and badge, not a card side-stripe. The header, tab bar and sidebar use the plain surface with a divider (`border-portal-border`); there are no chrome tokens. Focus rings everywhere use `ring-portal-accent`. Controls identified only by their boundary (inputs, secondary buttons, the push switch off-track, the file picker) use `border-portal-border-control` (>= 3:1 against the surface) instead of the divider colour.
+- Portal theme: `usePortalTheme` owns the preference (`system` by default; stored `light`/`dark` choices are kept, unreadable values are removed). Tenants change it in Tài khoản via `PortalThemeSetting`; the header has no theme toggle. Pre-paint: `PORTAL_THEME_BOOTSTRAP_SCRIPT` sets `html[data-portal-theme]` before first paint on `/portal/**`, and the tenant layout renders `data-theme` on `.portal-shell` only after mount so SSR and hydration never disagree.
+- Portal tab bar: `usePortalTabBarVisibility` hides it on routes where `portalRouteHasBack` (`app/utils/tenant-portal/chrome.ts`, route-derived so SSR agrees) is true and, on coarse pointers, while a text field has focus; the layout then renders a safe-area spacer.
+- Portal management contact: the housing DTO's `managementContact` (published building phone/Zalo only) feeds `PortalManagementContact` on Phòng, the invoice missing-snapshot state (current contract only) and the unavailable-invoice notification. Staff edit it in building settings › Nâng cao › Liên hệ cho người thuê (`ManagementContactSection`, `PUT /api/buildings/:id/management-contact`). The columns come from `20261206090000_building_management_contact.sql` and are typed locally until `database.types.ts` is regenerated. `TenantContractService.get` adds them through `TenantHousingRepository.loadManagementContact` (a separate query for the contract's building that treats an unknown-column error, 42703/PGRST204, as no contact), so the portal works before and after that migration; housing/invoice-scope resolution never queries them.
+- Portal route motion: tab roots use `pageTransition: false`; pushed screens use the `portal-push` enter-only slide (220 ms, reduced motion = fade). Request compose is URL state (`?compose=1` or a supported `intent`).
 - Use `docs/ui-patterns/design-system.md` for component and layout rules.
 - Avoid inline styles unless there is no practical Tailwind or component alternative.
 

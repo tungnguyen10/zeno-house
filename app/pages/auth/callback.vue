@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getRedirectByRole } from '~/utils/auth-redirect'
+import { POST_LOGIN_REDIRECT_STORAGE_KEY, resolvePostLoginRedirect } from '~/utils/auth-redirect'
 import { requiresTenantOnboarding } from '~/utils/tenant-onboarding'
 
 definePageMeta({
@@ -14,6 +14,17 @@ const user = useSupabaseUser()
 const errorMessage = ref<string | null>(null)
 let timeoutId: ReturnType<typeof setTimeout>
 
+function takePostLoginRedirect(): string | null {
+  try {
+    const value = sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY)
+    sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY)
+    return value
+  }
+  catch {
+    return null
+  }
+}
+
 watch(user, async (newUser) => {
   if (newUser) {
     clearTimeout(timeoutId)
@@ -22,7 +33,7 @@ watch(user, async (newUser) => {
       return
     }
     const role = newUser.app_metadata?.role as string | null | undefined
-    await navigateTo(getRedirectByRole(role))
+    await navigateTo(resolvePostLoginRedirect(role, takePostLoginRedirect()))
   }
 }, { immediate: true })
 

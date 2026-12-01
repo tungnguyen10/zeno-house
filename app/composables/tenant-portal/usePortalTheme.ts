@@ -7,12 +7,21 @@ const systemPrefersDark = ref(true)
 let initialized = false
 let mediaQuery: MediaQueryList | null = null
 
-function preferenceFrom(value: string | null): PortalThemePreference {
-  return value === 'light' || value === 'dark' || value === 'system' ? value : 'system'
+function isPreference(value: string | null): value is PortalThemePreference {
+  return value === 'light' || value === 'dark' || value === 'system'
 }
 
-function updateSystemPreference(matches: boolean) {
-  if (preference.value === 'system') systemPrefersDark.value = matches
+// Explicit choices made before the account setting existed are kept; anything else
+// (missing or unreadable) means "Theo hệ thống", and unreadable values are removed.
+function readStoredPreference(): PortalThemePreference {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY)
+    if (isPreference(stored)) return stored
+    if (stored !== null) window.localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage can be unavailable (private mode); fall back to the system default.
+  }
+  return 'system'
 }
 
 export function usePortalTheme() {
@@ -26,15 +35,12 @@ export function usePortalTheme() {
     if (initialized || typeof window === 'undefined') return
 
     initialized = true
-    try {
-      preference.value = preferenceFrom(window.localStorage.getItem(STORAGE_KEY))
-    } catch {
-      preference.value = 'system'
-    }
+    preference.value = readStoredPreference()
 
     mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)') ?? null
     systemPrefersDark.value = mediaQuery?.matches ?? true
-    mediaQuery?.addEventListener('change', event => updateSystemPreference(event.matches))
+    // Always track the OS so returning to "Theo hệ thống" uses its current scheme.
+    mediaQuery?.addEventListener('change', (event) => { systemPrefersDark.value = event.matches })
   }
 
   function setPreference(next: PortalThemePreference) {
@@ -48,9 +54,5 @@ export function usePortalTheme() {
     }
   }
 
-  function toggleTheme() {
-    setPreference(resolvedTheme.value === 'dark' ? 'light' : 'dark')
-  }
-
-  return { preference, resolvedTheme, initialize, setPreference, toggleTheme }
+  return { preference, resolvedTheme, initialize, setPreference }
 }

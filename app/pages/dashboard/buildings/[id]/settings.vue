@@ -73,6 +73,8 @@ const advancedSteps = computed(() => deriveAdvancedSteps({
   canViewFinanceRules: canViewFinanceRules.value,
   financeRuleCount: settings.value ? countActiveFinanceRules(settings.value) : 0,
   contractCount: contractRows.value.length,
+  canQaClone: authStore.can('buildings.qa_clone') && building.value?.isQa === false,
+  hasManagementContact: Boolean(building.value?.managementContactPhone || building.value?.managementContactZalo),
 }))
 
 const openStepId = ref<string | null>(setupFlow.value.nextStepId)
@@ -183,7 +185,12 @@ function handleInventorySaved() {
       :description="setupMode.active.value ? `${building?.name ?? ''} · Hoàn tất 4 bước bắt buộc để lập hợp đồng` : building?.name"
       :back-to="building ? buildingPath(building) : `/dashboard/buildings/${id}`"
       back-label="Quay lại tòa nhà"
-    />
+    >
+      <p v-if="building?.isQa" class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ui-muted" data-test="settings-qa-note">
+        <UiBadge variant="accent">QA</UiBadge>
+        Tòa thử nghiệm với người thuê giả. Được phát hành hóa đơn và gửi thông báo khi chạy local.
+      </p>
+    </UiPageHeader>
 
     <SettingsReadinessCard
       :flow="setupFlow"

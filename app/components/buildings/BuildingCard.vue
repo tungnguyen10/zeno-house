@@ -62,6 +62,12 @@ const meterReadingsPath = computed(() => `${buildingPath(props.building)}/meter-
             </h3>
             <!-- Active is the norm, so only the exception earns a badge and the row's width. -->
             <div class="flex shrink-0 items-center gap-1.5">
+              <UiBadge
+                v-if="building.isQa"
+                variant="accent"
+                data-test="building-qa-badge"
+                title="Tòa QA: người thuê giả, dùng để kiểm thử"
+              >QA</UiBadge>
               <UiBadge v-if="building.isHidden" variant="warning">Đang ẩn</UiBadge>
               <UiStatusBadge v-if="building.status !== 'active'" :status="building.status" />
             </div>

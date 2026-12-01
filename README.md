@@ -34,6 +34,7 @@ Required environment values live in `.env` locally and map into Nuxt runtime con
 - `NUXT_PUBLIC_SITE_URL`
 - `NUXT_PUBLIC_GA_ID`
 - `NUXT_PUBLIC_TURNSTILE_SITE_KEY`
+- `NUXT_PUBLIC_VAPID_PUBLIC_KEY` (optional; tenant Web Push)
 
 Invoice email delivery remains disabled until the global flag is enabled. Apply the invoice-email
 migration through Supabase SQL Editor and follow the staged rollout guide before enabling it.

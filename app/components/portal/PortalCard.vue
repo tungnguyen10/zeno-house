@@ -4,27 +4,25 @@ import clsx from 'clsx'
 const props = withDefaults(defineProps<{
   padded?: boolean
   interactive?: boolean
-  accent?: 'paid' | 'due' | 'overdue'
+  /** Navigation target. Renders a real link (prefetch, open in new tab). */
+  to?: string
 }>(), {
   padded: true,
   interactive: false,
 })
 
+const pressable = computed(() => props.interactive || Boolean(props.to))
+
 const cardClass = computed(() =>
   clsx(
-    'rounded-2xl border border-border-light bg-white shadow-[var(--portal-elevation-resting)]',
+    'rounded-2xl border border-portal-border bg-portal-surface shadow-[var(--portal-elevation-resting)]',
     props.padded && 'p-4',
-    props.accent && 'border-l-[3px]',
-    {
-      'border-l-portal-positive': props.accent === 'paid',
-      'border-l-portal-warning': props.accent === 'due',
-      'border-l-portal-danger': props.accent === 'overdue',
-    },
-    props.interactive && [
+    props.to && 'block',
+    pressable.value && [
       'w-full cursor-pointer text-left transition-transform',
       '[transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)]',
-      'hover:bg-smoke active:scale-[0.99] active:bg-smoke',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 focus-visible:ring-offset-2',
+      '[@media(hover:hover)]:hover:bg-portal-surface-muted active:scale-[0.99] active:bg-portal-surface-muted',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent focus-visible:ring-offset-2',
       'motion-reduce:transition-none motion-reduce:active:scale-100',
     ],
   ),
@@ -32,7 +30,10 @@ const cardClass = computed(() =>
 </script>
 
 <template>
-  <component :is="interactive ? 'button' : 'div'" :type="interactive ? 'button' : undefined" :class="cardClass">
+  <NuxtLink v-if="to" :to="to" :class="cardClass">
+    <slot />
+  </NuxtLink>
+  <component :is="interactive ? 'button' : 'div'" v-else :type="interactive ? 'button' : undefined" :class="cardClass">
     <slot />
   </component>
 </template>

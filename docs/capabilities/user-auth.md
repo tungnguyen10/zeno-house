@@ -49,6 +49,17 @@ App SHALL cho phép authenticated app users đăng nhập bằng email và passw
 - **THEN** form validate và hiển thị lỗi, không gọi Supabase
 - **THEN** form validate và không gọi Supabase
 
+### Requirement: Login screen serves staff and tenants neutrally
+The login screen SHALL use role-neutral copy with a tenant hint ("Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn."), SHALL place the email/password form before Google sign-in, and SHALL hide the "Đăng ký" link when the sign-in redirect targets `/portal` or the device has hosted a tenant portal session (a non-personal `zeno-portal-device` local-storage flag set by the tenant layout and never cleared). `/register` stays reachable directly. The link's line SHALL be laid out from the first paint so resolving the device flag after mount does not shift the page.
+
+#### Scenario: Tenant device opens the login screen
+- **WHEN** a device that previously opened the tenant portal shows `/login`, or the redirect targets `/portal`
+- **THEN** the "Đăng ký" link is not shown, without a layout shift, and `/register` still works when opened directly
+
+#### Scenario: New device opens the login screen
+- **WHEN** a device with no tenant context shows `/login`
+- **THEN** the email form comes first, Google second, and the "Đăng ký" link is shown
+
 ### Requirement: Email registration creates pending access
 App SHALL allow self-registration with full name, email, password, and password confirmation. Registration SHALL use Supabase email confirmation when enabled, SHALL never accept a client-selected role, and SHALL show a neutral response that does not reveal whether an email already exists.
 

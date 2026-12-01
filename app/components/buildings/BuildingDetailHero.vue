@@ -14,6 +14,12 @@ defineProps<{
       <div class="flex flex-wrap items-center gap-2">
         <UiBadge variant="neutral">#{{ building.code }}</UiBadge>
         <UiStatusBadge :status="building.status" />
+        <UiBadge
+          v-if="building.isQa"
+          variant="accent"
+          data-test="building-qa-badge"
+          title="Tòa QA: người thuê giả, dùng để kiểm thử"
+        >QA</UiBadge>
       </div>
       <p class="mt-1.5 flex items-start gap-1 text-sm text-ui-muted">
         <IconMapPin class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

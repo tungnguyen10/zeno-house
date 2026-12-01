@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mapTenant } from '~/utils/mappers/tenants'
 import {
@@ -28,6 +30,12 @@ describe('tenant portal validators', () => {
   it('normalizes invoice pagination defaults and bounds', () => {
     expect(tenantInvoiceListQuerySchema.parse({})).toEqual({ page: 1, page_size: 20 })
     expect(tenantInvoiceListQuerySchema.safeParse({ page_size: 101 }).success).toBe(false)
+  })
+
+  it('accepts an optional invoice scope and rejects unknown ones', () => {
+    expect(tenantInvoiceListQuerySchema.parse({ scope: 'outstanding' })).toEqual({ page: 1, page_size: 20, scope: 'outstanding' })
+    expect(tenantInvoiceListQuerySchema.parse({ scope: 'history', page: '2' })).toMatchObject({ page: 2, scope: 'history' })
+    expect(tenantInvoiceListQuerySchema.safeParse({ scope: 'draft' }).success).toBe(false)
   })
 
   it('accepts support request content and strips client-declared context', () => {
@@ -158,6 +166,43 @@ describe('tenant portal mappers', () => {
     expect(summary).not.toHaveProperty('notes')
   })
 
+  it('exposes only the building management phone and Zalo to the tenant (D7)', () => {
+    const base = {
+      id: 'contract-1', contract_code: 'C-001', start_date: '2026-01-01', end_date: '2026-12-31',
+      monthly_rent: 5_000_000, deposit: 5_000_000, payment_due_day: null,
+      occupant_count: 1, discount_amount: 0, surcharge_amount: 0, status: 'active',
+    }
+    const withContact = mapTenantContractSummary({
+      ...base,
+      rooms: {
+        room_number: 'A101',
+        buildings: {
+          name: 'Zeno One',
+          payment_due_day: 12,
+          management_contact_phone: '0901234567',
+          management_contact_zalo: null,
+          address: '12 Private Street',
+          owner_user_id: 'owner-1',
+        },
+      },
+    } as never)
+    expect(withContact.managementContact).toEqual({ phone: '0901234567', zalo: null })
+    expect(JSON.stringify(withContact)).not.toContain('12 Private Street')
+    expect(JSON.stringify(withContact)).not.toContain('owner-1')
+
+    const without = mapTenantContractSummary({
+      ...base,
+      rooms: { room_number: 'A101', buildings: { name: 'Zeno One', payment_due_day: 12, management_contact_phone: null, management_contact_zalo: null } },
+    } as never)
+    expect(without.managementContact).toBeNull()
+  })
+
+  it('selects only the two contact columns from the building for the housing DTO (D7)', () => {
+    const housing = readFileSync(resolve('server/repositories/tenant-portal/housing.ts'), 'utf8')
+    expect(housing).toContain("buildings!inner(name, payment_due_day)")
+    expect(housing).toContain(".select('management_contact_phone, management_contact_zalo'")
+  })
+
   it('maps invoice list and detail into camel-case DTOs', () => {
     const row = {
       id: 'invoice-1',
@@ -215,6 +260,7 @@ describe('tenant portal mappers', () => {
       unitPrice: 5000000,
       amount: 5000000,
       sortOrder: 0,
+      meterReading: null,
     }])
   })
 
@@ -235,10 +281,15 @@ describe('tenant portal mappers', () => {
       tenantId: 'tenant-1',
       buildingId: 'building-1',
       contractId: 'contract-1',
+      invoiceId: null,
+      invoiceCode: null,
       title: 'Leaking tap',
       description: 'Water is leaking under the sink.',
       status: 'new',
       attachmentSignedUrl: 'https://signed.test/photo',
+      attachmentUnavailable: false,
+      publicResponse: null,
+      respondedAt: null,
       createdAt: '2026-07-17T10:00:00.000Z',
       updatedAt: '2026-07-17T10:00:00.000Z',
     })

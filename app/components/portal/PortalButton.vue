@@ -28,27 +28,27 @@ if (props.iconOnly && !props.ariaLabel?.trim()) {
 // ≥44px touch targets for md/lg per the native-shell touch contract.
 const buttonClass = computed(() =>
   clsx(
-    'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-transform select-none',
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold rounded-xl transition-transform select-none',
     '[transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)]',
     'active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-theme/40',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-portal-accent',
     props.block && 'w-full',
     !props.iconOnly && {
-      'px-3 min-h-[36px] text-sm': props.size === 'sm',
+      'px-3 min-h-[44px] text-sm': props.size === 'sm',
       'px-5 min-h-[44px] text-sm': props.size === 'md',
       'px-6 min-h-[52px] text-base': props.size === 'lg',
     },
     props.iconOnly && {
-      'size-9 text-sm': props.size === 'sm',
+      'size-11 text-sm': props.size === 'sm',
       'size-11 text-base': props.size === 'md',
       'size-[52px] text-base': props.size === 'lg',
     },
     {
-      'bg-theme text-[color:var(--portal-bg)] hover:bg-theme/90 active:bg-theme/95': props.variant === 'primary',
-      'bg-white text-title border border-border-light hover:bg-smoke active:bg-smoke':
+      'bg-portal-accent text-portal-canvas [@media(hover:hover)]:hover:bg-portal-accent-hover active:bg-portal-accent-hover': props.variant === 'primary',
+      'bg-portal-surface text-portal-title border border-portal-border-control [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted':
         props.variant === 'secondary',
-      'bg-transparent text-theme hover:bg-smoke-blue active:bg-smoke-blue': props.variant === 'ghost',
-      'bg-error text-white hover:bg-error/90 active:bg-error/95': props.variant === 'danger',
+      'bg-transparent text-portal-accent [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft': props.variant === 'ghost',
+      'bg-portal-danger-ink text-portal-canvas [@media(hover:hover)]:hover:bg-portal-danger-ink/90 active:bg-portal-danger-ink/95': props.variant === 'danger',
     },
     {
       'opacity-50 cursor-not-allowed pointer-events-none': props.disabled || props.loading,

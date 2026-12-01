@@ -68,17 +68,32 @@ export default {
         },
 
         // ── Tenant portal semantics ────────────
-        // Portal shares the internal dark theme; these status aliases use
-        // vivid, dark-surface-friendly values and are opted into explicitly.
-        portal: {
-          muted: '#98989D',
-          positive: '#32D74B',
-          'positive-ink': '#32D74B',
-          warning: '#FFB539',
-          'warning-ink': '#FFB539',
-          danger: '#FF453A',
-          'danger-ink': '#FF6B6B',
-        },
+        // Resolve through `.portal-shell` channels (app/assets/scss/main.scss) so
+        // every utility, including opacity variants, follows the active portal theme.
+        portal: Object.fromEntries([
+          ['canvas', 'bg'],
+          'surface',
+          'surface-muted',
+          'surface-deep',
+          'accent',
+          'accent-hover',
+          'accent-soft',
+          'title',
+          'body',
+          'muted',
+          'border',
+          'border-strong',
+          'border-control',
+          'positive',
+          'positive-ink',
+          'warning',
+          'warning-ink',
+          'danger',
+          'danger-ink',
+        ].map((entry) => {
+          const [name, token] = Array.isArray(entry) ? entry : [entry, entry]
+          return [name, `rgb(var(--portal-${token}-rgb) / <alpha-value>)`]
+        })),
 
         // ── Status ─────────────────────────────
         success: {

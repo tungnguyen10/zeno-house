@@ -18,8 +18,8 @@ const iconWrapperClass = computed(() =>
   clsx(
     'mb-4 flex h-14 w-14 items-center justify-center rounded-2xl',
     props.tone === 'error'
-      ? 'bg-portal-danger/10 text-portal-danger'
-      : 'bg-smoke-blue text-theme',
+      ? 'bg-portal-danger/10 text-portal-danger-ink'
+      : 'bg-portal-accent-soft text-portal-accent',
   ),
 )
 </script>
@@ -30,14 +30,13 @@ const iconWrapperClass = computed(() =>
     :data-tone="tone"
     :role="tone === 'error' ? 'alert' : undefined"
   >
-    <div data-icon :class="iconWrapperClass">
+    <div v-if="tone === 'error' || $slots.icon" data-icon :class="iconWrapperClass">
       <slot name="icon">
-        <IconAlertCircle v-if="tone === 'error'" class="h-6 w-6" aria-hidden="true" />
-        <IconLayers v-else class="h-6 w-6" aria-hidden="true" />
+        <IconAlertCircle class="h-6 w-6" aria-hidden="true" />
       </slot>
     </div>
-    <p class="text-base font-semibold text-title">{{ title }}</p>
-    <p v-if="description" class="mt-1 max-w-xs text-sm text-body">{{ description }}</p>
+    <p class="portal-type-heading text-portal-title">{{ title }}</p>
+    <p v-if="description" class="portal-type-body mt-1 max-w-xs text-portal-body">{{ description }}</p>
     <PortalButton
       v-if="actionLabel"
       variant="secondary"

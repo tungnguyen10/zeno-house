@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import type { TenantContractSummary } from '~/types/tenant-portal'
-import { mapTenantContractSummary } from '~/utils/mappers/tenant-portal'
+import { mapTenantContractSummary, type TenantRoomMemberRow } from '~/utils/mappers/tenant-portal'
 import { db } from '../../utils/db'
 
 export interface TenantHousingContext {
@@ -10,6 +10,16 @@ export interface TenantHousingContext {
   assignmentRole: 'primary' | 'roommate'
   primaryTenantName: string | null
   contract: TenantContractSummary
+}
+
+interface HousingBuildingRow {
+  name: string | null
+  payment_due_day: number | null
+}
+
+interface ManagementContactRow {
+  management_contact_phone: string | null
+  management_contact_zalo: string | null
 }
 
 interface ContractRow {
@@ -29,10 +39,10 @@ interface ContractRow {
   tenants: { full_name: string | null } | Array<{ full_name: string | null }> | null
   rooms: {
     room_number: string | null
-    buildings: { name: string | null; payment_due_day: number | null } | Array<{ name: string | null; payment_due_day: number | null }> | null
+    buildings: HousingBuildingRow | HousingBuildingRow[] | null
   } | Array<{
     room_number: string | null
-    buildings: { name: string | null; payment_due_day: number | null } | Array<{ name: string | null; payment_due_day: number | null }> | null
+    buildings: HousingBuildingRow | HousingBuildingRow[] | null
   }> | null
 }
 
@@ -81,7 +91,39 @@ function contextFromContract(
   }
 }
 
-async function resolveActiveUncached(
+// PostgREST/Postgres "unknown column": the contact migration is not applied yet.
+function isMissingContactColumn(error: { code?: string, message?: string }): boolean {
+  return error.code === '42703'
+    || error.code === 'PGRST204'
+    || (/management_contact_\w+/.test(error.message ?? '') && /does not exist|could not find/i.test(error.message ?? ''))
+}
+
+/**
+ * Reads the published management contact separately from the contract query so the portal
+ * keeps working whether or not 20261206090000_building_management_contact.sql is applied.
+ * Display-only: housing/scope resolution never calls it.
+ */
+async function loadManagementContact(
+  event: H3Event,
+  buildingId: string,
+): Promise<TenantContractSummary['managementContact']> {
+  const { data, error } = await db(event)
+    .from('buildings')
+    .select('management_contact_phone, management_contact_zalo' as never)
+    .eq('id', buildingId)
+    .maybeSingle()
+
+  if (error) {
+    if (isMissingContactColumn(error)) return null
+    throwDbError(error, 'tenantPortal.housing.managementContact')
+  }
+  const row = data as unknown as ManagementContactRow | null
+  const phone = row?.management_contact_phone ?? null
+  const zalo = row?.management_contact_zalo ?? null
+  return phone || zalo ? { phone, zalo } : null
+}
+
+async function resolveContractUncached(
   event: H3Event,
   tenantId: string,
   today: string,
@@ -118,7 +160,23 @@ async function resolveActiveUncached(
   return contract ? contextFromContract(contract, 'roommate') : null
 }
 
+async function listRoomMembers(event: H3Event, contractId: string, today: string): Promise<TenantRoomMemberRow[]> {
+  const { data, error } = await db(event)
+    .from('contract_occupants')
+    .select('id, tenant_id, role, move_in_date, tenants(full_name)')
+    .eq('contract_id', contractId)
+    .lte('move_in_date', today)
+    .is('move_out_date', null)
+    .order('move_in_date', { ascending: true })
+    .limit(20)
+  if (error) throwDbError(error, 'tenantPortal.housing.roomMembers')
+  return (data ?? []) as unknown as TenantRoomMemberRow[]
+}
+
 export const TenantHousingRepository = {
+  loadManagementContact,
+  listRoomMembers,
+
   async resolveActive(
     event: H3Event,
     tenantId: string,
@@ -131,7 +189,7 @@ export const TenantHousingRepository = {
     const existing = cache.get(key)
     if (existing) return existing
 
-    const lookup = resolveActiveUncached(event, tenantId, today)
+    const lookup = resolveContractUncached(event, tenantId, today)
     cache.set(key, lookup)
     try {
       return await lookup

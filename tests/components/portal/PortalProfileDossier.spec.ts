@@ -147,4 +147,17 @@ describe('PortalProfileDossier', () => {
     expect(wrapper.text()).toContain('Thông tin định danh được ban quản lý đối chiếu trước khi cập nhật.')
     expect(wrapper.find('input').exists()).toBe(false)
   })
+
+  it('keeps identity numbers, images and the single correction action in one section', () => {
+    const wrapper = mount(PortalProfileDossier, {
+      props: { profile },
+      slots: { 'identity-images': '<div data-test="identity-images">Ảnh CCCD</div>' },
+      global: { stubs },
+    })
+
+    const identity = wrapper.get('[aria-labelledby="profile-identity-heading"]')
+    expect(identity.text()).toContain(profile.idNumber)
+    expect(identity.find('[data-test="identity-images"]').exists()).toBe(true)
+    expect(wrapper.findAll('a[href="/portal/requests?intent=profile-correction"]')).toHaveLength(1)
+  })
 })

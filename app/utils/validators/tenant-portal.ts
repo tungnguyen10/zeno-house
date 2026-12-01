@@ -11,6 +11,8 @@ export const TENANT_DOCUMENT_MIME_TYPES = [
   'application/pdf',
 ] as const
 
+export const tenantDocumentIdSchema = z.uuid()
+
 export const tenantDocumentUploadSchema = z.object({
   name: z.string().trim().min(1).max(255),
   mimeType: z.enum(TENANT_DOCUMENT_MIME_TYPES),
@@ -20,6 +22,7 @@ export const tenantDocumentUploadSchema = z.object({
 export const tenantSupportRequestCreateSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(5000),
+  invoiceId: z.uuid().optional(),
   attachment: tenantDocumentUploadSchema.optional(),
 })
 
@@ -70,6 +73,7 @@ export const tenantPasswordChangeSchema = z.object({
 export const tenantInvoiceListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   page_size: z.coerce.number().int().min(1).max(100).default(20),
+  scope: z.enum(['outstanding', 'history']).optional(),
 })
 
 export type TenantProfileUpdateInput = z.infer<typeof tenantProfileUpdateSchema>

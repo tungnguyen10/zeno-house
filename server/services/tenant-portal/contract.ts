@@ -1,7 +1,9 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
-import type { TenantContractSummary } from '~/types/tenant-portal'
+import type { TenantContractSummary, TenantRoomMember } from '~/types/tenant-portal'
 import type { TenantContractAmendmentSummary } from '~/types/contract-amendments'
+import { mapTenantRoomMember } from '~/utils/mappers/tenant-portal'
+import { vietnamDateISO } from '../../utils/date'
 import { TenantHousingRepository } from '../../repositories/tenant-portal/housing'
 import { resolveTenantId } from '../../utils/scope'
 import { can } from '../../utils/permissions'
@@ -26,7 +28,10 @@ export const TenantContractService = {
     if (!can(user, 'tenant.contract.read')) throwForbidden('Không có quyền xem hợp đồng')
     const id = await resolveTenantId(event, user)
     const context = await TenantHousingRepository.resolveActive(event, id, today)
-    return context?.contract ?? null
+    if (!context) return null
+    // The contact is display data for the portal; scope checks resolve housing without it.
+    const managementContact = await TenantHousingRepository.loadManagementContact(event, context.buildingId)
+    return { ...context.contract, managementContact }
   },
 
   async listAmendments(
@@ -39,5 +44,26 @@ export const TenantContractService = {
     const context = await TenantHousingRepository.resolveActive(event, id, today)
     if (!context || context.assignmentRole !== 'primary') return []
     return ContractAmendmentRepository.listTenantVisible(event, context.contractId)
+  },
+
+  async listRoomMembers(event: H3Event, user: AuthUser): Promise<TenantRoomMember[]> {
+    if (!can(user, 'tenant.contract.read')) throwForbidden('Không có quyền xem thành viên phòng')
+    const tenantId = await resolveTenantId(event, user)
+    const today = vietnamDateISO()
+    const context = await TenantHousingRepository.resolveActive(event, tenantId, today)
+    if (!context) return []
+    const rows = await TenantHousingRepository.listRoomMembers(event, context.contractId, today)
+    // The contract holder can lack an occupant row, so the roster always leads with the contract itself.
+    const primary: TenantRoomMember = {
+      id: `primary-${context.contractId}`,
+      fullName: context.primaryTenantName?.trim() || 'Chưa cập nhật tên',
+      role: 'primary',
+      moveInDate: context.contract.startDate,
+      isSelf: context.primaryTenantId === tenantId,
+    }
+    const others = rows
+      .filter(row => row.tenant_id !== context.primaryTenantId)
+      .map(row => mapTenantRoomMember(row, tenantId))
+    return [primary, ...others.map(member => ({ ...member, role: 'roommate' as const }))]
   },
 }

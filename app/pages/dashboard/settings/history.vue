@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildingOptionLabel } from '~/utils/building-label'
 
 import clsx from 'clsx'
 import type { AuditEvent } from '~/types/audit'
@@ -58,7 +59,7 @@ const entityTypeOptions = AUDIT_ENTITY_FILTER_OPTIONS
 
 const buildingOptions = computed(() => [
   { value: '', label: 'Tất cả tòa nhà' },
-  ...buildings.value.map(b => ({ value: b.id, label: b.name })),
+  ...buildings.value.map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
 ])
 
 function actorDisplay(event: AuditEvent): { primary: string; secondary: string | null; isSystem: boolean } {

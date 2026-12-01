@@ -122,6 +122,18 @@ export const buildingVisibilitySchema = z.object({
 
 export type BuildingVisibilityInput = z.infer<typeof buildingVisibilitySchema>
 
+/** Name rule mirrors `clone_building_for_qa`: trimmed, 2–100 characters, contains "QA". */
+export const buildingQaCloneSchema = z.object({
+  name: z.string()
+    .trim()
+    .min(2, 'Tên tòa QA phải có ít nhất 2 ký tự')
+    .max(100, 'Tên quá dài')
+    .refine(value => value.includes('QA'), 'Tên tòa QA phải có chữ "QA"'),
+  idempotency_key: z.string().uuid('Mã yêu cầu không hợp lệ'),
+})
+
+export type BuildingQaCloneInput = z.infer<typeof buildingQaCloneSchema>
+
 export const buildingBulkActionSchema = z.object({
   action: z.enum(['archive', 'activate', 'delete']),
   ids: z.array(z.string().min(1)).min(1, selectAtLeastOne('tòa nhà')),

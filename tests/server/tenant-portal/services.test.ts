@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   findProfile: vi.fn(),
   updateProfile: vi.fn(),
   resolveHousing: vi.fn(),
+  loadManagementContact: vi.fn(),
   listInvoices: vi.fn(),
   findInvoiceDetail: vi.fn(),
   findInvoiceSnapshotsByIds: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock('../../../server/repositories/tenant-portal/profile', () => ({
   },
 }))
 vi.mock('../../../server/repositories/tenant-portal/housing', () => ({
-  TenantHousingRepository: { resolveActive: mocks.resolveHousing },
+  TenantHousingRepository: { resolveActive: mocks.resolveHousing, loadManagementContact: mocks.loadManagementContact },
 }))
 vi.mock('../../../server/repositories/tenant-portal/invoices', () => ({
   TenantInvoiceRepository: {
@@ -66,6 +67,7 @@ describe('tenant portal services', () => {
     mocks.findProfile.mockResolvedValue({ id: 'tenant-1' })
     mocks.updateProfile.mockResolvedValue({ id: 'tenant-1', phone: '0902000000' })
     mocks.resolveHousing.mockResolvedValue(null)
+    mocks.loadManagementContact.mockResolvedValue(null)
     mocks.findDomainContract.mockResolvedValue({ buildingId: 'building-1' })
     mocks.findIdentityMatches.mockResolvedValue([])
     mocks.listTenantAmendments.mockResolvedValue([{ id: 'amendment-1', status: 'scheduled' }])
@@ -152,7 +154,30 @@ describe('tenant portal services', () => {
 
     expect(mocks.resolveTenantId).toHaveBeenCalledWith(expect.anything(), tenantUser)
     expect(mocks.resolveHousing).toHaveBeenCalledWith(expect.anything(), 'tenant-1', '2026-07-16')
-    expect(result).toEqual(contract)
+    expect(result).toEqual({ ...contract, managementContact: null })
+  })
+
+  it('adds the building management contact only for the contract display (D7)', async () => {
+    const contract = { id: 'contract-1', roomNumber: 'A101', buildingName: 'Zeno One', managementContact: null }
+    mocks.resolveHousing.mockResolvedValue({
+      contractId: 'contract-1', buildingId: 'building-1', primaryTenantId: 'tenant-1',
+      assignmentRole: 'primary', primaryTenantName: 'Tenant', contract,
+    })
+    mocks.loadManagementContact.mockResolvedValue({ phone: '0901234567', zalo: null })
+    const { TenantContractService } = await import('../../../server/services/tenant-portal/contract')
+
+    const result = await TenantContractService.get({} as never, tenantUser, '2026-07-16')
+
+    expect(mocks.loadManagementContact).toHaveBeenCalledWith(expect.anything(), 'building-1')
+    expect(result?.managementContact).toEqual({ phone: '0901234567', zalo: null })
+  })
+
+  it('does not look up a contact when the tenant has no active housing (D7)', async () => {
+    mocks.resolveHousing.mockResolvedValue(null)
+    const { TenantContractService } = await import('../../../server/services/tenant-portal/contract')
+
+    await expect(TenantContractService.get({} as never, tenantUser, '2026-07-16')).resolves.toBeNull()
+    expect(mocks.loadManagementContact).not.toHaveBeenCalled()
   })
 
   it('returns published amendments only to the primary tenant', async () => {
@@ -370,6 +395,7 @@ describe('tenant portal services', () => {
     expect(mocks.resolveInvoiceProfiles).toHaveBeenCalledWith(
       expect.anything(),
       new Map([['invoice-owned', snapshot]]),
+      { signAssets: false },
     )
     expect(result.invoiceProfile).toEqual(profile)
   })

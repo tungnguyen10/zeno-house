@@ -4,6 +4,7 @@ import { defineComponent, h, ref } from 'vue'
 import Page from '~/pages/dashboard/settings/profile.vue'
 import UiSection from '~/components/ui/UiSection.vue'
 import UiSurfacePanel from '~/components/ui/UiSurfacePanel.vue'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
 
 const captured = vi.hoisted(() => ({
   onChange: null as null | ((files: File[] | null) => void),
@@ -34,6 +35,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 const profile = ref({ id: 'u', email: 'me@zeno.test', fullName: 'Tùng Nguyễn Thanh', avatarUrl: null, hasCustomAvatar: true, role: 'admin' })
 const removeAvatar = vi.fn()
 const uploadAvatar = vi.fn()
+const updateFullName = vi.fn()
 const uploadingAvatar = ref(false)
 const toast = { success: vi.fn(), error: vi.fn() }
 
@@ -59,6 +61,7 @@ function file(type: string, size: number): File {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  useState('pwa-work').value = { sequence: 0, editors: {}, operations: {} }
   captured.onChange = null
   captured.onDrop = null
   uploadingAvatar.value = false
@@ -67,11 +70,45 @@ beforeEach(() => {
   vi.stubGlobal('useToast', () => toast)
   vi.stubGlobal('useUserProfile', () => ({
     profile, status: ref('success'), error: ref(null), refresh: vi.fn(), saving: ref(false), uploadingAvatar,
-    fieldErrors: ref({}), updateFullName: vi.fn(), uploadAvatar, removeAvatar,
+    fieldErrors: ref({}), updateFullName, uploadAvatar, removeAvatar,
   }))
 })
 
 describe('settings profile', () => {
+  it('releases the name editor after a successful save on the same route', async () => {
+    const initial = profile.value
+    updateFullName.mockImplementationOnce(async (name: string) => {
+      profile.value = { ...profile.value, fullName: name }
+      return true
+    })
+    const input = defineComponent({
+      props: ['modelValue'], emits: ['update:modelValue'],
+      setup: (props, { emit }) => () => h('input', { value: props.modelValue, onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value) }),
+    })
+    const wrapper = mount(Page, { global: { stubs: { ...stubs, UiInput: input } } })
+    await wrapper.get('input').setValue('Tên hiển thị mới')
+    expect(usePwaWorkStatus().dirty.value).toBe(true)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(updateFullName).toHaveBeenCalledWith('Tên hiển thị mới')
+    expect(usePwaWorkStatus().blocked.value).toBe(false)
+    wrapper.unmount()
+    profile.value = initial
+  })
+
+  it('guards avatar uploads outside a form through settlement after unmount', async () => {
+    let complete!: (value: boolean) => void
+    uploadAvatar.mockReturnValueOnce(new Promise<boolean>(resolve => { complete = resolve }))
+    const wrapper = mount(Page, { global: { stubs } })
+    captured.onChange!([file('image/png', 1024)])
+    expect(usePwaWorkStatus().busy.value).toBe(true)
+    wrapper.unmount()
+    expect(usePwaWorkStatus().busy.value).toBe(true)
+    complete(true)
+    await flushPromises()
+    expect(usePwaWorkStatus().busy.value).toBe(false)
+  })
+
   it('titles the avatar and personal-info sections with the same panel chrome', async () => {
     const wrapper = mount(Page, { global: { stubs: { ...stubs, UiSurfacePanel, UiSection } } })
     await flushPromises()

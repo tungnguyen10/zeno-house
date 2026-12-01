@@ -4,7 +4,15 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { InvoiceStatus } from '~/utils/constants/billing'
 import PortalStatusBadge from '~/components/portal/PortalStatusBadge.vue'
-import { portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
+import { PORTAL_STATUS_STYLES, portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
+
+const scss = readFileSync(resolve('app/assets/scss/main.scss'), 'utf8')
+
+function moneyRule(accent: string): string {
+  const match = scss.match(new RegExp(`\\.portal-shell \\.portal-money--${accent} \\{([^}]*)\\}`))
+  expect(match, `portal-money--${accent} rule`).not.toBeNull()
+  return match![1]!
+}
 
 describe('PortalStatusBadge', () => {
   it.each([
@@ -16,6 +24,18 @@ describe('PortalStatusBadge', () => {
     ['void', 'due'],
   ] as const)('maps invoice %s to the %s statement accent', (status, accent) => {
     expect(portalInvoiceStatementAccent(status)).toBe(accent)
+  })
+
+  it('renders the unpaid, not-overdue amount in the neutral title colour, not warning or danger', () => {
+    const rule = moneyRule('due')
+    expect(rule).toContain('color: var(--portal-title)')
+    expect(rule).not.toMatch(/warning|danger/)
+  })
+
+  it('keeps the issued badge free of warning and danger tones, matching the due amount', () => {
+    const badge = PORTAL_STATUS_STYLES.issued.className
+    expect(badge).not.toMatch(/warning|danger/)
+    expect(moneyRule('due')).not.toMatch(/warning|danger/)
   })
 
   it.each<[InvoiceStatus, string]>([
@@ -55,7 +75,9 @@ describe('PortalStatusBadge', () => {
 
   it('uses the shared accent semantics while a request is in progress', () => {
     const wrapper = mount(PortalStatusBadge, { props: { status: 'in_progress' } })
-    expect(wrapper.classes()).toContain('text-theme')
+    expect(wrapper.classes()).toContain('text-portal-accent')
+    expect(wrapper.classes()).toContain('whitespace-nowrap')
+    expect(wrapper.classes()).toContain('shrink-0')
   })
 
   it('is the status badge used by the request list', () => {

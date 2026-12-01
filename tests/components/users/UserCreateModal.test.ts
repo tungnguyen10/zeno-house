@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import UserCreateModal from '~/components/users/UserCreateModal.vue'
 import UiCheckboxReal from '~/components/ui/UiCheckbox.vue'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
+
+beforeEach(() => { useState('pwa-work').value = { sequence: 0, editors: {}, operations: {} } })
 
 const UiInput = defineComponent({
   props: ['modelValue', 'label', 'error'],
@@ -43,6 +46,19 @@ async function fill(wrapper: ReturnType<typeof mount>, label: string, value: str
 }
 
 describe('UserCreateModal', () => {
+  it('guards a custom role change and releases only this editor when the modal closes', async () => {
+    const wrapper = mount(UserCreateModal, { props: { ...props, roleOptions: [
+      { value: 'manager', label: 'Quản lý' }, { value: 'owner', label: 'Chủ nhà' },
+    ] }, global: { stubs } })
+    expect(usePwaWorkStatus().dirty.value).toBe(false)
+    wrapper.findComponent(stubs.UiSelect).vm.$emit('update:modelValue', 'owner')
+    await wrapper.vm.$nextTick()
+    expect(usePwaWorkStatus().dirty.value).toBe(true)
+    await wrapper.setProps({ open: false })
+    expect(usePwaWorkStatus().dirty.value).toBe(false)
+    wrapper.unmount()
+  })
+
   it('shows field errors and does not submit invalid input', async () => {
     const wrapper = mount(UserCreateModal, { props, global: { stubs } })
     await wrapper.get('form').trigger('submit')

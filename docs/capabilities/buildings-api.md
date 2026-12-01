@@ -357,3 +357,19 @@ Building create/update payloads SHALL support optional `operational_start_year` 
 #### Scenario: Create without pricing or schedule
 - **WHEN** a building is created with only name, address and optional rooms
 - **THEN** it is created with `per_kwh` and `per_m3` pricing types and empty rates and schedule, and readiness reports the missing items
+
+### Requirement: PUT /api/buildings/:id/management-contact publishes the tenant contact
+`PUT /api/buildings/:id/management-contact` SHALL accept only `management_contact_phone` and `management_contact_zalo` (string or null; blank clears), validate them as Vietnamese phone numbers with the shared Zod schema, normalise them, and return `{ data: { buildingId, phone, zalo } }`. It SHALL require `building-management-contact.write` (admin, owner, manager) plus write scope on the building, and SHALL append a `building.updated` audit entry containing only the two contact fields. Building responses SHALL expose `managementContactPhone` and `managementContactZalo`.
+
+#### Scenario: Assigned manager saves the contact
+- **WHEN** a manager assigned to the building sends a valid number such as `+84 901 234 567`
+- **THEN** `0901234567` is stored and returned, and the change is audited
+
+#### Scenario: Invalid number or other field
+- **WHEN** the body has a non-Vietnamese number or any other building field
+- **THEN** the request fails validation with a field error and nothing is written
+
+#### Scenario: Caller without the capability or outside scope
+- **WHEN** a tenant, or a manager not assigned to the building, sends the request
+- **THEN** it is rejected with 403
+

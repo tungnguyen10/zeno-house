@@ -18,7 +18,7 @@ describe('portal feedback states', () => {
     expect(wrapper.attributes('role')).toBe('alert')
     expect(wrapper.get('[data-icon]').classes()).toEqual(expect.arrayContaining([
       'bg-portal-danger/10',
-      'text-portal-danger',
+      'text-portal-danger-ink',
     ]))
   })
 
@@ -28,7 +28,19 @@ describe('portal feedback states', () => {
       global: { stubs: emptyStubs },
     })
     expect(wrapper.attributes('role')).toBeUndefined()
-    expect(wrapper.get('[data-icon]').classes()).toContain('bg-smoke-blue')
+    // No generic placeholder icon: only a context icon passed by the page is shown.
+    expect(wrapper.find('[data-icon]').exists()).toBe(false)
+    expect(wrapper.get('p').classes()).toContain('portal-type-heading')
+  })
+
+  it('shows a context icon when the page provides one', () => {
+    const wrapper = mount(PortalEmptyState, {
+      props: { title: 'Chưa có thông báo' },
+      slots: { icon: '<span data-test="bell" />' },
+      global: { stubs: emptyStubs },
+    })
+    expect(wrapper.get('[data-icon]').classes()).toContain('bg-portal-accent-soft')
+    expect(wrapper.find('[data-test="bell"]').exists()).toBe(true)
   })
 
   it.each([
@@ -39,6 +51,8 @@ describe('portal feedback states', () => {
   ] as const)('provides a %s skeleton shape', (variant, shapeClass) => {
     const wrapper = mount(PortalSkeleton, { props: { variant } })
     expect(wrapper.classes()).toContain(shapeClass)
-    expect(wrapper.attributes('aria-label')).toBe('Đang tải')
+    // Decorative: the loading region announces once instead of every placeholder.
+    expect(wrapper.attributes('aria-hidden')).toBe('true')
+    expect(wrapper.attributes('role')).toBeUndefined()
   })
 })
