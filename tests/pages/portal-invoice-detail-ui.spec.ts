@@ -23,7 +23,7 @@ describe('portal invoice detail refreshed UI', () => {
     expect(page).toContain(':contact="invoiceContact"')
   })
 
-  it('renders an accessible payment progress rail and compact totals', () => {
+  it('renders an accessible payment progress rail only once a payment is recorded', () => {
     expect(page).toContain('tenantInvoicePaymentProgress')
     expect(page).toContain('const paymentProgress = computed')
     expect(page).toContain('role="progressbar"')
@@ -31,8 +31,17 @@ describe('portal invoice detail refreshed UI', () => {
     expect(page).toContain(':style="{ width: `${paymentProgress}%` }"')
     expect(page).toContain('Tiến độ thanh toán')
     expect(page).toContain('Đã thanh toán')
-    expect(page).toContain('Còn lại')
+    expect(page).toContain('<div v-if="showProgress"')
+    expect(page).toContain('(invoice.value?.paidAmount ?? 0) > 0')
+    // The headline already shows the balance, so the summary does not repeat it.
+    expect(page).not.toContain('>Còn lại<')
     expect(page).not.toContain('transition-[width]')
+  })
+
+  it('puts the due date and countdown directly under the headline amount', () => {
+    expect(page).toContain('portalDueCountdown(invoice.value)')
+    expect(page).toContain('data-invoice-due')
+    expect(page.indexOf('data-invoice-due')).toBeGreaterThan(page.indexOf('<!-- Amount: context-aware headline figure -->'))
   })
 
   it('renders charges as divider-led rows instead of group cards', () => {
@@ -70,7 +79,7 @@ describe('portal invoice detail refreshed UI', () => {
   it('uses semantic section headings and formats all invoice dates', () => {
     expect(page).toContain('<h2 class="portal-type-heading')
     expect(page).not.toContain('<h3 class="portal-type-heading')
-    expect(page).toContain('paymentState?.dueLabel')
+    expect(page).toContain('paymentState.value?.dueLabel')
   })
 
   it('keeps the invoice identity and room context ahead of the primary amount', () => {
@@ -89,8 +98,8 @@ describe('portal invoice detail refreshed UI', () => {
     expect(page.indexOf('data-invoice-detail-grid')).toBeLessThan(payment)
     expect(payment).toBeGreaterThan(-1)
     expect(payment).toBeLessThan(details)
-    // Payment column: amount, void context, transfer instructions, report action.
-    for (const marker of ['<!-- Summary -->', '<!-- Void context -->', 'mode="outstanding"', 'portal-payment-check-heading']) {
+    // Payment column: amount, void context, transfer instructions.
+    for (const marker of ['<!-- Summary -->', '<!-- Void context -->', 'mode="outstanding"']) {
       expect(page.indexOf(marker)).toBeGreaterThan(payment)
       expect(page.indexOf(marker)).toBeLessThan(details)
     }
@@ -98,5 +107,16 @@ describe('portal invoice detail refreshed UI', () => {
     for (const marker of ['<!-- Charge breakdown -->', 'portal-payment-history-heading', 'mode="history"', '<!-- Notes -->']) {
       expect(page.indexOf(marker)).toBeGreaterThan(details)
     }
+  })
+
+  it('pins the post-transfer actions to the bottom edge for outstanding invoices only', () => {
+    const bar = page.slice(page.indexOf('data-payment-actions') - 60, page.indexOf('</section>', page.indexOf('data-payment-actions')))
+    expect(bar).toContain('v-if="showOutstandingPayment"')
+    expect(bar).toContain('sticky bottom-0')
+    expect(bar).toContain('id="portal-payment-check-heading" class="sr-only"')
+    // Checking is the safe default; reconciliation opens a support request.
+    expect(bar.indexOf('@click="checkPayment"')).toBeLessThan(bar.indexOf('@click="reportPayment"'))
+    expect(bar).toContain('aria-label="Yêu cầu đối chiếu"')
+    expect(page.indexOf('data-payment-actions')).toBeGreaterThan(page.indexOf('<!-- Notes -->'))
   })
 })

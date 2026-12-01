@@ -48,7 +48,7 @@ describe('payment verification feedback', () => {
     const navigate = vi.fn()
     vi.stubGlobal('navigateTo', navigate)
     const wrapper = mount(InvoiceDetail, { global: { stubs } })
-    await wrapper.findAll('button').find(button => button.text().includes('Yêu cầu đối chiếu'))!.trigger('click')
+    await wrapper.findAll('button').find(button => button.attributes('aria-label') === 'Yêu cầu đối chiếu')!.trigger('click')
     expect(navigate).toHaveBeenCalledWith({ path: '/portal/requests', query: { intent: 'payment-report', invoiceId: invoice.value.id } })
     wrapper.unmount()
   })

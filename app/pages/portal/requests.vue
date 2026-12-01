@@ -76,6 +76,19 @@ const dirty = computed(() => mode.value === 'create' && (
 ))
 const transferAmountDigits = computed(() => form.transferAmount.replace(/\D/g, '').replace(/^0+/, ''))
 
+const REQUEST_TOPICS = ['Sự cố điện', 'Sự cố nước', 'Hỏng thiết bị', 'Internet / Wi-Fi', 'Vệ sinh', 'An ninh'] as const
+const showTopics = computed(() => !isProfileCorrection.value && !isPaymentReport.value)
+
+// A topic only fills an empty or topic-filled title, so it never overwrites the tenant's own words.
+function pickTopic(topic: string) {
+  if (submitting.value) return
+  const current = form.title.trim()
+  if (current && !(REQUEST_TOPICS as readonly string[]).includes(current)) return
+  form.title = current === topic ? '' : topic
+  formErrors.title = ''
+  if (form.title) void nextTick(() => formRef.value?.querySelector<HTMLTextAreaElement>('textarea')?.focus())
+}
+
 function formatTransferTime(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
   return match ? `${match[4]}:${match[5]} ${match[3]}/${match[2]}/${match[1]}` : value
@@ -453,17 +466,39 @@ async function onSubmit() {
       />
       <form v-else ref="formRef" class="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 lg:px-8 lg:py-8" novalidate @submit.prevent="onSubmit">
       <p v-if="isProfileCorrection" class="px-1 portal-type-body text-portal-body">
-        Mô tả thông tin cần chỉnh sửa để ban quản lý đối chiếu. Thông tin hồ sơ chỉ thay đổi sau khi ban quản lý đối chiếu và cập nhật.
+        Mô tả thông tin cần chỉnh sửa. Thông tin hồ sơ chỉ thay đổi sau khi ban quản lý đối chiếu và cập nhật.
       </p>
-      <p v-else-if="isPaymentReport" class="px-1 portal-type-body text-portal-body">Nhập số tiền, thời gian chuyển và chọn minh chứng để ban quản lý đối chiếu. Yêu cầu này không tự xác nhận thanh toán; số dư chỉ cập nhật sau khi được kiểm tra và ghi nhận.</p>
-      <PortalCard v-if="isPaymentReport && invoiceContext" class="space-y-2" aria-label="Hóa đơn đối chiếu">
-        <p class="portal-type-caption text-portal-body">Hóa đơn đối chiếu</p>
-        <p class="portal-type-heading break-words text-portal-title">{{ invoiceContext.invoiceCode }}</p>
-        <p class="portal-type-body break-words text-portal-body">Nơi tiếp nhận: {{ invoiceContext.buildingName || 'Ban quản lý của hóa đơn' }}<span v-if="invoiceContext.roomNumber"> · Phòng {{ invoiceContext.roomNumber }}</span></p>
+      <p v-else-if="isPaymentReport" class="px-1 portal-type-body text-portal-body">Yêu cầu này không tự xác nhận thanh toán; số dư chỉ cập nhật sau khi ban quản lý kiểm tra và ghi nhận.</p>
+      <PortalCard v-if="isPaymentReport && invoiceContext" aria-label="Hóa đơn đối chiếu" class="flex items-center gap-3">
+        <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-portal-accent-soft text-portal-accent">
+          <IconReceipt class="size-5" />
+        </span>
+        <div class="min-w-0">
+          <p class="portal-type-caption text-portal-body">Hóa đơn đối chiếu</p>
+          <p class="portal-type-label break-words text-portal-title">{{ invoiceContext.invoiceCode }}</p>
+          <p class="portal-type-caption break-words text-portal-body">Nơi tiếp nhận: {{ invoiceContext.buildingName || 'Ban quản lý của hóa đơn' }}<span v-if="invoiceContext.roomNumber"> · Phòng {{ invoiceContext.roomNumber }}</span></p>
+        </div>
       </PortalCard>
-      <section class="space-y-3">
-        <h2 class="portal-type-heading px-1 text-portal-title">Thông tin yêu cầu</h2>
-        <PortalCard class="space-y-4">
+      <PortalCard class="space-y-4" aria-label="Thông tin yêu cầu">
+          <div v-if="showTopics" data-request-topics>
+            <p id="request-topics-label" class="text-sm font-medium text-portal-title">Chủ đề</p>
+            <div role="group" aria-labelledby="request-topics-label" class="no-scrollbar -mx-4 mt-1.5 flex gap-2 overflow-x-auto px-4 pb-0.5">
+              <button
+                v-for="topic in REQUEST_TOPICS"
+                :key="topic"
+                type="button"
+                :aria-pressed="form.title.trim() === topic"
+                :disabled="submitting"
+                class="min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent disabled:opacity-50 motion-reduce:transition-none"
+                :class="form.title.trim() === topic
+                  ? 'border-portal-accent bg-portal-accent-soft text-portal-accent'
+                  : 'border-portal-border-control text-portal-body [@media(hover:hover)]:hover:bg-portal-surface-muted'"
+                @click="pickTopic(topic)"
+              >
+                {{ topic }}
+              </button>
+            </div>
+          </div>
           <PortalInput
             v-model="form.title"
             label="Tiêu đề"
@@ -503,24 +538,24 @@ async function onSubmit() {
             :disabled="submitting"
             required
           />
-        </PortalCard>
-      </section>
 
-      <section class="space-y-3">
-        <h2 class="portal-type-heading px-1 text-portal-title">Tệp đính kèm</h2>
-        <PortalCard>
-          <p class="mb-3 portal-type-caption text-portal-body">
-            Một tệp JPEG, PNG, WebP hoặc PDF, tối đa 5MB. Tài liệu hai mặt có thể gộp thành một tệp PDF.
+        <div data-attachment-field>
+          <p class="flex items-baseline justify-between gap-3">
+            <span class="text-sm font-medium text-portal-title">Tệp đính kèm</span>
+            <span class="portal-type-caption text-portal-body">Không bắt buộc</span>
           </p>
           <label
-            class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-portal-border-control px-3 py-2 portal-type-body text-portal-body focus-within:ring-2 focus-within:ring-portal-accent"
+            class="mt-1.5 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-portal-border-control px-3 py-2.5 transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted focus-within:ring-2 focus-within:ring-portal-accent motion-reduce:transition-none"
             :class="attachmentError
               ? 'border-portal-danger text-portal-danger-ink focus-within:ring-portal-danger-ink'
               : 'focus-within:border-portal-accent'"
           >
-            <IconDocumentText class="h-5 w-5 shrink-0 text-portal-accent" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">
-              {{ attachment?.name ?? 'Chọn ảnh hoặc PDF, tối đa 5MB' }}
+            <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-portal-accent-soft text-portal-accent">
+              <IconDocumentText class="size-5" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate portal-type-body font-medium text-portal-title">{{ attachment?.name ?? 'Thêm ảnh hoặc PDF' }}</span>
+              <span class="block portal-type-caption text-portal-body">JPEG, PNG, WebP hoặc PDF · tối đa 5MB</span>
             </span>
             <input
               ref="attachmentInput"
@@ -533,6 +568,7 @@ async function onSubmit() {
               @change="onAttachmentChange"
             >
           </label>
+          <p v-if="isProfileCorrection && !attachmentError" class="portal-type-caption mt-2 text-portal-body">Giấy tờ hai mặt có thể gộp thành một tệp PDF.</p>
           <p v-if="attachmentError" id="request-attachment-error" class="portal-type-caption mt-2 text-portal-danger-ink">
             {{ attachmentError }}
           </p>
@@ -541,8 +577,8 @@ async function onSubmit() {
             <progress class="portal-progress" :value="progress" max="100" aria-label="Tiến độ tải tệp đính kèm">{{ progress }}%</progress>
             <p class="portal-type-caption text-portal-body">{{ progress < 100 ? `Đang tải tệp ${progress}%` : 'Đã tải tệp, đang gửi yêu cầu…' }}</p>
           </div>
-        </PortalCard>
-      </section>
+        </div>
+      </PortalCard>
 
       <p v-if="apiError" role="alert" class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 portal-type-body text-portal-danger-ink">
         {{ apiError }}

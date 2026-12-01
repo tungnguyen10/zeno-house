@@ -516,6 +516,42 @@ describe('support detail and safe draft workflow', () => {
   })
 })
 
+describe('request topic shortcuts', () => {
+  const titleValue = (wrapper: ReturnType<typeof mount>) => (wrapper.get('[data-label="Tiêu đề"]').element as HTMLInputElement).value
+  const topicButton = (wrapper: ReturnType<typeof mount>, label: string) =>
+    wrapper.get('[data-request-topics]').findAll('button').find(button => button.text() === label)!
+
+  it('fills an empty title, toggles off and switches between topics', async () => {
+    route.query = { compose: '1' }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await topicButton(wrapper, 'Sự cố nước').trigger('click')
+    expect(titleValue(wrapper)).toBe('Sự cố nước')
+    expect(topicButton(wrapper, 'Sự cố nước').attributes('aria-pressed')).toBe('true')
+    await topicButton(wrapper, 'Sự cố điện').trigger('click')
+    expect(titleValue(wrapper)).toBe('Sự cố điện')
+    await topicButton(wrapper, 'Sự cố điện').trigger('click')
+    expect(titleValue(wrapper)).toBe('')
+    wrapper.unmount()
+  })
+
+  it('never overwrites a title the tenant typed', async () => {
+    route.query = { compose: '1' }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await wrapper.get('[data-label="Tiêu đề"]').setValue('Cửa sổ bị kẹt')
+    await topicButton(wrapper, 'Hỏng thiết bị').trigger('click')
+    expect(titleValue(wrapper)).toBe('Cửa sổ bị kẹt')
+    wrapper.unmount()
+  })
+
+  it.each(['profile-correction', 'payment-report'])('hides topics for the fixed-title %s intent', async (intent) => {
+    route.query = { intent, invoiceId }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('[data-request-topics]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
 describe('Hỗ trợ screen groups', () => {
   const base: TenantSupportRequest = {
     id: 'open-1', tenantId: 'tenant-1', buildingId: 'building-1', contractId: 'contract-1',
