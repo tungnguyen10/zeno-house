@@ -45,7 +45,7 @@ const buttonClass = computed(() =>
     },
     {
       'bg-portal-accent text-portal-canvas [@media(hover:hover)]:hover:bg-portal-accent-hover active:bg-portal-accent-hover': props.variant === 'primary',
-      'bg-portal-surface text-portal-title border border-portal-border [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted':
+      'bg-portal-surface text-portal-title border border-portal-border-control [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted':
         props.variant === 'secondary',
       'bg-transparent text-portal-accent [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft': props.variant === 'ghost',
       'bg-portal-danger-ink text-portal-canvas [@media(hover:hover)]:hover:bg-portal-danger-ink/90 active:bg-portal-danger-ink/95': props.variant === 'danger',

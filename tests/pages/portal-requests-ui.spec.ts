@@ -31,6 +31,7 @@ describe('portal requests refreshed UI', () => {
 
   it('gives the attachment field a visible focus and error relationship', () => {
     expect(page).toContain('focus-within:ring-2')
+    expect(page).toMatch(/<label[^>]*border-portal-border-control[^>]*>/)
     expect(page).toContain(':aria-describedby="attachmentError ? \'request-attachment-error\' : undefined"')
     expect(page).toContain('id="request-attachment-error"')
   })

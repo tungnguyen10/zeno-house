@@ -501,7 +501,7 @@ async function onSubmit() {
             Một tệp JPEG, PNG, WebP hoặc PDF, tối đa 5MB. Tài liệu hai mặt có thể gộp thành một tệp PDF.
           </p>
           <label
-            class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-portal-border px-3 py-2 portal-type-body text-portal-body focus-within:ring-2 focus-within:ring-portal-accent"
+            class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-portal-border-control px-3 py-2 portal-type-body text-portal-body focus-within:ring-2 focus-within:ring-portal-accent"
             :class="attachmentError
               ? 'border-portal-danger text-portal-danger-ink focus-within:ring-portal-danger-ink'
               : 'focus-within:border-portal-accent'"

@@ -46,6 +46,17 @@ describe('PortalPushDeviceSetting', () => {
     expect(toast.success).toHaveBeenCalledWith('Đã bật thông báo trên thiết bị này.')
   })
 
+  it('draws the off track with the control border token and the on track with the accent', async () => {
+    const off = mountSetting().get('[role="switch"] > span')
+    expect(off.classes()).toContain('bg-portal-border-control')
+    expect(off.classes()).not.toContain('bg-portal-border-strong')
+
+    state.value = 'on'
+    permission.value = 'granted'
+    const on = mountSetting().get('[role="switch"] > span')
+    expect(on.classes()).toContain('bg-portal-accent')
+  })
+
   it('turns an enabled device off', async () => {
     state.value = 'on'
     permission.value = 'granted'

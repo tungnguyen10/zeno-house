@@ -58,7 +58,7 @@ async function toggle() {
       >
         <span
           class="relative inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors [transition-duration:var(--portal-motion-micro)] [transition-timing-function:var(--portal-ease-out)] group-disabled:opacity-50 motion-reduce:transition-none"
-          :class="checked ? 'bg-portal-accent' : 'bg-portal-border-strong'"
+          :class="checked ? 'bg-portal-accent' : 'bg-portal-border-control'"
           aria-hidden="true"
         >
           <span

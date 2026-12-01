@@ -16,6 +16,12 @@ describe('PortalButton', () => {
     ]))
   })
 
+  it('outlines the secondary variant with the control border token', () => {
+    const wrapper = mount(PortalButton, { props: { variant: 'secondary' }, global: { stubs } })
+    expect(wrapper.classes()).toContain('border-portal-border-control')
+    expect(wrapper.classes()).not.toContain('border-portal-border')
+  })
+
   it('requires an accessible label for an icon-only button', () => {
     expect(() => mount(PortalButton, {
       props: { iconOnly: true },

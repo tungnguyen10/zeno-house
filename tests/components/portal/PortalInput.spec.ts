@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest'
 import PortalInput from '~/components/portal/PortalInput.vue'
 
 describe('PortalInput', () => {
+  it('draws its boundary with the control border token and keeps error and focus states', async () => {
+    const wrapper = mount(PortalInput, { props: { modelValue: '', label: 'Ghi chú' } })
+    expect(wrapper.get('input').classes()).toContain('border-portal-border-control')
+    expect(wrapper.get('input').classes()).not.toContain('border-portal-border')
+    expect(wrapper.get('input').classes()).toContain('focus-visible:ring-portal-accent')
+
+    await wrapper.setProps({ error: 'Bắt buộc.' })
+    expect(wrapper.get('input').classes()).toContain('border-portal-danger')
+    expect(wrapper.get('input').classes()).not.toContain('border-portal-border-control')
+  })
+
   it('connects invalid feedback to its text control', () => {
     const wrapper = mount(PortalInput, {
       props: {

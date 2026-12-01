@@ -67,7 +67,7 @@ const fieldClass = computed(() =>
     'focus-visible:ring-2 focus-visible:ring-portal-accent',
     props.error
       ? 'border-portal-danger focus:border-portal-danger focus-visible:ring-portal-danger-ink'
-      : 'border-portal-border',
+      : 'border-portal-border-control',
     props.disabled && 'cursor-not-allowed bg-portal-surface-muted text-portal-muted opacity-70',
   ),
 )
