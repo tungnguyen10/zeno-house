@@ -32,6 +32,12 @@ describe('tenant portal validators', () => {
     expect(tenantInvoiceListQuerySchema.safeParse({ page_size: 101 }).success).toBe(false)
   })
 
+  it('accepts an optional invoice scope and rejects unknown ones', () => {
+    expect(tenantInvoiceListQuerySchema.parse({ scope: 'outstanding' })).toEqual({ page: 1, page_size: 20, scope: 'outstanding' })
+    expect(tenantInvoiceListQuerySchema.parse({ scope: 'history', page: '2' })).toMatchObject({ page: 2, scope: 'history' })
+    expect(tenantInvoiceListQuerySchema.safeParse({ scope: 'draft' }).success).toBe(false)
+  })
+
   it('accepts support request content and strips client-declared context', () => {
     expect(tenantSupportRequestCreateSchema.parse({
       title: '  Leaking tap  ',

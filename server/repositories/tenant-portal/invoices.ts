@@ -52,6 +52,11 @@ async function listPayments(event: H3Event, invoiceId: string): Promise<TenantIn
   }
 }
 
+const SCOPE_STATUSES = {
+  outstanding: ['issued', 'partial', 'overdue'],
+  history: ['paid', 'void'],
+} as const
+
 export const TenantInvoiceRepository = {
   async list(
     event: H3Event,
@@ -59,9 +64,10 @@ export const TenantInvoiceRepository = {
     query: TenantInvoiceListQuery,
     today: string,
   ): Promise<{ items: InvoiceListItem[]; total: number }> {
+    const { scope: listScope, ...page } = query
     return CrossPeriodInvoiceRepository.listCrossPeriod(event, {
-      ...query,
-      status: [],
+      ...page,
+      status: listScope ? [...SCOPE_STATUSES[listScope]] : [],
       today,
     }, scope, { exactCount: true })
   },

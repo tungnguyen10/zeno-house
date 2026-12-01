@@ -169,6 +169,28 @@ describe('tenant finance repository → service contract', () => {
     expect(page.data.find(row => row.invoiceCode === 'HD-0002')).toMatchObject({ dueDate: null, overdueDate: null, status: 'issued' })
   })
 
+  it('scopes the list to outstanding or history rows even when older debt sits beyond page one', async () => {
+    const paid = Array.from({ length: 25 }, (_, index) => invoice(index + 1, { status: 'paid', paid_amount: 1000, balance_amount: 0, period_month: 10 }))
+    const unpaid = [
+      invoice(26, { period_month: 1, due_date: '2026-01-05', overdue_date: '2026-01-07', status: 'partial', paid_amount: 800, balance_amount: 200 }),
+      invoice(27),
+      invoice(28, { due_date: '2026-11-20', overdue_date: '2026-11-22' }),
+    ]
+    const voided = invoice(29, { status: 'void', balance_amount: 0 })
+    const draft = invoice(30, { status: 'draft' })
+    const foreign = invoice(31, { tenant_id: 'tenant-other' })
+    database({ invoice_browse_rows: [...paid, ...unpaid, voided, draft, foreign] })
+    const { TenantInvoiceService } = await import('../../../server/services/tenant-portal/invoices')
+
+    const outstanding = await TenantInvoiceService.list(event, actor, { page: 1, page_size: 20, scope: 'outstanding' }, today)
+    expect(outstanding.meta).toEqual({ total: 3, page: 1, limit: 20, totalPages: 1 })
+    expect(outstanding.data.map(row => row.id).sort()).toEqual(unpaid.map(row => String(row.id)).sort())
+
+    const history = await TenantInvoiceService.list(event, actor, { page: 1, page_size: 20, scope: 'history' }, today)
+    expect(history.meta).toMatchObject({ total: 26, totalPages: 2 })
+    expect(history.data.every(row => row.status === 'paid' || row.status === 'void')).toBe(true)
+  })
+
   it('authorizes detail before reading payments or charge snapshots', async () => {
     const other = invoice(1, { tenant_id: 'tenant-other' })
     const db = database({ invoices: [detailRow(other)] })

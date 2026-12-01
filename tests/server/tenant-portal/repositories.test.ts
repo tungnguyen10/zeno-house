@@ -101,4 +101,19 @@ describe('tenant portal repositories', () => {
     )
     expect(findCrossPeriodById).toHaveBeenCalledWith(expect.anything(), 'invoice-1', { contractId: 'contract-1' })
   })
+
+  it('maps the invoice scope to explicit status filters and keeps the unscoped call unchanged', async () => {
+    listCrossPeriod.mockResolvedValue({ items: [], total: 0 })
+    const { TenantInvoiceRepository } = await import('../../../server/repositories/tenant-portal/invoices')
+    const scope = { contractId: 'contract-1' }
+
+    await TenantInvoiceRepository.list({} as never, scope, { page: 1, page_size: 20, scope: 'outstanding' }, '2026-07-16')
+    await TenantInvoiceRepository.list({} as never, scope, { page: 1, page_size: 20, scope: 'history' }, '2026-07-16')
+    await TenantInvoiceRepository.list({} as never, scope, { page: 1, page_size: 20 }, '2026-07-16')
+
+    const statuses = listCrossPeriod.mock.calls.map(call => call[1].status)
+    expect(statuses).toEqual([['issued', 'partial', 'overdue'], ['paid', 'void'], []])
+    for (const call of listCrossPeriod.mock.calls) expect(call[2]).toEqual(scope)
+    expect(listCrossPeriod.mock.calls.every(call => !('scope' in call[1]))).toBe(true)
+  })
 })

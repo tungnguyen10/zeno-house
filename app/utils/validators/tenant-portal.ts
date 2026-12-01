@@ -73,6 +73,7 @@ export const tenantPasswordChangeSchema = z.object({
 export const tenantInvoiceListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   page_size: z.coerce.number().int().min(1).max(100).default(20),
+  scope: z.enum(['outstanding', 'history']).optional(),
 })
 
 export type TenantProfileUpdateInput = z.infer<typeof tenantProfileUpdateSchema>
