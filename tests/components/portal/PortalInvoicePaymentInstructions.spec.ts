@@ -25,7 +25,6 @@ const stubs = {
   IconAlertCircle: true,
   IconCheckSmall: true,
   IconCopy: true,
-  IconDownload: true,
   IconReceipt: true,
   PortalCard: { template: '<div><slot /></div>' },
   PortalButton: {
@@ -44,7 +43,7 @@ describe('PortalInvoicePaymentInstructions', () => {
     })
   })
 
-  it('makes an outstanding invoice actionable with amount, QR, and copy controls', () => {
+  it('makes an outstanding invoice actionable with amount and copy controls', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
@@ -53,13 +52,12 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(wrapper.text()).toContain('Thanh toán chuyển khoản')
     expect(wrapper.text()).toContain('Số tiền cần chuyển')
     expect(wrapper.text()).toContain('1.500.000')
-    expect(wrapper.get('img[alt="Mã QR chuyển khoản"]').attributes('src')).toBe(profile.qrImageUrl)
     expect(wrapper.get('[aria-label="Sao chép số tài khoản"]')).toBeTruthy()
     expect(wrapper.get('[aria-label="Sao chép nội dung chuyển khoản"]')).toBeTruthy()
     expect(wrapper.get('[aria-label="Sao chép số tiền"]')).toBeTruthy()
   })
 
-  it('keeps paid history read-only without amount, QR, or copy controls', () => {
+  it('keeps paid history read-only without amount or copy controls', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 0, mode: 'history' },
       global: { stubs },
@@ -67,7 +65,6 @@ describe('PortalInvoicePaymentInstructions', () => {
 
     expect(wrapper.text()).toContain('Thông tin chuyển khoản khi phát hành')
     expect(wrapper.text()).not.toContain('Số tiền cần chuyển')
-    expect(wrapper.find('img[alt="Mã QR chuyển khoản"]').exists()).toBe(false)
     expect(wrapper.find('[aria-label^="Sao chép"]').exists()).toBe(false)
   })
 
@@ -100,19 +97,29 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(wrapper.find('[data-contact]').exists()).toBe(false)
   })
 
-  it('keeps text details available when the QR asset is unavailable', () => {
+  it('never renders a QR image, QR save action or QR notice', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: {
-        profile: { ...profile, qrImageUrl: null },
-        amount: 1_500_000,
-        mode: 'outstanding',
-      },
+      props: { profile: { ...profile, qrImageUrl: 'https://signed.example/qr.png' }, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
     })
 
-    expect(wrapper.text()).toContain('QR chưa khả dụng')
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('[data-save-qr]').exists()).toBe(false)
+    expect(wrapper.find('[data-qr-unavailable]').exists()).toBe(false)
+    expect(wrapper.text()).not.toMatch(/QR|VietQR/i)
     expect(wrapper.text()).toContain(profile.accountNumber)
     expect(wrapper.text()).toContain(profile.transferContent)
+  })
+
+  it('keeps copy actions for amount, account and transfer content', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    for (const label of ['Sao chép số tiền', 'Sao chép số tài khoản', 'Sao chép nội dung chuyển khoản']) {
+      expect(wrapper.find(`[aria-label="${label}"]`).exists()).toBe(true)
+    }
   })
 
   it('copies the exact account number silently with an inline confirmation', async () => {
@@ -177,101 +184,15 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(content.classes()).not.toContain('text-portal-accent')
   })
 
-  it('puts a ~200 px QR and its save action first, with transfer details below (D6)', () => {
+  it('shows the amount before the account and transfer content', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
     })
 
-    const qr = wrapper.get('img[alt="Mã QR chuyển khoản"]')
-    expect(Number(qr.attributes('width'))).toBeGreaterThanOrEqual(192)
-    expect(wrapper.get('[data-save-qr]').text()).toContain('Lưu mã QR')
     const html = wrapper.html()
-    expect(html.indexOf('Mã QR chuyển khoản')).toBeLessThan(html.indexOf('data-save-qr'))
-    expect(html.indexOf('data-save-qr')).toBeLessThan(html.indexOf('Số tiền cần chuyển'))
-    expect(html.indexOf('Số tiền cần chuyển')).toBeLessThan(html.indexOf('data-transfer-content'))
-  })
-
-  it('names the action "Lưu hoặc chia sẻ mã QR" where the share sheet can take the image (D6)', async () => {
-    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
-    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() })
-    const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: { profile, amount: 1_500_000, mode: 'outstanding' },
-      global: { stubs },
-    })
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.get('[data-save-qr]').text()).toContain('Lưu hoặc chia sẻ mã QR')
-    Reflect.deleteProperty(navigator, 'canShare')
-    Reflect.deleteProperty(navigator, 'share')
-  })
-
-  it('shows a compact notice instead of an empty QR square when the QR is unavailable (D6)', () => {
-    const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: { profile: { ...profile, qrImageUrl: null }, amount: 1_500_000, mode: 'outstanding' },
-      global: { stubs },
-    })
-
-    expect(wrapper.find('[data-save-qr]').exists()).toBe(false)
-    expect(wrapper.find('.aspect-square').exists()).toBe(false)
-    expect(wrapper.get('[data-qr-unavailable]').text()).toContain('QR chưa khả dụng')
-  })
-
-  it('saves the QR through the share sheet when files can be shared', async () => {
-    const blob = new Blob(['qr'], { type: 'image/png' })
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => blob } as Response)
-    const share = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
-    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
-    const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: { profile, amount: 1_500_000, mode: 'outstanding' },
-      global: { stubs },
-    })
-
-    await wrapper.get('[data-save-qr]').trigger('click')
-    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1))
-    expect(fetchSpy).toHaveBeenCalledWith(profile.qrImageUrl, { cache: 'no-store' })
-    expect(toast.error).not.toHaveBeenCalled()
-    Reflect.deleteProperty(navigator, 'canShare')
-    Reflect.deleteProperty(navigator, 'share')
-    fetchSpy.mockRestore()
-  })
-
-  it('falls back to downloading the QR when iOS refuses the share sheet after the fetch', async () => {
-    const blob = new Blob(['qr'], { type: 'image/png' })
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => blob } as Response)
-    // Safari drops transient user activation during the fetch and rejects share().
-    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
-    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn().mockRejectedValue(new DOMException('No activation', 'NotAllowedError')) })
-    const createObjectURL = vi.fn(() => 'blob:qr')
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: { profile, amount: 1_500_000, mode: 'outstanding' },
-      global: { stubs },
-    })
-
-    await wrapper.get('[data-save-qr]').trigger('click')
-    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1))
-    expect(createObjectURL).toHaveBeenCalledWith(blob)
-    expect(toast.error).not.toHaveBeenCalled()
-    click.mockRestore()
-    fetchSpy.mockRestore()
-    Reflect.deleteProperty(navigator, 'canShare')
-    Reflect.deleteProperty(navigator, 'share')
-  })
-
-  it('explains how to save manually when the QR cannot be downloaded', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: { profile, amount: 1_500_000, mode: 'outstanding' },
-      global: { stubs },
-    })
-
-    await wrapper.get('[data-save-qr]').trigger('click')
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Chưa lưu được mã QR. Hãy nhấn giữ ảnh QR để lưu.'))
-    fetchSpy.mockRestore()
+    expect(html.indexOf('Số tiền cần chuyển')).toBeLessThan(html.indexOf('Số tài khoản'))
+    expect(html.indexOf('Số tài khoản')).toBeLessThan(html.indexOf('data-transfer-content'))
   })
 
   it('reports clipboard failure instead of claiming success', async () => {
