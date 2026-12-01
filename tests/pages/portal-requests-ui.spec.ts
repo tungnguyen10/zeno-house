@@ -46,15 +46,26 @@ const apiError = ref<string | null>(null)
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
 const setChrome = vi.fn()
-const requests = ref<TenantSupportRequest[]>([])
+function makeList() {
+  return {
+    items: ref<TenantSupportRequest[]>([]),
+    status: ref('success'),
+    error: ref<unknown>(null),
+    hasMore: ref(false),
+    loadMore: vi.fn(),
+    loadingMore: ref(false),
+    loadMoreError: ref<string | null>(null),
+    refresh: vi.fn(async () => {}),
+  }
+}
+const open = makeList()
+const resolved = makeList()
+const refresh = vi.fn(async () => {})
 const loadDetail = vi.fn()
 const loadInvoiceContext = vi.fn()
 const invoiceId = '10000000-0000-4000-8000-000000000001'
 const submitting = ref(false)
 const progress = ref(0)
-const hasMore = ref(false)
-const loadMore = vi.fn()
-const loadMoreError = ref<string | null>(null)
 const sessionKey = ref('portal-tenant-a-requests')
 // Minimal vue-router stand-in: same-route query changes run the update guard first.
 let updateGuard: ((to: { query: Record<string, unknown> }) => unknown) | null = null
@@ -87,13 +98,19 @@ beforeEach(() => {
   housingStatus.value = 'success'
   apiError.value = null
   submit.mockResolvedValue(false)
-  requests.value = []
+  for (const list of [open, resolved]) {
+    list.items.value = []
+    list.status.value = 'success'
+    list.error.value = null
+    list.hasMore.value = false
+    list.loadingMore.value = false
+    list.loadMoreError.value = null
+  }
+  refresh.mockImplementation(async () => {})
   loadDetail.mockResolvedValue(null)
   loadInvoiceContext.mockResolvedValue({ invoiceId, invoiceCode: 'INV-2026-001', buildingName: 'Tòa A', roomNumber: 'A101' })
   submitting.value = false
   progress.value = 0
-  hasMore.value = false
-  loadMoreError.value = null
   sessionKey.value = 'portal-tenant-a-requests'
   vi.stubGlobal('definePageMeta', () => {})
   vi.stubGlobal('useRoute', () => route)
@@ -105,7 +122,7 @@ beforeEach(() => {
   vi.stubGlobal('onBeforeRouteUpdate', (guard: typeof updateGuard) => { updateGuard = guard })
   vi.stubGlobal('useRouter', () => router)
   vi.stubGlobal('usePortalContract', () => ({ contract, status: housingStatus, error: ref(null), refresh: vi.fn() }))
-  vi.stubGlobal('usePortalRequests', () => ({ sessionKey, requests, status: ref('success'), error: ref(null), refresh: vi.fn(), loadMore, hasMore, loadingMore: ref(false), loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }))
+  vi.stubGlobal('usePortalRequests', () => ({ sessionKey, open, resolved, refresh, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }))
 })
 
 describe('profile correction request intent', () => {
@@ -194,15 +211,16 @@ describe('profile correction request intent', () => {
 })
 
 describe('request list pull to refresh', () => {
-  it('reports the real outcome of the useFetch refresh', async () => {
-    const error = ref<unknown>(null)
-    const refresh = vi.fn(async () => { error.value = new Error('offline') })
-    vi.stubGlobal('usePortalRequests', () => ({ sessionKey, requests, status: ref('success'), error, refresh, loadMore, hasMore, loadingMore: ref(false), loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }))
+  it('refreshes both lists and reports the real outcome', async () => {
+    refresh.mockImplementationOnce(async () => { open.error.value = new Error('offline') })
     const wrapper = mount(RequestsPage, { global: { stubs } })
     const onRefresh = wrapper.findComponent(stubs.PortalPullToRefresh).props('onRefresh') as () => Promise<boolean>
     await expect(onRefresh()).resolves.toBe(false)
-    refresh.mockImplementationOnce(async () => { error.value = null })
+    refresh.mockImplementationOnce(async () => { open.error.value = null })
     await expect(onRefresh()).resolves.toBe(true)
+    refresh.mockImplementationOnce(async () => { resolved.error.value = new Error('offline') })
+    await expect(onRefresh()).resolves.toBe(false)
+    expect(refresh).toHaveBeenCalledTimes(3)
     wrapper.unmount()
   })
 })
@@ -211,7 +229,7 @@ describe('request compose navigation', () => {
   it('opens a new request in the URL with a header back to the list', async () => {
     const wrapper = mount(RequestsPage, { global: { stubs } })
     expect(wrapper.find('form').exists()).toBe(false)
-    await wrapper.findAll('button').find(button => button.text().includes('Mới'))!.trigger('click')
+    await wrapper.get('[data-create-request]').trigger('click')
     await flushPromises()
     expect(router.push).toHaveBeenCalledWith({ query: { compose: '1' } })
     expect(wrapper.find('form').exists()).toBe(true)
@@ -283,7 +301,7 @@ describe('support detail and safe draft workflow', () => {
   })
 
   it('opens complete detail with local dates, public response and recoverable attachment failure', async () => {
-    requests.value = [request]
+    open.items.value = [request]
     loadDetail.mockResolvedValue({ ...request, publicResponse: 'The latest public response.' })
     const wrapper = mount(RequestsPage, { global: { stubs } })
     await wrapper.get('[data-request-row="request-1"]').trigger('click')
@@ -471,27 +489,132 @@ describe('support detail and safe draft workflow', () => {
   })
 
   it('exposes the next request page and its recoverable error without hiding history', async () => {
-    requests.value = [request]
-    hasMore.value = true
-    loadMoreError.value = 'Could not load older requests'
+    open.items.value = [request]
+    open.hasMore.value = true
+    open.loadMoreError.value = 'Could not load older requests'
     const wrapper = mount(RequestsPage, { global: { stubs } })
     await wrapper.findAll('button').find(button => button.text() === 'Xem yêu cầu cũ hơn')!.trigger('click')
-    expect(loadMore).toHaveBeenCalledTimes(1)
+    expect(open.loadMore).toHaveBeenCalledTimes(1)
+    expect(resolved.loadMore).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain(request.title)
     expect(wrapper.text()).toContain('Could not load older requests')
     wrapper.unmount()
   })
 
   it('closes locally retained request details immediately when the account changes', async () => {
-    requests.value = [request]
+    open.items.value = [request]
     const wrapper = mount(RequestsPage, { global: { stubs } })
     await wrapper.get('[data-request-row="request-1"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
-    requests.value = []
+    open.items.value = []
     sessionKey.value = 'portal-tenant-b-requests'
     await nextTick()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain(request.description)
+    wrapper.unmount()
+  })
+})
+
+describe('Hỗ trợ screen groups', () => {
+  const base: TenantSupportRequest = {
+    id: 'open-1', tenantId: 'tenant-1', buildingId: 'building-1', contractId: 'contract-1',
+    invoiceId: null, invoiceCode: null, title: 'Vòi nước bị rò rỉ', description: 'Nước rò dưới bồn rửa.',
+    status: 'new', attachmentSignedUrl: null, attachmentUnavailable: false, publicResponse: null, respondedAt: null,
+    createdAt: '2026-11-25T10:00:00.000Z', updatedAt: '2026-11-25T10:00:00.000Z',
+  }
+  const openRequest: TenantSupportRequest = { ...base }
+  const resolvedRequest: TenantSupportRequest = { ...base, id: 'resolved-1', title: 'Thay bóng đèn hành lang', status: 'resolved' }
+
+  it('titles the screen Hỗ trợ and shows one primary create action', () => {
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(setChrome).toHaveBeenLastCalledWith({ title: 'Hỗ trợ', back: null })
+    expect(wrapper.findAll('[data-create-request]')).toHaveLength(1)
+    expect(wrapper.get('[data-create-request]').text()).toContain('Tạo yêu cầu')
+    wrapper.unmount()
+  })
+
+  it('keeps a single create action when both groups are empty', () => {
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.findAll('[data-create-request]')).toHaveLength(1)
+    expect(wrapper.findAll('button').filter(button => button.text().includes('Tạo yêu cầu'))).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('groups requests into Đang xử lý and Đã giải quyết from separate lists', () => {
+    open.items.value = [openRequest]
+    resolved.items.value = [resolvedRequest]
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    const openGroup = wrapper.get('[data-request-group="open"]')
+    const resolvedGroup = wrapper.get('[data-request-group="resolved"]')
+    expect(openGroup.text()).toContain('Đang xử lý')
+    expect(openGroup.text()).toContain(openRequest.title)
+    expect(openGroup.text()).not.toContain(resolvedRequest.title)
+    expect(resolvedGroup.text()).toContain('Đã giải quyết')
+    expect(resolvedGroup.text()).toContain(resolvedRequest.title)
+    expect(resolvedGroup.text()).not.toContain(openRequest.title)
+    wrapper.unmount()
+  })
+
+  it('shows the open empty copy and hides the resolved group when it is empty', () => {
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.get('[data-request-group="open"]').text()).toContain('Không có yêu cầu đang xử lý.')
+    expect(wrapper.find('[data-request-group="resolved"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('paginates each group independently', async () => {
+    open.items.value = [openRequest]
+    resolved.items.value = [resolvedRequest]
+    resolved.hasMore.value = true
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.get('[data-request-group="open"]').findAll('button').some(button => button.text() === 'Xem yêu cầu cũ hơn')).toBe(false)
+    await wrapper.get('[data-request-group="resolved"]').findAll('button').find(button => button.text() === 'Xem yêu cầu cũ hơn')!.trigger('click')
+    expect(resolved.loadMore).toHaveBeenCalledTimes(1)
+    expect(open.loadMore).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps a resolved list failure inside its own group', () => {
+    open.items.value = [openRequest]
+    resolved.error.value = new Error('offline')
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    expect(wrapper.get('[data-request-group="open"]').text()).toContain(openRequest.title)
+    expect(wrapper.get('[data-request-group="resolved"]').text()).toContain('Không tải được yêu cầu đã giải quyết')
+    wrapper.unmount()
+  })
+
+  it('uses the Đã giải quyết heading only in the group structure', () => {
+    expect(page).toContain('data-request-group')
+    expect(page).toContain('Đã giải quyết')
+    expect(page).not.toContain('<Teleport to="#portal-header-action">')
+  })
+
+  it('keeps the unsaved draft in memory only', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    route.query = { compose: '1' }
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await wrapper.get('[data-label="Tiêu đề"]').setValue('Vòi nước bị rò rỉ')
+    await wrapper.get('[data-label="Mô tả"]').setValue('Nước rò dưới bồn rửa.')
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+    expect(setItem).not.toHaveBeenCalled()
+    wrapper.unmount()
+    setItem.mockRestore()
+  })
+
+  it('keeps the typed draft after a failed submit', async () => {
+    route.query = { compose: '1' }
+    submit.mockImplementationOnce(async () => { apiError.value = 'Không gửi được yêu cầu giả lập'; return false })
+    const wrapper = mount(RequestsPage, { global: { stubs } })
+    await wrapper.get('[data-label="Tiêu đề"]').setValue('Vòi nước bị rò rỉ')
+    await wrapper.get('[data-label="Mô tả"]').setValue('Nước rò dưới bồn rửa.')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect((wrapper.get('[data-label="Tiêu đề"]').element as HTMLInputElement).value).toBe('Vòi nước bị rò rỉ')
+    expect((wrapper.get('[data-label="Mô tả"]').element as HTMLInputElement).value).toBe('Nước rò dưới bồn rửa.')
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
     wrapper.unmount()
   })
 })

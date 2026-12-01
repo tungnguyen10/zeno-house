@@ -1,11 +1,12 @@
 import { getCurrentInstance } from 'vue'
 import type { ApiSuccess } from '~/types/api'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
-import type { TenantSupportRequestInvoiceContext, TenantSupportRequestPage } from '~/types/tenant-support-requests'
+import type { TenantSupportRequestInvoiceContext } from '~/types/tenant-support-requests'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { uploadWithProgress } from '~/utils/upload'
 import { tenantSupportRequestCreateSchema } from '~/utils/validators/tenant-portal'
 import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
+import { usePortalPagedList } from './usePortalPagedList'
 
 /** Private support requests and single-file evidence; never mutates canonical profile/images. */
 export interface TenantSupportRequestCreateInput {
@@ -18,32 +19,25 @@ export interface TenantSupportRequestCreateInput {
 export function usePortalRequests() {
   const pwaWork = usePwaWorkGuard()
   const sessionKey = usePortalSessionKey('requests')
-  const { data, status, error, refresh: refreshPage } = useFetch<TenantSupportRequestPage>(
-    '/api/tenant/requests',
-    { key: sessionKey, query: { page: 1, limit: 20 }, default: () => ({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } }) },
-  )
+  const listOptions = (status: 'open' | 'resolved') => ({
+    key: () => `${sessionKey.value}:${status}`,
+    url: '/api/tenant/requests',
+    query: { status },
+    pageSize: 20,
+    pageSizeParam: 'limit' as const,
+    errorMessage: 'Không tải được yêu cầu cũ. Hãy thử lại.',
+  })
+  const open = usePortalPagedList<TenantSupportRequest>(listOptions('open'))
+  const resolved = usePortalPagedList<TenantSupportRequest>(listOptions('resolved'))
 
-  const appended = ref<TenantSupportRequest[]>([])
-  const loadedPage = ref(1)
-  const loadingMore = ref(false)
-  const loadMoreError = ref<string | null>(null)
   let listVersion = 0
-  const requests = computed(() => [...new Map([...(data.value?.data ?? []), ...appended.value].map(request => [request.id, request])).values()])
-  const hasMore = computed(() => loadedPage.value < (data.value?.meta?.totalPages ?? 0))
   const submitting = ref(false)
   const progress = ref(0)
   const apiError = ref<string | null>(null)
   const submitController = shallowRef<AbortController | null>(null)
 
-  function resetPages() {
-    listVersion++
-    appended.value = []
-    loadedPage.value = 1
-    loadingMore.value = false
-    loadMoreError.value = null
-  }
   watch(sessionKey, () => {
-    resetPages()
+    listVersion++
     submitController.value?.abort()
     submitController.value = null
     submitting.value = false
@@ -56,29 +50,8 @@ export function usePortalRequests() {
   })
 
   async function refresh() {
-    resetPages()
-    await refreshPage()
-  }
-
-  async function loadMore() {
-    if (!hasMore.value || loadingMore.value) return
-    const version = listVersion
-    const key = sessionKey.value
-    const nextPage = loadedPage.value + 1
-    loadingMore.value = true
-    loadMoreError.value = null
-    try {
-      const response = await apiFetch<TenantSupportRequestPage>('/api/tenant/requests', { query: { page: nextPage, limit: 20 } })
-      if (version !== listVersion || key !== sessionKey.value) return
-      appended.value.push(...response.data)
-      loadedPage.value = nextPage
-    }
-    catch (error) {
-      if (version === listVersion && key === sessionKey.value) loadMoreError.value = getApiErrorMessage(error, 'Không tải được yêu cầu cũ. Hãy thử lại.')
-    }
-    finally {
-      if (version === listVersion && key === sessionKey.value) loadingMore.value = false
-    }
+    listVersion++
+    await Promise.all([open.refresh(), resolved.refresh()])
   }
 
   async function loadDetail(id: string): Promise<TenantSupportRequest | null> {
@@ -161,5 +134,5 @@ export function usePortalRequests() {
     }
   }
 
-  return { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }
+  return { sessionKey, open, resolved, refresh, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }
 }

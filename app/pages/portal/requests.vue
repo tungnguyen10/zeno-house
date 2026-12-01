@@ -35,13 +35,28 @@ const canRouteRequest = computed(() => isPaymentReport.value
   ? Boolean(invoiceContext.value) && !invoiceContextLoading.value && !invoiceContextError.value
   : housingStatus.value === 'success' && Boolean(contract.value))
 
-const { sessionKey, requests, status, error, refresh, loadMore, hasMore, loadingMore, loadMoreError, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError } = usePortalRequests()
+const { sessionKey, open, resolved, refresh, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError } = usePortalRequests()
 const toast = usePortalToast()
 
 async function pullRefresh() {
   await refresh()
-  return !error.value
+  return !open.error.value && !resolved.error.value
 }
+
+const requestGroups = computed(() => [
+  { key: 'open', title: 'Đang xử lý', list: open, emptyCopy: 'Không có yêu cầu đang xử lý.', errorTitle: 'Không tải được yêu cầu đang xử lý' },
+  { key: 'resolved', title: 'Đã giải quyết', list: resolved, emptyCopy: '', errorTitle: 'Không tải được yêu cầu đã giải quyết' },
+].map(({ list, ...group }) => ({
+  ...group,
+  items: list.items.value,
+  pending: list.status.value === 'pending' && !list.items.value.length,
+  failed: Boolean(list.error.value) && !list.items.value.length,
+  hasMore: list.hasMore.value,
+  loadingMore: list.loadingMore.value,
+  loadMoreError: list.loadMoreError.value,
+  loadMore: list.loadMore,
+  refresh: list.refresh,
+})).filter(group => group.key === 'open' || group.items.length > 0 || group.failed))
 
 const mode = ref<'list' | 'create'>('list')
 const attachmentInput = ref<HTMLInputElement | null>(null)
@@ -319,74 +334,75 @@ async function onSubmit() {
 
 <template>
   <div>
-    <Teleport to="#portal-header-action">
-      <PortalButton v-if="mode === 'list'" size="sm" @click="startCompose">
-        <IconPlus class="h-4 w-4" aria-hidden="true" />
-        Mới
-      </PortalButton>
-    </Teleport>
-
     <!-- List mode -->
     <PortalPullToRefresh v-if="mode === 'list'" :on-refresh="pullRefresh">
-      <div class="px-4 py-5 lg:px-8 lg:py-8">
-        <PortalCard v-if="status === 'pending' && !requests.length" :padded="false" class="overflow-hidden" aria-busy="true">
-          <p class="sr-only" role="status">Đang tải yêu cầu…</p>
-          <div v-for="n in 4" :key="n" data-request-skeleton class="space-y-2 border-b border-portal-border px-4 py-4 last:border-b-0 md:px-5">
-            <PortalSkeleton class="h-5 w-24 rounded-full" />
-            <PortalSkeleton class="h-4 w-2/3 rounded-md" />
-            <PortalSkeleton class="h-3 w-1/3 rounded-md" />
-          </div>
-        </PortalCard>
+      <div class="space-y-6 px-4 py-5 lg:px-8 lg:py-8">
+        <PortalButton data-create-request class="w-full sm:w-auto" @click="startCompose">
+          <IconPlus class="h-4 w-4" aria-hidden="true" />
+          Tạo yêu cầu
+        </PortalButton>
 
-        <PortalEmptyState
-          v-else-if="error"
-          tone="error"
-          title="Không tải được yêu cầu"
-          description="Đã xảy ra lỗi khi tải danh sách yêu cầu."
-          action-label="Thử lại"
-          @action="refresh"
-        />
-
-        <PortalEmptyState
-          v-else-if="requests.length === 0"
-          title="Chưa có yêu cầu"
-          description="Gửi yêu cầu hỗ trợ và theo dõi tiến độ tại đây."
-          action-label="Tạo yêu cầu"
-          @action="startCompose"
+        <section
+          v-for="group in requestGroups"
+          :key="group.key"
+          :data-request-group="group.key"
+          :aria-labelledby="`request-group-${group.key}`"
+          class="space-y-3"
         >
-          <template #icon>
-            <IconMessageCircle class="h-6 w-6" aria-hidden="true" />
-          </template>
-        </PortalEmptyState>
+          <h2 :id="`request-group-${group.key}`" class="portal-type-heading px-1 text-portal-title">{{ group.title }}</h2>
 
-        <PortalCard v-else :padded="false" class="overflow-hidden">
-          <ul>
-            <li v-for="request in requests" :key="request.id" class="border-b border-portal-border last:border-b-0">
-              <button
-                type="button"
-                :data-request-row="request.id"
-                class="group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none md:px-5"
-                @click="openDetail(request)"
-              >
-                <span class="min-w-0 flex-1">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <PortalStatusBadge :status="request.status" />
-                    <span v-if="request.publicResponse" class="portal-type-caption font-semibold text-portal-title">Đã phản hồi</span>
+          <PortalCard v-if="group.pending" :padded="false" class="overflow-hidden" aria-busy="true">
+            <p class="sr-only" role="status">Đang tải yêu cầu…</p>
+            <div v-for="n in 3" :key="n" data-request-skeleton class="space-y-2 border-b border-portal-border px-4 py-4 last:border-b-0 md:px-5">
+              <PortalSkeleton class="h-5 w-24 rounded-full" />
+              <PortalSkeleton class="h-4 w-2/3 rounded-md" />
+              <PortalSkeleton class="h-3 w-1/3 rounded-md" />
+            </div>
+          </PortalCard>
+
+          <PortalCard v-else-if="group.failed">
+            <PortalEmptyState
+              tone="error"
+              :title="group.errorTitle"
+              description="Đã xảy ra lỗi khi tải danh sách yêu cầu."
+              action-label="Thử lại"
+              @action="group.refresh"
+            />
+          </PortalCard>
+
+          <PortalCard v-else-if="!group.items.length">
+            <p class="portal-type-body text-portal-body">{{ group.emptyCopy }}</p>
+          </PortalCard>
+
+          <PortalCard v-else :padded="false" class="overflow-hidden">
+            <ul>
+              <li v-for="request in group.items" :key="request.id" class="border-b border-portal-border last:border-b-0">
+                <button
+                  type="button"
+                  :data-request-row="request.id"
+                  class="group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none md:px-5"
+                  @click="openDetail(request)"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="flex flex-wrap items-center gap-2">
+                      <PortalStatusBadge :status="request.status" />
+                      <span v-if="request.publicResponse" class="portal-type-caption font-semibold text-portal-title">Đã phản hồi</span>
+                    </span>
+                    <span class="portal-type-body mt-2 line-clamp-2 block break-words font-semibold text-portal-title">{{ request.title }}</span>
+                    <span class="portal-type-caption mt-1 block break-words text-portal-body">
+                      {{ dateLabel(request.createdAt) }}<template v-if="request.invoiceCode"> · Hóa đơn {{ request.invoiceCode }}</template>
+                    </span>
                   </span>
-                  <span class="portal-type-body mt-2 line-clamp-2 block break-words font-semibold text-portal-title">{{ request.title }}</span>
-                  <span class="portal-type-caption mt-1 block break-words text-portal-body">
-                    {{ dateLabel(request.createdAt) }}<template v-if="request.invoiceCode"> · Hóa đơn {{ request.invoiceCode }}</template>
-                  </span>
-                </span>
-                <IconChevronRight class="mt-1 size-4 shrink-0 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
-              </button>
-            </li>
-          </ul>
-        </PortalCard>
-        <div v-if="requests.length && (hasMore || loadMoreError)" class="mt-5 space-y-3">
-          <p v-if="loadMoreError" role="alert" class="portal-type-body text-portal-danger-ink">{{ loadMoreError }}</p>
-          <PortalButton variant="secondary" block :loading="loadingMore" @click="loadMore">Xem yêu cầu cũ hơn</PortalButton>
-        </div>
+                  <IconChevronRight class="mt-1 size-4 shrink-0 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
+          </PortalCard>
+          <div v-if="group.items.length && (group.hasMore || group.loadMoreError)" class="space-y-3">
+            <p v-if="group.loadMoreError" role="alert" class="portal-type-body text-portal-danger-ink">{{ group.loadMoreError }}</p>
+            <PortalButton variant="secondary" block :loading="group.loadingMore" @click="group.loadMore">Xem yêu cầu cũ hơn</PortalButton>
+          </div>
+        </section>
       </div>
     </PortalPullToRefresh>
 
