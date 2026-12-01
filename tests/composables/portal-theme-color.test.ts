@@ -6,7 +6,7 @@ import { PORTAL_THEME_COLORS, portalThemeColorMeta } from '~/utils/theme/portal-
 const scss = readFileSync(resolve('app/assets/scss/main.scss'), 'utf8')
 
 describe('portal theme-color (D8)', () => {
-  it('matches the portal chrome token of each theme', () => {
+  it('matches the portal surface token of each theme', () => {
     expect(scss).toMatch(new RegExp(`\\.portal-shell \\{[^}]*--portal-surface: ${PORTAL_THEME_COLORS.dark};`))
     expect(scss).toMatch(new RegExp(`\\.portal-shell\\[data-theme='light'\\][^{]*\\{[^}]*--portal-surface: ${PORTAL_THEME_COLORS.light};`))
   })
