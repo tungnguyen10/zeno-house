@@ -81,7 +81,7 @@ The system SHALL expose tenant self-service endpoints under `/api/tenant/**`, av
 - **THEN** the endpoint returns an empty/absent result, not another tenant's data
 
 ### Requirement: Tenant invoice list and detail
-`GET /api/tenant/invoices` SHALL accept `page` and `page_size` (default 20, maximum 100) and return an exact scoped count with `total`, `page`, `limit`, and `totalPages`, plus immutable `dueDate`, `gracePeriodDays`, and `overdueDate` schedule fields. Derived overdue status SHALL use `overdueDate`, not `dueDate`. Primary tenant scope SHALL remain `tenant_id` so historical invoices are retained. Active roommate scope SHALL be the server-resolved current `contract_id`, including invoices issued before move-in. The portal SHALL be able to request subsequent pages without replacing already loaded rows. `GET /api/tenant/invoices/[id]` SHALL enforce the same scope before returning charge lines or recorded payments; otherwise it SHALL return a consistent not-found response.
+`GET /api/tenant/invoices` SHALL accept `page` and `page_size` (default 20, maximum 100) and an optional `scope` of `outstanding` or `history`, and return an exact scoped count with `total`, `page`, `limit`, and `totalPages`, plus immutable `dueDate`, `gracePeriodDays`, and `overdueDate` schedule fields. `scope=outstanding` SHALL filter to stored statuses `issued`, `partial` and `overdue`; `scope=history` SHALL filter to `paid` and `void`; omitting `scope` SHALL keep the previous unfiltered behavior and response shape. Drafts SHALL never be returned, an unknown `scope` SHALL be rejected by validation, and the filter SHALL apply on top of the same server-resolved tenant or contract scope with exact counts and pagination per scope. Derived overdue status SHALL use `overdueDate`, not `dueDate`. Primary tenant scope SHALL remain `tenant_id` so historical invoices are retained. Active roommate scope SHALL be the server-resolved current `contract_id`, including invoices issued before move-in. The portal SHALL be able to request subsequent pages without replacing already loaded rows. `GET /api/tenant/invoices/[id]` SHALL enforce the same scope before returning charge lines or recorded payments; otherwise it SHALL return a consistent not-found response.
 
 #### Scenario: List primary or historical own invoices
 - **WHEN** a tenant whose resolved scope is their own tenant ID calls `GET /api/tenant/invoices`
@@ -98,6 +98,19 @@ The system SHALL expose tenant self-service endpoints under `/api/tenant/**`, av
 #### Scenario: Roommate lists shared-contract invoices
 - **WHEN** an active roommate calls `GET /api/tenant/invoices`
 - **THEN** only invoices for the resolved shared contract are returned
+
+#### Scenario: An old unpaid invoice lies beyond page one
+- **WHEN** an unpaid invoice is older than the first page of the caller's full history
+- **THEN** `GET /api/tenant/invoices?scope=outstanding` returns it on its first page, independently of how many paid or void invoices exist
+- **AND** `scope=history` returns only paid and void invoices and paginates them on its own
+
+#### Scenario: Scope filter keeps the same tenant or contract scope
+- **WHEN** a primary tenant or an active roommate calls the list with `scope=outstanding` or `scope=history`
+- **THEN** the primary tenant sees only their own `tenant_id` invoices and the roommate only the resolved shared-contract invoices, exactly as without `scope`
+
+#### Scenario: Unknown scope value
+- **WHEN** a request supplies a `scope` other than `outstanding` or `history`
+- **THEN** the endpoint rejects it with a validation error
 
 #### Scenario: Roommate cannot read another contract invoice
 - **WHEN** a roommate requests an invoice outside the resolved shared contract
@@ -126,6 +139,7 @@ The system SHALL expose tenant self-service endpoints under `/api/tenant/**`, av
 #### Scenario: Existing scope and immutable payment instructions remain
 - **WHEN** a tenant or active roommate requests an invoice within their resolved scope
 - **THEN** the API returns only authorized invoice data and the stored payment-profile snapshot without substituting current building data
+- **AND** the redesigned portal UI renders only the snapshot's text fields; the DTO itself is unchanged and still carries the snapshot's signed QR URL for other consumers
 
 ### Requirement: Complete-scope bootstrap financial summary
 `GET /api/tenant/bootstrap` SHALL include `financialSummary` with `outstandingAmount`, `outstandingCount`, `overdueAmount`, `overdueCount`, and `nextInvoice` (a tenant invoice list DTO or null), independently of its first invoice page. The summary SHALL use the same primary/historical or active-roommate invoice scope as list/detail. It SHALL include only issued, partial, or overdue invoices with a positive remaining balance and no void marker; draft, paid, zero-balance and void invoices SHALL be excluded. Part-paid debt SHALL count as overdue after its stored `overdueDate`, using the Vietnam calendar date. `nextInvoice` SHALL prioritize overdue obligations, then the earliest known due date, with unscheduled legacy debt after dated obligations within the same priority group. An incomplete repository batch SHALL fail the read instead of returning a partial sum as a complete balance.

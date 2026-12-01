@@ -42,11 +42,20 @@ The system SHALL persist tenant-authored support requests in a `support_requests
 ---
 
 ### Requirement: Tenant self-scoped support request API
-`GET /api/tenant/requests` SHALL return only the caller's requests, ordered by creation time and ID descending, with exact `total`, `page`, `limit`, and `totalPages` metadata. It SHALL accept strict `page` and `limit` parameters (default 20, maximum 50). `GET /api/tenant/requests/[id]` SHALL return the caller's complete request or a consistent not-found response. Generic `POST /api/tenant/requests` submissions SHALL derive the caller's tenant and current primary-or-roommate housing context server-side, enforce current contract/occupancy eligibility, and reject unrelated or stale context. Explicit invoice-linked submissions SHALL instead use the authorized invoice context defined below. Optional attachments remain in the private `tenant-documents` bucket under server-built paths. Tenant reads retain personal request history without requiring current housing; generic creation requires active housing.
+`GET /api/tenant/requests` SHALL return only the caller's requests, ordered by creation time and ID descending, with exact `total`, `page`, `limit`, and `totalPages` metadata. It SHALL accept strict `page` and `limit` parameters (default 20, maximum 50) and an optional `status` filter of `open` (stored statuses `new` and `in_progress`) or `resolved` (stored status `resolved`); omitting `status` SHALL keep the unfiltered behavior and response shape, an unknown value SHALL be rejected, and the filter SHALL apply on top of the same personal-timeline scope with exact `total`, `page`, `limit` and `totalPages` per filter. `GET /api/tenant/requests/[id]` SHALL return the caller's complete request or a consistent not-found response. Generic `POST /api/tenant/requests` submissions SHALL derive the caller's tenant and current primary-or-roommate housing context server-side, enforce current contract/occupancy eligibility, and reject unrelated or stale context. Explicit invoice-linked submissions SHALL instead use the authorized invoice context defined below. Optional attachments remain in the private `tenant-documents` bucket under server-built paths. Tenant reads retain personal request history without requiring current housing; generic creation requires active housing.
 
 #### Scenario: List own requests
 - **WHEN** a tenant lists requests
 - **THEN** only the caller's requests are returned
+
+#### Scenario: Filter by open or resolved
+- **WHEN** a tenant lists requests with `status=open`
+- **THEN** only the caller's `new` and `in_progress` requests are returned, and `total` equals the open count (usable as the home open-request count with `limit=1`)
+- **AND** `status=resolved` returns only the caller's `resolved` requests, each filter paginating on its own
+
+#### Scenario: Unknown status filter
+- **WHEN** a list request supplies a `status` other than `open` or `resolved`
+- **THEN** the endpoint rejects it with a validation error
 
 #### Scenario: Primary tenant creates current-contract request
 - **WHEN** a primary tenant creates a request for their current active contract

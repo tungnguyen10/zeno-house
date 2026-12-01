@@ -56,7 +56,7 @@ In-place updates SHALL be allowed only on explicitly audited routes. Other route
 ---
 
 ### Requirement: Install prompt and iOS support
-The app SHALL present one app-scoped, custom, dismissible install prompt driven by `beforeinstallprompt` on supporting platforms, and SHALL NOT show it before authentication, on first paint, or when already running in `display-mode: standalone`. The app-scoped host MAY capture install availability before authentication so the prompt remains usable after sign-in, but its UI SHALL only become visible to an authenticated user on the portal or dashboard. For iOS and iPadOS, where `beforeinstallprompt` is not fired, the app SHALL recognize both mobile and desktop-class iPad user agents and provide a browser-neutral "Add to Home Screen" instruction sheet. The sheet SHALL cover the current Share → Add to Home Screen → Open as Web App → Add flow and direct users to Safari when their current browser does not expose the action. The app SHALL set `apple-touch-icon`, `apple-mobile-web-app-capable`, a status-bar style, and media-qualified light and dark startup images for supported iPhone and iPad sizes in portrait and landscape. Startup imagery SHALL use the portal canvas colors and Zeno mark so an installed tenant transitions continuously into the portal bootstrap splash, while dashboard and auth layouts SHALL NOT gain an application-managed splash. The portal splash SHALL appear only when the installed app cold-starts into the portal (standalone display, first document) while shared bootstrap is still pending, with no minimum interval and a 150 ms fade-out (portal SSR normally resolves bootstrap before render, so the splash rarely appears in practice); browser tabs, reloads whose data is already loaded and in-app navigation (including right after sign-in) SHALL go straight to content. While the portal is mounted, `theme-color` SHALL match the portal chrome of the active theme (following the system scheme until the tenant's theme is known). The product-wide manifest `theme_color` is the light portal chrome `#1e3a5f`, which installed dashboard users also see in the Android launch splash, task switcher and pre-load bar.
+The app SHALL present one app-scoped, custom, dismissible install prompt driven by `beforeinstallprompt` on supporting platforms, and SHALL NOT show it before authentication, on first paint, or when already running in `display-mode: standalone`. The app-scoped host MAY capture install availability before authentication so the prompt remains usable after sign-in, but its UI SHALL only become visible to an authenticated user on the portal or dashboard. For iOS and iPadOS, where `beforeinstallprompt` is not fired, the app SHALL recognize both mobile and desktop-class iPad user agents and provide a browser-neutral "Add to Home Screen" instruction sheet. The sheet SHALL cover the current Share → Add to Home Screen → Open as Web App → Add flow and direct users to Safari when their current browser does not expose the action. The app SHALL set `apple-touch-icon`, `apple-mobile-web-app-capable`, a status-bar style, and media-qualified light and dark startup images for supported iPhone and iPad sizes in portrait and landscape. Startup imagery SHALL use the Zeno mark on the product-wide light (`#f8fafc`) and dark (`#0b1624`) backgrounds, which the tenant portal redesign V2 leaves unchanged on purpose (they no longer equal the V2 portal canvas) so an installed tenant transitions into the portal bootstrap splash, while dashboard and auth layouts SHALL NOT gain an application-managed splash. The portal splash SHALL appear only when the installed app cold-starts into the portal (standalone display, first document) while shared bootstrap is still pending, with no minimum interval and a 150 ms fade-out (portal SSR normally resolves bootstrap before render, so the splash rarely appears in practice); browser tabs, reloads whose data is already loaded and in-app navigation (including right after sign-in) SHALL go straight to content. While the portal is mounted, `theme-color` SHALL match the portal header surface of the active theme (`#ffffff` light, `#16201d` dark, following the system scheme until the tenant's theme is known). The product-wide manifest `theme_color` (`#1e3a5f`) and `background_color` (`#f8fafc`) are unchanged by the V2 redesign on purpose: installed dashboard users also see them in the Android launch splash, task switcher and pre-load bar, so the admin experience must not change; this is a recorded exception to the per-theme portal values.
 
 #### Scenario: Custom install prompt on supported platforms
 - **WHEN** `beforeinstallprompt` fires and the app is not already installed
@@ -80,7 +80,7 @@ The app SHALL present one app-scoped, custom, dismissible install prompt driven 
 
 #### Scenario: Tenant launch continues into bootstrap splash
 - **WHEN** the native startup image of the installed app yields to a tenant portal whose bootstrap is still pending
-- **THEN** the portal-scoped splash continues with matching canvas and centered Zeno mark until bootstrap is ready, then fades out in 150 ms
+- **THEN** the portal-scoped splash continues with the portal canvas and centered Zeno mark until bootstrap is ready, then fades out in 150 ms
 
 #### Scenario: No splash in a browser tab or after in-app navigation
 - **WHEN** the portal opens in a browser tab, reloads with its data already loaded, or is reached by in-app navigation such as sign-in
@@ -88,7 +88,11 @@ The app SHALL present one app-scoped, custom, dismissible install prompt driven 
 
 #### Scenario: Status bar follows the portal theme
 - **WHEN** a tenant uses the portal with a light or dark theme
-- **THEN** the document `theme-color` matches that theme's portal chrome, and the portal shell declares the matching `color-scheme`
+- **THEN** the document `theme-color` matches that theme's portal header surface (`#ffffff` light, `#16201d` dark), and the portal shell declares the matching `color-scheme`
+
+#### Scenario: Manifest colours stay product-wide
+- **WHEN** the web manifest and Apple startup images are inspected after the portal redesign V2
+- **THEN** `theme_color` is still `#1e3a5f`, `background_color` still `#f8fafc` and the startup images are unchanged, so the installed dashboard is unaffected
 
 #### Scenario: No managed splash outside tenant portal
 - **WHEN** an authenticated admin, owner, or manager is routed to the dashboard, or a guest opens an auth page
@@ -110,6 +114,10 @@ The PWA SHALL precache only declared non-sensitive static assets and the offline
 #### Scenario: Personal data not cached
 - **WHEN** a tenant fetches invoices, profile, contract, identity images, or documents
 - **THEN** the response, including any signed URL, is not written to any service-worker cache
+
+#### Scenario: No-private-cache policy is regression-tested
+- **WHEN** the service worker and its tenant push modules change
+- **THEN** a test fails if they introduce a caching strategy (`CacheFirst`, `CacheOnly`, `StaleWhileRevalidate`, `NetworkFirst`), a Cache API write, a runtime route other than the navigation route, or a runtime cache for `/api/`
 
 ---
 
