@@ -56,43 +56,65 @@ function portalTemplates(dir: string): string[] {
 
 describe('tenant portal design foundation', () => {
   it.each([
-    ['--portal-bg', '#0b1624'],
-    ['--portal-surface', '#14283d'],
-    ['--portal-chrome', '#102a46'],
+    ['--portal-bg', '#0e1513'],
+    ['--portal-surface', '#16201d'],
+    ['--portal-surface-muted', '#1c2925'],
     ['--portal-accent', '#2dd4bf'],
-    ['--portal-warning', '#fb923c'],
-  ])('defines the dark-first MapTrack %s token as %s', (token, value) => {
-    expect(scss).toContain(`${token}: ${value}`)
-  })
-
-  it('defines a light MapTrack override without changing the portal scope', () => {
-    expect(scss).toMatch(/\.portal-shell\[data-theme='light'\],\s*html\[data-portal-theme='light'\] \.portal-shell:not\(\[data-theme\]\)\s*\{/)
-    expect(scss).toContain('--portal-bg: #f8fafc')
-    expect(scss).toContain('--portal-surface: #ffffff')
-    expect(scss).toContain('--portal-chrome: #1e3a5f')
-    expect(scss).toContain('--portal-warning: #f97316')
-  })
-
-  it('uses the AA-safe light accent and leaves the dark accent unchanged (D1)', () => {
-    expect(lightBlock()).toContain('--portal-accent: #0f766e;')
-    expect(lightBlock()).toContain('--portal-accent-hover: #115e59;')
-    expect(lightBlock()).toContain('--ui-accent: 15 118 110;')
-    expect(darkBlock()).toContain('--portal-accent: #2dd4bf;')
-    expect(scss).not.toContain('#0d9488')
+    ['--portal-accent-soft', '#14332e'],
+    ['--portal-title', '#e8f0ec'],
+    ['--portal-muted', '#9db0a8'],
+    ['--portal-border', '#2a3834'],
+    ['--portal-border-control', '#63786f'],
+    ['--portal-warning-ink', '#fcd34d'],
+  ])('defines the V2 dark %s token as %s', (token, value) => {
+    expect(darkBlock()).toContain(`${token}: ${value};`)
   })
 
   it.each([
-    ['light accent text on surface', '#0f766e', '#ffffff', 4.5],
-    ['light accent text on canvas', '#0f766e', '#f8fafc', 4.5],
-    ['light accent text on accent-soft', '#0f766e', '#e6fffa', 4.5],
-    ['light primary label on accent', '#f8fafc', '#0f766e', 4.5],
-    ['light muted text on canvas', '#64748b', '#f8fafc', 4.5],
-    ['light chrome ink focus ring on chrome', '#ffffff', '#1e3a5f', 3],
-    ['dark accent text on surface', '#2dd4bf', '#14283d', 4.5],
-    ['dark primary label on accent', '#0b1624', '#2dd4bf', 4.5],
-    ['dark muted text on muted surface', '#94a3b8', '#1d354c', 4.5],
-    ['dark chrome ink focus ring on chrome', '#f8fafc', '#102a46', 3],
-  ])('keeps %s at the WCAG AA threshold', (_name, foreground, background, minimum) => {
+    ['--portal-bg', '#f6f8f7'],
+    ['--portal-surface', '#ffffff'],
+    ['--portal-surface-muted', '#f6f8f7'],
+    ['--portal-accent', '#0f766e'],
+    ['--portal-accent-soft', '#e8f3ef'],
+    ['--portal-title', '#172523'],
+    ['--portal-muted', '#64746e'],
+    ['--portal-border', '#e0e7e3'],
+    ['--portal-border-control', '#7b8c85'],
+    ['--portal-warning-ink', '#b45309'],
+  ])('defines the V2 light %s token as %s', (token, value) => {
+    expect(lightBlock()).toContain(`${token}: ${value};`)
+  })
+
+  it('keeps the light override scoped to the portal shell', () => {
+    expect(scss).toMatch(/\.portal-shell\[data-theme='light'\],\s*html\[data-portal-theme='light'\] \.portal-shell:not\(\[data-theme\]\)\s*\{/)
+  })
+
+  it.each([
+    ['light text on canvas', '#172523', '#f6f8f7', 4.5],
+    ['light text on surface', '#172523', '#ffffff', 4.5],
+    ['light muted on canvas', '#64746e', '#f6f8f7', 4.5],
+    ['light muted on surface', '#64746e', '#ffffff', 4.5],
+    ['light accent on surface', '#0f766e', '#ffffff', 4.5],
+    ['light accent on accent-soft', '#0f766e', '#e8f3ef', 4.5],
+    ['light on-accent label', '#ffffff', '#0f766e', 4.5],
+    ['light positive ink on surface', '#047857', '#ffffff', 4.5],
+    ['light warning ink on surface', '#b45309', '#ffffff', 4.5],
+    ['light danger ink on surface', '#b91c1c', '#ffffff', 4.5],
+    ['light control border on surface', '#7b8c85', '#ffffff', 3],
+    ['light control border on canvas', '#7b8c85', '#f6f8f7', 3],
+    ['dark text on canvas', '#e8f0ec', '#0e1513', 4.5],
+    ['dark text on surface', '#e8f0ec', '#16201d', 4.5],
+    ['dark muted on surface', '#9db0a8', '#16201d', 4.5],
+    ['dark muted on muted surface', '#9db0a8', '#1c2925', 4.5],
+    ['dark accent on surface', '#2dd4bf', '#16201d', 4.5],
+    ['dark accent on accent-soft', '#5eead4', '#14332e', 4.5],
+    ['dark on-accent label', '#062b28', '#2dd4bf', 4.5],
+    ['dark positive ink on surface', '#6ee7b7', '#16201d', 4.5],
+    ['dark warning ink on surface', '#fcd34d', '#16201d', 4.5],
+    ['dark danger ink on surface', '#fca5a5', '#16201d', 4.5],
+    ['dark control border on surface', '#63786f', '#16201d', 3],
+    ['dark control border on muted surface', '#63786f', '#1c2925', 3],
+  ])('keeps %s at its WCAG threshold', (_name, foreground, background, minimum) => {
     expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(minimum)
   })
 
@@ -108,7 +130,7 @@ describe('tenant portal design foundation', () => {
 
   it('maps Tailwind portal colours to the theme channels instead of static hex (D2)', () => {
     const portal = tailwindConfig.theme.extend.colors.portal as Record<string, string>
-    for (const key of ['canvas', 'surface', 'surface-muted', 'title', 'body', 'muted', 'accent', 'accent-soft', 'border', 'positive-ink', 'warning-ink', 'danger-ink']) {
+    for (const key of ['canvas', 'surface', 'surface-muted', 'title', 'body', 'muted', 'accent', 'accent-soft', 'border', 'border-control', 'positive-ink', 'warning-ink', 'danger-ink']) {
       expect(portal[key], key).toMatch(/^rgb\(var\(--portal-[\w-]+-rgb\) \/ <alpha-value>\)$/)
     }
     expect(portal.canvas).toBe('rgb(var(--portal-bg-rgb) / <alpha-value>)')

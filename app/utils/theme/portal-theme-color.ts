@@ -1,7 +1,7 @@
-/** Installed-app status bar / task switcher colour: the portal chrome of each theme. */
+/** Installed-app status bar / task switcher colour: the portal header surface of each theme. */
 export const PORTAL_THEME_COLORS = {
-  light: '#1e3a5f',
-  dark: '#102a46',
+  light: '#ffffff',
+  dark: '#16201d',
 } as const
 
 // A type alias (not an interface) so unhead's meta input accepts it structurally.

@@ -87,6 +87,7 @@ export default {
           'muted',
           'border',
           'border-strong',
+          'border-control',
           'positive',
           'positive-ink',
           'warning',
