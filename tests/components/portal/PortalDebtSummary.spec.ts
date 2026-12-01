@@ -26,10 +26,28 @@ describe('portal total debt action', () => {
     expect(dueOnly.get('[data-debt-figure]').classes()).toContain('portal-money--due')
   })
 
-  it('opens the prioritized outstanding invoice rather than the latest history item', async () => {
-    const wrapper = render()
-    await wrapper.get('button').trigger('click')
+  it('opens the prioritized outstanding invoice when exactly one invoice is outstanding', async () => {
+    const wrapper = render({ ...summary, outstandingCount: 1, overdueCount: 0, overdueAmount: 0 })
+    const cta = wrapper.get('[data-debt-cta]')
+    expect(cta.text()).toBe('Xem hóa đơn')
+    await cta.trigger('click')
     expect(wrapper.emitted('openInvoice')).toEqual([['older-unpaid']])
+    expect(wrapper.emitted('openHistory')).toBeUndefined()
+  })
+
+  it('opens the outstanding list when several invoices are outstanding', async () => {
+    const wrapper = render()
+    const cta = wrapper.get('[data-debt-cta]')
+    expect(cta.text()).toBe('Xem hóa đơn')
+    await cta.trigger('click')
+    expect(wrapper.emitted('openHistory')).toHaveLength(1)
+    expect(wrapper.emitted('openInvoice')).toBeUndefined()
+  })
+
+  it('falls back to the outstanding list when the next invoice is unknown', async () => {
+    const wrapper = render({ ...summary, nextInvoice: null })
+    await wrapper.get('[data-debt-cta]').trigger('click')
+    expect(wrapper.emitted('openHistory')).toHaveLength(1)
   })
 
   it('has no payment action when the authoritative total is settled', () => {

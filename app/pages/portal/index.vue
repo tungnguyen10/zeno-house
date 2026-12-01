@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
 import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
-import { buildPortalFinancialOverview } from '~/utils/tenant-portal/financial-overview'
 import { portalGreeting } from '~/utils/tenant-portal/greeting'
 import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
 
@@ -17,21 +16,19 @@ setChrome({ title: 'Zeno House', back: null })
 const { profile, status: profileStatus } = usePortalProfile()
 const { contract, status: contractStatus } = usePortalContract()
 const {
-  invoices,
   latest,
   financialSummary,
   status: invoiceStatus,
   error: bootstrapError,
   refresh: refreshInvoices,
 } = usePortalInvoices()
+const { count: openRequestCount, refresh: refreshOpenRequests } = usePortalOpenRequestCount()
+const { unreadCount } = usePortalNotifications()
 
 const loading = computed(
   () => !profile.value && (profileStatus.value === 'pending'
     || contractStatus.value === 'pending'
     || invoiceStatus.value === 'pending'),
-)
-const financialOverview = computed(() =>
-  buildPortalFinancialOverview(invoices.value, 6),
 )
 const latestState = computed(() => latest.value ? portalInvoiceState(latest.value) : null)
 const showLatest = computed(() => latest.value && latest.value.id !== financialSummary.value?.nextInvoice?.id)
@@ -39,7 +36,7 @@ const showLatest = computed(() => latest.value && latest.value.id !== financialS
 const greeting = computed(() => portalGreeting())
 
 async function refreshAll() {
-  await refreshInvoices()
+  await Promise.all([refreshInvoices(), refreshOpenRequests()])
   return !bootstrapError.value
 }
 </script>
@@ -76,9 +73,15 @@ async function refreshAll() {
         v-if="!loading && financialSummary"
         :summary="financialSummary"
         @open-invoice="navigateTo(`/portal/invoices/${$event}`)"
-        @open-history="navigateTo('/portal/invoices')"
+        @open-history="navigateTo('/portal/invoices?view=outstanding')"
       />
       <PortalSkeleton v-else-if="loading" variant="statement" />
+
+      <PortalHomeAttention
+        v-if="!loading"
+        :open-requests="openRequestCount"
+        :unread="unreadCount"
+      />
 
       <!-- Latest history is secondary to unresolved balances across all periods. -->
       <section v-if="!loading && (showLatest || !latest)" class="space-y-3">
@@ -112,29 +115,7 @@ async function refreshAll() {
         <p v-else-if="!latest" class="portal-type-body text-portal-body">Hóa đơn sẽ xuất hiện tại đây khi được phát hành.</p>
       </section>
 
-      <!-- Financial overview -->
-      <section v-if="!loading && financialOverview.labels.length >= 2" class="flex flex-col gap-3">
-        <h2 class="portal-type-heading text-portal-title">Chi phí gần đây</h2>
-        <PortalCard>
-          <PortalSpendingChart :invoices="invoices" />
-          <p class="portal-type-caption mt-3 text-portal-body">Theo các hóa đơn đã tải, tối đa 6 tháng hiển thị.</p>
-          <!-- Integrated finance metrics -->
-          <div class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] divide-x divide-portal-border border-t border-portal-border pt-4">
-            <div class="min-w-0 pr-3">
-            <p class="portal-type-caption text-portal-body">Bình quân mỗi tháng</p>
-            <p class="portal-money mt-1 whitespace-nowrap text-sm font-semibold text-portal-title sm:text-base">
-              <span>{{ formatCurrencyNumber(financialOverview.averageMonthlyAmount) }}</span><span class="portal-money-unit">₫</span>
-            </p>
-            </div>
-            <div class="min-w-0 pl-3">
-            <p class="portal-type-caption text-portal-body">Tỷ lệ đã thanh toán</p>
-            <p class="portal-money mt-1 text-sm font-semibold text-portal-positive-ink sm:text-base">
-              {{ financialOverview.paidRatio }}%
-            </p>
-            </div>
-          </div>
-        </PortalCard>
-      </section>
+      <PortalHomeShortcuts v-if="!loading" :contact="contract?.managementContact ?? null" />
 
       <!-- Device notifications come after the money flow so they never interrupt it. -->
       <ClientOnly>

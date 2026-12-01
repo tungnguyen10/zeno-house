@@ -7,6 +7,13 @@ const props = defineProps<{ summary: TenantPortalBootstrap['financialSummary'] }
 const emit = defineEmits<{ (e: 'openInvoice', id: string): void; (e: 'openHistory'): void }>()
 const next = computed(() => props.summary.nextInvoice)
 const nextState = computed(() => next.value ? portalInvoiceState(next.value) : null)
+
+// Several unpaid invoices belong in the list; a single one opens directly.
+const showCta = computed(() => props.summary.outstandingCount > 1 || Boolean(next.value))
+function onCta() {
+  if (props.summary.outstandingCount > 1 || !next.value) emit('openHistory')
+  else emit('openInvoice', next.value.id)
+}
 </script>
 
 <template>
@@ -44,9 +51,8 @@ const nextState = computed(() => next.value ? portalInvoiceState(next.value) : n
             </div>
           </dl>
           <p v-if="nextState.graceLabel" class="portal-type-caption mt-2 text-portal-warning-ink">{{ nextState.graceLabel }}</p>
-          <PortalButton block class="mt-4" @click="emit('openInvoice', next.id)">Xem và thanh toán</PortalButton>
         </div>
-        <PortalButton v-else block class="mt-4" @click="emit('openHistory')">Xem hóa đơn cần trả</PortalButton>
+        <PortalButton v-if="showCta" data-debt-cta block class="mt-4" @click="onCta">Xem hóa đơn</PortalButton>
       </template>
       <div v-else class="flex items-start gap-3">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-portal-positive/10 text-portal-positive-ink" aria-hidden="true"><IconCheckSmall class="size-5" /></span>

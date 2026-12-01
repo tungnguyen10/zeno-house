@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+import Home from '~/pages/portal/index.vue'
+import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
+import PortalHomeAttention from '~/components/portal/PortalHomeAttention.vue'
+import PortalHomeShortcuts from '~/components/portal/PortalHomeShortcuts.vue'
+import PortalButton from '~/components/portal/PortalButton.vue'
+import type { TenantContractSummary, TenantFinancialSummary, TenantInvoiceListItem, TenantManagementContact } from '~/types/tenant-portal'
 
 const page = readFileSync(resolve('app/pages/portal/index.vue'), 'utf8')
 const spec = readFileSync(resolve('docs/capabilities/tenant-portal-ui.md'), 'utf8')
@@ -33,17 +41,15 @@ describe('portal home refreshed statement UI', () => {
     expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hóa đơn gần đây'))
   })
 
-  it('moves the push opt-in below the money flow (F24)', () => {
-    expect(page.indexOf('<PortalPushOptIn')).toBeGreaterThan(page.indexOf('<!-- Financial overview -->'))
+  it('moves the push opt-in below the money flow and the shortcuts (F24)', () => {
+    expect(page.indexOf('<PortalPushOptIn')).toBeGreaterThan(page.indexOf('<PortalHomeShortcuts'))
+    expect(page.indexOf('<PortalPushOptIn')).toBeGreaterThan(page.indexOf('Hóa đơn gần đây'))
   })
 
-  it('integrates the financial overview and metrics into one card', () => {
-    expect(page).toContain('const financialOverview = computed')
-    expect(page).toContain('Bình quân mỗi tháng')
-    expect(page).toContain('Tỷ lệ đã thanh toán')
-    expect(page).toContain('grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')
-    expect(page).toContain('text-portal-positive-ink')
-    expect(page).toContain('<!-- Integrated finance metrics -->')
+  it('no longer carries the spending chart or its metrics', () => {
+    expect(page).not.toContain('PortalSpendingChart')
+    expect(page).not.toContain('buildPortalFinancialOverview')
+    expect(page).not.toContain('Chi phí gần đây')
     expect(page).not.toContain('<!-- Quick actions -->')
     expect(page).not.toContain("navigateTo('/portal/requests')")
     expect(page).not.toContain("navigateTo('/portal/profile')")
@@ -53,7 +59,6 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain(':summary="financialSummary"')
     expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hóa đơn gần đây'))
     expect(page).toContain('latestState.dueLabel')
-    expect(page).toContain('Theo các hóa đơn đã tải')
   })
 
   it('replaces misleading empty content with a retry state when bootstrap fails', () => {
@@ -85,5 +90,144 @@ describe('portal home refreshed statement UI', () => {
       'the chart distinguishes total invoice value from paid value',
     )
     expect(spec).toContain('chart animation is disabled')
+  })
+})
+
+const navigateToMock = vi.fn()
+const contract = ref<TenantContractSummary | null>(null)
+const summary = ref<TenantFinancialSummary>({
+  outstandingAmount: 0, outstandingCount: 0, overdueAmount: 0, overdueCount: 0, nextInvoice: null,
+})
+const openRequests = ref(0)
+const unread = ref(0)
+const refreshInvoices = vi.fn(async () => {})
+const refreshOpenRequests = vi.fn(async () => {})
+const bootstrapError = ref<unknown>(null)
+
+const nextInvoice = {
+  id: 'inv-old', invoiceCode: 'INV-10', periodYear: 2026, periodMonth: 10, status: 'partial',
+  totalAmount: 900_000, paidAmount: 100_000, balanceAmount: 800_000, dueDate: null, overdueDate: null,
+} as TenantInvoiceListItem
+
+const stubs = {
+  PortalPullToRefresh: { props: ['onRefresh'], template: '<div><slot /></div>' },
+  PortalCard: { props: ['to'], template: '<div><slot /></div>' },
+  PortalStatusBadge: true,
+  PortalSkeleton: true,
+  PortalEmptyState: { props: ['title', 'actionLabel'], emits: ['action'], template: '<div data-empty :data-action="actionLabel">{{ title }}</div>' },
+  PortalPushOptIn: { template: '<div data-push-opt-in />' },
+  ClientOnly: { template: '<div><slot /></div>' },
+  NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  IconChevronRight: true,
+  IconCheckSmall: true,
+  IconPhone: true,
+  IconZalo: true,
+  IconAlertCircle: true,
+  IconBell: true,
+  IconSpinner: true,
+}
+
+function mountHome() {
+  return mount(Home, {
+    global: {
+      stubs,
+      mocks: { navigateTo: navigateToMock },
+      components: { PortalDebtSummary, PortalHomeAttention, PortalHomeShortcuts, PortalButton },
+    },
+  })
+}
+
+function setContract(managementContact: TenantManagementContact | null) {
+  contract.value = {
+    id: 'c1', roomNumber: '101', buildingName: 'Tòa A', managementContact,
+  } as TenantContractSummary
+}
+
+describe('portal home — action-first composition', () => {
+  beforeEach(() => {
+    navigateToMock.mockClear()
+    refreshInvoices.mockClear()
+    refreshOpenRequests.mockClear()
+    bootstrapError.value = null
+    openRequests.value = 2
+    unread.value = 3
+    setContract({ phone: '0901234567', zalo: '0901234567' })
+    summary.value = {
+      outstandingAmount: 1_200_000, outstandingCount: 3, overdueAmount: 0, overdueCount: 0, nextInvoice,
+    }
+    vi.stubGlobal('definePageMeta', vi.fn())
+    vi.stubGlobal('navigateTo', navigateToMock)
+    vi.stubGlobal('usePortalChrome', () => ({ setChrome: vi.fn() }))
+    vi.stubGlobal('usePortalProfile', () => ({ profile: ref({ fullName: 'Khách' }), status: ref('success') }))
+    vi.stubGlobal('usePortalContract', () => ({ contract, status: ref('success') }))
+    vi.stubGlobal('usePortalInvoices', () => ({
+      invoices: computed(() => []), latest: ref(null), financialSummary: summary,
+      status: ref('success'), error: bootstrapError, refresh: refreshInvoices,
+    }))
+    vi.stubGlobal('usePortalOpenRequestCount', () => ({
+      count: computed(() => openRequests.value), status: ref('success'), refresh: refreshOpenRequests,
+    }))
+    vi.stubGlobal('usePortalNotifications', () => ({ unreadCount: unread }))
+  })
+
+  it('shows the debt block, attention items and shortcuts in that order', () => {
+    const text = mountHome().text()
+    expect(text.indexOf('Xem hóa đơn')).toBeGreaterThan(-1)
+    expect(text.indexOf('Xem hóa đơn')).toBeLessThan(text.indexOf('Cần chú ý'))
+    expect(text.indexOf('Cần chú ý')).toBeLessThan(text.indexOf('Báo sự cố'))
+  })
+
+  it('lists open requests and unread notifications in the attention block', () => {
+    const wrapper = mountHome()
+    expect(wrapper.get('a[href="/portal/requests"]').text()).toContain('2 yêu cầu đang xử lý')
+    expect(wrapper.get('a[href="/portal/notifications"]').text()).toContain('3 thông báo chưa đọc')
+  })
+
+  it('hides the attention block when nothing needs attention', () => {
+    openRequests.value = 0
+    unread.value = 0
+    expect(mountHome().text()).not.toContain('Cần chú ý')
+  })
+
+  it('offers the contact shortcuts only when management published a number', () => {
+    const withContact = mountHome()
+    expect(withContact.find('a[href^="tel:"]').exists()).toBe(true)
+    expect(withContact.find('a[href^="https://zalo.me/"]').exists()).toBe(true)
+    setContract({ phone: null, zalo: null })
+    const noContact = mountHome()
+    expect(noContact.find('a[href^="tel:"]').exists()).toBe(false)
+    expect(noContact.find('a[href^="https://zalo.me/"]').exists()).toBe(false)
+    expect(noContact.text()).not.toContain('Gọi ban quản lý')
+    expect(noContact.text()).not.toContain('Nhắn Zalo')
+  })
+
+  it('links the report shortcut to the compose route', () => {
+    expect(mountHome().get('a[href="/portal/requests?compose=1"]').text()).toContain('Báo sự cố')
+  })
+
+  it('sends several outstanding invoices to the outstanding list', async () => {
+    const wrapper = mountHome()
+    await wrapper.get('[data-debt-cta]').trigger('click')
+    expect(navigateToMock).toHaveBeenCalledWith('/portal/invoices?view=outstanding')
+  })
+
+  it('opens the single outstanding invoice directly', async () => {
+    summary.value = { ...summary.value, outstandingCount: 1 }
+    const wrapper = mountHome()
+    await wrapper.get('[data-debt-cta]').trigger('click')
+    expect(navigateToMock).toHaveBeenCalledWith('/portal/invoices/inv-old')
+  })
+
+  it('no longer renders the spending chart on Home', () => {
+    const wrapper = mountHome()
+    expect(wrapper.findComponent({ name: 'PortalSpendingChart' }).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Chi phí gần đây')
+  })
+
+  it('keeps the retry state when bootstrap fails', () => {
+    bootstrapError.value = new Error('boom')
+    const wrapper = mountHome()
+    expect(wrapper.get('[data-empty]').attributes('data-action')).toBe('Thử lại')
+    expect(wrapper.text()).not.toContain('Cần chú ý')
   })
 })

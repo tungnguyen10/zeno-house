@@ -29,7 +29,6 @@ const stubs = {
   PortalPullToRefresh: { template: '<div><slot /></div>' },
   PortalDebtSummary: { template: '<section>Toàn bộ công nợ</section>' },
   PortalInvoicePaymentInstructions: true,
-  PortalSpendingChart: true,
   PortalSkeleton: true,
   PortalEmptyState: true,
   NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -57,6 +56,10 @@ beforeEach(() => {
   }))
   vi.stubGlobal('usePortalProfile', () => ({ profile: ref({ fullName: 'Khách giả lập' }), status: ref('success') }))
   vi.stubGlobal('usePortalContract', () => ({ contract: ref(null), status: ref('success') }))
+  vi.stubGlobal('usePortalOpenRequestCount', () => ({
+    count: computed(() => 0), status: ref('success'), refresh: vi.fn(),
+  }))
+  vi.stubGlobal('usePortalNotifications', () => ({ unreadCount: ref(0) }))
   vi.stubGlobal('usePortalInvoices', () => ({
     invoices: computed(() => latest.value ? [latest.value] : []), latest, financialSummary: summary,
     status: ref('success'), error: ref(null), refresh: vi.fn(),

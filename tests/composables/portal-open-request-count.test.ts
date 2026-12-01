@@ -6,9 +6,11 @@ const payload = ref<{ data: unknown[]; meta?: { total: number } } | null>(null)
 const useFetchMock = vi.fn()
 const scopes: ReturnType<typeof effectScope>[] = []
 
+const refreshMock = vi.fn(async () => {})
+
 beforeEach(() => {
   payload.value = { data: [{ id: 'r1' }], meta: { total: 7 } }
-  useFetchMock.mockImplementation(() => ({ data: payload, status: ref('success') }))
+  useFetchMock.mockImplementation(() => ({ data: payload, status: ref('success'), refresh: refreshMock }))
   vi.stubGlobal('usePortalSessionKey', (resource: string) => ref(`portal-tenant-a-${resource}`))
   vi.stubGlobal('useFetch', useFetchMock)
 })
@@ -33,6 +35,12 @@ describe('usePortalOpenRequestCount', () => {
     expect(url).toBe('/api/tenant/requests')
     expect(options.query).toEqual({ status: 'open', limit: 1, page: 1 })
     expect(options.key.value).toContain('open-request-count')
+  })
+
+  it('exposes refresh so pull-to-refresh can reload the count', async () => {
+    const state = setup()
+    await state.refresh()
+    expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
   it('falls back to 0 when meta is absent', () => {
