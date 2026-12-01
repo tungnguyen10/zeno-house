@@ -109,8 +109,14 @@ const nextInvoice = {
   totalAmount: 900_000, paidAmount: 100_000, balanceAmount: 800_000, dueDate: null, overdueDate: null,
 } as TenantInvoiceListItem
 
+let pullToRefresh: (() => Promise<boolean>) | undefined
+
 const stubs = {
-  PortalPullToRefresh: { props: ['onRefresh'], template: '<div><slot /></div>' },
+  PortalPullToRefresh: {
+    props: ['onRefresh'],
+    setup(props: { onRefresh: () => Promise<boolean> }) { pullToRefresh = props.onRefresh },
+    template: '<div><slot /></div>',
+  },
   PortalCard: { props: ['to'], template: '<div><slot /></div>' },
   PortalStatusBadge: true,
   PortalSkeleton: true,
@@ -229,5 +235,19 @@ describe('portal home — action-first composition', () => {
     const wrapper = mountHome()
     expect(wrapper.get('[data-empty]').attributes('data-action')).toBe('Thử lại')
     expect(wrapper.text()).not.toContain('Cần chú ý')
+  })
+
+  it('pull-to-refresh refreshes invoices and open requests together and resolves true on success', async () => {
+    mountHome()
+    await expect(pullToRefresh!()).resolves.toBe(true)
+    expect(refreshInvoices).toHaveBeenCalledTimes(1)
+    expect(refreshOpenRequests).toHaveBeenCalledTimes(1)
+  })
+
+  it('pull-to-refresh resolves false when the invoice refresh leaves a bootstrap error', async () => {
+    refreshInvoices.mockImplementationOnce(async () => { bootstrapError.value = new Error('boom') })
+    mountHome()
+    await expect(pullToRefresh!()).resolves.toBe(false)
+    expect(refreshOpenRequests).toHaveBeenCalledTimes(1)
   })
 })

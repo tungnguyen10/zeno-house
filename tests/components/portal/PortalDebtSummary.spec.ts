@@ -50,6 +50,13 @@ describe('portal total debt action', () => {
     expect(wrapper.emitted('openHistory')).toHaveLength(1)
   })
 
+  it('keeps the CTA for a single outstanding invoice when the next invoice is unknown', async () => {
+    const wrapper = render({ ...summary, outstandingCount: 1, nextInvoice: null })
+    await wrapper.get('[data-debt-cta]').trigger('click')
+    expect(wrapper.emitted('openHistory')).toHaveLength(1)
+    expect(wrapper.emitted('openInvoice')).toBeUndefined()
+  })
+
   it('has no payment action when the authoritative total is settled', () => {
     const wrapper = render({ outstandingAmount: 0, outstandingCount: 0, overdueAmount: 0, overdueCount: 0, nextInvoice: null })
     expect(wrapper.text()).toContain('Không có khoản cần thanh toán')
