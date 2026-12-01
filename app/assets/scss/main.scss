@@ -415,7 +415,7 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
 }
 
 .portal-shell .portal-money--paid { color: var(--portal-positive-ink); }
-.portal-shell .portal-money--due { color: var(--portal-warning-ink); }
+.portal-shell .portal-money--due { color: var(--portal-title); }
 .portal-shell .portal-money--overdue { color: var(--portal-danger-ink); }
 
 /* Development-only foundation samples reuse the live portal variables. */

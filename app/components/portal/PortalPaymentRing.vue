@@ -18,7 +18,7 @@ const { palette } = usePortalChartTheme()
 const accentColor = computed(() => {
   const colors: Record<PortalStatementAccent, string> = {
     paid: palette.value.positive,
-    due: palette.value.warning,
+    due: palette.value.accent,
     overdue: palette.value.danger,
   }
   return colors[props.accent]
