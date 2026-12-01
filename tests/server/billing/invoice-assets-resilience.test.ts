@@ -139,13 +139,16 @@ describe.each(consumers)('optional invoice assets through %s', (consumer) => {
     if (consumer !== 'bulk print') {
       expect(result.payments).toEqual([expect.objectContaining({ id: 'payment-1', amount: 1_000_000 })])
     }
+    // The tenant portal renders text only, so its DTO never signs QR or logo assets.
+    const tenantDetail = consumer === 'tenant detail'
     expect(result.profile).toEqual({
       bankName: snapshot.bank_name, accountHolder: snapshot.account_holder,
       accountNumber: snapshot.account_number, transferContent: snapshot.transfer_content,
       snapshottedAt: snapshot.snapshotted_at,
-      qrImageUrl: failed === 'qr' || failed === 'both' ? null : `signed:${snapshot.qr_image_path}`,
-      logoImageUrl: failed === 'logo' || failed === 'both' ? null : `signed:${snapshot.logo_image_path}`,
+      qrImageUrl: tenantDetail || failed === 'qr' || failed === 'both' ? null : `signed:${snapshot.qr_image_path}`,
+      logoImageUrl: tenantDetail || failed === 'logo' || failed === 'both' ? null : `signed:${snapshot.logo_image_path}`,
     })
+    if (tenantDetail) expect(mocks.signAsset).not.toHaveBeenCalled()
     expect(mocks.findCurrentProfile).not.toHaveBeenCalled()
   })
 

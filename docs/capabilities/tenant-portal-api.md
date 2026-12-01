@@ -139,7 +139,7 @@ The system SHALL expose tenant self-service endpoints under `/api/tenant/**`, av
 #### Scenario: Existing scope and immutable payment instructions remain
 - **WHEN** a tenant or active roommate requests an invoice within their resolved scope
 - **THEN** the API returns only authorized invoice data and the stored payment-profile snapshot without substituting current building data
-- **AND** the redesigned portal UI renders only the snapshot's text fields; the DTO itself is unchanged and still carries the snapshot's signed QR URL for other consumers
+- **AND** the redesigned portal UI renders only the snapshot's text fields, and the tenant invoice detail DTO returns `qrImageUrl: null` and `logoImageUrl: null` without signing either asset (the QR remains available to admin, print and email consumers)
 
 ### Requirement: Complete-scope bootstrap financial summary
 `GET /api/tenant/bootstrap` SHALL include `financialSummary` with `outstandingAmount`, `outstandingCount`, `overdueAmount`, `overdueCount`, and `nextInvoice` (a tenant invoice list DTO or null), independently of its first invoice page. The summary SHALL use the same primary/historical or active-roommate invoice scope as list/detail. It SHALL include only issued, partial, or overdue invoices with a positive remaining balance and no void marker; draft, paid, zero-balance and void invoices SHALL be excluded. Part-paid debt SHALL count as overdue after its stored `overdueDate`, using the Vietnam calendar date. `nextInvoice` SHALL prioritize overdue obligations, then the earliest known due date, with unscheduled legacy debt after dated obligations within the same priority group. An incomplete repository batch SHALL fail the read instead of returning a partial sum as a complete balance.

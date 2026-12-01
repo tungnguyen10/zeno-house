@@ -395,6 +395,7 @@ describe('tenant portal services', () => {
     expect(mocks.resolveInvoiceProfiles).toHaveBeenCalledWith(
       expect.anything(),
       new Map([['invoice-owned', snapshot]]),
+      { signAssets: false },
     )
     expect(result.invoiceProfile).toEqual(profile)
   })

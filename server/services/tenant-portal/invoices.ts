@@ -80,7 +80,7 @@ export const TenantInvoiceService = {
       event,
       [detail.invoice.id],
     )
-    const profiles = await InvoiceProfileDisplayService.resolveMany(event, snapshots)
+    const profiles = await InvoiceProfileDisplayService.resolveMany(event, snapshots, { signAssets: false })
     return mapTenantInvoiceDetail({
       ...detail.invoice,
       status: deriveInvoiceListStatus(detail.invoice, today),

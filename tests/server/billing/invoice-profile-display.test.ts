@@ -79,6 +79,39 @@ describe('InvoiceProfileDisplayService', () => {
     })
   })
 
+  it('returns text fields with null asset URLs and never signs when signAssets is false', async () => {
+    const { InvoiceProfileDisplayService } = await import('../../../server/services/billing/invoice-profile-display')
+
+    const result = await InvoiceProfileDisplayService.resolveMany(
+      { context: {} } as never,
+      new Map([['invoice-1', snapshot]]),
+      { signAssets: false },
+    )
+
+    expect(result.get('invoice-1')).toEqual({
+      bankName: 'VIB',
+      accountHolder: 'NGUYỄN TUẤN ANH',
+      accountNumber: '375675817',
+      transferContent: 'zeno-P04-inv-2026-07-0009-07/2026',
+      qrImageUrl: null,
+      logoImageUrl: null,
+      snapshottedAt: '2026-07-20T00:00:00.000Z',
+    })
+    expect(signAsset).not.toHaveBeenCalled()
+  })
+
+  it('still signs assets by default and when signAssets is true', async () => {
+    const { InvoiceProfileDisplayService } = await import('../../../server/services/billing/invoice-profile-display')
+    const snapshots = new Map([['invoice-1', snapshot]])
+
+    const byDefault = await InvoiceProfileDisplayService.resolveMany({ context: {} } as never, snapshots)
+    const explicit = await InvoiceProfileDisplayService.resolveMany({ context: {} } as never, snapshots, { signAssets: true })
+
+    expect(byDefault.get('invoice-1')?.qrImageUrl).toBe(`signed:${snapshot.qr_image_path}`)
+    expect(explicit.get('invoice-1')).toEqual(byDefault.get('invoice-1'))
+    expect(signAsset).toHaveBeenCalledTimes(4)
+  })
+
   it.each([
     { failed: 'qr', qrImageUrl: null, logoImageUrl: `signed:${snapshot.logo_image_path}` },
     { failed: 'logo', qrImageUrl: `signed:${snapshot.qr_image_path}`, logoImageUrl: null },

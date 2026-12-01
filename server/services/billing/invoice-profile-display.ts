@@ -7,7 +7,9 @@ export const InvoiceProfileDisplayService = {
   async resolveMany(
     event: H3Event,
     snapshotsByInvoiceId: Map<string, unknown>,
+    options: { signAssets?: boolean } = {},
   ): Promise<Map<string, InvoiceProfileDisplay | null>> {
+    const signAssets = options.signAssets ?? true
     const signedUrlByPath = new Map<string, Promise<string | null>>()
     const sign = (path: string) => {
       const existing = signedUrlByPath.get(path)
@@ -24,10 +26,12 @@ export const InvoiceProfileDisplayService = {
     const entries = await Promise.all([...snapshotsByInvoiceId.entries()].map(async ([invoiceId, raw]) => {
       const snapshot = parseStoredInvoiceProfileSnapshot(raw)
       if (!snapshot) return [invoiceId, null] as const
-      const [qrImageUrl, logoImageUrl] = await Promise.all([
-        sign(snapshot.qrImagePath),
-        snapshot.logoImagePath ? sign(snapshot.logoImagePath) : Promise.resolve(null),
-      ])
+      const [qrImageUrl, logoImageUrl] = signAssets
+        ? await Promise.all([
+          sign(snapshot.qrImagePath),
+          snapshot.logoImagePath ? sign(snapshot.logoImagePath) : Promise.resolve(null),
+        ])
+        : [null, null]
       return [invoiceId, {
         bankName: snapshot.bankName,
         accountHolder: snapshot.accountHolder,
