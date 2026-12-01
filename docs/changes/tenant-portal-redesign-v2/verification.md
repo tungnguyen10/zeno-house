@@ -7,7 +7,7 @@ tags: [tenant, portal, verification]
 
 # Verification
 
-Only the Task 0 baseline is recorded; everything else is pending. A static or unit check is not evidence of cloud rollout or device behavior; record each row with date, environment and result.
+Only the Task 0 baseline and the local automated checks below are recorded; everything else is pending. A static or unit check is not evidence of cloud rollout or device behavior; record each row with date, environment and result.
 
 ## Release prerequisite
 
@@ -25,11 +25,12 @@ Pending on production and out of scope for V2: `20261201090000` to `202612050900
 | Check | Result |
 | --- | --- |
 | Portal baseline before changes (Task 0) | 182 files / 1313 tests passing (2026-12-01, local) |
-| `npm test` | pending |
-| `npm run typecheck` | pending |
-| `npm run lint` | pending |
-| `npm run knowledge:check` | pending |
-| Admin isolation diff and dashboard screenshot comparison | pending |
+| `npm test` | 622 files / 4398 tests passing (2026-12-01, local, at `0965e53c`) |
+| `npm run typecheck` | passing (2026-12-01, local, at `0965e53c`) |
+| `npm run lint` | 0 errors, 1 existing warning in `app/components/app/AppAiDevChat.vue:427` (2026-12-01, local) |
+| `npm run knowledge:check` | passing, 378 concepts (2026-12-01, local) |
+| Admin isolation: file diff | Only `app/assets/scss/main.scss` changed outside portal/tenant files, and its hunks lie in the `.portal-shell` token and `.portal-money` rules (2026-12-01, `git diff`) |
+| Admin isolation: dashboard screenshot comparison | pending |
 
 ## Browser matrix
 

@@ -45,12 +45,12 @@ tags: [tenant, portal, ui, pwa, implementation]
 
 **Files:** none changed.
 
-- [ ] **Step 1: Confirm branch and clean tree**
+- [x] **Step 1: Confirm branch and clean tree**
 
 Run: `git branch --show-current && git status --short`
 Expected: `feat/tenant-portal-production-pwa`; only the `docs/changes/tenant-portal-redesign-v2/` files and `docs/changes/index.md` appear as new or modified.
 
-- [ ] **Step 2: Run the portal test baseline (unsandboxed)**
+- [x] **Step 2: Run the portal test baseline (unsandboxed)**
 
 Run: `npx vitest run tests/components/portal tests/pages tests/composables tests/server/tenant-portal tests/pwa`
 Expected: PASS. Record any pre-existing failure in [verification](./verification.md) before changing code so it is not blamed on V2.
@@ -72,7 +72,7 @@ Expected: PASS. Record any pre-existing failure in [verification](./verification
 **Interfaces:**
 - Produces: Tailwind color `portal-border-control`; CSS tokens `--portal-border-control` and `--portal-border-control-rgb`; `PORTAL_THEME_COLORS = { light: '#ffffff', dark: '#16201d' }`. The `portal-chrome*` tokens remain, remapped to surface values, until Task 2 removes them.
 
-- [ ] **Step 1: Write the failing token test**
+- [x] **Step 1: Write the failing token test**
 
 In `tests/components/portal/PortalDesignFoundation.spec.ts` replace the first three `it` blocks (dark-first tokens, light override, and the AA-safe accent block) with:
 
@@ -168,12 +168,12 @@ In `tests/pwa/pwa-config.test.ts` replace lines 201 to 204 so they expect the ne
 
 (Leave lines 75 and 77, which assert the manifest `background_color` and `theme_color`, unchanged.)
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `npx vitest run tests/components/portal/PortalDesignFoundation.spec.ts tests/composables/portal-theme-color.test.ts tests/pwa/pwa-config.test.ts`
 Expected: FAIL (old hex values, missing `--portal-border-control`).
 
-- [ ] **Step 3: Replace the dark token values**
+- [x] **Step 3: Replace the dark token values**
 
 In `app/assets/scss/main.scss`, inside the first `.portal-shell {` block replace lines from `--portal-bg:` through `--portal-danger-ink-rgb:` with exactly:
 
@@ -254,7 +254,7 @@ In `app/assets/scss/main.scss`, inside the first `.portal-shell {` block replace
 
 (The existing comment block above `--portal-bg` and the `--portal-elevation-*`, motion, `color-scheme`, safe-area lines that follow stay as they are. Delete the old `--ui-*` and `--status-*` lines that the replacement now covers so nothing is declared twice.)
 
-- [ ] **Step 4: Replace the light token values**
+- [x] **Step 4: Replace the light token values**
 
 In the `.portal-shell[data-theme='light'], html[data-portal-theme='light'] .portal-shell:not([data-theme]) {` block replace everything from `--portal-bg:` through `--status-danger-surface:` with exactly:
 
@@ -333,11 +333,11 @@ In the `.portal-shell[data-theme='light'], html[data-portal-theme='light'] .port
 
 Keep the two `--portal-elevation-*` lines that follow in that block.
 
-- [ ] **Step 5: Expose the new token to Tailwind**
+- [x] **Step 5: Expose the new token to Tailwind**
 
 In `tailwind.config.ts`, add `'border-control',` after `'border-strong',` in the `portal` token list.
 
-- [ ] **Step 6: Update theme-color and the offline shell**
+- [x] **Step 6: Update theme-color and the offline shell**
 
 In `app/utils/theme/portal-theme-color.ts`:
 
@@ -351,12 +351,12 @@ export const PORTAL_THEME_COLORS = {
 
 In `public/offline.html` set the two `theme-color` metas to `#ffffff` (light) and `#16201d` (dark), and replace the dark `--canvas: #0b1624;` with `--canvas: #0e1513;` and `--on-accent: #0b1624;` with `--on-accent: #062b28;`. Then search the file for any other navy hex and remap it to the matching V2 value from the dark table; keep its light values neutral (`#f6f8f7` canvas, `#0f766e` accent).
 
-- [ ] **Step 7: Run the tests to verify they pass**
+- [x] **Step 7: Run the tests to verify they pass**
 
 Run: `npx vitest run tests/components/portal/PortalDesignFoundation.spec.ts tests/composables/portal-theme-color.test.ts tests/pwa/pwa-config.test.ts`
 Expected: PASS. If a `tintOnSurface` assertion later in `PortalDesignFoundation.spec.ts` fails on a status tint, darken the failing ink token by one step in the matching block and keep the hex and `-rgb` channel in sync; do not weaken the threshold.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add app/assets/scss/main.scss tailwind.config.ts app/utils/theme/portal-theme-color.ts public/offline.html tests/components/portal/PortalDesignFoundation.spec.ts tests/composables/portal-theme-color.test.ts tests/pwa/pwa-config.test.ts
@@ -379,7 +379,7 @@ git commit -m "feat(portal): V2 light and dark tokens with control border"
 - Consumes: Task 1 tokens.
 - Produces: nav labels `Trang chủ`, `Hóa đơn`, `Nơi ở`, `Hỗ trợ`, `Tài khoản` in `PORTAL_NAV_ITEMS`; chrome uses `bg-portal-surface`, active state `bg-portal-accent-soft text-portal-accent`, inactive `text-portal-muted`, focus ring `ring-portal-accent`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `tests/components/portal/PortalTabBar.spec.ts` change the label assertions and the class assertions:
 
@@ -423,12 +423,12 @@ and the container expectation `bg-portal-chrome` becomes `bg-portal-surface`. In
 
 In `tests/composables/portal-theme-color.test.ts` nothing more changes (Task 1 already points at `--portal-surface`).
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `npx vitest run tests/components/portal tests/pages/portal-requests-ui.spec.ts tests/pages/portal-room-ui.spec.ts`
 Expected: FAIL on labels, chrome classes and the retirement test.
 
-- [ ] **Step 3: Relabel and restyle**
+- [x] **Step 3: Relabel and restyle**
 
 `app/utils/constants/portal-nav.ts` lines 18 and 19 become:
 
@@ -450,16 +450,16 @@ In the four chrome components and `app/layouts/tenant.vue` apply this exact clas
 
 Header gets a bottom divider (it already has `border-b border-portal-border`); the tab bar keeps `border border-portal-border` but drops the heavy rounded top only if it clashes with the surface (keep `rounded-t-[20px]` unless the visual QA in Task 15 rejects it). Bell badge text `text-portal-canvas` becomes `text-portal-bg`-equivalent: use `text-white` in light via the existing `on-accent` token by writing `text-portal-surface` (surface is white in light and dark surface on the accent badge stays at 4.5:1; confirm in the Task 15 contrast pass).
 
-- [ ] **Step 4: Remove the chrome tokens**
+- [x] **Step 4: Remove the chrome tokens**
 
 Delete every `--portal-chrome*` line from both blocks in `main.scss`, the `.portal-swatch--chrome` rule, and the four `chrome*` keys from `tailwind.config.ts` (`'chrome'`, `'chrome-active'`, `'chrome-ink'`, `'chrome-muted'`). In `app/pages/portal/ui-showcase.vue` remove the `Navy chrome` swatch entry and add `{ name: 'Control border', token: '--portal-border-control', className: 'portal-swatch--control' }` with `.portal-shell .portal-swatch--control { background: var(--portal-border-control); }` beside the other swatches. Update `tests/pages/portal-ui-showcase.spec.ts` if it asserts the removed swatch.
 
-- [ ] **Step 5: Verify**
+- [x] **Step 5: Verify**
 
 Run: `npx vitest run tests/components/portal tests/pages tests/composables tests/pwa`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A app tests tailwind.config.ts
@@ -474,7 +474,7 @@ git commit -m "feat(portal): surface chrome and Nơi ở / Hỗ trợ navigation
 - Modify: `app/utils/constants/portal-status.ts` (`issued` and `partial` entries; `portalInvoiceStatementAccent`)
 - Test: `tests/components/portal/PortalStatusBadge.spec.ts`, `tests/utils/portal-status.test.ts` (create if absent: check with the file search first)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -496,12 +496,12 @@ describe('portal invoice status semantics', () => {
 })
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `npx vitest run tests/utils/portal-status.test.ts tests/components/portal/PortalStatusBadge.spec.ts`
 Expected: FAIL (`issued` is `warning` today, `partial` is `accent`).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `PORTAL_STATUS_STYLES`:
 
@@ -520,7 +520,7 @@ In `PORTAL_STATUS_STYLES`:
 
 Open `portalInvoiceStatementAccent` in the same file and make sure an unpaid, not-overdue invoice maps to the `due` accent (it must not return `overdue`); if `PortalStatusBadge.spec.ts` asserted the old `issued` warning class, update that assertion. Keep request statuses (`new`, `in_progress`, `resolved`) as they are, except `resolved` label stays `Đã xử lý`.
 
-- [ ] **Step 4: Verify and commit**
+- [x] **Step 4: Verify and commit**
 
 Run: `npx vitest run tests/utils tests/components/portal tests/pages/portal-invoice-state-behavior.spec.ts`
 Expected: PASS.
@@ -543,7 +543,7 @@ git commit -m "feat(portal): invoice status semantics without red for not-yet-du
 **Interfaces:**
 - Produces: `TenantInvoiceListQuery = { page: number; page_size: number; scope?: 'outstanding' | 'history' }`. `outstanding` filters statuses `issued`, `partial`, `overdue`; `history` filters `paid`, `void`; absent means unchanged behavior (`status: []`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `core.test.ts` inside `describe('tenant portal validators')`:
 
@@ -574,12 +574,12 @@ In `repositories.test.ts` after the existing scope test:
   })
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `npx vitest run tests/server/tenant-portal/core.test.ts tests/server/tenant-portal/repositories.test.ts`
 Expected: FAIL (`scope` rejected or ignored).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `app/utils/validators/tenant-portal.ts`:
 
@@ -616,11 +616,11 @@ const SCOPE_STATUSES = {
 
 (Declare `SCOPE_STATUSES` once at module level above `TenantInvoiceRepository`. `listOutstanding` keeps its own explicit status array.) Confirm `InvoiceStatus` accepts `'paid'` and `'void'` in `listCrossPeriod`'s `InvoiceListRepositoryFilter` (`app/utils/constants/billing.ts`); the `status.in.(...)` filter in `invoiceStatusFilter` already handles stored statuses.
 
-- [ ] **Step 4: Add the pipeline guard for older debt**
+- [x] **Step 4: Add the pipeline guard for older debt**
 
 In `tests/server/tenant-portal/finance-pipeline.test.ts`, following the existing helpers in that file, add a case that feeds `TenantInvoiceService.list` an `outstanding` query and asserts the returned `meta.total` equals the number of unpaid invoices even when more than `page_size` paid invoices exist. Model it on the test named `orders outstanding deadlines and keeps missing legacy dates null` (same fixtures and mocked `listCrossPeriod`); the new assertion is `expect(listCrossPeriod).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: ['issued', 'partial', 'overdue'] }), expect.anything(), expect.anything())`.
 
-- [ ] **Step 5: Verify and commit**
+- [x] **Step 5: Verify and commit**
 
 Run: `npx vitest run tests/server/tenant-portal`
 Expected: PASS. Roommate versus primary scope tests in that folder must remain unmodified and green.
@@ -642,7 +642,7 @@ git commit -m "feat(tenant-api): outstanding and history scope for the invoice l
 **Interfaces:**
 - Produces: `TenantSupportRequestListQuery = { page; limit; status?: 'open' | 'resolved' }`. `open` maps to `new` and `in_progress`; `resolved` maps to `resolved`. The query is always constrained by `.eq('tenant_id', tenantId)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `requests-service.test.ts` (next to the existing `listByTenantId` expectation at line 171):
 
@@ -683,12 +683,12 @@ In `requests-service.test.ts` (next to the existing `listByTenantId` expectation
 
 (Match the chain/`dbMock` helper names to those already declared in that test file.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `npx vitest run tests/server/tenant-portal/requests-service.test.ts tests/server/tenant-portal/requests-repository.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Validator:
 
@@ -722,7 +722,7 @@ const LIST_STATUS_GROUPS = {
 
 (Declare `LIST_STATUS_GROUPS` at module level.)
 
-- [ ] **Step 4: Verify and commit**
+- [x] **Step 4: Verify and commit**
 
 Run: `npx vitest run tests/server/tenant-portal`
 Expected: PASS.
@@ -751,11 +751,11 @@ git commit -m "feat(tenant-api): open and resolved filter for the support reques
   - `usePortalInvoiceGroups()` returns `{ outstanding, history }`, both `usePortalPagedList<TenantInvoiceListItem>` over `/api/tenant/invoices` with `scope` `outstanding` (page size 100) and `history` (page size 20), plus `loaded: ComputedRef<TenantInvoiceListItem[]>` (outstanding then history, de-duplicated by id) used by the chart.
   - `usePortalOpenRequestCount()` returns `{ count: ComputedRef<number>; status }` from `GET /api/tenant/requests?status=open&limit=1`, reading `meta.total`.
 
-- [ ] **Step 1: Test the paged-list composable**
+- [x] **Step 1: Test the paged-list composable**
 
 Create `tests/composables/portal-paged-list.test.ts` that stubs `useFetch` and `apiFetch` the way `tests/composables/` neighbors do (see an existing `usePortalInvoices` test for the stubs) and asserts: page one populates `items` and `total`; `loadMore` appends page two and de-duplicates by `id`; `hasMore` is false at the last page; `refresh` resets appended pages; a response that resolves after `refresh` is discarded; a failing `loadMore` sets `loadMoreError` to the supplied message. Run it, see it fail, then write `usePortalPagedList.ts` by extracting the pagination, versioning and de-duplication logic already proven in `usePortalInvoices.ts` (`listVersion`, `sessionKey` guard, `known` set) around a `useFetch(url, { key, query: { ...query, page: 1, page_size: pageSize } })` first page. Re-run until PASS.
 
-- [ ] **Step 2: Test the Home page**
+- [x] **Step 2: Test the Home page**
 
 In `tests/pages/portal-home-ui.spec.ts` add assertions (using the file's existing mount helpers):
 
@@ -787,7 +787,7 @@ In `tests/pages/portal-home-ui.spec.ts` add assertions (using the file's existin
 
 Fill the elided mount arrangements by copying the fixture and stubbing pattern already used in that spec file; the assertions above are the contract. The `data-debt-cta` hook is added to `PortalDebtSummary` in Step 4 (it currently emits `open-invoice` and `open-history`; Home keeps `navigateTo`, so assert on emitted events instead if the spec does not render links: `expect(summary.emitted('open-history'))`, and route target `'/portal/invoices?view=outstanding'`).
 
-- [ ] **Step 3: Test grouped Invoices and QR-free detail**
+- [x] **Step 3: Test grouped Invoices and QR-free detail**
 
 `tests/pages/portal-invoices.spec.ts`:
 
@@ -823,7 +823,7 @@ Fill the elided mount arrangements by copying the fixture and stubbing pattern a
 
 Use the spec file's own mount helper and `profile` fixture names. Add a repository-wide guard in `tests/pages/portal-orthography.spec.ts` style (new file `tests/pages/portal-no-qr.spec.ts`) that reads every `.vue`, `.ts` under `app/components/portal`, `app/pages/portal` and `app/composables/tenant-portal` and asserts none matches `/qrImageUrl|Lưu mã QR|VietQR|data-save-qr/`.
 
-- [ ] **Step 4: Run to verify failure, then implement**
+- [x] **Step 4: Run to verify failure, then implement**
 
 Run: `npx vitest run tests/pages/portal-home-ui.spec.ts tests/pages/portal-invoices.spec.ts tests/pages/portal-invoice-detail-ui.spec.ts tests/components/portal tests/pages/portal-no-qr.spec.ts`
 Expected: FAIL.
@@ -837,7 +837,7 @@ Implement:
 5. `invoices/index.vue`: replace `usePortalInvoices` with `usePortalInvoiceGroups`. Render `<section data-invoice-group="outstanding">` titled `Cần thanh toán` (one `PortalCard` of rows, no year grouping, empty state `Không có hóa đơn cần thanh toán.`) then `<section data-invoice-group="history">` titled `Lịch sử` (existing year-grouped rows, `loadMore` button, error and end-of-list copy), then the chart section with caption ``{{ `Theo ${loaded.length} hóa đơn đã tải, tối đa 6 tháng` }}`` using `PortalSpendingChart :invoices="loaded"` and the average and paid-ratio metrics moved from Home (keep `buildPortalFinancialOverview(loaded, 6)` and the `>= 2 months` guard). If `route.query.view === 'outstanding'`, scroll the outstanding section into view on mount. Keep pull-to-refresh calling both lists' `refresh`, skeleton and error states.
 6. `invoices/[id].vue`: remove any QR-related props passed to the instructions component and keep the order amount, instructions, charges and meters, payments, report action.
 
-- [ ] **Step 5: Verify and commit**
+- [x] **Step 5: Verify and commit**
 
 Run: `npx vitest run tests/composables tests/pages tests/components/portal`
 Expected: PASS.
@@ -855,7 +855,7 @@ git commit -m "feat(portal): action-first home, grouped invoices and QR-free tra
 - Modify: `app/pages/portal/room.vue`, `app/components/portal/PortalContractAmendments.vue` (only if reordering requires it)
 - Test: `tests/pages/portal-room-ui.spec.ts`, `tests/pages/portal-management-contact.spec.ts`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
   it('titles the screen Nơi ở and orders the sections room, role, contract, documents, contact', () => {
@@ -878,12 +878,12 @@ git commit -m "feat(portal): action-first home, grouped invoices and QR-free tra
 
 Use the current spec's mount helper, fixtures (roommate and null-contact contracts) and the real `data-` hook names already in `room.vue` (read the file first and adopt the existing hook for the documents block instead of `data-contract-documents` if it differs).
 
-- [ ] **Step 2: Run to verify failure, implement, verify**
+- [x] **Step 2: Run to verify failure, implement, verify**
 
 Run: `npx vitest run tests/pages/portal-room-ui.spec.ts tests/pages/portal-management-contact.spec.ts` (expect FAIL on title and order).
 Implement in `room.vue`: `setChrome({ title: 'Nơi ở', back: null })`; reorder into the five `PortalCard` sections with the headings above; rent, deposit, term and payment day render as one `<dl>` with tabular money; the contact block renders only when `contract.managementContact` has a number (existing `PortalManagementContact`). Re-run: PASS.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add app/pages/portal/room.vue tests/pages
@@ -904,7 +904,7 @@ git commit -m "feat(portal): Nơi ở screen structure"
 - Consumes: `usePortalPagedList` from Task 6 and the `status` filter from Task 5.
 - Produces: `usePortalRequests()` additionally returns `open` and `resolved` (each a `usePortalPagedList<TenantSupportRequest>` with `status: 'open'` / `'resolved'`, page size 20). `submit` refreshes both. The previous `requests`, `hasMore`, `loadMore`, `loadingMore`, `loadMoreError` and `status` remain as aliases over the combined view so existing consumers keep working until the page is migrated in Step 3; remove them once nothing reads them.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
   it('titles the screen Hỗ trợ and shows one primary create action', () => {
@@ -926,17 +926,17 @@ git commit -m "feat(portal): Nơi ở screen structure"
 
 Adapt mounting and fixtures to the spec file's existing helpers; the existing draft, guard and payment-report intent tests must stay unchanged and passing.
 
-- [ ] **Step 2: Run to verify failure, implement the composable**
+- [x] **Step 2: Run to verify failure, implement the composable**
 
 Run: `npx vitest run tests/pages/portal-requests-ui.spec.ts tests/composables`
 Expected: FAIL.
 In `usePortalRequests.ts` replace the single `useFetch` list and its `appended`/`loadedPage` bookkeeping with two `usePortalPagedList` instances keyed `${sessionKey.value}:open` and `${sessionKey.value}:resolved`; `refresh()` refreshes both; keep `loadDetail`, `loadInvoiceContext`, `submit`, the abort and session-switch handling exactly as they are (they do not touch the list internals other than calling `refresh()`).
 
-- [ ] **Step 3: Implement the page**
+- [x] **Step 3: Implement the page**
 
 In `requests.vue` (list mode only; do not touch the create form, intents, drafts or guards): chrome title `Hỗ trợ`; one primary `PortalButton` with `data-create-request` and label `Tạo yêu cầu`; two sections `data-request-group="open"` titled `Đang xử lý` and `data-request-group="resolved"` titled `Đã giải quyết`, each with its own load-more and empty copy (`Không có yêu cầu đang xử lý.`; resolved shows nothing when empty). Row, detail sheet, attachment renewal and pull-to-refresh logic stay. Rename the status label `resolved` usage to read `Đã giải quyết` in the group heading only (the badge label stays `Đã xử lý`).
 
-- [ ] **Step 4: Verify and commit**
+- [x] **Step 4: Verify and commit**
 
 Run: `npx vitest run tests/pages tests/composables tests/server/tenant-portal`
 Expected: PASS.
@@ -954,7 +954,7 @@ git commit -m "feat(portal): Hỗ trợ screen with open and resolved groups"
 - Modify: `app/pages/portal/profile/index.vue` (section order and headings only), `app/pages/portal/notifications/index.vue`
 - Test: `tests/pages/portal-profile-ui.spec.ts`, `tests/pages/portal-notifications.spec.ts`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
   it('lists the account groups in order with sign out last', () => {
@@ -981,11 +981,11 @@ and in `portal-notifications.spec.ts`:
 
 Use the real hooks and fixtures in those files (read them first; the current ones already cover the behavior in most cases, so add only what is missing and keep existing assertions).
 
-- [ ] **Step 2: Implement and verify**
+- [x] **Step 2: Implement and verify**
 
 Reorder and relabel the account sections in `profile/index.vue` to the order above without changing any data flow, sub-routes, edit form or password page; confirm the appearance block (`PortalThemeSetting`) and push settings sit under `Thông báo` and `Giao diện`. Notifications keep their data flow; only confirm headings and the badge hook. Run: `npx vitest run tests/pages tests/components/portal` and expect PASS.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add app tests
@@ -999,11 +999,11 @@ git commit -m "feat(portal): account and notification screen structure"
 **Files:**
 - Test: `tests/pages/portal-roommate-regression.spec.ts` (create)
 
-- [ ] **Step 1: Write the tests**
+- [x] **Step 1: Write the tests**
 
 Create a spec that mounts Home, Invoices, Residence and Support with a roommate contract (`assignmentRole: 'roommate'`, `primaryTenantName: 'Nguyễn Văn A'`) and asserts: Home identity line still links to `/portal/room`; Residence shows `Người ở cùng` and the primary tenant's name and has no legal-document controls; Invoices requests only `scope=outstanding` and `scope=history` through the shared `apiFetch`/`useFetch` stubs (no other query keys leak, for example no `building_id` or `tenant_id`); Home with `managementContact: null`, no contract (`contract: null`), zero debt, zero open requests and zero unread renders `Đã hoàn tất`, no `Cần chú ý` block, no contact shortcut and no blank headings (`wrapper.findAll('h2').every(h => h.text().trim().length > 0)`).
 
-- [ ] **Step 2: Run, fix only real gaps, commit**
+- [x] **Step 2: Run, fix only real gaps, commit**
 
 Run: `npx vitest run tests/pages/portal-roommate-regression.spec.ts`
 Expected: PASS once Tasks 6 to 9 are done; any failure is a real defect to fix in the owning task's file, not a test to weaken.
@@ -1021,7 +1021,7 @@ git commit -m "test(portal): roommate and empty-data regression pack"
 - Modify: `app/pages/portal/invoices/[id].vue`, `app/layouts/tenant.vue` (only if the shell needs a width change)
 - Test: `tests/pages/portal-invoice-detail-ui.spec.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```ts
   it('lays the detail out in two columns from lg while keeping one source order', () => {
@@ -1033,7 +1033,7 @@ git commit -m "test(portal): roommate and empty-data regression pack"
   })
 ```
 
-- [ ] **Step 2: Implement, verify, commit**
+- [x] **Step 2: Implement, verify, commit**
 
 Wrap the amount and transfer instructions in `<div data-column="payment">` and the charges, meters and payments in `<div data-column="details">` inside `<div data-invoice-detail-grid class="grid gap-4 lg:grid-cols-2 lg:items-start">`; mobile and tablet remain a single column in the same DOM order. Run: `npx vitest run tests/pages/portal-invoice-detail-ui.spec.ts` (PASS).
 
@@ -1049,7 +1049,7 @@ git commit -m "feat(portal): two-column invoice detail on desktop"
 **Files:**
 - Test: `tests/pwa/sw-private-data.test.ts` (create)
 
-- [ ] **Step 1: Write the test**
+- [x] **Step 1: Write the test**
 
 Follow `tests/pwa/pwa-config.test.ts` (which already reads `app/service-worker/sw.ts` as text at line 144) and assert on the source:
 
@@ -1076,7 +1076,7 @@ describe('service worker private-data policy', () => {
 })
 ```
 
-- [ ] **Step 2: Run and commit**
+- [x] **Step 2: Run and commit**
 
 Run: `npx vitest run tests/pwa`
 Expected: PASS. If the source differs from these assumptions, adjust the assertion to the real, already-safe implementation; if the real implementation is not safe, stop and report it instead of loosening the test.
@@ -1095,23 +1095,23 @@ git commit -m "test(pwa): lock the no-private-cache service worker policy"
 - Modify: `docs/changes/portal-ux-refresh/audit.md` (F31), `docs/changes/portal-ux-refresh/implementation-plan.md` (items 1.1, 2.4, and the open 1.6 and 2.7 checklists)
 - Modify: `docs/changes/index.md`, this change's `index.md`, and `docs/changes/tenant-portal-redesign-v2/verification.md`
 
-- [ ] **Step 1: Apply the capability deltas from the design** (only after the code in Tasks 1 to 12 is merged and its tests pass)
+- [x] **Step 1: Apply the capability deltas from the design** (only after the code in Tasks 1 to 12 is merged and its tests pass)
 
 `tenant-portal-ui`: replace the QR-first scenarios in "Tenant invoice transfer instructions" with text-only instruction scenarios (copy actions, snapshot-only data, paid history, void, missing snapshot, payment check and reconciliation request); move "Tenant financial overview" to Invoices with the scope label; replace the "no duplicate quick-action cards" scenario with the Home shortcut scenarios (report an issue, contact management when published); update the nav labels; replace the identity token wording with the V2 token set and `border-control`; add "Grouped invoices" and "Grouped support requests" requirements. `tenant-portal-api`: add `scope=outstanding|history` to the invoice list requirement with a scenario for an old unpaid invoice beyond page one. `tenant-support-requests`: add `status=open|resolved` to the list requirement. `pwa-installability`: update the per-theme `theme-color` values and the offline shell, and state that the manifest values are unchanged.
 
-- [ ] **Step 2: Mark the superseded UX-refresh items and merge open gates**
+- [x] **Step 2: Mark the superseded UX-refresh items and merge open gates**
 
 In `portal-ux-refresh`, annotate F31, plan items 1.1 (QR part) and 2.4 as `superseded by tenant-portal-redesign-v2 (QR removed from the portal)`, and replace the open 1.6 and 2.7 manual checklists with a link to this change's verification matrix so only one checklist exists.
 
-- [ ] **Step 3: Update the existing `verification.md`**
+- [x] **Step 3: Update the existing `verification.md`**
 
 `docs/changes/tenant-portal-redesign-v2/verification.md` already holds the matrix with `pending` rows. Fill in evidence as tasks complete; do not create a second verification file.
 
-- [ ] **Step 4: Refresh the change index and verify docs**
+- [x] **Step 4: Refresh the change index and verify docs**
 
 Update the V2 line in `docs/changes/index.md` to the current status. Run: `npm run knowledge:check` (PASS).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs
@@ -1152,12 +1152,12 @@ Write project reference, time, SQL result and the regeneration commit hash into 
 
 **Files:** `docs/changes/tenant-portal-redesign-v2/verification.md`
 
-- [ ] **Step 1: Automated suite (unsandboxed)**
+- [x] **Step 1: Automated suite (unsandboxed)**
 
 Run: `npm test`, then `npm run typecheck`, then `npm run lint`, then `npm run knowledge:check`.
 Expected: all PASS. Known sandbox workaround for ESLint: run it unsandboxed or with the repo's TypeScript-forced config noted in the portal-ux-refresh record.
 
-- [ ] **Step 2: Admin isolation**
+- [x] **Step 2: Admin isolation**
 
 Run: `git diff develop...HEAD --stat -- app/components app/pages app/layouts ':!app/components/portal' ':!app/pages/portal' ':!app/layouts/tenant.vue'`
 Expected: no dashboard component, page or layout changed. `git diff develop...HEAD -- app/assets/scss/main.scss` must show changes only inside `.portal-shell` rules. Take one dashboard screenshot before and after and compare.
