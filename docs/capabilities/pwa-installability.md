@@ -80,7 +80,7 @@ The app SHALL present one app-scoped, custom, dismissible install prompt driven 
 
 #### Scenario: Tenant launch continues into bootstrap splash
 - **WHEN** the native startup image of the installed app yields to a tenant portal whose bootstrap is still pending
-- **THEN** the portal-scoped splash continues with the portal canvas and centered Zeno mark until bootstrap is ready, then fades out in 150 ms
+- **THEN** the startup image continues into the portal splash, with the centered Zeno mark, until bootstrap is ready, then fades out in 150 ms
 
 #### Scenario: No splash in a browser tab or after in-app navigation
 - **WHEN** the portal opens in a browser tab, reloads with its data already loaded, or is reached by in-app navigation such as sign-in

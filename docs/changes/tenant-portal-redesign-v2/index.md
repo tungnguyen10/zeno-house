@@ -1,7 +1,15 @@
 # Tenant Portal Redesign V2
 
 Redesign of `/portal/**` into a mobile-first residence-management app with a native-like PWA feel.
-Branch: `feat/tenant-portal-production-pwa`. Status: implementation merged on the branch through Task 12 (tokens, navigation, API scopes, grouped invoices, QR-free transfer instructions, action-first home, Nơi ở, Hỗ trợ, Tài khoản, service worker policy test) and capability documents reconciled in Task 13. Tasks 14 (production migration) and 15 (QA) remain. Verification and release gates are open: production migration `20261206090000`, the browser matrix and device checks have not been run; no cloud rollout, browser or device verification is claimed.
+Branch: `feat/tenant-portal-production-pwa`.
+
+Status:
+
+- Implementation merged on the branch through Task 12 (tokens, navigation, API scopes, grouped invoices, QR-free transfer instructions, action-first home, Nơi ở, Hỗ trợ, Tài khoản, service worker policy test).
+- Capability documents reconciled in Task 13.
+- Tasks 14 (production migration) and 15 (QA) remain.
+- Verification and release gates are open: production migration `20261206090000`, the browser matrix and device checks have not been run.
+- No cloud rollout, browser or device verification is claimed.
 
 - [Proposal](./proposal.md)
 - [Design](./design.md)

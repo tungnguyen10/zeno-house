@@ -22,10 +22,10 @@ Nguồn: [audit.md](./audit.md). Checklist duy nhất. Mã F.. và D.. theo audi
 - [x] **1.4 Thời gian và chữ:** cố định múi giờ Việt Nam cho lời chào và formatter (F22, F46); rà chính
   tả tiếng Việt (F61).
 - [x] **1.5 Các phát hiện Med/Low còn lại không cần quyết định design system**, theo bảng audit.
-- [x] **1.6 Xác minh:** đã chạy (30/11/2026) vitest toàn bộ (chỉ còn test server chập chờn do timeout, chạy lại
+- [ ] **1.6 Xác minh:** đã chạy (30/11/2026) vitest toàn bộ (chỉ còn test server chập chờn do timeout, chạy lại
   riêng đều đạt), `npm run typecheck`, `npm run knowledge:check`, ESLint trên file thay đổi (cấu hình ép
-  TypeScript vì sandbox EPERM `~/package.json`). Các kiểm tra tay còn mở (trình duyệt 320/390 px, tablet,
-  desktop, sáng/tối, focus, đổi tab, soạn yêu cầu, sheet xác nhận, múi giờ) không còn theo dõi ở đây: ma trận duy
+  TypeScript vì sandbox EPERM `~/package.json`). Kiểm tra tay chưa chạy (trình duyệt 320/390 px, tablet,
+  desktop, sáng/tối, focus, đổi tab, soạn yêu cầu, sheet xác nhận, múi giờ) được theo dõi trong ma trận duy
   nhất là [tenant-portal-redesign-v2/verification.md](../tenant-portal-redesign-v2/verification.md).
 
 ## Đợt 2 — cần quyết định design system/sản phẩm (D1–D11)
@@ -47,10 +47,10 @@ trong cùng thay đổi.
   theme, offline shell trung tính theo màu portal, copy đăng nhập trung tính, bỏ link Đăng ký với người thuê.
 - [x] **2.6 Liên hệ ban quản lý (D7):** trường SĐT/Zalo liên hệ của tòa (migration bổ sung, cấu hình
   trong cài đặt tòa), API portal trả về, hiển thị ở Phòng và các trạng thái “liên hệ ban quản lý”.
-- [x] **2.7 Xác minh** như 1.6 và cập nhật capability. Capability `tenant-portal-ui`, `pwa-installability`,
+- [ ] **2.7 Xác minh** như 1.6 và cập nhật capability. Capability `tenant-portal-ui`, `pwa-installability`,
   `buildings-api`, `buildings-database` đã cập nhật trong các commit 2.1–2.6; trạng thái từng D ở
   [audit mục 6](./audit.md). Đã chạy (01/12/2026): vitest toàn bộ, `npm run typecheck`, `npm run knowledge:check`,
-  ESLint (cấu hình workaround) trên file thay đổi. Các kiểm tra tay còn mở và **cổng phát hành** migration
+  ESLint (cấu hình workaround) trên file thay đổi. Kiểm tra tay chưa chạy và **cổng phát hành** migration
   `20261206090000_building_management_contact.sql` (apply lên cloud, chạy
   `supabase/verification/building_management_contact.sql`, regenerate `app/types/database.types.ts` rồi bỏ type
   cục bộ/`as never`) được theo dõi duy nhất trong
