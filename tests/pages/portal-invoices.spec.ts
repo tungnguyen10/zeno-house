@@ -143,6 +143,9 @@ describe('portal invoices page — states', () => {
     const group = wrapper.get('[data-invoice-group="history"]')
 
     expect(group.find('[data-group-loading]').attributes('aria-busy')).toBe('true')
+    const status = group.get('[data-group-loading] [role="status"]')
+    expect(status.text()).toBe('Đang tải hóa đơn…')
+    expect(status.classes()).toContain('sr-only')
     expect(group.text()).not.toContain('Chưa có hóa đơn đã thanh toán hoặc đã hủy.')
   })
 

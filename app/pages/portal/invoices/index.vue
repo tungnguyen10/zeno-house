@@ -150,6 +150,7 @@ watch(() => loaded.value.length, scrollToOutstanding)
           <h2 class="portal-type-heading px-1 text-portal-title">{{ group.title }}</h2>
           <!-- Group loading: compact rows, so the empty copy never shows while the list is fetching. -->
           <div v-if="group.loading" data-group-loading aria-busy="true" class="overflow-hidden rounded-2xl border border-portal-border bg-portal-surface shadow-[var(--portal-elevation-resting)]">
+            <p class="sr-only" role="status">Đang tải hóa đơn…</p>
             <div v-for="n in 2" :key="n" class="space-y-2 border-b border-portal-border px-4 py-4 last:border-b-0">
               <PortalSkeleton class="h-4 w-2/3 rounded-md" />
               <PortalSkeleton class="h-3 w-1/2 rounded-md" />

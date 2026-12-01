@@ -73,7 +73,7 @@ describe('PWA manifest + registration config', () => {
 
   it('uses the portal light canvas as the manifest fallback without changing manifest icons', () => {
     expect(config).toMatch(/background_color:\s*"#f8fafc"/)
-    // Android task switcher/splash use the portal navy chrome instead of the unused brand blue.
+    // The manifest colours are product-wide (dashboard and portal), not a portal-only chrome colour.
     expect(config).toMatch(/theme_color:\s*"#1e3a5f"/)
     expect(config).toContain('{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }')
     expect(config).toContain('{ src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }')

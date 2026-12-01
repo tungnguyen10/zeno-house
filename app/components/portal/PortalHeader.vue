@@ -39,8 +39,6 @@ function onBack() {
         {{ chrome.title }}
       </h1>
       <PortalNotificationBell />
-      <!-- Single primary action target; pages teleport their action here. -->
-      <div id="portal-header-action" class="flex items-center gap-1" />
     </div>
   </header>
 </template>
