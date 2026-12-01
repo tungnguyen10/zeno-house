@@ -252,11 +252,20 @@ describe('account screen structure', () => {
 
   it('lists the account groups in order with sign out last', () => {
     const wrapper = mount(ProfilePage, { global: { stubs: structureStubs } })
-    const text = wrapper.text()
-    const order = ['Thông tin cá nhân', 'Giấy tờ', 'Đổi mật khẩu', 'Thông báo', 'Giao diện', 'Đăng xuất']
-    const positions = order.map(label => text.indexOf(label))
-    expect(positions.every(position => position >= 0)).toBe(true)
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    const headingLabels = ['Thông tin cá nhân', 'Giấy tờ tùy thân', 'Giấy tờ đã tải lên', 'Bảo mật', 'Thông báo', 'Giao diện']
+    const headings = wrapper.findAll('h2')
+    const labels = [...headingLabels, 'Đăng xuất']
+    const nodes = headingLabels.map((label) => {
+      const heading = headings.find(item => item.text() === label)
+      expect(heading, `group heading "${label}" is rendered`).toBeDefined()
+      return heading!.element
+    })
+    const signOut = wrapper.findAll('button').find(item => item.text().includes('Đăng xuất'))
+    expect(signOut, 'sign-out control is rendered').toBeDefined()
+    nodes.push(signOut!.element)
+    const outOfOrder = labels.filter((label, index) =>
+      index > 0 && !(nodes[index - 1]!.compareDocumentPosition(nodes[index]!) & Node.DOCUMENT_POSITION_FOLLOWING))
+    expect(outOfOrder, 'each group must follow the previous group in page order').toEqual([])
     wrapper.unmount()
   })
 
