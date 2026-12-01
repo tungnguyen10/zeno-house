@@ -4,7 +4,7 @@
 
 ## In progress / planned
 
-- [tenant-portal-redesign-v2](./tenant-portal-redesign-v2/index.md) — redesign of `/portal/**` (V2 tokens in light and dark, Nơi ở and Hỗ trợ labels, action-first home, grouped invoices and support, no QR in the portal); design and implementation plan written 2026-12-01 and awaiting review; not yet implemented.
+- [tenant-portal-redesign-v2](./tenant-portal-redesign-v2/index.md) — redesign of `/portal/**` (V2 tokens in light and dark, Nơi ở and Hỗ trợ labels, action-first home, grouped invoices and support, no QR in the portal); design and implementation plan written 2026-12-01; implementation merged on the branch through Task 12 and capabilities reconciled (Task 13); production migration `20261206090000`, browser matrix and device checks still open (Tasks 14 and 15).
 
 - [Tenant notifications and Web Push](./tenant-notifications/implementation-plan.md) — kế hoạch đã chốt ngày 30/11/2026 và cập nhật sau review: hóa đơn (kể cả chốt trả phòng) cho người đứng tên và roommate đủ quyền, thông báo quản lý và hộp thông báo; giao theo V1a inbox → V1b Web Push → V1c thông báo quản lý; 63–86 giờ, cộng change tiên quyết chặn ghi từ local (9–13 giờ); chưa triển khai hoặc bật gửi.
 

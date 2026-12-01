@@ -7,7 +7,7 @@ tags: [tenant, portal, verification]
 
 # Verification
 
-Nothing is verified yet. A static or unit check is not evidence of cloud rollout or device behavior; record each row with date, environment and result.
+Only the Task 0 baseline is recorded; everything else is pending. A static or unit check is not evidence of cloud rollout or device behavior; record each row with date, environment and result.
 
 ## Release prerequisite
 
@@ -24,7 +24,7 @@ Pending on production and out of scope for V2: `20261201090000` to `202612050900
 
 | Check | Result |
 | --- | --- |
-| Portal baseline before changes (Task 0) | pending |
+| Portal baseline before changes (Task 0) | 182 files / 1313 tests passing (2026-12-01, local) |
 | `npm test` | pending |
 | `npm run typecheck` | pending |
 | `npm run lint` | pending |
@@ -50,4 +50,4 @@ Primary tenant and roommate × 320, 390, 768, 1024, 1440 px × light, dark, syst
 
 ## Carried over from portal-ux-refresh
 
-Its open manual checks (320/390 px visual pass, focus rings, tab switches, request compose navigation, confirmation sheets, appearance setting, profile layout, notification time zone) are covered by the matrix above and are not tracked separately.
+Its open manual checks (320/390 px visual pass, focus rings, tab switches, request compose navigation, confirmation sheets, appearance setting, profile layout, notification time zone) are covered by the matrix above and are not tracked separately. Also carry over, as part of the primary tenant and offline cells: first-launch installed app (startup image to content, no splash in a browser tab or after sign-in), `/offline` in the system light and dark scheme, sign-in copy without the register link for tenants, and the building-settings contact editing (owner and assigned manager can edit, another building's manager is blocked, invalid numbers error at the field, `+84` stored as `0`) with the Nơi ở, home shortcut and missing-snapshot contact actions appearing only when a number is published. Its QR checks no longer apply: the portal renders no QR.
