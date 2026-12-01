@@ -8,7 +8,7 @@ tags: [api, generated, engineering]
 # API Inventory And Performance Contracts
 
 Generated from checked-in handlers by `node scripts/generate-api-inventory.mjs`.
-Route count: **244**.
+Route count: **265**.
 
 All business routes require server-side authorization unless explicitly documented as an internal-secret route. Initial reads use Nuxt `useFetch`; imperative reads and mutations use `apiFetch` with a 15-second timeout, request ID, no automatic mutation retry, and normalized server envelopes.
 
@@ -88,6 +88,10 @@ All business routes require server-side authorization unless explicitly document
 | DELETE | `/api/buildings/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/buildings/[id]` | n/a | request/DTO policy | p95 ≤ 250ms |
 | PATCH | `/api/buildings/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| GET | `/api/buildings/[id]/announcements/[announcementId]` | n/a | request/DTO policy | p95 ≤ 250ms |
+| GET | `/api/buildings/[id]/announcements` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
+| POST | `/api/buildings/[id]/announcements` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| POST | `/api/buildings/[id]/announcements/preview` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/buildings/[id]/contract-profile` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
 | PATCH | `/api/buildings/[id]/contract-profile` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | PUT | `/api/buildings/[id]/contract-profile` | n/a | invalidate affected domain | p95 ≤ 250ms |
@@ -98,6 +102,8 @@ All business routes require server-side authorization unless explicitly document
 | PUT | `/api/buildings/[id]/invoice-email-settings` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/buildings/[id]/invoice-profile` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
 | PUT | `/api/buildings/[id]/invoice-profile` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| PUT | `/api/buildings/[id]/management-contact` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| POST | `/api/buildings/[id]/qa-clone` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/buildings/[id]/readiness` | n/a | request/DTO policy | p95 ≤ 250ms |
 | GET | `/api/buildings/[id]/rooms/[room]` | n/a | request/DTO policy | p95 ≤ 250ms |
 | POST | `/api/buildings/[id]/rooms/batch` | n/a | invalidate affected domain | p95 ≤ 250ms |
@@ -168,6 +174,7 @@ All business routes require server-side authorization unless explicitly document
 | POST | `/api/internal/contracts/amendments/apply-due` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | POST | `/api/internal/invoice-email/dispatch` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | POST | `/api/internal/operations-report/auto-close` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| POST | `/api/internal/tenant-notifications/dispatch` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/invoices` | bounded | request/DTO policy | p95 ≤ 400ms |
 | PATCH | `/api/meter-readings/[id]` | n/a | no long cache | p95 ≤ 250ms |
 | GET | `/api/meter-readings/bulk` | n/a | no long cache | p95 ≤ 250ms |
@@ -215,22 +222,36 @@ All business routes require server-side authorization unless explicitly document
 | DELETE | `/api/tenant-accounts/orphans/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/tenant-accounts/orphans` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
 | PATCH | `/api/tenant-support-requests/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| GET | `/api/tenant-support-requests` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
-| GET | `/api/tenant/bootstrap` | n/a | request/DTO policy | p95 ≤ 800ms |
-| GET | `/api/tenant/contract` | n/a | request/DTO policy | p95 ≤ 250ms |
-| DELETE | `/api/tenant/documents/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| GET | `/api/tenant/documents` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
-| POST | `/api/tenant/documents` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| DELETE | `/api/tenant/id-images/[side]` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| POST | `/api/tenant/id-images/[side]` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| GET | `/api/tenant/id-images` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
-| GET | `/api/tenant/invoices/[id]` | n/a | request/DTO policy | p95 ≤ 250ms |
-| GET | `/api/tenant/invoices` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
-| GET | `/api/tenant/me` | n/a | request/DTO policy | p95 ≤ 250ms |
-| PATCH | `/api/tenant/me` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| POST | `/api/tenant/password` | n/a | invalidate affected domain | p95 ≤ 250ms |
-| GET | `/api/tenant/requests` | domain-bounded | request/DTO policy | p95 ≤ 400ms |
-| POST | `/api/tenant/requests` | n/a | invalidate affected domain | p95 ≤ 250ms |
+| GET | `/api/tenant-support-requests` | bounded | request/DTO policy | p95 ≤ 400ms |
+| GET | `/api/tenant/bootstrap` | n/a | no-store | p95 ≤ 800ms |
+| GET | `/api/tenant/contract-documents/[id]/download` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/contract-documents` | domain-bounded | no-store | p95 ≤ 400ms |
+| GET | `/api/tenant/contract` | n/a | no-store | p95 ≤ 250ms |
+| DELETE | `/api/tenant/documents/[id]` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/documents/[id]/download` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/documents` | domain-bounded | no-store | p95 ≤ 400ms |
+| POST | `/api/tenant/documents` | n/a | no-store | p95 ≤ 250ms |
+| DELETE | `/api/tenant/id-images/[side]` | n/a | no-store | p95 ≤ 250ms |
+| POST | `/api/tenant/id-images/[side]` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/id-images` | domain-bounded | no-store | p95 ≤ 400ms |
+| GET | `/api/tenant/invoices/[id]` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/invoices` | bounded | no-store | p95 ≤ 400ms |
+| GET | `/api/tenant/me` | n/a | no-store | p95 ≤ 250ms |
+| PATCH | `/api/tenant/me` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/notifications/[id]` | n/a | no-store | p95 ≤ 250ms |
+| POST | `/api/tenant/notifications/[id]/read` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/notifications` | bounded | no-store | p95 ≤ 400ms |
+| POST | `/api/tenant/notifications/read-all` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/notifications/summary` | n/a | no-store | p95 ≤ 250ms |
+| POST | `/api/tenant/password` | n/a | no-store | p95 ≤ 250ms |
+| DELETE | `/api/tenant/push-subscriptions` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/push-subscriptions` | domain-bounded | no-store | p95 ≤ 400ms |
+| PUT | `/api/tenant/push-subscriptions` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/requests/[id]` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/requests` | bounded | no-store | p95 ≤ 400ms |
+| POST | `/api/tenant/requests` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/requests/invoice-context` | n/a | no-store | p95 ≤ 250ms |
+| GET | `/api/tenant/room-members` | n/a | no-store | p95 ≤ 250ms |
 | DELETE | `/api/tenants/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |
 | GET | `/api/tenants/[id]` | n/a | request/DTO policy | p95 ≤ 250ms |
 | PATCH | `/api/tenants/[id]` | n/a | invalidate affected domain | p95 ≤ 250ms |

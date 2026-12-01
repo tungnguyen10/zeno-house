@@ -15,6 +15,11 @@ describe('portal profile refreshed UI', () => {
     expect(viewPage).toContain('variant="card"')
   })
 
+  it('hosts the three-way appearance setting in the account screen (D9)', () => {
+    expect(viewPage).toContain('<PortalThemeSetting />')
+    expect(viewPage.indexOf('<PortalThemeSetting />')).toBeLessThan(viewPage.indexOf('Đăng xuất'))
+  })
+
   it('renders the dossier and routes editing to a dedicated screen', () => {
     expect(viewPage).toContain('<PortalProfileDossier')
     expect(viewPage).toContain(':profile="profile"')
@@ -37,12 +42,14 @@ describe('portal profile refreshed UI', () => {
     expect(viewPage).toContain('Đăng xuất')
   })
 
-  it('uses Figma-style icon-led account sections with portal tokens', () => {
-    expect(viewPage).toContain('IconShield')
-    expect(viewPage).toContain('IconLock')
-    expect(viewPage).toContain('IconDocument')
-    expect(viewPage).toContain('text-theme')
-    expect(dossier).toContain('border-border-light')
+  it('lets type and spacing carry section hierarchy instead of decorative icon tiles', () => {
+    for (const icon of ['IconShield', 'IconLock', 'IconBell', 'IconDocument ']) {
+      expect(viewPage).not.toContain(`<${icon}`)
+    }
+    expect(dossier).not.toContain('animate-ping')
+    expect(dossier).not.toContain('bg-portal-surface-muted px-3.5')
+    expect(dossier).toContain('divide-y divide-portal-border')
+    expect(dossier).toContain('border-portal-border')
     expect(`${viewPage}\n${dossier}`).not.toMatch(/#[0-9a-f]{3,8}/i)
   })
 
@@ -54,7 +61,7 @@ describe('portal profile refreshed UI', () => {
   })
 
   it('keeps document removal and logout keyboard-visible', () => {
-    expect(viewPage).toContain('aria-label="Xóa tài liệu"')
+    expect(viewPage).toContain(':aria-label="`Xóa tài liệu ${document.name}`"')
     expect(viewPage).toContain('focus-visible:ring-2')
     expect(viewPage).toContain('@click="onLogout"')
   })
@@ -87,7 +94,8 @@ describe('portal profile refreshed UI', () => {
   it('shares save state between header and sticky actions', () => {
     expect(editPage).toContain('@submit.prevent="onSave"')
     expect(editPage).toContain(':disabled="!canSave"')
-    expect(editPage).toContain('portal-safe-bottom')
+    // The tab bar below already owns the home-indicator inset; doubling it wastes keyboard space.
+    expect(editPage).not.toContain('portal-safe-bottom')
   })
 
   it('reveals validation feedback after blur or a save attempt', () => {

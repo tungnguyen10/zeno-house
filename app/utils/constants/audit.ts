@@ -6,6 +6,7 @@ export const AUDIT_ACTIONS = {
   BUILDING_ACTIVATED: 'building.activated',
   BUILDING_VISIBILITY_CHANGED: 'building.visibility_changed',
   BUILDING_REMOVED: 'building.removed',
+  BUILDING_QA_CLONED: 'building.qa_cloned',
   BUILDING_INVOICE_PROFILE_UPDATED: 'building.invoice_profile.updated',
   BUILDING_INVOICE_EMAIL_SETTINGS_UPDATED: 'building.invoice_email_settings.updated',
   BUILDING_CONTRACT_PROFILE_UPDATED: 'building.contract_profile.updated',
@@ -42,6 +43,7 @@ export const AUDIT_ACTIONS = {
   TENANT_ACCOUNT_PASSWORD_CHANGED: 'tenant.account.password_changed',
   SUPPORT_REQUEST_CREATED: 'support_request.created',
   SUPPORT_REQUEST_STATUS_UPDATED: 'support_request.status_updated',
+  TENANT_ANNOUNCEMENT_PUBLISHED: 'tenant_announcement.published',
 
   // Contract
   CONTRACT_CREATED: 'contract.created',

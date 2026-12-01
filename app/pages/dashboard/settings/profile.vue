@@ -3,6 +3,7 @@ import { useDropZone, useFileDialog } from '@vueuse/core'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { userAvatarUploadSchema } from '~/utils/validators/users'
 import { managedRoleLabel, userInitials } from '~/utils/users/display'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 // Mobile large-title collapse: fades into the persistent app header once scrolled past.
 const titleSentinel = ref<HTMLElement | null>(null)
@@ -57,23 +58,24 @@ const roleLabel = computed(() => managedRoleLabel(profile.value?.role ?? null))
 
 async function onSaveName() {
   touched.value = true
-  const ok = await updateFullName(fullName.value.trim())
+  const ok = await pwa.trackOperation(() => updateFullName(fullName.value.trim()))
   if (ok) toast.success('Đã cập nhật hồ sơ.')
 }
 
 async function onAvatarSelect(file: File) {
-  const ok = await uploadAvatar(file)
+  const ok = await pwa.trackOperation(() => uploadAvatar(file))
   toast[ok ? 'success' : 'error'](ok ? 'Đã cập nhật ảnh đại diện.' : 'Không thể tải ảnh lên.')
 }
 
 const removingAvatar = ref(false)
 const avatarBusy = computed(() => uploadingAvatar.value || removingAvatar.value)
+const pwa = usePwaWorkGuard({ dirty, busy: () => saving.value || avatarBusy.value })
 
 async function onAvatarRemove() {
   removingAvatar.value = true
   let ok = false
   try {
-    ok = await removeAvatar()
+    ok = await pwa.trackOperation(removeAvatar)
   }
   finally {
     removingAvatar.value = false

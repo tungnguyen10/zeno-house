@@ -1,50 +1,55 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
-import type { TenantInvoiceDetail, TenantInvoiceListItem } from '~/types/tenant-portal'
+import type { TenantFinancialSummary, TenantInvoiceDetail, TenantInvoiceListItem } from '~/types/tenant-portal'
 import type { TenantInvoiceListQuery } from '~/utils/validators/tenant-portal'
 import { mapTenantInvoiceDetail, mapTenantInvoiceListItem } from '~/utils/mappers/tenant-portal'
-import { TenantInvoiceRepository, type TenantInvoiceScope } from '../../repositories/tenant-portal/invoices'
-import { TenantHousingRepository } from '../../repositories/tenant-portal/housing'
+import { TenantInvoiceRepository } from '../../repositories/tenant-portal/invoices'
+import { resolveTenantInvoiceScope } from './invoice-scope'
 import { BuildingInvoiceProfileRepository } from '../../repositories/building-invoice-profiles'
 import { deriveInvoiceListStatus } from '../billing/invoice-query'
 import { InvoiceProfileDisplayService } from '../billing/invoice-profile-display'
 import { resolveTenantId } from '../../utils/scope'
 import { can } from '../../utils/permissions'
 import { throwForbidden, throwNotFound } from '../../utils/errors'
-
-function todayInHoChiMinh(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date())
-}
-
-async function resolveInvoiceScope(
-  event: H3Event,
-  tenantId: string,
-  today: string,
-): Promise<TenantInvoiceScope> {
-  const housing = await TenantHousingRepository.resolveActive(event, tenantId, today)
-  return housing?.assignmentRole === 'roommate'
-    ? { contractId: housing.contractId }
-    : { tenantId }
-}
+import { compareTenantInvoicePriority, isOverdueTenantInvoice, isPayableTenantInvoice } from '~/utils/tenant-portal/invoice-statement'
+import { vietnamDateISO } from '../../utils/date'
 
 export const TenantInvoiceService = {
+  async getFinancialSummary(
+    event: H3Event,
+    user: AuthUser,
+    today = vietnamDateISO(),
+  ): Promise<TenantFinancialSummary> {
+    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
+    const tenantId = await resolveTenantId(event, user)
+    const scope = await resolveTenantInvoiceScope(event, tenantId, today)
+    const rows = await TenantInvoiceRepository.listOutstanding(event, scope, today)
+    const payable = rows.map(row => mapTenantInvoiceListItem({
+      ...row,
+      status: deriveInvoiceListStatus(row, today),
+    })).filter(isPayableTenantInvoice)
+    const overdue = payable.filter(invoice => isOverdueTenantInvoice(invoice, today))
+    return {
+      outstandingAmount: payable.reduce((sum, invoice) => sum + invoice.balanceAmount, 0),
+      outstandingCount: payable.length,
+      overdueAmount: overdue.reduce((sum, invoice) => sum + invoice.balanceAmount, 0),
+      overdueCount: overdue.length,
+      nextInvoice: payable.sort((left, right) => compareTenantInvoicePriority(left, right, today))[0] ?? null,
+    }
+  },
+
   async list(
     event: H3Event,
     user: AuthUser,
     query: TenantInvoiceListQuery,
-    today = todayInHoChiMinh(),
+    today = vietnamDateISO(),
   ): Promise<{
     data: TenantInvoiceListItem[]
     meta: { total: number; page: number; limit: number; totalPages: number }
   }> {
-    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hoá đơn')
+    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
     const id = await resolveTenantId(event, user)
-    const scope = await resolveInvoiceScope(event, id, today)
+    const scope = await resolveTenantInvoiceScope(event, id, today)
     const { items, total } = await TenantInvoiceRepository.list(event, scope, query, today)
     return {
       data: items.map(item => mapTenantInvoiceListItem({
@@ -64,21 +69,21 @@ export const TenantInvoiceService = {
     event: H3Event,
     user: AuthUser,
     invoiceId: string,
-    today = todayInHoChiMinh(),
+    today = vietnamDateISO(),
   ): Promise<TenantInvoiceDetail> {
-    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hoá đơn')
+    if (!can(user, 'tenant.invoices.read')) throwForbidden('Không có quyền xem hóa đơn')
     const id = await resolveTenantId(event, user)
-    const scope = await resolveInvoiceScope(event, id, today)
+    const scope = await resolveTenantInvoiceScope(event, id, today)
     const detail = await TenantInvoiceRepository.findDetail(event, scope, invoiceId)
     if (!detail) throwNotFound()
     const snapshots = await BuildingInvoiceProfileRepository.findInvoiceSnapshotsByIds(
       event,
       [detail.invoice.id],
     )
-    const profiles = await InvoiceProfileDisplayService.resolveMany(event, snapshots)
+    const profiles = await InvoiceProfileDisplayService.resolveMany(event, snapshots, { signAssets: false })
     return mapTenantInvoiceDetail({
       ...detail.invoice,
       status: deriveInvoiceListStatus(detail.invoice, today),
-    }, detail.charges, profiles.get(detail.invoice.id) ?? null)
+    }, detail.charges, profiles.get(detail.invoice.id) ?? null, detail.payments)
   },
 }

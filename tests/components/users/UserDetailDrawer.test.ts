@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import UserDetailDrawer from '~/components/users/UserDetailDrawer.vue'
 import type { ManagedUserWithAssignments } from '~/types/users'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
+
+beforeEach(() => { useState('pwa-work').value = { sequence: 0, editors: {}, operations: {} } })
 
 const row: ManagedUserWithAssignments = {
   user: { id: 'u1', email: 'duong@zeno.test', name: 'Nguyễn Tùng Dương', role: 'manager', createdBy: null },
@@ -40,6 +43,34 @@ const button = (wrapper: ReturnType<typeof mount>, text: string) =>
   wrapper.findAll('button').find(b => b.text().trim() === text)!
 
 describe('UserDetailDrawer', () => {
+  it('guards a custom-select-only edit and releases it on same-route cancel', async () => {
+    const wrapper = mount(UserDetailDrawer, {
+      props: { ...baseProps, canEditRole: true, 'onUpdate:editing': (value: boolean) => wrapper.setProps({ editing: value }) },
+      global: { stubs },
+    })
+    const state = usePwaWorkStatus()
+    await button(wrapper, 'Sửa').trigger('click')
+    expect(state.dirty.value).toBe(false)
+    // A custom select emits a model change; there is no native input event.
+    wrapper.findAllComponents(stubs.UiSelect)[0]!.vm.$emit('update:modelValue', 'owner')
+    await flushPromises()
+    expect(state.dirty.value).toBe(true)
+    await button(wrapper, 'Huỷ').trigger('click')
+    await flushPromises()
+    expect(state.dirty.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('guards a pending building selection even when login-info editing is closed', async () => {
+    const wrapper = mount(UserDetailDrawer, { props: baseProps, global: { stubs } })
+    wrapper.findComponent(stubs.UiSelect).vm.$emit('update:modelValue', 'b2')
+    await flushPromises()
+    expect(usePwaWorkStatus().dirty.value).toBe(true)
+    await wrapper.setProps({ row: null })
+    expect(usePwaWorkStatus().dirty.value).toBe(false)
+    wrapper.unmount()
+  })
+
   it('does not steal focus from the opener when it closes while editing', async () => {
     const host = document.createElement('div')
     document.body.appendChild(host)

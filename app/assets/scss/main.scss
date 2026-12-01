@@ -180,60 +180,77 @@ input[type='number'] {
 }
 
 /* ──────────────────────────────────────────────────────────────
-   Tenant portal — customer-facing native app shell.
-   Shares the internal dark operational palette (see `dark.*` + `cyan`
-   in tailwind.config.ts) but keeps a rounded, native-app feel. Tokens
-   are scoped to `.portal-shell` so they never leak into the admin app.
+   Tenant portal — customer-facing native app shell with its own palette.
+   Tokens are scoped to `.portal-shell` so they never leak into the admin
+   app; templates use the `portal.*` Tailwind colours (tailwind.config.ts),
+   which resolve through the `-rgb` channels below in either theme.
    ────────────────────────────────────────────────────────────── */
 .portal-shell {
-  /* MapTrack semantic palette. Base values are dark-first for SSR. */
-  --portal-primary: #0d9488;
-  --portal-navy: #1e3a5f;
-  --portal-bg: #0b1624;
+  /* MapTrack semantic palette. Base values are dark-first for SSR. Every colour
+     also exposes an `-rgb` channel so Tailwind `portal.*` utilities keep
+     opacity modifiers and follow the active theme (tested to stay in sync). */
+  --portal-bg: #0e1513;
+  --portal-bg-rgb: 14 21 19;
   /* Desktop-only gutter behind the centered mobile app frame. */
-  --portal-backdrop: #07101c;
-  --portal-surface: #14283d;
-  --portal-surface-muted: #1d354c;
-  --portal-surface-deep: #0e2033;
-  --portal-chrome: #102a46;
-  --portal-chrome-active: #1b3a58;
-  --portal-chrome-ink: #f8fafc;
-  --portal-chrome-muted: #cbd5e1;
+  --portal-backdrop: #0a100e;
+  --portal-backdrop-rgb: 10 16 14;
+  --portal-surface: #16201d;
+  --portal-surface-rgb: 22 32 29;
+  --portal-surface-muted: #1c2925;
+  --portal-surface-muted-rgb: 28 41 37;
+  --portal-surface-deep: #0a100e;
+  --portal-surface-deep-rgb: 10 16 14;
   --portal-accent: #2dd4bf;
+  --portal-accent-rgb: 45 212 191;
   --portal-accent-hover: #5eead4;
-  --portal-accent-soft: #123c4b;
-  --portal-title: #f8fafc;
-  --portal-body: #cbd5e1;
-  --portal-muted: #94a3b8;
-  --portal-border: #2e4960;
-  --portal-border-strong: #42627e;
+  --portal-accent-hover-rgb: 94 234 212;
+  --portal-accent-soft: #14332e;
+  --portal-accent-soft-rgb: 20 51 46;
+  --portal-title: #e8f0ec;
+  --portal-title-rgb: 232 240 236;
+  --portal-body: #cbd9d2;
+  --portal-body-rgb: 203 217 210;
+  --portal-muted: #9db0a8;
+  --portal-muted-rgb: 157 176 168;
+  --portal-border: #2a3834;
+  --portal-border-rgb: 42 56 52;
+  --portal-border-strong: #3a4b46;
+  --portal-border-strong-rgb: 58 75 70;
+  --portal-border-control: #63786f;
+  --portal-border-control-rgb: 99 120 111;
   --portal-positive: #34d399;
+  --portal-positive-rgb: 52 211 153;
   --portal-positive-ink: #6ee7b7;
+  --portal-positive-ink-rgb: 110 231 183;
   --portal-warning: #fb923c;
-  --portal-warning-ink: #fdba74;
+  --portal-warning-rgb: 251 146 60;
+  --portal-warning-ink: #fcd34d;
+  --portal-warning-ink-rgb: 252 211 77;
   --portal-danger: #f87171;
+  --portal-danger-rgb: 248 113 113;
   --portal-danger-ink: #fca5a5;
+  --portal-danger-ink-rgb: 252 165 165;
 
   /* Shared Ui* primitives resolve through the same semantic Tailwind contract. */
-  --ui-canvas: 11 22 36;
-  --ui-chrome: 16 42 70;
-  --ui-surface: 20 40 61;
-  --ui-hover: 29 53 76;
-  --ui-deep: 14 32 51;
-  --ui-border: 46 73 96;
-  --ui-border-strong: 66 98 126;
-  --ui-primary: 248 250 252;
-  --ui-muted: 148 163 184;
+  --ui-canvas: 14 21 19;
+  --ui-chrome: 22 32 29;
+  --ui-surface: 22 32 29;
+  --ui-hover: 28 41 37;
+  --ui-deep: 10 16 14;
+  --ui-border: 42 56 52;
+  --ui-border-strong: 58 75 70;
+  --ui-primary: 232 240 236;
+  --ui-muted: 157 176 168;
   --ui-accent: 45 212 191;
   --ui-accent-hover: 94 234 212;
   --ui-on-accent: 6 43 40;
   --ui-overlay: 0 0 0;
   --ui-shadow: 0 0 0;
-  --ui-skeleton: 248 250 252;
+  --ui-skeleton: 232 240 236;
   --ui-knob: 255 255 255;
-  --status-neutral: 148 163 184;
+  --status-neutral: 157 176 168;
   --status-success: 110 231 183;
-  --status-warning: 253 186 116;
+  --status-warning: 252 211 77;
   --status-danger: 252 165 165;
   --status-on-danger: 255 255 255;
   --status-danger-surface: 58 28 28;
@@ -248,9 +265,12 @@ input[type='number'] {
   --portal-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --portal-ease-in: cubic-bezier(0.32, 0, 0.67, 0);
 
+  /* Native controls and scrollbars follow the portal theme. */
+  color-scheme: dark;
   min-height: 100dvh;
   background: var(--portal-backdrop);
   color: var(--portal-title);
+  -webkit-tap-highlight-color: transparent;
 
   /* Safe-area insets exposed as variables for header/tab-bar padding. */
   --sat: env(safe-area-inset-top);
@@ -267,49 +287,70 @@ input[type='number'] {
   color: inherit;
 }
 
-.portal-shell[data-theme='light'] {
-  --portal-bg: #f8fafc;
-  --portal-backdrop: #e8f1f3;
+/* Before mount the layout shell has no data-theme; the pre-paint script's
+   choice on <html> decides. After mount the shell's own attribute wins. */
+.portal-shell[data-theme='light'],
+html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
+  color-scheme: light;
+  --portal-bg: #f6f8f7;
+  --portal-bg-rgb: 246 248 247;
+  --portal-backdrop: #e8edea;
+  --portal-backdrop-rgb: 232 237 234;
   --portal-surface: #ffffff;
-  --portal-surface-muted: #f0fdfa;
-  --portal-surface-deep: #e2e8f0;
-  --portal-chrome: #1e3a5f;
-  --portal-chrome-active: #294b73;
-  --portal-chrome-ink: #ffffff;
-  --portal-chrome-muted: #dbeafe;
-  --portal-accent: #0d9488;
-  --portal-accent-hover: #0f766e;
-  --portal-accent-soft: #e6fffa;
-  --portal-title: #102a43;
-  --portal-body: #475569;
-  --portal-muted: #64748b;
-  --portal-border: #dbe7e8;
-  --portal-border-strong: #cbd5e1;
+  --portal-surface-rgb: 255 255 255;
+  --portal-surface-muted: #f6f8f7;
+  --portal-surface-muted-rgb: 246 248 247;
+  --portal-surface-deep: #e0e7e3;
+  --portal-surface-deep-rgb: 224 231 227;
+  --portal-accent: #0f766e;
+  --portal-accent-rgb: 15 118 110;
+  --portal-accent-hover: #115e59;
+  --portal-accent-hover-rgb: 17 94 89;
+  --portal-accent-soft: #e8f3ef;
+  --portal-accent-soft-rgb: 232 243 239;
+  --portal-title: #172523;
+  --portal-title-rgb: 23 37 35;
+  --portal-body: #3d4f49;
+  --portal-body-rgb: 61 79 73;
+  --portal-muted: #64746e;
+  --portal-muted-rgb: 100 116 110;
+  --portal-border: #e0e7e3;
+  --portal-border-rgb: 224 231 227;
+  --portal-border-strong: #c9d5cf;
+  --portal-border-strong-rgb: 201 213 207;
+  --portal-border-control: #7b8c85;
+  --portal-border-control-rgb: 123 140 133;
   --portal-positive: #10b981;
+  --portal-positive-rgb: 16 185 129;
   --portal-positive-ink: #047857;
+  --portal-positive-ink-rgb: 4 120 87;
   --portal-warning: #f97316;
-  --portal-warning-ink: #c2410c;
+  --portal-warning-rgb: 249 115 22;
+  --portal-warning-ink: #b45309;
+  --portal-warning-ink-rgb: 180 83 9;
   --portal-danger: #ef4444;
+  --portal-danger-rgb: 239 68 68;
   --portal-danger-ink: #b91c1c;
-  --ui-canvas: 248 250 252;
-  --ui-chrome: 30 58 95;
+  --portal-danger-ink-rgb: 185 28 28;
+  --ui-canvas: 246 248 247;
+  --ui-chrome: 255 255 255;
   --ui-surface: 255 255 255;
-  --ui-hover: 240 253 250;
-  --ui-deep: 226 232 240;
-  --ui-border: 219 231 232;
-  --ui-border-strong: 148 163 184;
-  --ui-primary: 16 42 67;
-  --ui-muted: 100 116 139;
-  --ui-accent: 13 148 136;
-  --ui-accent-hover: 15 118 110;
+  --ui-hover: 232 243 239;
+  --ui-deep: 224 231 227;
+  --ui-border: 224 231 227;
+  --ui-border-strong: 201 213 207;
+  --ui-primary: 23 37 35;
+  --ui-muted: 100 116 110;
+  --ui-accent: 15 118 110;
+  --ui-accent-hover: 17 94 89;
   --ui-on-accent: 255 255 255;
-  --ui-overlay: 15 23 42;
-  --ui-shadow: 15 23 42;
-  --ui-skeleton: 16 42 67;
+  --ui-overlay: 23 37 35;
+  --ui-shadow: 23 37 35;
+  --ui-skeleton: 23 37 35;
   --ui-knob: 255 255 255;
-  --status-neutral: 100 116 139;
+  --status-neutral: 100 116 110;
   --status-success: 4 120 87;
-  --status-warning: 194 65 12;
+  --status-warning: 180 83 9;
   --status-danger: 185 28 28;
   --status-on-danger: 255 255 255;
   --status-danger-surface: 254 226 226;
@@ -324,6 +365,13 @@ input[type='number'] {
   font-weight: 700;
   line-height: 2.125rem;
   letter-spacing: -0.025em;
+}
+
+.portal-shell .portal-type-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  letter-spacing: -0.015em;
 }
 
 .portal-shell .portal-type-heading {
@@ -367,7 +415,7 @@ input[type='number'] {
 }
 
 .portal-shell .portal-money--paid { color: var(--portal-positive-ink); }
-.portal-shell .portal-money--due { color: var(--portal-warning-ink); }
+.portal-shell .portal-money--due { color: var(--portal-title); }
 .portal-shell .portal-money--overdue { color: var(--portal-danger-ink); }
 
 /* Development-only foundation samples reuse the live portal variables. */
@@ -393,7 +441,7 @@ input[type='number'] {
 
 .portal-shell .portal-swatch--canvas { background: var(--portal-bg); }
 .portal-shell .portal-swatch--surface { background: var(--portal-surface); }
-.portal-shell .portal-swatch--chrome { background: var(--portal-chrome); }
+.portal-shell .portal-swatch--control { background: var(--portal-border-control); }
 .portal-shell .portal-swatch--accent { background: var(--portal-accent); }
 .portal-shell .portal-swatch--positive { background: var(--portal-positive); }
 .portal-shell .portal-swatch--warning { background: var(--portal-warning); }
@@ -446,6 +494,12 @@ input[type='number'] {
   background: var(--portal-accent);
 }
 
+/* Taps act immediately (no double-tap zoom delay); custom active states replace
+   the iOS grey tap flash. */
+.portal-shell :is(a, button, label, summary, [role='button'], [role='switch'], input, select, textarea) {
+  touch-action: manipulation;
+}
+
 /* Safe-area padding helpers (Tailwind cannot express env() insets cleanly). */
 .portal-safe-top { padding-top: env(safe-area-inset-top); }
 .portal-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
@@ -457,59 +511,12 @@ input[type='number'] {
 /* Same inset for admin-shell surfaces (bottom sheets) — neutral name, no portal tokens. */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
-/* ──────────────────────────────────────────────────────────────
-   Dark-theme bridge. The portal templates were authored against light
-   Tailwind aliases (bg-white, text-title, text-theme, …). These scoped
-   rules repoint those exact utilities to the dark portal tokens so the
-   whole surface flips as one reversible change without rewriting every
-   template. Scoped to `.portal-shell`, so the admin theme is untouched.
-   ────────────────────────────────────────────────────────────── */
-
-/* Focus-ring offset gap follows the dark canvas, not white. */
+/* Focus-ring offset gap follows the portal canvas, not white. */
 .portal-shell *,
 .portal-shell *::before,
 .portal-shell *::after {
   --tw-ring-offset-color: var(--portal-bg);
 }
-
-/* Surfaces */
-.portal-shell .bg-white { background-color: var(--portal-surface); }
-.portal-shell .bg-white\/80 { background-color: color-mix(in srgb, var(--portal-surface) 80%, transparent); }
-.portal-shell .bg-smoke,
-.portal-shell .hover\:bg-smoke:hover,
-.portal-shell .active\:bg-smoke:active { background-color: var(--portal-surface-muted); }
-.portal-shell .bg-smoke-card { background-color: var(--portal-surface-muted); }
-.portal-shell .bg-smoke-blue,
-.portal-shell .hover\:bg-smoke-blue:hover,
-.portal-shell .active\:bg-smoke-blue:active { background-color: var(--portal-accent-soft); }
-.portal-shell .bg-border { background-color: var(--portal-border-strong); }
-
-/* Accent fills (cyan) */
-.portal-shell .bg-theme { background-color: var(--portal-accent); }
-.portal-shell .bg-theme\/10 { background-color: var(--portal-accent-soft); }
-.portal-shell .hover\:bg-theme\/90:hover { background-color: var(--portal-accent-hover); }
-.portal-shell .active\:bg-theme\/95:active { background-color: var(--portal-accent-hover); }
-
-/* Text */
-.portal-shell .text-title,
-.portal-shell .hover\:text-title:hover { color: var(--portal-title); }
-.portal-shell .text-body { color: var(--portal-body); }
-.portal-shell .text-theme { color: var(--portal-accent); }
-
-/* Borders / dividers */
-.portal-shell .border-border-light { border-color: var(--portal-border); }
-.portal-shell .divide-border-light > :not([hidden]) ~ :not([hidden]) { border-color: var(--portal-border); }
-.portal-shell .border-theme,
-.portal-shell .focus\:border-theme:focus,
-.portal-shell .focus-within\:border-theme:focus-within { border-color: var(--portal-accent); }
-.portal-shell .border-theme\/30 { border-color: color-mix(in srgb, var(--portal-accent) 30%, transparent); }
-.portal-shell .border-theme\/40,
-.portal-shell .hover\:border-theme\/40:hover { border-color: color-mix(in srgb, var(--portal-accent) 40%, transparent); }
-
-/* Focus rings */
-.portal-shell .focus-visible\:ring-theme\/40:focus-visible { --tw-ring-color: color-mix(in srgb, var(--portal-accent) 40%, transparent); }
-.portal-shell .focus-visible\:ring-theme\/20:focus-visible,
-.portal-shell .focus-within\:ring-theme\/20:focus-within { --tw-ring-color: color-mix(in srgb, var(--portal-accent) 20%, transparent); }
 
 /* ──────────────────────────────────────────────────────────────
    Shared admin form primitives (UiInput / UiTextarea / UiSelect) reused
@@ -535,7 +542,7 @@ input[type='number'] {
 .portal-shell .ui-field .focus\:border-cyan\/70:focus,
 .portal-shell .ui-field .focus-within\:border-cyan\/70:focus-within { border-color: var(--portal-accent); }
 .portal-shell .ui-field .focus\:ring-cyan\/30:focus,
-.portal-shell .ui-field .focus-within\:ring-cyan\/30:focus-within { --tw-ring-color: color-mix(in srgb, var(--portal-accent) 30%, transparent); }
+.portal-shell .ui-field .focus-within\:ring-cyan\/30:focus-within { --tw-ring-color: var(--portal-accent); }
 .portal-shell .ui-field .hover\:border-dark-border\/80:hover { border-color: var(--portal-border); }
 
 /* Error state (admin red → portal danger) */
@@ -546,31 +553,56 @@ input[type='number'] {
 .portal-shell .ui-field .focus\:ring-error\/30:focus,
 .portal-shell .ui-field .focus-within\:ring-error\/30:focus-within { --tw-ring-color: color-mix(in srgb, var(--portal-danger) 30%, transparent); }
 
-/* Native-like route transitions. Content slides horizontally; the shell
-   (header + tab bar) stays fixed. Respect reduced-motion. */
-.portal-page-enter-active,
-.portal-page-leave-active {
+/* Route motion. Tab roots switch instantly (pageTransition: false). Pushed
+   screens enter with a short slide from the trailing edge; the outgoing screen
+   leaves immediately (no leave rule) so out-in never doubles the wait. The
+   shell (header + tab bar) stays fixed. Reduced motion keeps only a fade. */
+.portal-push-enter-active {
   transition:
     opacity var(--portal-motion-short) var(--portal-ease-out),
     transform var(--portal-motion-short) var(--portal-ease-out);
 }
-.portal-page-enter-from {
+.portal-push-enter-from {
   opacity: 0;
-  transform: translateX(16px);
-}
-.portal-page-leave-to {
-  opacity: 0;
-  transform: translateX(-12px);
+  transform: translateX(12px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .portal-page-enter-active,
-  .portal-page-leave-active {
+  .portal-push-enter-active {
     transition: opacity var(--portal-motion-micro) linear;
   }
-  .portal-page-enter-from,
-  .portal-page-leave-to {
+  .portal-push-enter-from {
     transform: none;
   }
 }
 
+/* Home entrance: one staggered rise on the first visit of a session (set --portal-i per child).
+   Meters fill from the leading edge; tab icons give a short settle when they become active.
+   Everything here is opt-in to motion, so reduced-motion users get the final state directly. */
+@media (prefers-reduced-motion: no-preference) {
+  .portal-stagger > * {
+    animation: portal-rise var(--portal-motion-short) var(--portal-ease-out) both;
+    animation-delay: calc(var(--portal-i, 0) * 45ms);
+  }
+  .portal-meter-fill {
+    transform-origin: left center;
+    animation: portal-meter 520ms var(--portal-ease-out) 120ms both;
+  }
+  .portal-tab-pop {
+    animation: portal-tab-pop 280ms var(--portal-ease-out);
+  }
+}
+
+@keyframes portal-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes portal-meter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes portal-tab-pop {
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}

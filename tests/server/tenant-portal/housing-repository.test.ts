@@ -40,7 +40,8 @@ describe('TenantHousingRepository', () => {
 
     const result = await TenantHousingRepository.resolveActive({} as never, 'tenant-1', '2026-07-22')
 
-    expect(primary.client.from).toHaveBeenCalledTimes(1)
+    // Scope resolution only reads the contract; the display-only contact is loaded by the contract service.
+    expect(primary.client.from.mock.calls.map(call => call[0])).toEqual(['contracts'])
     expect(result).toMatchObject({
       contractId: 'contract-primary', buildingId: 'building-1', primaryTenantId: 'tenant-1',
       assignmentRole: 'primary', primaryTenantName: 'Nguyễn Văn A',
@@ -112,5 +113,66 @@ describe('TenantHousingRepository', () => {
 
     await expect(TenantHousingRepository.resolveActive({} as never, 'tenant-1', '2026-07-22'))
       .resolves.toBeNull()
+  })
+
+  describe('management contact (D7, order-independent with migration 20261206090000)', () => {
+    it('resolves housing without touching buildings or the contact columns', async () => {
+      const primary = chain({
+        data: {
+          id: 'contract-primary', tenant_id: 'tenant-1', building_id: 'building-1',
+          contract_code: 'C-1', start_date: '2026-01-01', end_date: '2026-12-31',
+          monthly_rent: 5_000_000, deposit: 10_000_000, status: 'active',
+          tenants: { full_name: 'Nguyễn Văn A' },
+          rooms: { room_number: 'A101', buildings: { name: 'Zeno One' } },
+        },
+        error: null,
+      })
+      dbMock.mockReturnValueOnce(primary.client)
+      const { TenantHousingRepository } = await import('../../../server/repositories/tenant-portal/housing')
+
+      const result = await TenantHousingRepository.resolveActive({ context: {} } as never, 'tenant-1', '2026-07-22')
+
+      expect(primary.client.from).not.toHaveBeenCalledWith('buildings')
+      expect(String(primary.calls.find(call => call.method === 'select')?.args[0])).not.toContain('management_contact')
+      expect(result?.contract.managementContact).toBeNull()
+    })
+
+    it('reads the published numbers for one building after the migration', async () => {
+      const contact = chain({ data: { management_contact_phone: '0901234567', management_contact_zalo: null }, error: null })
+      dbMock.mockReturnValueOnce(contact.client)
+      const { TenantHousingRepository } = await import('../../../server/repositories/tenant-portal/housing')
+
+      await expect(TenantHousingRepository.loadManagementContact({} as never, 'building-1'))
+        .resolves.toEqual({ phone: '0901234567', zalo: null })
+      expect(contact.client.from).toHaveBeenCalledWith('buildings')
+      expect(contact.calls).toEqual(expect.arrayContaining([
+        { method: 'select', args: ['management_contact_phone, management_contact_zalo'] },
+        { method: 'eq', args: ['id', 'building-1'] },
+      ]))
+    })
+
+    it('returns no contact when neither number is set', async () => {
+      dbMock.mockReturnValueOnce(chain({ data: { management_contact_phone: null, management_contact_zalo: null }, error: null }).client)
+      const { TenantHousingRepository } = await import('../../../server/repositories/tenant-portal/housing')
+
+      await expect(TenantHousingRepository.loadManagementContact({} as never, 'building-1')).resolves.toBeNull()
+    })
+
+    it.each([
+      { code: '42703', message: 'column buildings.management_contact_phone does not exist' },
+      { code: 'PGRST204', message: "Could not find the 'management_contact_phone' column of 'buildings' in the schema cache" },
+    ])('treats a missing column as no contact before the migration ($code)', async (error) => {
+      dbMock.mockReturnValueOnce(chain({ data: null, error }).client)
+      const { TenantHousingRepository } = await import('../../../server/repositories/tenant-portal/housing')
+
+      await expect(TenantHousingRepository.loadManagementContact({} as never, 'building-1')).resolves.toBeNull()
+    })
+
+    it('still surfaces unrelated database errors', async () => {
+      dbMock.mockReturnValueOnce(chain({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }).client)
+      const { TenantHousingRepository } = await import('../../../server/repositories/tenant-portal/housing')
+
+      await expect(TenantHousingRepository.loadManagementContact({} as never, 'building-1')).rejects.toBeTruthy()
+    })
   })
 })

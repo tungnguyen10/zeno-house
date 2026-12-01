@@ -30,7 +30,7 @@ const stubs = {
   PortalButton: {
     props: ['ariaLabel', 'loading', 'disabled'],
     emits: ['click'],
-    template: '<button :aria-label="ariaLabel" :aria-busy="loading" :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>',
+    template: '<button v-bind="$attrs" :aria-label="ariaLabel" :aria-busy="loading" :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>',
   },
 }
 
@@ -43,7 +43,7 @@ describe('PortalInvoicePaymentInstructions', () => {
     })
   })
 
-  it('makes an outstanding invoice actionable with amount, QR, and copy controls', () => {
+  it('makes an outstanding invoice actionable with amount and copy controls', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
@@ -52,12 +52,12 @@ describe('PortalInvoicePaymentInstructions', () => {
     expect(wrapper.text()).toContain('Thanh toán chuyển khoản')
     expect(wrapper.text()).toContain('Số tiền cần chuyển')
     expect(wrapper.text()).toContain('1.500.000')
-    expect(wrapper.get('img[alt="Mã QR chuyển khoản"]').attributes('src')).toBe(profile.qrImageUrl)
     expect(wrapper.get('[aria-label="Sao chép số tài khoản"]')).toBeTruthy()
     expect(wrapper.get('[aria-label="Sao chép nội dung chuyển khoản"]')).toBeTruthy()
+    expect(wrapper.get('[aria-label="Sao chép số tiền"]')).toBeTruthy()
   })
 
-  it('keeps paid history read-only without amount, QR, or copy controls', () => {
+  it('keeps paid history read-only without amount or copy controls', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 0, mode: 'history' },
       global: { stubs },
@@ -65,7 +65,6 @@ describe('PortalInvoicePaymentInstructions', () => {
 
     expect(wrapper.text()).toContain('Thông tin chuyển khoản khi phát hành')
     expect(wrapper.text()).not.toContain('Số tiền cần chuyển')
-    expect(wrapper.find('img[alt="Mã QR chuyển khoản"]').exists()).toBe(false)
     expect(wrapper.find('[aria-label^="Sao chép"]').exists()).toBe(false)
   })
 
@@ -77,25 +76,53 @@ describe('PortalInvoicePaymentInstructions', () => {
 
     expect(wrapper.text()).toContain('Chưa có thông tin chuyển khoản')
     expect(wrapper.text()).toContain('Liên hệ quản lý')
-    expect(wrapper.text()).toContain('không dùng cấu hình hiện tại')
+    expect(wrapper.text()).toContain('Liên hệ quản lý để xác nhận tài khoản nhận tiền')
   })
 
-  it('keeps text details available when the QR asset is unavailable', () => {
+  it('offers the management contact when the transfer snapshot is missing (D7)', () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
-      props: {
-        profile: { ...profile, qrImageUrl: null },
-        amount: 1_500_000,
-        mode: 'outstanding',
-      },
+      props: { profile: null, amount: 1_500_000, mode: 'outstanding', contact: { phone: '0901234567', zalo: null } },
+      global: { stubs: { ...stubs, PortalManagementContact: { props: ['contact'], template: '<a data-contact :href="`tel:${contact.phone}`" />' } } },
+    })
+
+    expect(wrapper.get('[data-contact]').attributes('href')).toBe('tel:0901234567')
+  })
+
+  it('does not render a contact block for a missing snapshot without a published contact (D7)', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile: null, amount: 1_500_000, mode: 'outstanding', contact: null },
+      global: { stubs: { ...stubs, PortalManagementContact: { props: ['contact'], template: '<a data-contact />' } } },
+    })
+
+    expect(wrapper.find('[data-contact]').exists()).toBe(false)
+  })
+
+  it('never renders a QR image, QR save action or QR notice', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile: { ...profile, qrImageUrl: 'https://signed.example/qr.png' }, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
     })
 
-    expect(wrapper.text()).toContain('QR chưa khả dụng')
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('[data-save-qr]').exists()).toBe(false)
+    expect(wrapper.find('[data-qr-unavailable]').exists()).toBe(false)
+    expect(wrapper.text()).not.toMatch(/QR|VietQR/i)
     expect(wrapper.text()).toContain(profile.accountNumber)
     expect(wrapper.text()).toContain(profile.transferContent)
   })
 
-  it('copies the exact account number and confirms through the portal toast', async () => {
+  it('keeps copy actions for amount, account and transfer content', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    for (const label of ['Sao chép số tiền', 'Sao chép số tài khoản', 'Sao chép nội dung chuyển khoản']) {
+      expect(wrapper.find(`[aria-label="${label}"]`).exists()).toBe(true)
+    }
+  })
+
+  it('copies the exact account number silently with an inline confirmation', async () => {
     const wrapper = mount(PortalInvoicePaymentInstructions, {
       props: { profile, amount: 1_500_000, mode: 'outstanding' },
       global: { stubs },
@@ -104,12 +131,26 @@ describe('PortalInvoicePaymentInstructions', () => {
     await wrapper.get('[aria-label="Sao chép số tài khoản"]').trigger('click')
     await vi.waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(profile.accountNumber)
-      expect(toast.success).toHaveBeenCalledWith('Đã sao chép số tài khoản')
+      expect(wrapper.get('[data-copy-status]').text()).toBe('Đã sao chép số tài khoản')
     })
+    expect(toast.success).not.toHaveBeenCalled()
     expect(wrapper.find('icon-check-small-stub').exists()).toBe(true)
   })
 
-  it('prevents duplicate copy actions while the clipboard request is in flight', async () => {
+  it('copies the transfer amount as plain digits for the bank app', async () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    await wrapper.get('[aria-label="Sao chép số tiền"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('1500000')
+      expect(wrapper.get('[data-copy-status]').text()).toBe('Đã sao chép số tiền')
+    })
+  })
+
+  it('ignores repeated copy taps while the clipboard request is in flight without a spinner', async () => {
     let resolveCopy: (() => void) | undefined
     vi.mocked(navigator.clipboard.writeText).mockImplementationOnce(
       () => new Promise<void>((resolve) => { resolveCopy = resolve }),
@@ -121,12 +162,37 @@ describe('PortalInvoicePaymentInstructions', () => {
 
     const button = wrapper.get('[aria-label="Sao chép số tài khoản"]')
     await button.trigger('click')
+    await button.trigger('click')
 
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(button.attributes('aria-busy')).toBe('true')
+    expect(button.attributes('aria-busy')).not.toBe('true')
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1)
 
     resolveCopy?.()
-    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await vi.waitFor(() => expect(wrapper.get('[data-copy-status]').text()).toBe('Đã sao chép số tài khoản'))
+  })
+
+  it('keeps the transfer content legible on a neutral surface', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    const content = wrapper.get('[data-transfer-content]')
+    expect(content.text()).toBe(profile.transferContent)
+    expect(content.classes()).toEqual(expect.arrayContaining(['text-base', 'text-portal-title', 'break-all']))
+    expect(content.classes()).not.toContain('text-xs')
+    expect(content.classes()).not.toContain('text-portal-accent')
+  })
+
+  it('shows the amount before the account and transfer content', () => {
+    const wrapper = mount(PortalInvoicePaymentInstructions, {
+      props: { profile, amount: 1_500_000, mode: 'outstanding' },
+      global: { stubs },
+    })
+
+    const html = wrapper.html()
+    expect(html.indexOf('Số tiền cần chuyển')).toBeLessThan(html.indexOf('Số tài khoản'))
+    expect(html.indexOf('Số tài khoản')).toBeLessThan(html.indexOf('data-transfer-content'))
   })
 
   it('reports clipboard failure instead of claiming success', async () => {

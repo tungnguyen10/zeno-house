@@ -1,4 +1,5 @@
 import type { NitroFetchOptions, NitroFetchRequest } from 'nitropack'
+import { beginPwaOperation } from '~/composables/usePwaWorkGuard'
 
 const DEFAULT_API_TIMEOUT_MS = 15_000
 const inFlightRequests = new Map<string, Promise<unknown>>()
@@ -44,12 +45,23 @@ export function apiFetch<T>(
   }
   const headers = new Headers(options.headers as HeadersInit | undefined)
   if (!headers.has('x-request-id')) headers.set('x-request-id', requestId())
-  const pending = ($fetch<T>(request, {
-    timeout: DEFAULT_API_TIMEOUT_MS,
-    retry: 0,
-    ...fetchOptions,
-    headers,
-  }) as unknown as Promise<T>).catch((error: unknown) => {
+  // A mutation may outlive its page. Keep the app guarded until the transport
+  // settles, even on dashboard routes whose editors are not yet integrated.
+  const method = String(options.method ?? 'GET').toUpperCase()
+  const finish = typeof window !== 'undefined' && !['GET', 'HEAD', 'OPTIONS'].includes(method)
+    ? beginPwaOperation()
+    : () => {}
+  let transport: Promise<T>
+  try {
+    transport = $fetch<T>(request, {
+      timeout: DEFAULT_API_TIMEOUT_MS,
+      retry: 0,
+      ...fetchOptions,
+      headers,
+    }) as unknown as Promise<T>
+  }
+  catch (error) { finish(); throw error }
+  const pending = transport.catch((error: unknown) => {
     const existing = error as { name?: string }
     const standardized = standardizedErrorOf(error)
     if (standardized) {
@@ -69,7 +81,7 @@ export function apiFetch<T>(
       },
       cause: error,
     }
-  })
+  }).finally(finish)
   if (!dedupeKey) return pending
   inFlightRequests.set(dedupeKey, pending)
   void pending.finally(() => {

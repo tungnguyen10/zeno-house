@@ -29,7 +29,13 @@ export interface TenantDocument {
   mimeType: string
   size: number
   createdAt: string
-  signedUrl: string
+  /** Optional preview link; opening always requests fresh, ownership-checked access. */
+  signedUrl: string | null
+}
+
+export interface TenantDocumentAccess {
+  url: string
+  expiresIn: number
 }
 
 export interface TenantIdentityImages {
@@ -44,12 +50,23 @@ export interface TenantSupportRequest {
   tenantId: string
   buildingId: string
   contractId: string
+  invoiceId: string | null
+  invoiceCode: string | null
   title: string
   description: string
   status: TenantSupportRequestStatus
   attachmentSignedUrl: string | null
+  attachmentUnavailable: boolean
+  publicResponse: string | null
+  respondedAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** Numbers the building's management publishes to its tenants; null when none is set. */
+export interface TenantManagementContact {
+  phone: string | null
+  zalo: string | null
 }
 
 export interface TenantContractSummary {
@@ -69,6 +86,16 @@ export interface TenantContractSummary {
   status: ContractStatus
   assignmentRole: 'primary' | 'roommate'
   primaryTenantName: string | null
+  managementContact: TenantManagementContact | null
+}
+
+/** Display-only roster entry for the caller's room; no contact or identity details. */
+export interface TenantRoomMember {
+  id: string
+  fullName: string
+  role: 'primary' | 'roommate'
+  moveInDate: string
+  isSelf: boolean
 }
 
 export interface TenantInvoiceListItem {
@@ -102,6 +129,7 @@ export interface TenantPortalBootstrap {
   contract: TenantContractSummary | null
   contractAmendments: TenantContractAmendmentSummary[]
   invoices: TenantInvoiceListItem[]
+  financialSummary: TenantFinancialSummary
   invoiceMeta: {
     total: number
     page: number
@@ -110,8 +138,33 @@ export interface TenantPortalBootstrap {
   }
 }
 
+export interface TenantFinancialSummary {
+  outstandingAmount: number
+  outstandingCount: number
+  overdueAmount: number
+  overdueCount: number
+  nextInvoice: TenantInvoiceListItem | null
+}
+
+export interface TenantInvoicePayment {
+  id: string
+  amount: number
+  paidAt: string
+  method: string | null
+  fundingSource: 'cash' | 'deposit' | 'credit' | null
+}
+
+export interface TenantInvoiceMeterReading {
+  previousValue: number | null
+  currentValue: number | null
+  billableUsage: number | null
+  unit: 'kWh' | 'm³'
+  adjusted: boolean
+}
+
 export interface TenantInvoiceDetail extends TenantInvoiceListItem {
   invoiceProfile: InvoiceProfileDisplay | null
+  payments: TenantInvoicePayment[]
   charges: Array<{
     id: string
     chargeType: string
@@ -120,5 +173,6 @@ export interface TenantInvoiceDetail extends TenantInvoiceListItem {
     unitPrice: number
     amount: number
     sortOrder: number
+    meterReading: TenantInvoiceMeterReading | null
   }>
 }

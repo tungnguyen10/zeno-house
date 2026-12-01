@@ -10,8 +10,11 @@ import { useElementSize } from '@vueuse/core'
 withDefaults(defineProps<{
   count: number
   ariaLabel?: string
+  /** Set false when the caller already pads the end of its list. */
+  reserveSpace?: boolean
 }>(), {
   ariaLabel: 'Thao tác hàng loạt',
+  reserveSpace: true,
 })
 
 const emit = defineEmits<{
@@ -21,14 +24,14 @@ const emit = defineEmits<{
 // Mobile bar is `fixed` (out of flow), so reserve its measured height in the
 // normal flow below to stop it permanently covering the last list rows.
 const barEl = ref<HTMLElement | null>(null)
-const { height: barHeight } = useElementSize(barEl)
+const { height: barHeight } = useElementSize(barEl, undefined, { box: 'border-box' })
 </script>
 
 <template>
   <!-- Single root: owns its own enter/leave transition so callers never wrap
        this fragment-shaped component in their own `<Transition>`. -->
   <div>
-    <div aria-hidden="true" class="lg:hidden" :style="{ height: `${barHeight}px` }" />
+    <div v-if="reserveSpace" aria-hidden="true" class="lg:hidden" :style="{ height: `${barHeight}px` }" />
     <Transition
       enter-active-class="transition duration-150 ease-out"
       enter-from-class="opacity-0 translate-y-2"

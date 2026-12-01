@@ -33,6 +33,7 @@ const tenantRepo = vi.hoisted(() => ({
   findByIds: vi.fn(),
 }))
 const scope = vi.hoisted(() => ({ getAssignedBuildingIds: vi.fn() }))
+const pushService = vi.hoisted(() => ({ disableForTenant: vi.fn() }))
 const auditService = vi.hoisted(() => ({ append: vi.fn() }))
 
 vi.mock('../../../server/repositories/tenant-portal/account-links', () => ({
@@ -42,6 +43,9 @@ vi.mock('../../../server/repositories/users', () => ({ UserRepository: userRepo 
 vi.mock('../../../server/repositories/tenants', () => ({ TenantRepository: tenantRepo }))
 vi.mock('../../../server/utils/scope', () => scope)
 vi.mock('../../../server/services/audit', () => ({ AuditService: auditService }))
+vi.mock('../../../server/services/tenant-portal/push-subscriptions', () => ({
+  TenantPushSubscriptionService: pushService,
+}))
 
 function user(role: 'admin' | 'owner' | 'manager', id = `${role}-1`): AuthUser {
   return { id, app_metadata: { role } } as AuthUser
@@ -77,6 +81,7 @@ beforeEach(() => {
     deletedAt: null,
   })
   userRepo.listAuthIdentities.mockResolvedValue([])
+  pushService.disableForTenant.mockResolvedValue(0)
 })
 
 describe('TenantAccountService.provision', () => {
@@ -152,6 +157,21 @@ describe('TenantAccountService lifecycle', () => {
     const state = await svc.setStatus(event(), user('admin'), 't-1', { status: 'disabled' })
     expect(linkRepo.updateStatus).toHaveBeenCalledWith(expect.anything(), 't-1', 'disabled')
     expect(state.status).toBe('disabled')
+    expect(pushService.disableForTenant).toHaveBeenCalledWith(expect.anything(), 't-1', 'account_disabled')
+  })
+
+  it('does not report a disabled account while its push devices are still active', async () => {
+    linkRepo.updateStatus.mockResolvedValue({ id: 'l-1', authUserId: 'auth-1', tenantId: 't-1', status: 'disabled', createdAt: '' })
+    pushService.disableForTenant.mockRejectedValue(new Error('db down'))
+    const svc = await service()
+    await expect(svc.setStatus(event(), user('admin'), 't-1', { status: 'disabled' })).rejects.toBeTruthy()
+  })
+
+  it('does not touch push devices when re-enabling an account', async () => {
+    linkRepo.updateStatus.mockResolvedValue({ id: 'l-1', authUserId: 'auth-1', tenantId: 't-1', status: 'active', createdAt: '' })
+    const svc = await service()
+    await svc.setStatus(event(), user('admin'), 't-1', { status: 'active' })
+    expect(pushService.disableForTenant).not.toHaveBeenCalled()
   })
 
   it('resets the password and returns new credentials', async () => {
@@ -169,6 +189,32 @@ describe('TenantAccountService lifecycle', () => {
     expect(userRepo.remove).toHaveBeenCalledWith(expect.anything(), 'auth-1')
     expect(linkRepo.updateStatus).toHaveBeenCalledWith(expect.anything(), 't-1', 'disabled')
     expect(linkRepo.deleteByTenantId).toHaveBeenCalledWith(expect.anything(), 't-1')
+    expect(pushService.disableForTenant).toHaveBeenCalledWith(expect.anything(), 't-1', 'account_revoked')
+    // Devices stop before the non-transactional Auth deletion starts.
+    expect(pushService.disableForTenant.mock.invocationCallOrder[0]).toBeLessThan(userRepo.remove.mock.invocationCallOrder[0]!)
+  })
+
+  it('disables push devices on a soft-deleted Auth revoke, where no cascade happens', async () => {
+    userRepo.remove.mockResolvedValue('deactivated')
+    const svc = await service()
+    await expect(svc.revoke(event(), user('admin'), 't-1')).resolves.toEqual({ outcome: 'deactivated' })
+    expect(pushService.disableForTenant).toHaveBeenCalledWith(expect.anything(), 't-1', 'account_revoked')
+  })
+
+  it('disables push devices when the link was already disabled and Auth is gone', async () => {
+    linkRepo.getByTenantId.mockResolvedValue({ id: 'l-1', authUserId: 'auth-1', tenantId: 't-1', status: 'disabled', createdAt: '' })
+    userRepo.getAuthAccount.mockResolvedValue({ id: 'auth-1', role: 'tenant', deletedAt: '2026-11-01T00:00:00Z' })
+    const svc = await service()
+    await expect(svc.revoke(event(), user('admin'), 't-1')).resolves.toEqual({ outcome: 'deactivated' })
+    expect(pushService.disableForTenant).toHaveBeenCalledWith(expect.anything(), 't-1', 'account_revoked')
+  })
+
+  it('does not report revoke success while push devices could not be disabled', async () => {
+    pushService.disableForTenant.mockRejectedValue(new Error('db down'))
+    const svc = await service()
+    await expect(svc.revoke(event(), user('admin'), 't-1')).rejects.toBeTruthy()
+    expect(userRepo.remove).not.toHaveBeenCalled()
+    expect(auditService.append).not.toHaveBeenCalled()
   })
 
   it('cleans a dangling link without retrying a missing Auth user', async () => {

@@ -2,8 +2,10 @@ import type { OperatorTenantSupportRequest, TenantSupportRequestQueuePage } from
 import type { TenantSupportRequestStatus } from '~/types/tenant-portal'
 import type { ApiSuccess } from '~/types/api'
 import { getApiErrorCode, getApiErrorMessage } from '~/utils/api-error'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 export function useTenantSupportRequestQueue() {
+  const pwaWork = usePwaWorkGuard()
   const selectedStatus = ref('')
   const page = ref(1)
   const query = computed(() => ({ page: page.value, limit: 20, status: selectedStatus.value || undefined }))
@@ -14,13 +16,20 @@ export function useTenantSupportRequestQueue() {
   const actionError = ref<string | null>(null)
   watch(selectedStatus, () => { page.value = 1 })
 
-  async function updateStatus(request: OperatorTenantSupportRequest, target: Exclude<TenantSupportRequestStatus, 'new'>) {
+  async function updateStatus(request: OperatorTenantSupportRequest, target: Exclude<TenantSupportRequestStatus, 'new'>, publicResponse?: string) {
     if (updating.value) return null
     updating.value = true
     actionError.value = null
+    const finishOperation = pwaWork.beginOperation()
     try {
       const result = await apiFetch<ApiSuccess<OperatorTenantSupportRequest>>(`/api/tenant-support-requests/${request.id}`, {
-        method: 'PATCH', body: { status: target, expected_status: request.status },
+        method: 'PATCH',
+        body: {
+          status: target,
+          expected_status: request.status,
+          expected_updated_at: request.updatedAt,
+          ...(publicResponse !== undefined ? { public_response: publicResponse.trim() } : {}),
+        },
       })
       await refresh()
       return result.data
@@ -31,7 +40,7 @@ export function useTenantSupportRequestQueue() {
         : getApiErrorMessage(error, 'Không thể cập nhật trạng thái. Vui lòng thử lại.')
       return null
     }
-    finally { updating.value = false }
+    finally { finishOperation(); updating.value = false }
   }
 
   return { selectedStatus, page, requests, meta, status, error, refresh, updating, actionError, updateStatus }

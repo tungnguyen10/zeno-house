@@ -6,7 +6,7 @@ const props = defineProps<{
 }>()
 
 const skeletonClass = computed(() => clsx(
-  'bg-smoke-card animate-pulse motion-reduce:animate-none',
+  'bg-portal-surface-muted animate-pulse motion-reduce:animate-none',
   props.variant === 'line' && 'h-4 w-full rounded-md',
   props.variant === 'card' && 'h-24 w-full rounded-2xl',
   props.variant === 'statement' && 'h-32 w-full rounded-2xl',
@@ -16,9 +16,5 @@ const skeletonClass = computed(() => clsx(
 </script>
 
 <template>
-  <div
-    :class="skeletonClass"
-    role="status"
-    aria-label="Đang tải"
-  />
+  <div :class="skeletonClass" aria-hidden="true" />
 </template>

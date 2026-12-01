@@ -4,13 +4,15 @@ import { tenantPasswordChangeSchema } from '~/utils/validators/tenant-portal'
 
 definePageMeta({
   layout: 'tenant',
-  pageTransition: { name: 'portal-page', mode: 'out-in' },
+  pageTransition: { name: 'portal-push', mode: 'out-in' },
 })
 
 const { setChrome } = usePortalChrome()
 setChrome({ title: 'Đổi mật khẩu', back: '/portal/profile' })
 
 const toast = usePortalToast()
+const supabaseUser = useSupabaseUser()
+const accountEmail = computed(() => (supabaseUser.value as { email?: string } | null)?.email ?? '')
 const {
   change,
   saving,
@@ -25,6 +27,11 @@ const form = reactive<TenantPasswordChangeInput>({
 })
 const touched = reactive<Partial<Record<keyof TenantPasswordChangeInput, boolean>>>({})
 const submitted = ref(false)
+watch(usePortalSessionKey('password-form'), () => {
+  Object.assign(form, { current_password: '', password: '', password_confirmation: '' })
+  Object.assign(touched, { current_password: false, password: false, password_confirmation: false })
+  submitted.value = false
+}, { flush: 'sync' })
 
 const validation = computed(() => tenantPasswordChangeSchema.safeParse(form))
 const clientFieldErrors = computed<Record<string, string[]>>(() => (
@@ -33,6 +40,17 @@ const clientFieldErrors = computed<Record<string, string[]>>(() => (
     : validation.value.error.flatten().fieldErrors as Record<string, string[]>
 ))
 const canSubmit = computed(() => validation.value.success && !saving.value)
+const dirty = computed(() => Object.values(form).some(Boolean))
+const guard = usePortalUnsavedChanges(dirty)
+onBeforeRouteLeave(() => {
+  if (saving.value) {
+    toast.info('Mật khẩu đang được cập nhật. Vui lòng chờ kết quả trước khi rời trang.')
+    return false
+  }
+  return guard.guardRouteLeave()
+})
+onMounted(() => { window.addEventListener('beforeunload', guard.onBeforeUnload) })
+onBeforeUnmount(() => { window.removeEventListener('beforeunload', guard.onBeforeUnload) })
 
 function touchField(field: keyof TenantPasswordChangeInput) {
   touched[field] = true
@@ -53,6 +71,7 @@ async function onSubmit() {
   form.current_password = ''
   form.password = ''
   form.password_confirmation = ''
+  guard.allowNextLeave()
   toast.success('Đã đổi mật khẩu.')
   await navigateTo('/portal/profile')
 }
@@ -61,22 +80,25 @@ async function onSubmit() {
 <template>
   <div class="mx-auto w-full max-w-2xl px-4 py-5 lg:px-8 lg:py-8">
     <form class="space-y-5" @submit.prevent="onSubmit">
+      <!-- Lets password managers store the new password against the signed-in account. -->
+      <input
+        type="text"
+        name="username"
+        autocomplete="username"
+        :value="accountEmail"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        readonly
+      >
       <PortalCard class="space-y-4">
-        <div class="flex items-start gap-3">
-          <span
-            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-smoke-blue text-theme"
-            aria-hidden="true"
-          >
-            <IconLock class="h-5 w-5" />
-          </span>
-          <div class="min-w-0">
-            <h1 class="portal-type-heading text-title">
-              Bảo vệ tài khoản
-            </h1>
-            <p class="mt-1 portal-type-caption text-body">
-              Xác nhận mật khẩu hiện tại trước khi tạo mật khẩu mới.
-            </p>
-          </div>
+        <div>
+          <h2 class="portal-type-heading text-portal-title">
+            Bảo vệ tài khoản
+          </h2>
+          <p class="mt-1 portal-type-caption text-portal-body">
+            Xác nhận mật khẩu hiện tại trước khi tạo mật khẩu mới.
+          </p>
         </div>
 
         <PortalInput
@@ -91,7 +113,7 @@ async function onSubmit() {
           @blur="touchField('current_password')"
         />
 
-        <div class="border-t border-border-light pt-4">
+        <div class="border-t border-portal-border pt-4">
           <PortalInput
             v-model="form.password"
             label="Mật khẩu mới"
@@ -123,7 +145,7 @@ async function onSubmit() {
       <p
         v-if="apiError"
         role="alert"
-        class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 portal-type-body text-portal-danger"
+        class="rounded-xl border border-portal-danger/25 bg-portal-danger/5 px-4 py-3 portal-type-body text-portal-danger-ink"
       >
         {{ apiError }}
       </p>
@@ -137,5 +159,12 @@ async function onSubmit() {
         Đổi mật khẩu
       </PortalButton>
     </form>
+    <PortalBottomSheet :model-value="guard.discardOpen.value" title="Bỏ thay đổi?" @update:model-value="guard.onDiscardSheetUpdate">
+      <p class="portal-type-body text-portal-body">Mật khẩu vừa nhập chưa được lưu.</p>
+      <div data-confirm-actions class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <PortalButton block data-autofocus @click="guard.keepEditing">Tiếp tục chỉnh sửa</PortalButton>
+        <PortalButton variant="secondary" block class="!text-portal-danger-ink" @click="guard.discardChanges">Bỏ thay đổi</PortalButton>
+      </div>
+    </PortalBottomSheet>
   </div>
 </template>

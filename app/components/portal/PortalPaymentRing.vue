@@ -10,7 +10,7 @@ const props = defineProps<{
   totalAmount: number
   accent: PortalStatementAccent
   /** Diameter in Tailwind size units (default 14 = 3.5rem / 56px) */
-  size?: number
+  size?: 10 | 12 | 14 | 16
 }>()
 
 const { palette } = usePortalChartTheme()
@@ -18,7 +18,7 @@ const { palette } = usePortalChartTheme()
 const accentColor = computed(() => {
   const colors: Record<PortalStatementAccent, string> = {
     paid: palette.value.positive,
-    due: palette.value.warning,
+    due: palette.value.accent,
     overdue: palette.value.danger,
   }
   return colors[props.accent]
@@ -54,10 +54,9 @@ const chartOptions: ChartOptions<'doughnut'> = {
   },
 }
 
-const sizeClass = computed(() => {
-  const n = props.size ?? 14
-  return `h-${n} w-${n}`
-})
+// Static class names so Tailwind keeps them; template-built classes are purged.
+const SIZE_CLASS = { 10: 'size-10', 12: 'size-12', 14: 'size-14', 16: 'size-16' } as const
+const sizeClass = computed(() => SIZE_CLASS[props.size ?? 14])
 </script>
 
 <template>
@@ -71,7 +70,7 @@ const sizeClass = computed(() => {
       </div>
     </div>
     <template #fallback>
-      <div class="shrink-0 animate-pulse rounded-full bg-border-light/50" :class="sizeClass" />
+      <div class="shrink-0 animate-pulse rounded-full bg-portal-surface-muted motion-reduce:animate-none" aria-hidden="true" :class="sizeClass" />
     </template>
   </ClientOnly>
 </template>

@@ -1,6 +1,7 @@
 import type { AiActionPlanDto, AiConversationTranscript, AiStreamEvent } from '~/types/ai'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
 import { formatCurrencyNumber } from '~/utils/format/currency'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
 
 type ChatRole = 'user' | 'assistant'
 
@@ -82,6 +83,7 @@ export function useAiChat() {
 
   const actionErrors = ref<Record<string, string>>({})
   const actionBusyId = ref<string | null>(null)
+  const pwa = usePwaWorkGuard({ dirty: () => prompt.value.length > 0, busy: () => sending.value || Boolean(actionBusyId.value) })
 
   const toast = useToast()
   let controller: AbortController | null = null
@@ -166,6 +168,7 @@ export function useAiChat() {
     controller?.abort()
     const activeController = new AbortController()
     controller = activeController
+    const finish = pwa.beginOperation()
 
     try {
       const response = await fetch('/api/ai/chat', {
@@ -207,6 +210,7 @@ export function useAiChat() {
       if (placeholder) placeholder.content = `Lỗi: ${errorMessage.value}`
     }
     finally {
+      finish()
       if (controller === activeController) controller = null
       sending.value = false
     }
@@ -244,6 +248,7 @@ export function useAiChat() {
     if (actionBusyId.value) return
     actionBusyId.value = planId
     setActionError(planId, null)
+    const finish = pwa.beginOperation()
     try {
       const response = await $fetch<{ data: AiActionPlanDto; meta?: { replayed?: boolean } }>(`/api/ai/actions/${planId}/confirm`, { method: 'POST' })
       upsertPlan(response.data)
@@ -256,6 +261,7 @@ export function useAiChat() {
       toast.error(message)
     }
     finally {
+      finish()
       actionBusyId.value = null
     }
   }
@@ -264,6 +270,7 @@ export function useAiChat() {
     if (actionBusyId.value) return
     actionBusyId.value = planId
     setActionError(planId, null)
+    const finish = pwa.beginOperation()
     try {
       const response = await $fetch<{ data: AiActionPlanDto }>(`/api/ai/actions/${planId}/cancel`, { method: 'POST' })
       upsertPlan(response.data)
@@ -274,6 +281,7 @@ export function useAiChat() {
       toast.error(message)
     }
     finally {
+      finish()
       actionBusyId.value = null
     }
   }

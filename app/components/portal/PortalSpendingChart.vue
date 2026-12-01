@@ -13,6 +13,8 @@ const props = defineProps<{
   limit?: number
   /** Chart canvas height in pixels (default 144) */
   height?: number
+  /** Axis-free sparkline: the newest month is accented, earlier months are muted. */
+  compact?: boolean
 }>()
 
 const overview = computed(() =>
@@ -30,7 +32,9 @@ const chartData = computed<ChartData<'bar'>>(() => ({
       data: overview.value.totalAmounts,
       borderColor: palette.value.accent,
       borderWidth: 0,
-      backgroundColor: palette.value.accent,
+      backgroundColor: props.compact
+        ? overview.value.totalAmounts.map((_, index, all) => index === all.length - 1 ? palette.value.accent : palette.value.accentSoft)
+        : palette.value.accent,
       borderRadius: 6,
       borderSkipped: 'bottom',
       maxBarThickness: 28,
@@ -41,11 +45,14 @@ const chartData = computed<ChartData<'bar'>>(() => ({
 const chartOptions = computed<ChartOptions<'bar'>>(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  animation: { duration: animationDuration.value },
+  animation: { duration: props.compact ? animationDuration.value * 2 : animationDuration.value },
+  // The compact sparkline is a glance; its numbers live in the text alternative below.
+  events: props.compact ? [] : undefined,
   interaction: { mode: 'index', intersect: false },
   plugins: {
     legend: { display: false },
     tooltip: {
+      enabled: !props.compact,
       backgroundColor: palette.value.surfaceDeep,
       titleColor: palette.value.title,
       bodyColor: palette.value.body,
@@ -63,9 +70,10 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
     x: {
       grid: { display: false },
       ticks: { color: palette.value.muted, font: { size: 11 } },
-      border: { color: palette.value.border },
+      border: { color: palette.value.border, display: !props.compact },
     },
     y: {
+      display: !props.compact,
       beginAtZero: true,
       grid: { color: palette.value.border },
       ticks: {
@@ -95,17 +103,25 @@ const chartSummary = computed(() => {
       <div aria-hidden="true" :style="{ height: heightPx }">
         <Bar :data="chartData" :options="chartOptions" />
       </div>
-      <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t border-border-light pt-3">
-        <span class="portal-type-caption inline-flex items-center gap-2 text-body">
-          <span class="h-4 w-1.5 rounded-sm bg-theme" aria-hidden="true" />
-          Tổng hóa đơn theo tháng
-        </span>
+      <!-- A table ignores the 1px sr-only width and widens the scroll area, so clip it in a div. -->
+      <div class="sr-only">
+        <table>
+          <caption data-test="chart-summary">{{ chartSummary }}</caption>
+          <thead>
+            <tr><th scope="col">Tháng</th><th scope="col">Tổng hóa đơn</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="(label, index) in overview.labels" :key="label" data-test="chart-row">
+              <th scope="row">{{ label }}</th>
+              <td>{{ formatCurrency(overview.totalAmounts[index] ?? 0) }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <p data-test="chart-summary" class="sr-only">{{ chartSummary }}</p>
     </div>
-    <p v-else class="portal-type-caption py-4 text-center text-body">Chưa có dữ liệu</p>
+    <p v-else class="portal-type-caption py-4 text-center text-portal-body">Chưa có dữ liệu</p>
     <template #fallback>
-      <div class="w-full animate-pulse rounded-xl bg-border-light/50" :style="{ height: heightPx }" />
+      <div class="w-full animate-pulse rounded-xl bg-portal-surface-muted motion-reduce:animate-none" aria-hidden="true" :style="{ height: heightPx }" />
     </template>
   </ClientOnly>
 </template>

@@ -1,0 +1,49 @@
+{
+  "description": "Shared parity fixture for resolveTenantInvoiceScope (TypeScript) and public.tenant_can_read_invoice (SQL).",
+  "asOf": "2026-07-15",
+  "tenants": [
+    "primaryActive",
+    "roommateActive",
+    "roommateMovedOut",
+    "roommateFuture",
+    "primaryEnded",
+    "primaryThenRoommate",
+    "primaryWindowPassed",
+    "roommateWindowPassed",
+    "noHousing"
+  ],
+  "contracts": [
+    { "key": "sharedActive", "tenant": "primaryActive", "status": "active", "startDate": "2026-01-01", "endDate": "2026-12-31" },
+    { "key": "endedOwn", "tenant": "primaryEnded", "status": "expired", "startDate": "2025-04-01", "endDate": "2026-03-31" },
+    { "key": "formerOwn", "tenant": "primaryThenRoommate", "status": "expired", "startDate": "2025-03-01", "endDate": "2026-02-28" },
+    { "key": "activeStatusPastWindow", "tenant": "primaryWindowPassed", "status": "active", "startDate": "2025-07-01", "endDate": "2026-06-30" }
+  ],
+  "occupants": [
+    { "contract": "sharedActive", "tenant": "roommateActive", "moveInDate": "2026-02-01", "moveOutDate": null },
+    { "contract": "sharedActive", "tenant": "roommateMovedOut", "moveInDate": "2026-02-01", "moveOutDate": "2026-05-31" },
+    { "contract": "sharedActive", "tenant": "roommateFuture", "moveInDate": "2026-09-01", "moveOutDate": null },
+    { "contract": "sharedActive", "tenant": "primaryThenRoommate", "moveInDate": "2026-03-01", "moveOutDate": null },
+    { "contract": "activeStatusPastWindow", "tenant": "roommateWindowPassed", "moveInDate": "2025-08-01", "moveOutDate": null }
+  ],
+  "invoices": [
+    { "key": "sharedInvoice", "contract": "sharedActive", "tenant": "primaryActive" },
+    { "key": "endedOwnInvoice", "contract": "endedOwn", "tenant": "primaryEnded" },
+    { "key": "formerOwnInvoice", "contract": "formerOwn", "tenant": "primaryThenRoommate" },
+    { "key": "pastWindowInvoice", "contract": "activeStatusPastWindow", "tenant": "primaryWindowPassed" }
+  ],
+  "cases": [
+    { "name": "primary active reads own contract invoice", "tenant": "primaryActive", "invoice": "sharedInvoice", "expected": true },
+    { "name": "primary active cannot read another tenant invoice", "tenant": "primaryActive", "invoice": "endedOwnInvoice", "expected": false },
+    { "name": "active roommate reads invoice issued to the primary", "tenant": "roommateActive", "invoice": "sharedInvoice", "expected": true },
+    { "name": "active roommate cannot read invoices of other contracts", "tenant": "roommateActive", "invoice": "pastWindowInvoice", "expected": false },
+    { "name": "moved-out roommate loses contract invoices", "tenant": "roommateMovedOut", "invoice": "sharedInvoice", "expected": false },
+    { "name": "future move-in roommate cannot read yet", "tenant": "roommateFuture", "invoice": "sharedInvoice", "expected": false },
+    { "name": "primary whose contract ended still reads own invoice", "tenant": "primaryEnded", "invoice": "endedOwnInvoice", "expected": true },
+    { "name": "primary whose contract ended cannot read other invoices", "tenant": "primaryEnded", "invoice": "sharedInvoice", "expected": false },
+    { "name": "primary turned roommate elsewhere reads the new contract", "tenant": "primaryThenRoommate", "invoice": "sharedInvoice", "expected": true },
+    { "name": "primary turned roommate elsewhere loses old own invoices", "tenant": "primaryThenRoommate", "invoice": "formerOwnInvoice", "expected": false },
+    { "name": "primary on active-status contract past its end date reads own invoice", "tenant": "primaryWindowPassed", "invoice": "pastWindowInvoice", "expected": true },
+    { "name": "roommate of contract past its end date loses contract invoices", "tenant": "roommateWindowPassed", "invoice": "pastWindowInvoice", "expected": false },
+    { "name": "tenant with no housing reads nothing of others", "tenant": "noHousing", "invoice": "sharedInvoice", "expected": false }
+  ]
+}

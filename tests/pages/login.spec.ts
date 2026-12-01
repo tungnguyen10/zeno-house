@@ -9,6 +9,8 @@ const navigateTo = vi.fn()
 vi.stubGlobal('definePageMeta', vi.fn())
 vi.stubGlobal('navigateTo', navigateTo)
 vi.stubGlobal('useAuth', () => ({ login, loginWithGoogle }))
+const routeQuery: Record<string, unknown> = {}
+vi.stubGlobal('useRoute', () => ({ query: routeQuery }))
 
 const LoginPage = (await import('../../app/pages/login.vue')).default
 
@@ -77,6 +79,17 @@ describe('login page', () => {
     login.mockReset()
     loginWithGoogle.mockReset()
     navigateTo.mockReset()
+    delete routeQuery.redirect
+  })
+
+  it('forwards the kept portal target to password sign-in', async () => {
+    routeQuery.redirect = '/portal/notifications/n_1'
+    login.mockResolvedValue(undefined)
+    const wrapper = mountLogin()
+    await fillCredentials(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(login).toHaveBeenCalledWith('admin@zeno.test', 'wrong-password', '/portal/notifications/n_1')
   })
 
   it('shows the credentials error without redirecting', async () => {
@@ -108,5 +121,49 @@ describe('login page', () => {
 
     expect(submit.attributes('disabled')).toBeUndefined()
     expect(submit.attributes('data-loading')).toBe('false')
+  })
+
+  it('puts the email form first and offers Google as the alternative (D8)', () => {
+    const wrapper = mountLogin()
+    const html = wrapper.html()
+    expect(html.indexOf('<form')).toBeGreaterThan(-1)
+    expect(html.indexOf('<form')).toBeLessThan(html.indexOf('Đăng nhập với Google'))
+  })
+
+  it('keeps the copy role-neutral and tells tenants which account to use (D8)', () => {
+    const text = mountLogin().text()
+    expect(text).not.toMatch(/công việc|vận hành/i)
+    expect(text).toContain('Người thuê: đăng nhập bằng email và mật khẩu ban quản lý đã gửi cho bạn.')
+  })
+
+  it('reserves the register line before mount so revealing the link does not shift the page', () => {
+    window.localStorage.removeItem('zeno-portal-device')
+    const wrapper = mountLogin()
+    // Before onMounted resolves the device hint, the link is hidden but its line is already laid out.
+    expect(wrapper.get('[data-register-line]').classes()).toContain('min-h-5')
+  })
+
+  it('offers self-registration on a device with no tenant context', async () => {
+    window.localStorage.removeItem('zeno-portal-device')
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(true)
+  })
+
+  it('hides the register link when the sign-in is for the tenant portal (D8)', async () => {
+    routeQuery.redirect = '/portal/invoices'
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(false)
+  })
+
+  it('hides the register link on a device that has opened the tenant portal (D8)', async () => {
+    window.localStorage.setItem('zeno-portal-device', '1')
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(false)
+    // The line keeps its height so nothing below shifts when the link resolves after mount.
+    expect(wrapper.get('[data-register-line]').classes()).toContain('min-h-5')
+    window.localStorage.removeItem('zeno-portal-device')
   })
 })

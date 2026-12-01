@@ -1,7 +1,8 @@
 import type { H3Event } from 'h3'
 import { randomUUID } from 'node:crypto'
 import type { AuthUser } from '~/types/auth'
-import type { TenantDocument } from '~/types/tenant-portal'
+import type { TenantDocument, TenantDocumentAccess } from '~/types/tenant-portal'
+import { mapTenantDocument } from '~/utils/mappers/tenant-portal'
 import {
   TENANT_DOCUMENT_MAX_BYTES,
   TENANT_DOCUMENT_MIME_TYPES,
@@ -9,6 +10,7 @@ import {
 } from '~/utils/validators/tenant-portal'
 import {
   TenantDocumentRepository,
+  TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS,
   type TenantDocumentObject,
 } from '../../repositories/tenant-portal/documents'
 import { throwForbidden, throwNotFound, throwValidationError } from '../../utils/errors'
@@ -29,14 +31,15 @@ async function withSignedUrl(
   event: H3Event,
   document: TenantDocumentObject,
 ): Promise<TenantDocument> {
-  return {
-    id: document.id,
-    name: document.name,
-    mimeType: document.mimeType,
-    size: document.size,
-    createdAt: document.createdAt,
-    signedUrl: await TenantDocumentRepository.createSignedUrl(event, document.path),
+  let signedUrl: string | null = null
+  try {
+    signedUrl = await TenantDocumentRepository.createSignedUrl(event, document.path)
   }
+  catch {
+    // Signing is optional metadata. The repository logs the storage failure;
+    // the owned file remains saved and can request access again independently.
+  }
+  return mapTenantDocument(document, signedUrl)
 }
 
 function validateUpload(file: { name: string; mimeType: string; data: Buffer }) {
@@ -68,6 +71,20 @@ export const TenantDocumentService = {
     return Promise.all(documents.map(document => withSignedUrl(event, document)))
   },
 
+  async download(event: H3Event, user: AuthUser, id: string): Promise<TenantDocumentAccess> {
+    if (!can(user, 'tenant.documents.read')) throwForbidden('Không có quyền xem tài liệu')
+    const tenantId = await resolveTenantId(event, user)
+    const documents = await TenantDocumentRepository.list(event, tenantId)
+    const document = documents.find(item => item.id === id)
+    if (!document) throwNotFound('Không tìm thấy tài liệu')
+    // Never accept a storage path from the browser. Resolve the object inside
+    // the current tenant's folder before creating a fresh short-lived link.
+    return {
+      url: await TenantDocumentRepository.createSignedUrl(event, document.path),
+      expiresIn: TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS,
+    }
+  },
+
   async upload(
     event: H3Event,
     user: AuthUser,
@@ -85,13 +102,13 @@ export const TenantDocumentService = {
       data: file.data,
     })
 
-    const result = {
+    const document: TenantDocumentObject = {
       id: uploaded.id,
+      path: uploaded.path,
       name: metadata.name,
       mimeType: metadata.mimeType,
       size: metadata.size,
       createdAt: new Date().toISOString(),
-      signedUrl: await TenantDocumentRepository.createSignedUrl(event, uploaded.path),
     }
     await AuditService.append(event, user, {
       building_id: contract?.buildingId ?? null,
@@ -106,7 +123,7 @@ export const TenantDocumentService = {
       },
       metadata: { tenant_id: tenantId },
     })
-    return result
+    return withSignedUrl(event, document)
   },
 
   async remove(event: H3Event, user: AuthUser, id: string): Promise<void> {

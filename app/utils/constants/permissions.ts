@@ -10,6 +10,10 @@ export const OWNER_CAPABILITIES = [
   'buildings.create',
   'buildings.update',
   'buildings.delete',
+  // Copy a building in scope into a QA building with fake tenants (owner of the source, or admin).
+  'buildings.qa_clone',
+  // Publish the management phone/Zalo tenants see in the portal (also granted to managers).
+  'building-management-contact.write',
   'rooms.read',
   'rooms.create',
   'rooms.update',
@@ -75,6 +79,9 @@ export const OWNER_CAPABILITIES = [
   // Tenant portal account provisioning for existing tenants (owner is scoped to
   // assigned buildings; the service layer enforces the scope).
   'tenant.account.provision',
+  // Manager announcements to current residents (scoped to assigned buildings by the service).
+  'tenant_announcements.read',
+  'tenant_announcements.publish',
   // Self-service account profile (display name, avatar, password) — every
   // internal role manages their own account.
   'account.profile.update',
@@ -95,6 +102,7 @@ export const TENANT_CAPABILITIES = [
   'tenant.profile.update',
   'tenant.contract.read',
   'tenant.invoices.read',
+  'tenant.notifications.read',
   'tenant.documents.read',
   'tenant.documents.write',
   'tenant.requests.read',
@@ -133,6 +141,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly string[]> = {
     'building-services.write',
     'building-invoice-profile.read',
     'building-contract-profile.read',
+    'building-management-contact.write',
     'invoice-email-settings.read',
     'contract-services.read',
     'contract-services.write',
@@ -148,6 +157,8 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly string[]> = {
     'building-other-incomes.read',
     'building-other-incomes.write',
     'recurring-expenses.read',
+    'tenant_announcements.read',
+    'tenant_announcements.publish',
     'account.profile.update',
   ],
   [ROLES.TENANT]: TENANT_CAPABILITIES,

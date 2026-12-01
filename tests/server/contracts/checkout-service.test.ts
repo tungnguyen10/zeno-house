@@ -6,6 +6,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../server/repositories/contracts', () => ({ ContractRepository: { findByIdentifier: mocks.find } }))
 vi.mock('../../../server/repositories/checkout', () => ({ CheckoutRepository: mocks }))
 vi.mock('../../../server/utils/scope', () => ({ assertBuildingScope: mocks.scope }))
+const writeGuard = vi.hoisted(() => vi.fn())
+vi.mock('../../../server/utils/tenant-facing-write-guard', () => ({ assertTenantFacingWriteAllowed: writeGuard }))
+const nonprodBlocked = (message = 'blocked') => Object.assign(new Error('blocked'), {
+  statusCode: 403,
+  data: { error: { code: 'NONPROD_WRITE_BLOCKED', message } },
+})
 
 const event = {} as never
 const owner = { id: 'owner-1', app_metadata: { role: 'owner' } } as never
@@ -24,6 +30,18 @@ describe('checkout authorization and boundary', () => {
     mocks.issueFinal.mockResolvedValue(empty)
     mocks.returnRoom.mockResolvedValue(empty)
     mocks.confirm.mockResolvedValue(empty)
+  })
+  it('blocks final checkout invoices outside production before calling invoice-creating RPCs', async () => {
+    writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() }).mockImplementationOnce(() => { throw nonprodBlocked() })
+    const { CheckoutService } = await import('../../../server/services/checkout')
+    await expect(CheckoutService.issueFinal(event, owner, 'HD-1', { operation_id: 'op', snapshot_hash: 'hash' }))
+      .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    await expect(CheckoutService.confirm(event, owner, 'HD-1', { operation_id: 'op', snapshot_hash: 'hash' }))
+      .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(writeGuard).toHaveBeenCalledWith(event, 'building-1', 'checkout.issue_final')
+    expect(writeGuard).toHaveBeenCalledWith(event, 'building-1', 'checkout.confirm')
+    expect(mocks.issueFinal).not.toHaveBeenCalled()
+    expect(mocks.confirm).not.toHaveBeenCalled()
   })
   it('resolves contract identifier and scopes the actual building before loading funds', async () => {
     const { CheckoutService } = await import('../../../server/services/checkout')

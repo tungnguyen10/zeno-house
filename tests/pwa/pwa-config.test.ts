@@ -39,9 +39,10 @@ const pngDimensions = (path: string) => {
 describe('PWA manifest + registration config', () => {
   const config = read('nuxt.config.ts')
 
-  it('registers a single installable PWA with autoUpdate', () => {
+  it('registers a single installable PWA with explicit safe updates', () => {
     expect(config).toContain('"@vite-pwa/nuxt"')
-    expect(config).toMatch(/registerType:\s*"autoUpdate"/)
+    expect(config).toMatch(/registerType:\s*"prompt"/)
+    expect(config).toMatch(/registerPlugin:\s*false/)
   })
 
   it('declares a valid manifest with vi lang, standalone, and 192/512 + maskable icons', () => {
@@ -72,7 +73,8 @@ describe('PWA manifest + registration config', () => {
 
   it('uses the portal light canvas as the manifest fallback without changing manifest icons', () => {
     expect(config).toMatch(/background_color:\s*"#f8fafc"/)
-    expect(config).toMatch(/theme_color:\s*"#0b59db"/)
+    // The manifest colours are product-wide (dashboard and portal), not a portal-only chrome colour.
+    expect(config).toMatch(/theme_color:\s*"#1e3a5f"/)
     expect(config).toContain('{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }')
     expect(config).toContain('{ src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }')
     expect(config).toContain('src: "/icons/maskable-512.png"')
@@ -166,6 +168,15 @@ describe('service worker — no authenticated personal data is cached', () => {
     expect(sw).not.toMatch(/registerRoute\(\s*\/\^\\\/api/)
   })
 
+  it('adds tenant push handlers without changing the explicit update guard', () => {
+    expect(sw).toMatch(/addEventListener\('push'/)
+    expect(sw).toMatch(/addEventListener\('notificationclick'/)
+    expect(sw).toMatch(/addEventListener\('pushsubscriptionchange'/)
+    expect(sw.match(/skipWaiting\(/g)).toHaveLength(1)
+    expect(sw).toContain("event.data?.type === 'SKIP_WAITING'")
+    expect(config).toMatch(/vapidPublicKey:\s*process\.env\.NUXT_PUBLIC_VAPID_PUBLIC_KEY \|\| ""/)
+  })
+
   it('denylists /api navigations and falls back to a non-sensitive offline shell', () => {
     expect(sw).toContain("OFFLINE_URL = '/offline'")
     expect(sw).toMatch(/denylist:\s*\[[^\]]*\/\^\\\/api/)
@@ -180,5 +191,17 @@ describe('offline shell — non-sensitive', () => {
     expect(offline).not.toContain('/api/tenant')
     expect(offline).not.toContain('supabase')
     expect(offline.toLowerCase()).not.toContain('signedurl')
+  })
+
+  it('uses the role-neutral portal canvas instead of the ops-console chrome (D8)', () => {
+    expect(offline).not.toContain('HỆ VẬN HÀNH')
+    expect(offline).not.toMatch(/class="dots?\b/)
+    expect(offline).not.toContain('#00e5ff')
+    expect(offline).toContain('#f6f8f7')
+    expect(offline).toContain('#0e1513')
+    expect(offline).toContain('@media (prefers-color-scheme: light)')
+    expect(offline).toMatch(/<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#ffffff"/)
+    expect(offline).toMatch(/<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#16201d"/)
+    expect(offline).not.toContain('...')
   })
 })

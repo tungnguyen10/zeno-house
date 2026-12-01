@@ -6,6 +6,12 @@ export type BuildingRow = Tables<'buildings'>
   & {
     operational_start_year?: number | null
     operational_start_month?: number | null
+    // Added by 20261205090000_qa_building_clone.sql; not yet in the generated types.
+    is_qa?: boolean | null
+    qa_source_building_id?: string | null
+    // Added by 20261206090000_building_management_contact.sql; not yet in the generated types.
+    management_contact_phone?: string | null
+    management_contact_zalo?: string | null
   }
 
 export function mapBuilding(row: BuildingRow): Building {
@@ -18,6 +24,10 @@ export function mapBuilding(row: BuildingRow): Building {
     description: row.description,
     status: row.status as BuildingStatus,
     isHidden: row.is_hidden ?? false,
+    isQa: row.is_qa === true,
+    qaSourceBuildingId: row.qa_source_building_id ?? null,
+    managementContactPhone: row.management_contact_phone ?? null,
+    managementContactZalo: row.management_contact_zalo ?? null,
     totalRooms: row.rooms[0]?.count ?? 0,
     serviceSummary: {
       totalCount: 0,

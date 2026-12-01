@@ -16,25 +16,41 @@ const route = useRoute()
 function isActive(tab: PortalNavItem): boolean {
   return isPortalNavActive(tab, route.path)
 }
+
+const activeIndex = computed(() => tabs.findIndex(tab => isActive(tab)))
+// One indicator slides between equal-width slots instead of five fading copies.
+const indicatorStyle = computed(() => ({
+  width: `calc((100% - 1rem) / ${tabs.length})`,
+  transform: `translateX(${Math.max(0, activeIndex.value) * 100}%)`,
+}))
 </script>
 
 <template>
   <nav
-    class="portal-safe-bottom portal-safe-x z-30 shrink-0 rounded-t-[20px] border border-[color:var(--portal-border)] bg-[color:var(--portal-chrome)] lg:hidden"
+    class="portal-safe-bottom portal-safe-x z-30 shrink-0 border-t border-portal-border bg-portal-surface lg:hidden"
     aria-label="Điều hướng chính"
   >
-    <ul class="flex items-stretch justify-center px-[10px] py-[15px]">
+    <ul class="relative flex items-stretch justify-around px-2 pb-1 pt-1.5">
+      <li
+        data-tab-indicator
+        aria-hidden="true"
+        class="pointer-events-none absolute left-2 top-0 flex justify-center transition-[transform,opacity] duration-300 [transition-timing-function:var(--portal-ease-out)] motion-reduce:transition-none"
+        :class="activeIndex === -1 ? 'opacity-0' : 'opacity-100'"
+        :style="indicatorStyle"
+      >
+        <span class="h-0.5 w-7 rounded-full bg-portal-accent" />
+      </li>
       <li v-for="tab in tabs" :key="tab.key" class="flex min-w-0 flex-1 justify-center">
         <NuxtLink
           :to="tab.to"
-          class="flex min-h-[56px] w-full max-w-[70px] flex-col items-center justify-center gap-[5px] rounded-[10px] px-[5px] py-[5px] text-[12px] font-medium leading-normal text-[color:var(--portal-body)] transition-colors duration-150 [@media(hover:hover)]:hover:bg-[color:var(--portal-surface-muted)] active:bg-[color:var(--portal-surface-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme/40 motion-reduce:transition-none"
-          :class="isActive(tab) ? 'bg-[color:var(--portal-surface-muted)]' : undefined"
+          class="relative flex min-h-[52px] w-full max-w-[72px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] leading-none tracking-[0.01em] transition-colors duration-200 [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
+          :class="isActive(tab) ? 'font-semibold text-portal-accent' : 'font-medium text-portal-muted'"
           :aria-current="isActive(tab) ? 'page' : undefined"
         >
           <component
             :is="tabIconComponents[tab.key]"
-            class="h-6 w-6 shrink-0"
-            :class="isActive(tab) ? 'text-[color:var(--portal-accent)]' : 'text-[color:var(--portal-muted)]'"
+            class="size-[22px] shrink-0 transition-colors duration-200 motion-reduce:transition-none"
+            :class="isActive(tab) ? 'portal-tab-pop text-portal-accent' : 'text-portal-muted'"
             aria-hidden="true"
           />
           <span class="whitespace-nowrap">{{ tab.label }}</span>

@@ -7,6 +7,8 @@ export type ErrorCode =
   | 'TENANT_DUPLICATE'
   | 'TENANT_IDENTITY_CONFLICT'
   | 'RATE_LIMITED'
+  | 'NONPROD_WRITE_BLOCKED'
+  | 'AUDIENCE_CHANGED'
   | 'INTERNAL'
 
 export type ApiSuccess<T, M extends Record<string, unknown> = Record<string, unknown>> = {

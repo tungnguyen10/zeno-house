@@ -134,27 +134,40 @@ describe('READINESS_LABELS anchors', () => {
 })
 
 describe('deriveAdvancedSteps', () => {
-  const base = { buildingCode: 'qav2', managerCount: 2, canViewFinanceRules: true, financeRuleCount: 3, contractCount: 4 }
+  const base = { buildingCode: 'qav2', managerCount: 2, canViewFinanceRules: true, financeRuleCount: 3, contractCount: 4, hasManagementContact: false }
 
   it('lists identity, finance and overrides for a user who can see everything', () => {
     const steps = deriveAdvancedSteps(base)
 
-    expect(steps.map(s => s.id)).toEqual(['identity-access', 'finance-rules', 'service-overrides'])
+    expect(steps.map(s => s.id)).toEqual(['identity-access', 'tenant-contact', 'finance-rules', 'service-overrides'])
     expect(steps[0]!.summary).toBe('Mã qav2 · 2 manager')
-    expect(steps[1]!.summary).toBe('3 mục đang áp dụng')
-    expect(steps[2]!.summary).toBe('4 hợp đồng active')
+    expect(steps[1]).toMatchObject({ label: 'Liên hệ cho người thuê', summary: 'Chưa có số liên hệ' })
+    expect(steps[2]!.summary).toBe('3 mục đang áp dụng')
+    expect(steps[3]!.summary).toBe('4 hợp đồng active')
     expect(steps.every(s => s.statusLabel === 'Nâng cao' && s.status === 'optional')).toBe(true)
   })
 
   it('hides finance rules without permission and omits managers when not visible', () => {
     const steps = deriveAdvancedSteps({ ...base, canViewFinanceRules: false, managerCount: null })
 
-    expect(steps.map(s => s.id)).toEqual(['identity-access', 'service-overrides'])
+    expect(steps.map(s => s.id)).toEqual(['identity-access', 'tenant-contact', 'service-overrides'])
     expect(steps[0]!.summary).toBe('Mã qav2')
   })
 
   it('falls back when the building has no code yet', () => {
     expect(deriveAdvancedSteps({ ...base, buildingCode: null, managerCount: null })[0]!.summary).toBe('Mã tòa nhà')
+  })
+
+  it('summarises whether tenants can reach management (D7)', () => {
+    expect(deriveAdvancedSteps({ ...base, hasManagementContact: true })[1]!.summary).toBe('Người thuê có số để liên hệ')
+  })
+
+  it('adds the QA copy group last only when the user may clone this building', () => {
+    const steps = deriveAdvancedSteps({ ...base, canQaClone: true })
+
+    expect(steps.map(s => s.id)).toEqual(['identity-access', 'tenant-contact', 'finance-rules', 'service-overrides', 'qa-clone'])
+    expect(steps[4]).toMatchObject({ label: 'Bản sao QA', summary: 'Tòa thử nghiệm với người thuê giả' })
+    expect(deriveAdvancedSteps({ ...base, canQaClone: false }).map(s => s.id)).not.toContain('qa-clone')
   })
 })
 

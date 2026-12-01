@@ -1,31 +1,81 @@
+import { getCurrentInstance } from 'vue'
 import type { ApiSuccess } from '~/types/api'
 import type { TenantSupportRequest } from '~/types/tenant-portal'
+import type { TenantSupportRequestInvoiceContext } from '~/types/tenant-support-requests'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { uploadWithProgress } from '~/utils/upload'
 import { tenantSupportRequestCreateSchema } from '~/utils/validators/tenant-portal'
+import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
+import { usePortalPagedList } from './usePortalPagedList'
 
 /** Private support requests and single-file evidence; never mutates canonical profile/images. */
 export interface TenantSupportRequestCreateInput {
   title: string
   description: string
+  invoiceId?: string
   attachment?: File
 }
 
 export function usePortalRequests() {
-  const { data, status, error, refresh } = useFetch<ApiSuccess<TenantSupportRequest[]>>(
-    '/api/tenant/requests',
-    { key: 'portal-requests', default: () => ({ data: [] }) },
-  )
+  const pwaWork = usePwaWorkGuard()
+  const sessionKey = usePortalSessionKey('requests')
+  const listOptions = (status: 'open' | 'resolved') => ({
+    key: () => `${sessionKey.value}:${status}`,
+    url: '/api/tenant/requests',
+    query: { status },
+    pageSize: 20,
+    pageSizeParam: 'limit' as const,
+    errorMessage: 'Không tải được yêu cầu cũ. Hãy thử lại.',
+  })
+  const open = usePortalPagedList<TenantSupportRequest>(listOptions('open'))
+  const resolved = usePortalPagedList<TenantSupportRequest>(listOptions('resolved'))
 
-  const requests = computed(() => data.value?.data ?? [])
+  let listVersion = 0
   const submitting = ref(false)
+  const progress = ref(0)
   const apiError = ref<string | null>(null)
+  const submitController = shallowRef<AbortController | null>(null)
+
+  watch(sessionKey, () => {
+    listVersion++
+    submitController.value?.abort()
+    submitController.value = null
+    submitting.value = false
+    progress.value = 0
+    apiError.value = null
+  }, { flush: 'sync' })
+  if (getCurrentInstance()) onBeforeUnmount(() => {
+    listVersion++
+    submitController.value?.abort()
+  })
+
+  async function refresh() {
+    listVersion++
+    await Promise.all([open.refresh(), resolved.refresh()])
+  }
+
+  async function loadDetail(id: string): Promise<TenantSupportRequest | null> {
+    const key = sessionKey.value
+    const version = listVersion
+    const response = await apiFetch<ApiSuccess<TenantSupportRequest>>(`/api/tenant/requests/${encodeURIComponent(id)}`)
+    if (version !== listVersion || key !== sessionKey.value) return null
+    return response.data
+  }
+
+  async function loadInvoiceContext(invoiceId: string): Promise<TenantSupportRequestInvoiceContext | null> {
+    const key = sessionKey.value
+    const version = listVersion
+    const response = await apiFetch<ApiSuccess<TenantSupportRequestInvoiceContext>>('/api/tenant/requests/invoice-context', { query: { invoiceId } })
+    return version === listVersion && key === sessionKey.value ? response.data : null
+  }
 
   async function submit(input: TenantSupportRequestCreateInput): Promise<boolean> {
+    if (submitting.value) return false
     apiError.value = null
     const parsed = tenantSupportRequestCreateSchema.safeParse({
       title: input.title,
       description: input.description,
+      invoiceId: input.invoiceId,
       attachment: input.attachment
         ? { name: input.attachment.name, mimeType: input.attachment.type, size: input.attachment.size }
         : undefined,
@@ -35,34 +85,54 @@ export function usePortalRequests() {
       return false
     }
     submitting.value = true
+    progress.value = 0
+    const key = sessionKey.value
+    const controller = new AbortController()
+    submitController.value = controller
+    const finishOperation = pwaWork.beginOperation()
     try {
       if (input.attachment) {
         const form = new FormData()
         form.append('title', parsed.data.title)
         form.append('description', parsed.data.description)
+        if (parsed.data.invoiceId) form.append('invoiceId', parsed.data.invoiceId)
         form.append('attachment', input.attachment, input.attachment.name)
         await uploadWithProgress<ApiSuccess<TenantSupportRequest>>(
           '/api/tenant/requests',
           form,
+          {
+            // Creating a request is not idempotent: never retry its POST silently.
+            retries: 0,
+            signal: controller.signal,
+            onProgress: (percent) => {
+              if (submitController.value === controller && !controller.signal.aborted && key === sessionKey.value) progress.value = percent
+            },
+          },
         )
       }
       else {
         await apiFetch<ApiSuccess<TenantSupportRequest>>('/api/tenant/requests', {
           method: 'POST',
-          body: { title: parsed.data.title, description: parsed.data.description },
+          body: { title: parsed.data.title, description: parsed.data.description, ...(parsed.data.invoiceId ? { invoiceId: parsed.data.invoiceId } : {}) },
+          signal: controller.signal,
         })
       }
+      if (key !== sessionKey.value || controller.signal.aborted) return false
       await refresh()
-      return true
+      return key === sessionKey.value && !controller.signal.aborted
     }
     catch (e: unknown) {
-      apiError.value = getApiErrorMessage(e)
+      if (key === sessionKey.value && !controller.signal.aborted) apiError.value = getApiErrorMessage(e)
       return false
     }
     finally {
-      submitting.value = false
+      finishOperation()
+      if (submitController.value === controller) {
+        submitting.value = false
+        submitController.value = null
+      }
     }
   }
 
-  return { requests, status, error, refresh, submit, submitting, apiError }
+  return { sessionKey, open, resolved, refresh, loadDetail, loadInvoiceContext, submit, submitting, progress, apiError }
 }

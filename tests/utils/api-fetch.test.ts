@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, createLatestApiRequest } from '../../app/utils/api-fetch'
+import { usePwaWorkStatus } from '~/composables/usePwaWorkGuard'
 
 const originalFetch = Object.getOwnPropertyDescriptor(globalThis, '$fetch')
 
@@ -96,5 +97,29 @@ describe('apiFetch', () => {
     await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
     await expect(current).resolves.toEqual({ data: 'newest' })
     expect(fetchMock.mock.calls[0]?.[1].signal.aborted).toBe(true)
+  })
+
+  it('tracks an imperative mutation independently of the page until it settles', async () => {
+    let settle!: (value: unknown) => void
+    vi.stubGlobal('$fetch', vi.fn(() => new Promise(resolve => { settle = resolve })))
+    const state = usePwaWorkStatus()
+    const mutation = apiFetch('/api/example', { method: 'PATCH', body: { value: 'private' } })
+    expect(state.busy.value).toBe(true)
+    expect(JSON.stringify(useState('pwa-work').value)).not.toContain('private')
+    settle({ data: 'done' })
+    await mutation
+    expect(state.busy.value).toBe(false)
+  })
+
+  it('releases mutation guards on network failure and does not guard ordinary reads', async () => {
+    vi.stubGlobal('$fetch', vi.fn().mockRejectedValue(new TypeError('network')))
+    await expect(apiFetch('/api/example', { method: 'DELETE' })).rejects.toBeDefined()
+    expect(usePwaWorkStatus().busy.value).toBe(false)
+    let settle!: (value: unknown) => void
+    vi.stubGlobal('$fetch', vi.fn(() => new Promise(resolve => { settle = resolve })))
+    const read = apiFetch('/api/example')
+    expect(usePwaWorkStatus().busy.value).toBe(false)
+    settle({ data: [] })
+    await read
   })
 })

@@ -102,4 +102,11 @@ describe('TenantDocumentRepository', () => {
     expect(mocks.createSignedUrl).toHaveBeenCalledWith('tenant-1/document.pdf', 300)
     expect(mocks.remove).toHaveBeenCalledWith(['tenant-1/document.pdf'])
   })
+
+  it('treats a missing URL as an access failure without exposing a malformed link', async () => {
+    mocks.createSignedUrl.mockResolvedValueOnce({ data: null, error: null })
+    const { TenantDocumentRepository } = await import('../../../server/repositories/tenant-portal/documents')
+    await expect(TenantDocumentRepository.createSignedUrl({} as never, 'tenant-1/document.pdf'))
+      .rejects.toMatchObject({ statusCode: 500, data: { error: { code: 'INTERNAL' } } })
+  })
 })

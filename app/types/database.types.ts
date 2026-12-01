@@ -3438,6 +3438,9 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          invoice_id: string | null
+          public_response: string | null
+          responded_at: string | null
           status: string
           tenant_id: string
           title: string
@@ -3451,6 +3454,9 @@ export type Database = {
           created_at?: string
           description: string
           id?: string
+          invoice_id?: string | null
+          public_response?: string | null
+          responded_at?: string | null
           status?: string
           tenant_id: string
           title: string
@@ -3463,6 +3469,9 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          invoice_id?: string | null
+          public_response?: string | null
+          responded_at?: string | null
           status?: string
           tenant_id?: string
           title?: string
@@ -3488,6 +3497,20 @@ export type Database = {
             columns: ["contract_id"]
             isOneToOne: false
             referencedRelation: "contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_requests_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_browse_rows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_requests_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
           {
@@ -5764,15 +5787,27 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      update_tenant_support_request_status_with_audit: {
-        Args: {
-          p_actor_id: string
-          p_expected_status: string
-          p_request_id: string
-          p_status: string
-        }
-        Returns: Json
-      }
+      update_tenant_support_request_status_with_audit:
+        | {
+            Args: {
+              p_actor_id: string
+              p_expected_status: string
+              p_request_id: string
+              p_status: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_actor_id: string
+              p_expected_status: string
+              p_expected_updated_at: string
+              p_public_response: string
+              p_request_id: string
+              p_status: string
+            }
+            Returns: Json
+          }
       upsert_building_invoice_profile: {
         Args: {
           p_account_holder: string

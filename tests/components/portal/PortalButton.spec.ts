@@ -8,12 +8,18 @@ describe('PortalButton', () => {
   it('uses the refreshed primary and visible focus treatment', () => {
     const wrapper = mount(PortalButton, { global: { stubs } })
     expect(wrapper.classes()).toEqual(expect.arrayContaining([
-      'bg-theme',
+      'bg-portal-accent',
       'active:scale-[0.98]',
       'focus-visible:ring-2',
-      'focus-visible:ring-theme/40',
+      'focus-visible:ring-portal-accent',
       'motion-reduce:transition-none',
     ]))
+  })
+
+  it('outlines the secondary variant with the control border token', () => {
+    const wrapper = mount(PortalButton, { props: { variant: 'secondary' }, global: { stubs } })
+    expect(wrapper.classes()).toContain('border-portal-border-control')
+    expect(wrapper.classes()).not.toContain('border-portal-border')
   })
 
   it('requires an accessible label for an icon-only button', () => {

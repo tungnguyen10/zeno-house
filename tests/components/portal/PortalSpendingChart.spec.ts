@@ -87,12 +87,24 @@ describe('PortalSpendingChart', () => {
       borderSkipped: 'bottom',
       maxBarThickness: 28,
     })
-    expect(wrapper.text()).toContain('Tổng hóa đơn theo tháng')
     expect(wrapper.text()).not.toContain('Đã thanh toán')
+    const rows = wrapper.findAll('[data-test="chart-row"]').map(row => row.text().replace(/\s+/g, ' '))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('02/26')
+    expect(rows[0]).toContain('3.500.000')
+    expect(rows[1]).toContain('4.000.000')
     expect(wrapper.get('[data-test="chart-summary"]').text())
       .toContain('02/26 đến 03/26')
     expect(wrapper.get('[data-test="chart-summary"]').text())
       .toContain('tổng tiền hóa đơn của từng tháng')
+  })
+
+  it('clips the text-alternative table in an sr-only wrapper so it cannot widen the scroll area', () => {
+    const wrapper = mountChart([invoice(3, 4_000_000, 3_000_000)])
+    const table = wrapper.get('table')
+
+    expect(table.classes()).not.toContain('sr-only')
+    expect(table.element.parentElement?.classList.contains('sr-only')).toBe(true)
   })
 
   it('keeps the empty state when invoice data is unavailable', () => {
@@ -102,8 +114,9 @@ describe('PortalSpendingChart', () => {
     expect(wrapper.find('[data-test="bar"]').exists()).toBe(false)
   })
 
-  it('uses the active portal theme token for the monthly-total legend', () => {
-    expect(source).toContain('bg-theme')
-    expect(source).not.toContain('border-[color:var(--portal-positive)]')
+  it('drops the redundant single-series legend and keeps a theme-aware loading block', () => {
+    expect(source).not.toContain('h-4 w-1.5 rounded-sm bg-portal-accent')
+    expect(source).not.toContain('bg-border-light/50')
+    expect(source).toContain('bg-portal-surface-muted')
   })
 })

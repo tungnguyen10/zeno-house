@@ -27,8 +27,10 @@ export function createToastController<TSeverity extends string>(options: {
   stateKey: string
   /** Auto-dismiss delay in milliseconds. */
   timeout: number
+  /** Optional per-severity delay, e.g. to keep errors readable for longer. */
+  timeoutFor?: (severity: TSeverity) => number
 }): ToastController<TSeverity> {
-  const { stateKey, timeout } = options
+  const { stateKey, timeout, timeoutFor } = options
   const toasts = useState<ToastItem<TSeverity>[]>(stateKey, () => [])
 
   function dismiss(id: number) {
@@ -47,7 +49,7 @@ export function createToastController<TSeverity extends string>(options: {
       id: Date.now() + Math.floor(Math.random() * 1000),
       severity,
       message,
-      remaining: timeout,
+      remaining: timeoutFor?.(severity) ?? timeout,
       timer: null,
     }
     toasts.value = [...toasts.value, toast]

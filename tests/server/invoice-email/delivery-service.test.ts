@@ -37,6 +37,15 @@ vi.mock('../../../server/repositories/invoice-email-deliveries', () => ({
 vi.mock('../../../server/utils/scope', () => ({
   assertBuildingScope: mocks.assertBuildingScope,
 }))
+const writeGuard = vi.hoisted(() => vi.fn())
+vi.mock('../../../server/utils/tenant-facing-write-guard', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../server/utils/tenant-facing-write-guard')>(),
+  assertTenantFacingWriteAllowed: writeGuard,
+}))
+const nonprodBlocked = (message = 'blocked') => Object.assign(new Error('blocked'), {
+  statusCode: 403,
+  data: { error: { code: 'NONPROD_WRITE_BLOCKED', message } },
+})
 
 const user = { id: 'owner-1', app_metadata: { role: 'owner' } } as AuthUser
 
@@ -196,6 +205,44 @@ describe('InvoiceEmailDeliveryService', () => {
     )).resolves.toMatchObject({
       results: [{ status: 'failed', reason: 'Không thể xếp hàng gửi hoá đơn này' }],
     })
+  })
+
+  it('reports the guard message per item and enqueues nothing outside production', async () => {
+    mocks.findInvoices.mockResolvedValue([buildInvoice({
+      id: 'invoice-1', invoiceCode: 'INV-1', billingPeriodId: 'period-1', status: 'issued',
+    })])
+    writeGuard.mockImplementationOnce(() => {
+      throw nonprodBlocked('Môi trường phát triển không được gửi email hóa đơn cho tòa nhà thật.')
+    })
+    const { InvoiceEmailDeliveryService } = await import(
+      '../../../server/services/invoice-email/deliveries'
+    )
+
+    await expect(InvoiceEmailDeliveryService.enqueue({ context: {} } as never, user, ['INV-1']))
+      .resolves.toMatchObject({
+        results: [{
+          status: 'failed',
+          reason: 'Môi trường phát triển không được gửi email hóa đơn cho tòa nhà thật.',
+        }],
+      })
+    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice_email.enqueue')
+    expect(mocks.enqueue).not.toHaveBeenCalled()
+  })
+
+  it('blocks resend outside production before calling the resend RPC', async () => {
+    mocks.findInvoice.mockResolvedValue(buildInvoice({
+      id: 'invoice-1', invoiceCode: 'INV-1', billingPeriodId: 'period-1', status: 'issued',
+    }))
+    writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() })
+    const { InvoiceEmailDeliveryService } = await import(
+      '../../../server/services/invoice-email/deliveries'
+    )
+
+    await expect(InvoiceEmailDeliveryService.resend(
+      { context: {} } as never, user, 'INV-1', { confirm_duplicate: true },
+    )).rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice_email.resend')
+    expect(mocks.resend).not.toHaveBeenCalled()
   })
 
   it('resends one scoped invoice with an explicit duplicate confirmation', async () => {

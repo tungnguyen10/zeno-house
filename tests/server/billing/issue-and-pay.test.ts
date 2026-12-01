@@ -11,6 +11,15 @@ const findBuildingById = vi.fn()
 const assignmentRepoMocks = vi.hoisted(() => ({
   findBuildingIdsByUser: vi.fn(),
 }))
+const writeGuard = vi.hoisted(() => vi.fn())
+const nonprodBlocked = (message = 'blocked') => Object.assign(new Error('blocked'), {
+  statusCode: 403,
+  data: { error: { code: 'NONPROD_WRITE_BLOCKED', message } },
+})
+
+vi.mock('../../../server/utils/tenant-facing-write-guard', () => ({
+  assertTenantFacingWriteAllowed: writeGuard,
+}))
 
 vi.mock('#supabase/server', () => ({
   serverSupabaseClient: vi.fn(async () => ({
@@ -237,6 +246,21 @@ describe('IssueAndPayService.issueAndPay', () => {
       }),
     ).rejects.toMatchObject({ statusCode: 409 })
     expect(calculateDraft).not.toHaveBeenCalled()
+  })
+
+  it('blocks issue-and-pay outside production before drafting or calling the RPC', async () => {
+    writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() })
+    const { IssueAndPayService } = await import('../../../server/services/billing/issue-and-pay')
+
+    await expect(
+      IssueAndPayService.issueAndPay(event(), makeUser(), 'period-1', {
+        contract_id: 'contract-ready',
+        payment_date: '2026-05-31',
+      }),
+    ).rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice.issue_and_pay')
+    expect(calculateDraft).not.toHaveBeenCalled()
+    expect(rpcMock).not.toHaveBeenCalled()
   })
 
   it('maps the RPC ALREADY_ISSUED error code to a 409 conflict', async () => {

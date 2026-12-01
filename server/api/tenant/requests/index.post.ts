@@ -13,6 +13,7 @@ export default defineEventHandler(async (event) => {
       data: await TenantSupportRequestService.create(event, user, {
         title: input.title,
         description: input.description,
+        ...(input.invoiceId ? { invoiceId: input.invoiceId } : {}),
       }),
     }
   }
@@ -20,10 +21,12 @@ export default defineEventHandler(async (event) => {
   const form = await readMultipartFormData(event)
   const title = form?.find(part => part.name === 'title')?.data.toString()
   const description = form?.find(part => part.name === 'description')?.data.toString()
+  const invoiceId = form?.find(part => part.name === 'invoiceId')?.data.toString()
   const file = form?.find(part => part.name === 'attachment' && part.data.length > 0)
   const parsed = tenantSupportRequestCreateSchema.safeParse({
     title,
     description,
+    invoiceId,
     attachment: file
       ? {
           name: file.filename ?? 'attachment',
@@ -40,6 +43,7 @@ export default defineEventHandler(async (event) => {
     data: await TenantSupportRequestService.create(event, user, {
       title: parsed.data.title,
       description: parsed.data.description,
+      ...(parsed.data.invoiceId ? { invoiceId: parsed.data.invoiceId } : {}),
       attachment: file
         ? {
             name: parsed.data.attachment!.name,
