@@ -9,9 +9,20 @@ tags: [change, tenant, notifications, push, worker, verification]
 # Tenant notifications — Web Push dispatch (V1b) runbook
 
 Trạng thái: mã dispatcher, migration `20261203090000_tenant_push_dispatch.sql` và script
-`supabase/verification/tenant_push_dispatch.sql` đã có kiểm thử tĩnh/đơn vị. **Chưa áp dụng
-migration lên cloud, chưa cấu hình env/Vault, chưa gửi push thật.** Mọi bước dưới đây do operator
-thực hiện.
+`supabase/verification/tenant_push_dispatch.sql` đã có kiểm thử tĩnh/đơn vị.
+
+Trạng thái production Supabase (`alndujothmxhilmvykqs`):
+
+- Đã áp dụng migration `20261201`–`20261204` và `20261207` (thu hồi `UPDATE`/`TRUNCATE`/`REFERENCES`/
+  `TRIGGER` của `service_role` trên `tenant_announcements`, do default privileges của Supabase cấp dư).
+  Cả 5 script `supabase/verification/tenant_*.sql` đã chạy pass (mỗi script rollback).
+- Vault đã có `tenant_notifications_dispatch_secret`; `building_tenant_notification_settings` đã bật
+  `invoice_notifications_enabled` và `push_enabled` cho hai tòa có tài khoản portal (Đào Duy Anh, Phan
+  Tây Hồ). Hai tòa QA không có người thuê portal nên để tắt.
+
+**Còn lại cho operator:** đặt env Vercel Production (bước 4), đảm bảo function max duration ≥ 35s,
+deploy code lên `main`, bật `NUXT_TENANT_PUSH_DISPATCH_ENABLED=true` rồi thử trên thiết bị thật.
+Cho tới khi bật kill switch, cron tick vẫn chỉ ghi warning/bỏ qua phía Nitro.
 
 ## Thứ tự triển khai bắt buộc
 
