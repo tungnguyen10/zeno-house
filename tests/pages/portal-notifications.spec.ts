@@ -196,6 +196,13 @@ describe('portal notifications inbox page', () => {
     const action = wrapper.findAll('.portal-button').find(button => button.text() === 'Đánh dấu tất cả đã đọc')!
     expect(action.attributes('disabled')).toBeDefined()
   })
+
+  it('states there is nothing unread and shows no unread markers when the count is zero', () => {
+    inbox.items.value = [item('n1', true)]
+    const wrapper = mount(InboxPage, { global: { stubs } })
+    expect(wrapper.get('h2').text()).toBe('Không có thông báo chưa đọc')
+    expect(wrapper.find('[data-unread="true"]').exists()).toBe(false)
+  })
 })
 
 describe('portal notification detail page', () => {

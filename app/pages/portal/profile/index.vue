@@ -161,51 +161,10 @@ async function onLogout() {
           </template>
         </PortalProfileDossier>
 
-        <section aria-labelledby="profile-security-heading" class="space-y-3">
-          <h2 id="profile-security-heading" class="portal-type-heading px-1 text-portal-title">
-            Bảo mật
-          </h2>
-          <PortalCard :padded="false">
-            <NuxtLink
-              to="/portal/profile/password"
-              class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
-            >
-              <span class="min-w-0 flex-1">
-                <span class="block portal-type-body font-semibold text-portal-title">
-                  Đổi mật khẩu
-                </span>
-                <span class="mt-0.5 block portal-type-caption text-portal-body">
-                  Cập nhật mật khẩu đăng nhập của bạn.
-                </span>
-              </span>
-              <IconChevronRight class="h-5 w-5 shrink-0 text-portal-muted" aria-hidden="true" />
-            </NuxtLink>
-          </PortalCard>
-        </section>
-
-        <section aria-labelledby="profile-notifications-heading" class="space-y-3">
-          <h2 id="profile-notifications-heading" class="portal-type-heading px-1 text-portal-title">
-            Thông báo
-          </h2>
-          <ClientOnly>
-            <PortalPushDeviceSetting />
-            <template #fallback>
-              <PortalSkeleton variant="card" class="h-20" />
-            </template>
-          </ClientOnly>
-        </section>
-
-        <section aria-labelledby="profile-appearance-heading" class="space-y-3">
-          <h2 id="profile-appearance-heading" class="portal-type-heading px-1 text-portal-title">
-            Hiển thị
-          </h2>
-          <PortalThemeSetting />
-        </section>
-
         <section aria-labelledby="profile-documents-heading" class="space-y-3">
           <div class="px-1">
             <h2 id="profile-documents-heading" class="portal-type-heading text-portal-title">
-              Tài liệu
+              Giấy tờ đã tải lên
             </h2>
             <p class="mt-1 portal-type-caption text-portal-body">
               JPEG, PNG, WebP hoặc PDF, tối đa 5MB.
@@ -323,6 +282,46 @@ async function onLogout() {
           >
         </section>
 
+        <section aria-labelledby="profile-security-heading" class="space-y-3">
+          <h2 id="profile-security-heading" class="portal-type-heading px-1 text-portal-title">
+            Bảo mật
+          </h2>
+          <PortalCard :padded="false">
+            <NuxtLink
+              to="/portal/profile/password"
+              class="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block portal-type-body font-semibold text-portal-title">
+                  Đổi mật khẩu
+                </span>
+                <span class="mt-0.5 block portal-type-caption text-portal-body">
+                  Cập nhật mật khẩu đăng nhập của bạn.
+                </span>
+              </span>
+              <IconChevronRight class="h-5 w-5 shrink-0 text-portal-muted" aria-hidden="true" />
+            </NuxtLink>
+          </PortalCard>
+        </section>
+
+        <section aria-labelledby="profile-notifications-heading" class="space-y-3">
+          <h2 id="profile-notifications-heading" class="portal-type-heading px-1 text-portal-title">
+            Thông báo
+          </h2>
+          <ClientOnly>
+            <PortalPushDeviceSetting />
+            <template #fallback>
+              <PortalSkeleton variant="card" class="h-20" />
+            </template>
+          </ClientOnly>
+        </section>
+
+        <section aria-labelledby="profile-appearance-heading" class="space-y-3">
+          <h2 id="profile-appearance-heading" class="portal-type-heading px-1 text-portal-title">
+            Giao diện
+          </h2>
+          <PortalThemeSetting />
+        </section>
       </template>
 
         <div class="pt-1">

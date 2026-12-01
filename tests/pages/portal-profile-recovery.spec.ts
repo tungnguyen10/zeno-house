@@ -237,3 +237,45 @@ describe('profile recovery stays available', () => {
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 })
+
+describe('account screen structure', () => {
+  const structureStubs = {
+    ...stubs,
+    // Mirrors the real dossier headings so the page-level group order is checked end to end.
+    PortalProfileDossier: {
+      template: '<div><h2>Thông tin cá nhân</h2><h2>Giấy tờ tùy thân</h2><slot name="identity-images" /><a href="/portal/requests?intent=profile-correction">Yêu cầu chỉnh sửa</a></div>',
+    },
+    PortalPushDeviceSetting: { template: '<div data-test="push-setting" />' },
+    PortalThemeSetting: { template: '<div data-test="theme-setting" />' },
+    ClientOnly: { template: '<div><slot /></div>' },
+  }
+
+  it('lists the account groups in order with sign out last', () => {
+    const wrapper = mount(ProfilePage, { global: { stubs: structureStubs } })
+    const text = wrapper.text()
+    const order = ['Thông tin cá nhân', 'Giấy tờ', 'Đổi mật khẩu', 'Thông báo', 'Giao diện', 'Đăng xuất']
+    const positions = order.map(label => text.indexOf(label))
+    expect(positions.every(position => position >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    wrapper.unmount()
+  })
+
+  it('keeps uploaded documents inside the identity-documents group before password and notifications', () => {
+    const wrapper = mount(ProfilePage, { global: { stubs: structureStubs } })
+    const html = wrapper.html()
+    const documents = html.indexOf('profile-documents-heading')
+    expect(documents).toBeGreaterThan(html.indexOf('Giấy tờ tùy thân'))
+    expect(documents).toBeLessThan(html.indexOf('profile-security-heading'))
+    expect(html.indexOf('data-test="push-setting"')).toBeLessThan(html.indexOf('data-test="theme-setting"'))
+    wrapper.unmount()
+  })
+
+  it('keeps identity values out of route queries and storage', () => {
+    profile.value = { id: 'tenant-a', fullName: 'Khách giả lập', idNumber: '012345678901' }
+    const wrapper = mount(ProfilePage, { global: { stubs: structureStubs } })
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+    for (const link of wrapper.findAll('a')) expect(link.attributes('href')).not.toMatch(/cccd|\d{9,}/i)
+    wrapper.unmount()
+  })
+})
