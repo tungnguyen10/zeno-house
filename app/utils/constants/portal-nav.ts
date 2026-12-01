@@ -15,8 +15,8 @@ export interface PortalNavItem {
 export const PORTAL_NAV_ITEMS: PortalNavItem[] = [
   { key: 'home', label: 'Trang chủ', to: '/portal', icon: 'IconHome', exact: true },
   { key: 'invoices', label: 'Hóa đơn', to: '/portal/invoices', icon: 'IconReceipt' },
-  { key: 'room', label: 'Phòng', to: '/portal/room', icon: 'IconDoor' },
-  { key: 'requests', label: 'Yêu cầu', to: '/portal/requests', icon: 'IconMessageCircle' },
+  { key: 'room', label: 'Nơi ở', to: '/portal/room', icon: 'IconDoor' },
+  { key: 'requests', label: 'Hỗ trợ', to: '/portal/requests', icon: 'IconMessageCircle' },
   { key: 'account', label: 'Tài khoản', to: '/portal/profile', icon: 'IconUser' },
 ]
 

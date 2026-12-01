@@ -16,12 +16,12 @@ function onBack() {
 </script>
 
 <template>
-  <header class="portal-safe-top portal-safe-x z-30 shrink-0 border-b border-portal-border bg-portal-chrome">
+  <header class="portal-safe-top portal-safe-x z-30 shrink-0 border-b border-portal-border bg-portal-surface">
     <div class="flex h-16 items-center gap-1 px-4">
       <button
         v-if="chrome.back"
         type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full text-portal-chrome-ink transition-colors [@media(hover:hover)]:hover:bg-portal-chrome-active active:bg-portal-chrome-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-chrome-ink"
+        class="flex h-11 w-11 items-center justify-center rounded-full text-portal-title transition-colors [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent"
         aria-label="Quay lại"
         @click="onBack"
       >
@@ -30,12 +30,12 @@ function onBack() {
       <NuxtLink
         v-else
         to="/portal"
-        class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-portal-chrome-ink transition-colors [@media(hover:hover)]:hover:bg-portal-chrome-active active:bg-portal-chrome-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-chrome-ink lg:hidden"
+        class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-portal-title transition-colors [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent lg:hidden"
         aria-label="Zeno House — trang chủ"
       >
         <IconLogoMini class="h-7 w-auto" aria-hidden="true" />
       </NuxtLink>
-      <h1 class="portal-type-heading flex-1 truncate px-1 text-portal-chrome-ink">
+      <h1 class="portal-type-heading flex-1 truncate px-1 text-portal-title">
         {{ chrome.title }}
       </h1>
       <PortalNotificationBell />

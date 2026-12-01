@@ -20,21 +20,21 @@ function isActive(tab: PortalNavItem): boolean {
 
 <template>
   <nav
-    class="portal-safe-bottom portal-safe-x z-30 shrink-0 rounded-t-[20px] border border-portal-border bg-portal-chrome lg:hidden"
+    class="portal-safe-bottom portal-safe-x z-30 shrink-0 rounded-t-[20px] border border-portal-border bg-portal-surface lg:hidden"
     aria-label="Điều hướng chính"
   >
     <ul class="flex items-stretch justify-center px-2.5 py-2">
       <li v-for="tab in tabs" :key="tab.key" class="flex min-w-0 flex-1 justify-center">
         <NuxtLink
           :to="tab.to"
-          class="flex min-h-[56px] w-full max-w-[70px] flex-col items-center justify-center gap-[5px] rounded-[10px] px-[5px] py-[5px] text-[12px] font-medium leading-normal transition-colors duration-150 [@media(hover:hover)]:hover:bg-portal-chrome-active active:bg-portal-chrome-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-chrome-ink motion-reduce:transition-none"
-          :class="isActive(tab) ? 'bg-portal-chrome-active text-portal-chrome-ink' : 'text-portal-chrome-muted'"
+          class="flex min-h-[56px] w-full max-w-[70px] flex-col items-center justify-center gap-[5px] rounded-[10px] px-[5px] py-[5px] text-[12px] font-medium leading-normal transition-colors duration-150 [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
+          :class="isActive(tab) ? 'bg-portal-accent-soft text-portal-accent' : 'text-portal-muted'"
           :aria-current="isActive(tab) ? 'page' : undefined"
         >
           <component
             :is="tabIconComponents[tab.key]"
             class="h-6 w-6 shrink-0"
-            :class="isActive(tab) ? 'text-portal-chrome-ink' : 'text-portal-chrome-muted'"
+            :class="isActive(tab) ? 'text-portal-accent' : 'text-portal-muted'"
             aria-hidden="true"
           />
           <span class="whitespace-nowrap">{{ tab.label }}</span>

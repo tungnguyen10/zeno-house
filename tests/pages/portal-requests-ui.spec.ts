@@ -226,7 +226,7 @@ describe('request compose navigation', () => {
     await navigateQuery({ query: {} })
     await flushPromises()
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(setChrome).toHaveBeenLastCalledWith({ title: 'Yêu cầu', back: null })
+    expect(setChrome).toHaveBeenLastCalledWith({ title: 'Hỗ trợ', back: null })
     wrapper.unmount()
   })
 

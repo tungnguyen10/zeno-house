@@ -11,7 +11,7 @@ definePageMeta({
 })
 
 const { setChrome } = usePortalChrome()
-setChrome({ title: 'Phòng của bạn', back: null })
+setChrome({ title: 'Nơi ở', back: null })
 
 const { contract, contractAmendments, status, error, refresh } = usePortalContract()
 const endNotice = computed(() => contract.value?.status === 'active' ? contractEndNotice(contract.value.endDate) : null)

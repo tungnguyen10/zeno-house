@@ -153,7 +153,7 @@ function openDetail(request: TenantSupportRequest) {
 watch(mode, (val) => {
   setChrome(val === 'create'
     ? { title: isProfileCorrection.value ? 'Yêu cầu chỉnh sửa hồ sơ' : isPaymentReport.value ? 'Đối chiếu thanh toán' : 'Yêu cầu mới', back: REQUESTS_PATH }
-    : { title: 'Yêu cầu', back: null },
+    : { title: 'Hỗ trợ', back: null },
   )
 }, { immediate: true })
 

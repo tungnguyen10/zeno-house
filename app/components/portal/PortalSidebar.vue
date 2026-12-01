@@ -24,14 +24,14 @@ const initials = computed(() => {
 
 <template>
   <aside
-    class="portal-safe-top portal-safe-x hidden w-64 shrink-0 flex-col border-r border-portal-border bg-portal-chrome lg:flex"
+    class="portal-safe-top portal-safe-x hidden w-64 shrink-0 flex-col border-r border-portal-border bg-portal-surface lg:flex"
     aria-label="Điều hướng chính"
   >
     <NuxtLink
       to="/portal"
-      class="flex h-16 items-center px-5 text-portal-chrome-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-chrome-ink"
+      class="flex h-16 items-center px-5 text-portal-title focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent"
     >
-      <IconLogoSidebar class="h-7 w-auto text-portal-chrome-ink" aria-label="Zeno House" />
+      <IconLogoSidebar class="h-7 w-auto text-portal-title" aria-label="Zeno House" />
     </NuxtLink>
 
     <nav class="flex-1 space-y-1 px-3 py-4">
@@ -39,10 +39,10 @@ const initials = computed(() => {
         v-for="item in items"
         :key="item.key"
         :to="item.to"
-        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-chrome-ink"
+        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent"
         :class="isActive(item)
-          ? 'bg-portal-chrome-active text-portal-chrome-ink'
-          : 'text-portal-chrome-muted [@media(hover:hover)]:hover:bg-portal-chrome-active [@media(hover:hover)]:hover:text-portal-chrome-ink'"
+          ? 'bg-portal-accent-soft text-portal-accent'
+          : 'text-portal-muted [@media(hover:hover)]:hover:bg-portal-accent-soft [@media(hover:hover)]:hover:text-portal-title'"
         :aria-current="isActive(item) ? 'page' : undefined"
       >
         <span class="flex h-5 w-5 shrink-0 items-center justify-center">
@@ -54,20 +54,20 @@ const initials = computed(() => {
 
     <NuxtLink
       to="/portal/profile"
-      class="mx-3 mb-3 flex items-center gap-3 rounded-2xl border border-portal-border p-2.5 transition-colors [@media(hover:hover)]:hover:bg-portal-chrome-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-chrome-ink"
+      class="mx-3 mb-3 flex items-center gap-3 rounded-2xl border border-portal-border p-2.5 transition-colors [@media(hover:hover)]:hover:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent"
     >
       <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-portal-accent-soft portal-type-label text-sm font-semibold normal-case tracking-normal text-portal-accent">
         {{ initials }}
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block truncate portal-type-label text-sm font-semibold normal-case tracking-normal text-portal-chrome-ink">
+        <span class="block truncate portal-type-label text-sm font-semibold normal-case tracking-normal text-portal-title">
           {{ profile?.fullName ?? 'Người thuê' }}
         </span>
-        <span class="block truncate portal-type-caption text-portal-chrome-muted">
+        <span class="block truncate portal-type-caption text-portal-muted">
           {{ contract?.buildingName ?? 'Zeno House' }}
         </span>
       </span>
-      <IconChevronRight class="h-4 w-4 shrink-0 text-portal-chrome-muted" aria-hidden="true" />
+      <IconChevronRight class="h-4 w-4 shrink-0 text-portal-muted" aria-hidden="true" />
     </NuxtLink>
   </aside>
 </template>

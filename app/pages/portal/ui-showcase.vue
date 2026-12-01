@@ -24,7 +24,7 @@ const invoices: TenantInvoiceListItem[] = [
 const palette = [
   { name: 'Canvas', token: '--portal-bg', className: 'portal-swatch--canvas' },
   { name: 'Surface', token: '--portal-surface', className: 'portal-swatch--surface' },
-  { name: 'Navy chrome', token: '--portal-chrome', className: 'portal-swatch--chrome' },
+  { name: 'Control border', token: '--portal-border-control', className: 'portal-swatch--control' },
   { name: 'Teal accent', token: '--portal-accent', className: 'portal-swatch--accent' },
   { name: 'Positive', token: '--portal-positive', className: 'portal-swatch--positive' },
   { name: 'Warning', token: '--portal-warning', className: 'portal-swatch--warning' },

@@ -19,13 +19,12 @@ describe('portal focus visibility', () => {
     }
   })
 
-  it('uses the solid portal accent ring on content and the chrome ink ring on navy chrome', () => {
+  it('uses the solid portal accent ring on content and on the surface chrome', () => {
     const chrome = ['PortalHeader', 'PortalTabBar', 'PortalSidebar', 'PortalNotificationBell']
     for (const file of files) {
       const source = readFileSync(file, 'utf8')
       if (chrome.some(name => file.endsWith(`${name}.vue`))) {
-        expect(source, file).not.toContain('ring-portal-accent')
-        expect(source, file).toContain('focus-visible:ring-portal-chrome-ink')
+        expect(source, file).toContain('focus-visible:ring-portal-accent')
       }
     }
     const card = readFileSync(resolve('app/components/portal/PortalCard.vue'), 'utf8')

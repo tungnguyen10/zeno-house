@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest'
 const page = readFileSync(resolve('app/pages/portal/room.vue'), 'utf8')
 
 describe('portal room refreshed UI', () => {
+  it('titles the header chrome Nơi ở', () => {
+    expect(page).toContain("setChrome({ title: 'Nơi ở', back: null })")
+  })
+
   it('uses the shared portal rhythm and type roles', () => {
     expect(page).toContain('space-y-5 px-4 py-5')
     expect(page).toContain('portal-type-heading')

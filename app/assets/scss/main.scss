@@ -200,15 +200,6 @@ input[type='number'] {
   --portal-surface-muted-rgb: 28 41 37;
   --portal-surface-deep: #0a100e;
   --portal-surface-deep-rgb: 10 16 14;
-  /* Chrome aliases keep Task 1 green; Task 2 removes them with their last consumers. */
-  --portal-chrome: #16201d;
-  --portal-chrome-rgb: 22 32 29;
-  --portal-chrome-active: #14332e;
-  --portal-chrome-active-rgb: 20 51 46;
-  --portal-chrome-ink: #e8f0ec;
-  --portal-chrome-ink-rgb: 232 240 236;
-  --portal-chrome-muted: #9db0a8;
-  --portal-chrome-muted-rgb: 157 176 168;
   --portal-accent: #2dd4bf;
   --portal-accent-rgb: 45 212 191;
   --portal-accent-hover: #5eead4;
@@ -311,14 +302,6 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
   --portal-surface-muted-rgb: 246 248 247;
   --portal-surface-deep: #e0e7e3;
   --portal-surface-deep-rgb: 224 231 227;
-  --portal-chrome: #ffffff;
-  --portal-chrome-rgb: 255 255 255;
-  --portal-chrome-active: #e8f3ef;
-  --portal-chrome-active-rgb: 232 243 239;
-  --portal-chrome-ink: #172523;
-  --portal-chrome-ink-rgb: 23 37 35;
-  --portal-chrome-muted: #64746e;
-  --portal-chrome-muted-rgb: 100 116 110;
   --portal-accent: #0f766e;
   --portal-accent-rgb: 15 118 110;
   --portal-accent-hover: #115e59;
@@ -458,7 +441,7 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
 
 .portal-shell .portal-swatch--canvas { background: var(--portal-bg); }
 .portal-shell .portal-swatch--surface { background: var(--portal-surface); }
-.portal-shell .portal-swatch--chrome { background: var(--portal-chrome); }
+.portal-shell .portal-swatch--control { background: var(--portal-border-control); }
 .portal-shell .portal-swatch--accent { background: var(--portal-accent); }
 .portal-shell .portal-swatch--positive { background: var(--portal-positive); }
 .portal-shell .portal-swatch--warning { background: var(--portal-warning); }

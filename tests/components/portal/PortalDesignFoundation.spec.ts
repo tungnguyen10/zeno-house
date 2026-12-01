@@ -150,6 +150,21 @@ describe('tenant portal design foundation', () => {
     }
   })
 
+  it('retires the navy chrome tokens from scss, tailwind and portal templates', () => {
+    expect(scss).not.toMatch(/--portal-chrome/)
+    expect(scss).not.toContain('portal-swatch--chrome')
+    const portal = tailwindConfig.theme.extend.colors.portal as Record<string, string>
+    expect(Object.keys(portal).filter(key => key.startsWith('chrome'))).toEqual([])
+    const files = [
+      ...portalTemplates(resolve('app/components/portal')),
+      ...portalTemplates(resolve('app/pages/portal')),
+      resolve('app/layouts/tenant.vue'),
+    ]
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/portal-chrome/)
+    }
+  })
+
   it('defines two named portal elevation roles for both appearances', () => {
     expect([...new Set(scss.match(/--portal-elevation-[\w-]+(?=:\s)/g))]).toEqual([
       '--portal-elevation-resting',
