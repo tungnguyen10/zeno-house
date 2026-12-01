@@ -13,7 +13,7 @@ generated:
 # tenant-portal-ui Specification
 
 ## Purpose
-Define the mobile-first, self-scoped tenant experience for housing, invoices, support, profile and private documents. Production-completion behavior is reconciled with locally tested source; deployed journeys and physical-device verification remain tracked in the [active portal change](../changes/tenant-portal-production/index.md).
+Define the mobile-first, self-scoped tenant experience for housing, invoices, support, profile and private documents. Production-completion behavior is reconciled with locally tested source; deployed journeys and physical-device verification remain tracked in the [active portal change](../changes/tenant-portal-production/index.md). The V2 redesign (tokens, navigation labels, action-first home, grouped invoices and support, text-only transfer instructions) is reconciled with merged source from the [tenant portal redesign V2](../changes/tenant-portal-redesign-v2/index.md) change; its browser, device and production-migration gates remain open there.
 ## Requirements
 ### Requirement: Isolated tenant mobile shell
 The system SHALL provide a tenant-only mobile layout under `/portal` that does not render any internal shell component (no `AppSidebar`, no internal AI dev chat). Portal pages SHALL be mobile-first with explicit loading, empty, and error states and touch-appropriate controls.
@@ -29,7 +29,7 @@ The system SHALL provide a tenant-only mobile layout under `/portal` that does n
 ---
 
 ### Requirement: Native-like app shell
-The tenant portal SHALL present a native-like app shell rather than a scrolling web page. It SHALL set `viewport-fit=cover` and apply `env(safe-area-inset-*)` padding so a fixed mobile bottom tab bar and a sticky header respect the device notch and home indicator. Mobile primary navigation SHALL have touch targets of at least 44px and an active indicator; desktop MAY use the portal's own navigation rail. The mobile tab bar SHALL show on primary-navigation roots and SHALL be hidden on pushed screens that show a header back control (detail, edit, password and request compose) and, on touch devices, while a text field has focus; the bottom safe-area inset SHALL be kept when it is hidden. Content SHALL be the only scrolling region. Switching between tab roots SHALL be instant; pushed screens SHALL use a short enter transition, and all route motion SHALL respect `prefers-reduced-motion`.
+The tenant portal SHALL present a native-like app shell rather than a scrolling web page. It SHALL set `viewport-fit=cover` and apply `env(safe-area-inset-*)` padding so a fixed mobile bottom tab bar and a sticky header respect the device notch and home indicator. Mobile primary navigation SHALL have touch targets of at least 44px and an active indicator; desktop MAY use the portal's own navigation rail. The header, tab bar and rail SHALL use the portal surface with a divider, and the active destination SHALL use the primary-soft background with a primary icon and label. The five destinations SHALL be labelled Trang chủ, Hóa đơn, Nơi ở, Hỗ trợ and Tài khoản, in that order, from one shared source for the tab bar and the rail. The notification bell SHALL stay in the header at every breakpoint with an unread badge, and `/portal/notifications` SHALL NOT be a tab. The mobile tab bar SHALL show on primary-navigation roots and SHALL be hidden on pushed screens that show a header back control (detail, edit, password and request compose) and, on touch devices, while a text field has focus; the bottom safe-area inset SHALL be kept when it is hidden. Content SHALL be the only scrolling region. Switching between tab roots SHALL be instant; pushed screens SHALL use a short enter transition, and all route motion SHALL respect `prefers-reduced-motion`.
 
 #### Scenario: Safe areas respected
 - **WHEN** the portal renders on a device with a notch or home indicator
@@ -38,6 +38,11 @@ The tenant portal SHALL present a native-like app shell rather than a scrolling 
 #### Scenario: Bottom tab navigation
 - **WHEN** a tenant navigates the portal on a mobile viewport
 - **THEN** a fixed bottom tab bar provides primary navigation with ≥44px targets and an active indicator, and no desktop sidebar is shown
+
+#### Scenario: Navigation labels and routes
+- **WHEN** the tab bar or the desktop rail renders
+- **THEN** its destinations are Trang chủ (`/portal`), Hóa đơn (`/portal/invoices`), Nơi ở (`/portal/room`), Hỗ trợ (`/portal/requests`) and Tài khoản (`/portal/profile`)
+- **AND** no label reads `Phòng` or `Yêu cầu` and the routes are unchanged from before the redesign
 
 #### Scenario: Pushed screen or typing hides the tab bar
 - **WHEN** a tenant opens a screen with a header back control, or focuses a text field on a touch device
@@ -80,7 +85,7 @@ The portal SHALL use touch-first interaction patterns: modals SHALL be bottom sh
 ---
 
 ### Requirement: Distinct customer-facing identity
-The tenant portal SHALL use a customer-facing visual identity distinct from the internal dark operational theme, and SHALL NOT introduce a new component library (it reuses Tailwind, shared `Ui*`/`Portal*` primitives, and `nuxt-svgo`). The identity SHALL be expressed as a named token system scoped to `.portal-shell` (color roles for canvas, surface, border, title, body, muted, primary/primary-soft, and positive/warning/danger status), so portal styling never leaks into the internal dark theme. The portal SHALL use a single confident primary accent and body-text color meeting WCAG AA contrast on portal surfaces, and SHALL NOT introduce a new web font (Inter only).
+The tenant portal SHALL use a customer-facing visual identity distinct from the internal dark operational theme, and SHALL NOT introduce a new component library (it reuses Tailwind, shared `Ui*`/`Portal*` primitives, and `nuxt-svgo`). The identity SHALL be expressed as a named token system scoped to `.portal-shell` with light and dark values (color roles for canvas, surface, surface-muted, title, body, muted, primary/primary-soft with its on-primary label, border for dividers and card edges, `border-control` for inputs, checkboxes and outlined buttons, and positive/warning/danger ink), so portal styling never leaks into the internal dark theme. Every colour token SHALL keep an `-rgb` channel in both themes so `portal.*` Tailwind utilities follow the active theme. The portal SHALL NOT define navy `portal-chrome-*` tokens; header, tab bar, rail and splash SHALL use the surface tokens. The portal SHALL use a single confident primary accent and body-text color meeting WCAG AA contrast on portal surfaces, and `border-control` SHALL keep at least 3:1 against the surfaces it sits on (WCAG 1.4.11; the decorative `border` token is exempt). The portal SHALL NOT introduce a new web font (Inter only), gradients or decorative imagery.
 
 #### Scenario: Portal identity differs from internal theme
 - **WHEN** a tenant views the portal
@@ -93,6 +98,15 @@ The tenant portal SHALL use a customer-facing visual identity distinct from the 
 #### Scenario: Body text meets contrast
 - **WHEN** portal body text renders on a portal surface
 - **THEN** its color meets WCAG AA contrast against that surface
+
+#### Scenario: Control borders are identifiable
+- **WHEN** a portal input, checkbox or outlined button renders in the light or dark theme
+- **THEN** its `border-control` colour keeps at least 3:1 contrast against the surface and canvas it sits on
+- **AND** divider and card-edge borders keep using the lighter decorative `border` token
+
+#### Scenario: No navy chrome tokens remain
+- **WHEN** portal styles and templates are inspected
+- **THEN** no `--portal-chrome-*` token, `portal-chrome` Tailwind colour or navy chrome class is defined or used
 
 ---
 
@@ -110,7 +124,7 @@ The portal SHALL apply an explicit, reused type scale (display, title, heading, 
 ---
 
 ### Requirement: Money statement treatment as signature element
-The portal SHALL present monetary amounts (invoice balances and totals) with a consistent statement treatment using tabular numerals and a currency unit rendered distinctly from the figure, and the amount SHALL be colored by payment status. The invoice statement surfaces (home overview, invoices list, invoice detail) SHALL indicate paid, due, or overdue through the status-colored amount and the shared status badge; cards SHALL NOT carry a decorative status side-stripe.
+The portal SHALL present monetary amounts (invoice balances and totals) with a consistent statement treatment using tabular numerals and a currency unit rendered distinctly from the figure, and the amount SHALL be colored by payment status through one accent mapping (`paid`, `due`, `overdue`). The invoice statement surfaces (home debt block and latest invoice, invoices list, invoice detail) SHALL indicate paid, due, or overdue through the status-colored amount and the shared status badge; cards SHALL NOT carry a decorative status side-stripe.
 
 #### Scenario: Amounts use tabular numerals and unit styling
 - **WHEN** a monetary amount is displayed in the portal
@@ -124,7 +138,7 @@ The portal SHALL present monetary amounts (invoice balances and totals) with a c
 ---
 
 ### Requirement: Unified form control and status semantics
-Portal text and multiline inputs SHALL use the shared `PortalInput` primitive rather than page-local raw inputs, and invoice and request status badges SHALL derive their color and label from a single status-to-style mapping so equivalent states read consistently (positive for paid/resolved, warning/accent for pending or partial, danger for overdue).
+Portal text and multiline inputs SHALL use the shared `PortalInput` primitive rather than page-local raw inputs, and invoice and request status badges SHALL derive their color and label from a single status-to-style mapping so equivalent states read consistently (positive for paid/resolved, warning for partial and newly submitted requests, accent-soft for issued and in-progress, danger for overdue, neutral for void).
 
 #### Scenario: Forms use the shared field primitive
 - **WHEN** a tenant edits their profile or creates a support request
@@ -133,6 +147,16 @@ Portal text and multiline inputs SHALL use the shared `PortalInput` primitive ra
 #### Scenario: Status badges are consistent
 - **WHEN** invoice and request statuses are displayed
 - **THEN** equivalent states use the same status-to-style mapping for color and semantics
+
+#### Scenario: Unpaid invoice inside its due or grace window is not alarming
+- **WHEN** an issued invoice with a balance is not past its `overdueDate`, including inside the grace interval
+- **THEN** its badge uses the accent-soft treatment and its amount uses the neutral title colour, never red or amber
+- **AND** the due-date label carries the urgency
+
+#### Scenario: Partial, overdue, paid and void keep distinct treatment
+- **WHEN** an invoice is partially paid, past `overdueDate` with a balance, paid, or void
+- **THEN** the badge is warning, danger, positive or neutral respectively
+- **AND** the amount accent is danger for overdue, positive for paid and the neutral title colour otherwise
 
 ---
 
@@ -153,7 +177,11 @@ The portal SHALL provide overview, paginated invoice list, invoice detail, room/
 
 #### Scenario: Roommate role is explicit
 - **WHEN** the active housing context has `assignmentRole = roommate`
-- **THEN** the overview and room pages label the caller as “Người ở cùng” and show the primary tenant name without implying ownership of the contract
+- **THEN** the overview and Nơi ở pages label the caller as “Người ở cùng” and show the primary tenant name without implying ownership of the contract
+
+#### Scenario: Nơi ở section order
+- **WHEN** a tenant with an active contract opens Nơi ở
+- **THEN** the sections appear in this order: `Thông tin phòng`, `Vai trò`, `Hợp đồng đang hiệu lực`, `Hợp đồng và phụ lục` (primary tenant only), `Liên hệ ban quản lý` (only when published)
 
 ---
 
@@ -165,6 +193,10 @@ The portal SHALL present `/portal/profile` as the complete personal dossier for 
 - **THEN** the portal shows the safe own-profile DTO, read-only identity images, and tenant documents, with no internal-notes section
 - **AND** missing optional values are identified as not yet updated
 - **AND** the compact housing label does not duplicate contract terms or occupancy details
+
+#### Scenario: Account sections follow one order
+- **WHEN** a tenant opens Tài khoản
+- **THEN** the sections appear in this order: `Thông tin cá nhân`, `Giấy tờ tùy thân`, `Giấy tờ đã tải lên`, `Bảo mật`, `Thông báo`, `Giao diện`, then `Đăng xuất`
 
 #### Scenario: Dedicated self-service edit screen
 - **WHEN** a tenant chooses `Chỉnh sửa`
@@ -218,13 +250,14 @@ The portal document UI SHALL consume the archived storage convention and SHALL N
 ---
 
 ### Requirement: Tenant financial overview
-The portal home SHALL summarize recent invoice activity from the invoices already loaded and explicitly label that scope. It SHALL exclude drafts and void invoices, group all loaded valid invoices in the same billing month into one bar, and show at most the six newest distinct months in chronological order. Average monthly value SHALL divide by displayed month count, not invoice count; paid ratio SHALL use those same displayed invoices and remain bounded from 0 to 100 percent. This chart SHALL NOT supply the complete outstanding-debt figure.
+The Hóa đơn page SHALL summarize recent invoice activity from the invoices already loaded and explicitly label that scope with the caption `Theo N hóa đơn đã tải, tối đa 6 tháng` (N is the number of loaded invoices). The home SHALL NOT show this chart. It SHALL exclude drafts and void invoices, group all loaded valid invoices in the same billing month into one bar, and show at most the six newest distinct months in chronological order. Average monthly value SHALL divide by displayed month count, not invoice count; paid ratio SHALL use those same displayed invoices and remain bounded from 0 to 100 percent. This chart SHALL NOT supply the complete outstanding-debt figure.
 
 #### Scenario: Tenant has enough invoice history
 - **WHEN** the loaded valid invoices cover at least two distinct months
-- **THEN** the portal home displays up to the six newest loaded billing months in chronological order
+- **THEN** the Hóa đơn page displays up to the six newest loaded billing months in chronological order beneath the invoice groups
 - **AND** the chart displays each period’s total invoice value as one vertical bar
-- **AND** the home displays average monthly invoice value and the paid ratio
+- **AND** the page displays average monthly invoice value and the paid ratio
+- **AND** the caption states how many loaded invoices the chart covers
 - **AND** chart colors resolve from the active portal theme
 - **AND** chart animation is disabled when the tenant prefers reduced motion
 
@@ -236,10 +269,14 @@ The portal home SHALL summarize recent invoice activity from the invoices alread
 - **WHEN** two valid loaded invoices belong to the same billing month
 - **THEN** their amounts are added into one monthly bar and that month counts once in the average
 
+#### Scenario: Home carries no spending chart
+- **WHEN** a tenant opens the portal home
+- **THEN** no spending chart, average or paid ratio is rendered there
+
 ---
 
 ### Requirement: Action-first portal home
-The portal home SHALL open with a single-line identity (room, building and greeting, linking to Phòng; room and contract details live on Phòng), then show the server-owned complete-scope `financialSummary` as the first content region: outstanding amount/count, overdue amount/count and the prioritized `nextInvoice` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. Recent invoice history SHALL remain secondary, and the loaded-history chart SHALL be presented as one coherent region with its supporting metrics. Device-notification opt-in SHALL follow the money regions rather than interrupt them. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data.
+The portal home SHALL open with a single-line identity (room, building and greeting, linking to Nơi ở; room and contract details live on Nơi ở), then show the server-owned complete-scope `financialSummary` as the first content region: outstanding amount/count, overdue amount/count, the prioritized `nextInvoice` and one primary `Xem hóa đơn` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. The home SHALL then show, in order, `Cần chú ý` (only non-zero items: open support requests and unread notifications), the latest invoice as secondary history, shortcuts, and device-notification opt-in, so opt-in follows the money regions rather than interrupting them. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data.
 
 #### Scenario: An older obligation remains unpaid
 - **WHEN** an older authorized invoice has payable debt, even beyond the loaded page or while the latest invoice is paid
@@ -260,18 +297,40 @@ The portal home SHALL open with a single-line identity (room, building and greet
 - **THEN** the home shows a failure explanation and `Thử lại`
 - **AND** it does not claim that the tenant has no contract or invoices
 
-#### Scenario: Primary navigation already exposes a destination
-- **WHEN** requests and profile are available in the portal navigation
-- **THEN** the home does not add duplicate request or profile quick-action cards
+#### Scenario: One payable invoice opens directly
+- **WHEN** the complete-scope summary has exactly one payable invoice
+- **THEN** `Xem hóa đơn` opens that invoice's detail
+
+#### Scenario: Several payable invoices open the list
+- **WHEN** the complete-scope summary has more than one payable invoice
+- **THEN** `Xem hóa đơn` opens `/portal/invoices?view=outstanding`, which scrolls to the `Cần thanh toán` group
+
+#### Scenario: Attention lists only what needs attention
+- **WHEN** the tenant has open support requests (`new` or `in_progress`, counted from the request list `status=open` total) and/or unread notifications
+- **THEN** `Cần chú ý` shows one row per non-zero item, linking to Hỗ trợ and to the notification inbox
+- **AND** when both counts are zero the block is not rendered
+
+#### Scenario: Report an issue shortcut
+- **WHEN** a tenant opens the home
+- **THEN** a `Báo sự cố` shortcut opens `/portal/requests?compose=1`
+
+#### Scenario: Contact management shortcut only when published
+- **WHEN** the housing contract carries a published `managementContact`
+- **THEN** the home offers a `tel:` shortcut and a Zalo shortcut only for the numbers that exist
+- **AND** when no number is published no contact shortcut, placeholder or disabled control is shown
+
+#### Scenario: No duplicate navigation cards
+- **WHEN** the home renders its shortcuts
+- **THEN** it adds no shortcut cards for destinations already in the primary navigation (invoices, residence, profile)
 
 ---
 
 ### Requirement: Building management contact in the portal
-The housing contract DTO SHALL carry `managementContact: { phone, zalo } | null`, populated only from the building's published `management_contact_phone`/`management_contact_zalo` and null when neither is set; no other building data is added. The portal SHALL show tap-to-call (`tel:`) and Zalo (`https://zalo.me/<number>`, new tab) actions only for the numbers that exist: on Phòng under "Liên hệ ban quản lý", when an invoice of the current contract lacks a payment snapshot, and when an invoice notification can no longer be opened. Owners and assigned managers edit the numbers in the building settings ("Liên hệ cho người thuê").
+The housing contract DTO SHALL carry `managementContact: { phone, zalo } | null`, populated only from the building's published `management_contact_phone`/`management_contact_zalo` and null when neither is set; no other building data is added. The portal SHALL show tap-to-call (`tel:`) and Zalo (`https://zalo.me/<number>`, new tab) actions only for the numbers that exist: on the home shortcuts, on Nơi ở under "Liên hệ ban quản lý", when an invoice of the current contract lacks a payment snapshot, and when an invoice notification can no longer be opened. Owners and assigned managers edit the numbers in the building settings ("Liên hệ cho người thuê").
 
 #### Scenario: Management published a contact
 - **WHEN** the tenant's building has a phone and/or Zalo number
-- **THEN** Phòng shows a "Gọi ban quản lý" and/or "Nhắn Zalo" action with the grouped number, each at least 44 px tall
+- **THEN** Nơi ở shows a "Gọi ban quản lý" and/or "Nhắn Zalo" action with the grouped number, each at least 44 px tall
 
 #### Scenario: No contact is published
 - **WHEN** neither number is set
@@ -284,13 +343,13 @@ The housing contract DTO SHALL carry `managementContact: { phone, zalo } | null`
 ---
 
 ### Requirement: Tenant invoice transfer instructions
-The portal invoice detail SHALL present transfer instructions only from the immutable invoice payment-profile snapshot. Outstanding invoices SHALL make payment instructions prominent and copyable; paid invoices SHALL retain the snapshot as secondary read-only history; void invoices SHALL hide payment instructions. The UI SHALL never replace a missing historical snapshot with the current building profile.
+The portal invoice detail SHALL present transfer instructions as text only, from the immutable invoice payment-profile snapshot. The portal SHALL NOT render a payment QR image, offer a QR save, share or download action, or show a QR-unavailable notice, and SHALL NOT introduce VietQR text, a payment gateway or an online-payment call to action; the QR remains on the admin invoice, print and email surfaces. Outstanding invoices SHALL make payment instructions prominent and copyable; paid invoices SHALL retain the snapshot as secondary read-only history; void invoices SHALL hide payment instructions. The UI SHALL never replace a missing historical snapshot with the current building profile.
 
 #### Scenario: Outstanding invoice has a payment snapshot
 - **WHEN** an issued, partial, or overdue invoice has a positive balance and a valid payment-profile snapshot
-- **THEN** transfer instructions appear after the invoice summary and before charge details
-- **AND** an available QR image (about 200 px) comes first with a "Lưu mã QR" action that uses the device share sheet ("Lưu hoặc chia sẻ mã QR") where it accepts images, otherwise downloads the image, and never reuses a cached signed URL
-- **AND** the amount to transfer, bank details, account number and transfer content follow below, with copy actions for the amount (digits only), account number and transfer content
+- **THEN** transfer instructions appear directly after the invoice summary (the remaining amount is the largest element) and before charge details
+- **AND** they show the amount to transfer, bank name, account holder, account number and transfer content as text, with copy actions for the amount (digits only), account number and transfer content
+- **AND** no QR image or QR save, share or download control is rendered, even when the snapshot carries a QR asset
 
 #### Scenario: Transfer text is copied
 - **WHEN** the tenant copies the amount, account number or transfer content
@@ -299,8 +358,8 @@ The portal invoice detail SHALL present transfer instructions only from the immu
 
 #### Scenario: Paid invoice has a payment snapshot
 - **WHEN** a paid invoice has a valid payment-profile snapshot
-- **THEN** the snapshot appears after charge details as secondary historical information
-- **AND** QR and copy controls are omitted to avoid prompting a duplicate transfer
+- **THEN** the snapshot appears after charge details and payment history as secondary historical information
+- **AND** copy controls are omitted to avoid prompting a duplicate transfer
 
 #### Scenario: Voided invoice
 - **WHEN** an invoice is void
@@ -309,24 +368,45 @@ The portal invoice detail SHALL present transfer instructions only from the immu
 
 #### Scenario: Payment snapshot is unavailable
 - **WHEN** an active invoice has no valid payment-profile snapshot
-- **THEN** the portal directs the tenant to contact management
+- **THEN** the portal directs the tenant to contact management, using the published `managementContact` only when the invoice belongs to the current contract
 - **AND** current building payment data is not displayed as a replacement
 
-#### Scenario: QR asset is unavailable
-- **WHEN** a valid snapshot has bank text fields but its QR asset cannot be signed
-- **THEN** the immutable text fields remain usable
-- **AND** the portal shows a compact `QR chưa khả dụng` notice instead of an empty QR area
+#### Scenario: Tenant checks whether a payment was recorded
+- **WHEN** a tenant chooses `Kiểm tra thanh toán` on an outstanding invoice
+- **THEN** the portal refreshes that invoice and reports the time of the check, and confirms when management has recorded full payment
+- **AND** the action changes no invoice, payment or balance state
 
 #### Scenario: Tenant wants a transfer checked
-- **WHEN** a tenant follows the invoice's payment-report action
+- **WHEN** a tenant follows the invoice's `Yêu cầu đối chiếu` action
 - **THEN** the portal opens `/portal/requests?intent=payment-report&invoiceId=<invoiceId>` and loads an authorized invoice reference with neutral reconciliation copy
 - **AND** the draft/detail identifies the referenced invoice and original building without trusting route text for authorization
 - **AND** it explains that sending evidence does not itself confirm payment or update the balance
 
 ---
 
+### Requirement: Grouped invoices
+The Hóa đơn page SHALL split invoices into two groups loaded through separate scoped lists: `Cần thanh toán` (every issued, partial or overdue invoice, read through its own list of up to 100 per page so it never depends on history pagination) and `Lịch sử` (paid and void invoices, 20 per page with an accessible load-more action). Each group SHALL show its own loading, empty and load-more states so one pending list never shows the other's empty copy. Each row SHALL show the billing period, invoice code, due date, total and paid context, the primary amount and a status badge, and the whole row SHALL be one navigation target. The spending chart (see the financial overview requirement) SHALL sit beneath the groups.
+
+#### Scenario: An old unpaid invoice is outside the first history page
+- **WHEN** an unpaid invoice is older than the newest loaded history rows
+- **THEN** it still appears in `Cần thanh toán` without loading further pages
+
+#### Scenario: Outstanding view requested from home
+- **WHEN** a tenant opens `/portal/invoices?view=outstanding`
+- **THEN** the page scrolls to the `Cần thanh toán` group once rows are loaded
+
+#### Scenario: A group is empty
+- **WHEN** a settled group has no invoices
+- **THEN** the group shows its own empty copy (`Không có hóa đơn cần thanh toán.` or `Chưa có hóa đơn đã thanh toán hoặc đã hủy.`)
+
+#### Scenario: More history exists
+- **WHEN** the history list reports another page
+- **THEN** `Tải thêm hóa đơn` appends the next page without replacing loaded rows
+
+---
+
 ### Requirement: Tenant invoice statement ledger
-The portal invoice history SHALL present invoices as a year-grouped statement ledger sorted by billing period from newest to oldest regardless of tenant API return order. Invoice detail SHALL use a document-like hierarchy with one primary amount and a bounded, accessible payment-progress indicator. These presentation changes SHALL preserve the existing outstanding-payment, paid-history, and void-state ordering.
+The portal invoice history SHALL present invoices as a year-grouped statement ledger sorted by billing period from newest to oldest regardless of tenant API return order. Invoice detail SHALL use a document-like hierarchy with one primary amount and a bounded, accessible payment-progress indicator, and on large viewports (lg and up) SHALL lay out the amount and transfer instructions in one column and charges, payment history and notes in a second. These presentation changes SHALL preserve the existing outstanding-payment, paid-history, and void-state ordering.
 
 #### Scenario: Invoice history has multiple years
 - **WHEN** the tenant invoice API returns invoices spanning multiple years
@@ -357,8 +437,25 @@ The portal invoice history SHALL present invoices as a year-grouped statement le
 - **THEN** the portal shows available opening/closing readings and billable usage with units, identifies adjusted usage, and leaves missing values unavailable
 - **AND** current meter readings are not presented as historical evidence
 
+### Requirement: Grouped support requests
+The Hỗ trợ page SHALL offer one primary `Tạo yêu cầu` action (no separate header button) and SHALL list requests in two server-filtered, independently paginated groups: `Đang xử lý` (`new`, `in_progress`) and `Đã giải quyết` (`resolved`). The open group SHALL always render with its own empty copy; the resolved group SHALL render only when it has requests or failed to load. Each group SHALL have its own loading, error and load-more states.
+
+#### Scenario: Tenant has open and resolved requests
+- **WHEN** a tenant opens Hỗ trợ
+- **THEN** open requests appear under `Đang xử lý` and resolved ones under `Đã giải quyết`, each loaded through its own filtered list
+
+#### Scenario: No open request
+- **WHEN** the tenant has no open request
+- **THEN** `Đang xử lý` shows `Không có yêu cầu đang xử lý.` and the resolved group is hidden unless it has requests
+
+#### Scenario: Create from the single action
+- **WHEN** a tenant chooses `Tạo yêu cầu`
+- **THEN** the compose screen opens at `/portal/requests?compose=1` with a header back control
+
+---
+
 ### Requirement: Primary contract files and complete support detail
-The room page SHALL expose issued/signed official documents only for the current primary tenant. Roommates SHALL retain the shared terms summary without full legal-document controls. The request timeline SHALL support pagination and full detail with description, current public staff reply and response time, attachment availability and a detail refresh action. Request drafts SHALL stay in memory, preserve input after failure and warn before unsaved navigation.
+The room page SHALL expose issued/signed official documents only for the current primary tenant. Roommates SHALL retain the shared terms summary without full legal-document controls. The request timeline SHALL support pagination and full detail with description, current public staff reply and response time, attachment availability and a detail refresh action. Request drafts SHALL stay in component memory only (never `localStorage`, route queries or any cache), survive a failed submit and warn before unsaved in-app navigation; a full page reload discards them.
 
 #### Scenario: Primary tenant opens an official document
 - **WHEN** a current primary tenant chooses an available official document
