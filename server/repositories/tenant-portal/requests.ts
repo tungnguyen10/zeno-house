@@ -17,6 +17,12 @@ const CANDIDATE_COLUMNS = `id, tenant_id, building_id, contract_id, ${INVOICE_CO
 
 export type TenantSupportRequestCreateRecord = TablesInsert<'support_requests'>
 
+// List filter groups, not stored statuses.
+const LIST_STATUS_GROUPS = {
+  open: ['new', 'in_progress'],
+  resolved: ['resolved'],
+} as const
+
 export const TenantSupportRequestRepository = {
   async findInvoiceContext(event: H3Event, scope: TenantInvoiceScope, invoiceId: string): Promise<TenantSupportRequestInvoiceRow | null> {
     // Reuse the invoice-detail header lookup, without loading payments or signing QR/logo assets.
@@ -79,10 +85,12 @@ export const TenantSupportRequestRepository = {
     query: TenantSupportRequestListQuery,
   ): Promise<{ rows: TenantSupportRequestRow[]; total: number }> {
     const from = (query.page - 1) * query.limit
-    const { data, error, count } = await db(event)
+    let request = db(event)
       .from('support_requests')
       .select(COLUMNS, { count: 'exact' })
       .eq('tenant_id', tenantId)
+    if (query.status) request = request.in('status', [...LIST_STATUS_GROUPS[query.status]])
+    const { data, error, count } = await request
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + query.limit - 1)

@@ -53,6 +53,27 @@ describe('TenantSupportRequestRepository', () => {
     expect(query.range).toHaveBeenCalledWith(20, 39)
   })
 
+  it('filters open requests to new and in_progress and resolved to resolved', async () => {
+    const { TenantSupportRequestRepository: repo } = await import('../../../server/repositories/tenant-portal/requests')
+    const run = async (status?: 'open' | 'resolved') => {
+      const query = chain()
+      query.range = vi.fn().mockResolvedValue({ data: [], count: 0, error: null })
+      mocks.from.mockReturnValueOnce(query)
+      await repo.listByTenantId({} as never, 'tenant-1', { page: 1, limit: 20, ...(status ? { status } : {}) })
+      return query
+    }
+
+    const open = await run('open')
+    expect(open.in).toHaveBeenCalledWith('status', ['new', 'in_progress'])
+    expect(open.eq).toHaveBeenCalledWith('tenant_id', 'tenant-1')
+    const resolved = await run('resolved')
+    expect(resolved.in).toHaveBeenCalledWith('status', ['resolved'])
+    expect(resolved.eq).toHaveBeenCalledWith('tenant_id', 'tenant-1')
+    const all = await run()
+    expect(all.in).not.toHaveBeenCalled()
+    expect(all.eq).toHaveBeenCalledWith('tenant_id', 'tenant-1')
+  })
+
   it('scopes direct details by both tenant and request identifiers', async () => {
     const query = chain({ maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }) })
     mocks.from.mockReturnValue(query)

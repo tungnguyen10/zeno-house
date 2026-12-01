@@ -222,6 +222,18 @@ describe('TenantSupportRequestService tenant scope', () => {
     expect(mocks.createSignedUrl).not.toHaveBeenCalled()
   })
 
+  it('passes the open filter to the repository and keeps the tenant scope', async () => {
+    mocks.listByTenantId.mockResolvedValue({ rows: [], total: 0 })
+    const result = await (await service()).list({} as never, tenant, { status: 'open', limit: '1' })
+    expect(mocks.listByTenantId).toHaveBeenCalledWith(expect.anything(), 'tenant-1', { page: 1, limit: 1, status: 'open' })
+    expect(result.meta).toEqual({ total: 0, page: 1, limit: 1, totalPages: 0 })
+  })
+
+  it('rejects an unknown request status filter', async () => {
+    await expect((await service()).list({} as never, tenant, { status: 'new' })).rejects.toMatchObject({ statusCode: 422 })
+    expect(mocks.listByTenantId).not.toHaveBeenCalled()
+  })
+
   it('rejects unsupported or unbounded pagination before reading requests', async () => {
     await expect((await service()).list({} as never, tenant, { page: 0, limit: 5000 })).rejects.toMatchObject({ statusCode: 422 })
     expect(mocks.listByTenantId).not.toHaveBeenCalled()
