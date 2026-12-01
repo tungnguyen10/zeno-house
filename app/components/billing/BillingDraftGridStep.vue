@@ -156,14 +156,8 @@ const {
 } = useBillingDraftGridFilters(displayedRows)
 
 // ---------------------------------------------------------------------------
-// Mobile: floor quick-jump chips + bulk-entry prompt for long room lists
+// Mobile: floor quick-jump chips for long room lists
 // ---------------------------------------------------------------------------
-
-const MOBILE_MANY_ROOMS_THRESHOLD = 8
-
-const showMobileBulkEntryPrompt = computed(() =>
-  periodEditable.value && filteredRows.value.length >= MOBILE_MANY_ROOMS_THRESHOLD,
-)
 
 // Explains what "Chọn tất cả" is for — selection only does something once at
 // least one row has readings saved (no blockers), which isn't obvious upfront.
@@ -665,14 +659,14 @@ const columns: UiTableColumn<BillingDraftGridRow>[] = [
 
       <!-- Toolbar: batch reading date + filters -->
       <UiToolbar>
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex min-w-0 flex-1 items-center gap-2 text-xs text-ui-muted">
+        <div class="flex w-full items-center gap-2 md:w-auto">
+          <div class="flex min-w-0 flex-1 items-center gap-2 text-xs text-ui-muted md:flex-none">
             <span class="shrink-0">Ngày đọc</span>
             <UiDatePicker
               id="batch-reading-date"
               v-model="batchReadingDate"
               date-mode="reading"
-              class="w-40"
+              class="min-w-0 flex-1 md:w-40 md:flex-none"
               aria-label="Ngày đọc"
               :disabled="!periodEditable"
             />
@@ -686,9 +680,9 @@ const columns: UiTableColumn<BillingDraftGridRow>[] = [
               Nhập nhanh
             </UiButton>
           </div>
-          <div class="flex shrink-0 items-center gap-1 md:hidden">
+          <div class="flex shrink-0 items-center gap-2 md:hidden">
             <UiButton
-              variant="ghost"
+              variant="secondary"
               icon-only
               aria-label="Tải lại"
               class="min-h-11 min-w-11"
@@ -697,8 +691,8 @@ const columns: UiTableColumn<BillingDraftGridRow>[] = [
               <IconRefresh class="h-4 w-4" aria-hidden="true" />
             </UiButton>
             <UiButton
-              v-if="showMobileBulkEntryPrompt"
-              variant="ghost"
+              v-if="periodEditable"
+              variant="secondary"
               icon-only
               aria-label="Nhập nhanh cho nhiều phòng"
               class="min-h-11 min-w-11"
@@ -761,6 +755,7 @@ const columns: UiTableColumn<BillingDraftGridRow>[] = [
       <UiBulkActionsBar
         v-if="selectedCount > 0"
         aria-label="Thao tác hàng loạt phiếu"
+        :reserve-space="false"
         :count="selectedCount"
         @clear="clearSelection"
       >
