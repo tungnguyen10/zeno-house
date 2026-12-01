@@ -56,7 +56,7 @@ describe('PortalTabBar', () => {
     }
   })
 
-  it('marks the active tab with accent colour and a top indicator, based on the current route', () => {
+  it('marks the active tab with accent colour and slides one shared indicator to it', () => {
     const wrapper = mountTabBar()
     const links = wrapper.findAll('a')
     // /portal/invoices → the "Hóa đơn" tab (index 1) is active.
@@ -64,8 +64,13 @@ describe('PortalTabBar', () => {
     expect(active.classes()).toContain('text-portal-accent')
     expect(active.classes()).not.toContain('bg-portal-accent-soft')
     expect(active.attributes('aria-current')).toBe('page')
-    expect(active.get('[data-tab-indicator]').classes()).toContain('opacity-100')
-    expect(wrapper.get('icon-portal-tab-invoices-dark-stub').classes()).toContain('text-portal-accent')
+    const indicators = wrapper.findAll('[data-tab-indicator]')
+    expect(indicators).toHaveLength(1)
+    expect(indicators[0]!.attributes('aria-hidden')).toBe('true')
+    expect(indicators[0]!.attributes('style')).toContain('translateX(100%)')
+    expect(indicators[0]!.classes()).toContain('opacity-100')
+    expect(indicators[0]!.classes()).toContain('motion-reduce:transition-none')
+    expect(wrapper.get('icon-portal-tab-invoices-dark-stub').classes()).toEqual(expect.arrayContaining(['text-portal-accent', 'portal-tab-pop']))
     // Home tab is exact-match only, so it must NOT be active here.
     const home = links[0]!
     expect(home.classes()).toContain('text-portal-muted')
@@ -73,8 +78,7 @@ describe('PortalTabBar', () => {
     expect(home.classes()).toContain('active:bg-portal-accent-soft')
     expect(home.classes()).not.toContain('active:scale-[0.98]')
     expect(home.attributes('aria-current')).toBeUndefined()
-    expect(home.get('[data-tab-indicator]').classes()).toContain('opacity-0')
-    expect(wrapper.get('icon-portal-tab-home-dark-stub').classes()).toContain('text-portal-muted')
+    expect(wrapper.get('icon-portal-tab-home-dark-stub').classes()).not.toContain('portal-tab-pop')
   })
 
   it('uses a flat hairline rail with safe-area padding and keyboard focus affordances', () => {

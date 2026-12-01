@@ -2,6 +2,7 @@
 import type { TenantPortalBootstrap } from '~/types/tenant-portal'
 import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
 import { portalDueCountdown, portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
+import { portalTermProgress } from '~/utils/tenant-portal/home-insights'
 
 const props = defineProps<{ summary: TenantPortalBootstrap['financialSummary'] }>()
 const emit = defineEmits<{ (e: 'openInvoice', id: string): void; (e: 'openHistory'): void }>()
@@ -24,6 +25,13 @@ const dueToneClass = computed(() => {
   if (countdown.value?.tone === 'soon') return 'text-portal-warning-ink'
   return 'text-portal-body'
 })
+// How much of the issue → due window has passed; mirrors the countdown text visually.
+const dueWindow = computed(() => next.value ? portalTermProgress(next.value.issuedAt, next.value.dueDate) : null)
+const dueMeterClass = computed(() => {
+  if (countdown.value?.tone === 'late') return 'bg-portal-danger'
+  if (countdown.value?.tone === 'soon') return 'bg-portal-warning'
+  return 'bg-portal-accent'
+})
 
 // Several unpaid invoices belong in the list; a single one opens directly.
 function onCta() {
@@ -38,9 +46,15 @@ function onCta() {
     <div
       v-if="summary.outstandingCount > 0"
       data-debt-card
-      class="rounded-2xl border p-4"
+      class="relative isolate overflow-hidden rounded-2xl border p-4"
       :class="overdue ? 'border-portal-danger/25 bg-portal-danger/5' : 'border-portal-accent/15 bg-portal-accent-soft'"
     >
+      <span
+        aria-hidden="true"
+        data-debt-glow
+        class="pointer-events-none absolute -right-16 -top-20 -z-10 size-56 rounded-full blur-2xl"
+        :class="overdue ? 'bg-portal-danger/15' : 'bg-portal-accent/20'"
+      />
       <div class="flex items-start gap-3">
         <span
           aria-hidden="true"
@@ -69,6 +83,9 @@ function onCta() {
           <span v-if="countdown">Hạn thanh toán: {{ nextState.dueLabel }} ({{ countdown.text }})</span>
           <span v-else>{{ nextState.dueLabel }}</span>
         </p>
+        <div v-if="dueWindow && countdown" data-debt-due-meter aria-hidden="true" class="ml-[22px] mt-1.5 h-1.5 overflow-hidden rounded-full bg-portal-surface">
+          <div class="portal-meter-fill h-full rounded-full" :class="dueMeterClass" :style="{ width: `${Math.max(4, dueWindow.percent)}%` }" />
+        </div>
         <p v-if="nextState?.graceLabel" class="portal-type-caption text-portal-warning-ink">{{ nextState.graceLabel }}.</p>
         <p v-if="overdue && !single" class="portal-type-body text-portal-danger-ink">
           Trong đó {{ summary.overdueCount }} hóa đơn quá hạn: {{ formatCurrency(summary.overdueAmount) }}.

@@ -7,8 +7,8 @@ import Home from '~/pages/portal/index.vue'
 import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
 import PortalHomeActivity from '~/components/portal/PortalHomeActivity.vue'
 import PortalHomeHero from '~/components/portal/PortalHomeHero.vue'
-import PortalHomeRoomCard from '~/components/portal/PortalHomeRoomCard.vue'
 import PortalHomeShortcuts from '~/components/portal/PortalHomeShortcuts.vue'
+import PortalHomeSpending from '~/components/portal/PortalHomeSpending.vue'
 import PortalButton from '~/components/portal/PortalButton.vue'
 import type { TenantContractSummary, TenantFinancialSummary, TenantInvoiceListItem, TenantManagementContact } from '~/types/tenant-portal'
 import type { TenantNotificationListItem } from '~/types/tenant-notifications'
@@ -22,21 +22,26 @@ describe('portal home refreshed statement UI', () => {
     expect(page).not.toContain('portal-type-display')
   })
 
-  it('follows the mockup order: greeting, invoice, room, quick support, activity, then opt-in', () => {
-    const order = ['<PortalHomeHero', '<PortalDebtSummary', '<PortalHomeRoomCard', '<PortalHomeShortcuts', '<PortalHomeActivity', '<PortalPushOptIn']
+  it('follows the order: greeting with residence, invoice, quick support, activity, spending glance, then opt-in', () => {
+    const order = ['<PortalHomeHero', '<PortalDebtSummary', '<PortalHomeShortcuts', '<PortalHomeActivity', '<PortalHomeSpending', '<PortalPushOptIn']
     const positions = order.map(tag => page.indexOf(tag))
     expect(positions.every(position => position > -1)).toBe(true)
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    expect(page).not.toContain('<PortalHomeRoomCard')
     expect(page).not.toContain('contract.monthlyRent')
   })
 
-  it('no longer carries the spending chart or its metrics', () => {
-    expect(page).not.toContain('PortalSpendingChart')
+  it('shows only a compact spending glance, never the full chart metrics', () => {
+    expect(page).not.toContain('<PortalSpendingChart')
     expect(page).not.toContain('buildPortalFinancialOverview')
-    expect(page).not.toContain('Chi phí gần đây')
     expect(page).not.toContain('<!-- Quick actions -->')
     expect(page).not.toContain("navigateTo('/portal/requests')")
     expect(page).not.toContain("navigateTo('/portal/profile')")
+  })
+
+  it('plays the staggered entrance once per session only', () => {
+    expect(page).toContain("useState('portal-home-entered'")
+    expect(page).toContain(":class=\"{ 'portal-stagger': animateEntrance }\"")
   })
 
   it('prioritizes the complete server debt summary', () => {
@@ -67,6 +72,8 @@ describe('portal home refreshed statement UI', () => {
       'the chart distinguishes total invoice value from paid value',
     )
     expect(spec).toContain('chart animation is disabled')
+    expect(spec).toContain('The home SHALL show only a compact glance of the same overview')
+    expect(spec).not.toContain('The home SHALL NOT show this chart')
   })
 })
 
@@ -81,6 +88,7 @@ const refreshInvoices = vi.fn(async () => {})
 const refreshOpenRequests = vi.fn(async () => {})
 const refreshActivity = vi.fn(async () => {})
 const bootstrapError = ref<unknown>(null)
+const invoiceRows = ref<TenantInvoiceListItem[]>([])
 
 const nextInvoice = {
   id: 'inv-old', invoiceCode: 'INV-10', periodYear: 2026, periodMonth: 10, status: 'partial',
@@ -115,6 +123,7 @@ const stubs = {
   IconReceipt: true,
   IconCalendar: true,
   IconMessageCircle: true,
+  PortalSpendingChart: true,
 }
 
 function mountHome() {
@@ -122,7 +131,7 @@ function mountHome() {
     global: {
       stubs,
       mocks: { navigateTo: navigateToMock },
-      components: { PortalDebtSummary, PortalHomeActivity, PortalHomeHero, PortalHomeRoomCard, PortalHomeShortcuts, PortalButton },
+      components: { PortalDebtSummary, PortalHomeActivity, PortalHomeHero, PortalHomeShortcuts, PortalHomeSpending, PortalButton },
     },
   })
 }
@@ -141,6 +150,7 @@ describe('portal home — action-first composition', () => {
     refreshOpenRequests.mockClear()
     refreshActivity.mockClear()
     bootstrapError.value = null
+    invoiceRows.value = []
     openRequests.value = 2
     activity.value = [{
       id: 'n1', kind: 'invoice.issued', title: 'Hóa đơn tháng 10/2026 đã được phát hành',
@@ -156,7 +166,7 @@ describe('portal home — action-first composition', () => {
     vi.stubGlobal('usePortalProfile', () => ({ profile: ref({ fullName: 'Khách' }), status: ref('success') }))
     vi.stubGlobal('usePortalContract', () => ({ contract, status: ref('success') }))
     vi.stubGlobal('usePortalInvoices', () => ({
-      invoices: computed(() => []), latest: ref(null), financialSummary: summary,
+      invoices: computed(() => invoiceRows.value), latest: ref(null), financialSummary: summary,
       status: ref('success'), error: bootstrapError, refresh: refreshInvoices,
     }))
     vi.stubGlobal('usePortalOpenRequestCount', () => ({
@@ -167,13 +177,14 @@ describe('portal home — action-first composition', () => {
     }))
   })
 
-  it('greets, then shows the invoice, the room, quick support and recent activity in order', () => {
+  it('greets with the residence link, then shows the invoice, quick support and recent activity in order', () => {
     const wrapper = mountHome()
     expect(wrapper.get('[data-hero-name]').text()).toBe('Khách')
     expect(wrapper.get('[data-room-code]').text()).toBe('101')
     expect(wrapper.get('[data-portal-identity]').attributes('href')).toBe('/portal/room')
+    expect(wrapper.findAll('[data-portal-identity]')).toHaveLength(1)
     const text = wrapper.text()
-    const order = ['Khách', 'Thanh toán ngay', 'Tòa A', 'Hỗ trợ nhanh', 'Hoạt động gần đây'].map(label => text.indexOf(label))
+    const order = ['Khách', 'Tòa A', 'Thanh toán ngay', 'Hỗ trợ nhanh', 'Hoạt động gần đây'].map(label => text.indexOf(label))
     expect(order.every(position => position > -1)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
@@ -220,10 +231,25 @@ describe('portal home — action-first composition', () => {
     expect(navigateToMock).toHaveBeenCalledWith('/portal/invoices/inv-old')
   })
 
-  it('no longer renders the spending chart on Home', () => {
-    const wrapper = mountHome()
-    expect(wrapper.findComponent({ name: 'PortalSpendingChart' }).exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Chi phí gần đây')
+  it('omits the spending glance with fewer than two months, and compares the newest month otherwise', () => {
+    const empty = mountHome()
+    expect(empty.find('[data-home-spending]').exists()).toBe(false)
+    invoiceRows.value = [
+      { ...nextInvoice, id: 'a', periodMonth: 10, totalAmount: 1_000_000 },
+      { ...nextInvoice, id: 'b', periodMonth: 11, totalAmount: 1_200_000, status: 'issued' },
+    ] as TenantInvoiceListItem[]
+    const twoMonths = mountHome()
+    expect(twoMonths.get('[data-home-spending]').text()).toContain('1.200.000')
+    // One earlier month is shown as-is, not as an "average".
+    expect(twoMonths.get('[data-home-spending-trend]').text()).toBe('Tháng 11/26, tháng trước 1.000.000 ₫')
+    expect(twoMonths.get('[data-home-spending] a').attributes('href')).toBe('/portal/invoices')
+    invoiceRows.value = [
+      { ...nextInvoice, id: 'z', periodMonth: 9, totalAmount: 1_000_000 },
+      ...invoiceRows.value,
+    ] as TenantInvoiceListItem[]
+    const threeMonths = mountHome()
+    expect(threeMonths.get('[data-home-spending-trend]').text()).toBe('Tháng 11/26, cao hơn 20% so với bình quân')
+    expect(threeMonths.text()).not.toContain('Tỷ lệ đã thanh toán')
   })
 
   it('keeps the retry state when bootstrap fails', () => {

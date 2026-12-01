@@ -9,7 +9,6 @@ import PortalCard from '~/components/portal/PortalCard.vue'
 import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
 import PortalHomeActivity from '~/components/portal/PortalHomeActivity.vue'
 import PortalHomeHero from '~/components/portal/PortalHomeHero.vue'
-import PortalHomeRoomCard from '~/components/portal/PortalHomeRoomCard.vue'
 import PortalHomeShortcuts from '~/components/portal/PortalHomeShortcuts.vue'
 import PortalManagementContact from '~/components/portal/PortalManagementContact.vue'
 import PortalStatusBadge from '~/components/portal/PortalStatusBadge.vue'
@@ -109,7 +108,6 @@ const components = {
   PortalDebtSummary,
   PortalHomeActivity,
   PortalHomeHero,
-  PortalHomeRoomCard,
   PortalHomeShortcuts,
   PortalManagementContact,
   PortalStatusBadge,

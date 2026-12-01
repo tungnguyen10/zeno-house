@@ -250,7 +250,7 @@ The portal document UI SHALL consume the archived storage convention and SHALL N
 ---
 
 ### Requirement: Tenant financial overview
-The Hóa đơn page SHALL summarize recent invoice activity from the invoices already loaded and explicitly label that scope with the caption `Theo N hóa đơn đã tải, tối đa 6 tháng` (N is the number of loaded invoices). The home SHALL NOT show this chart. It SHALL exclude drafts and void invoices, group all loaded valid invoices in the same billing month into one bar, and show at most the six newest distinct months in chronological order. Average monthly value SHALL divide by displayed month count, not invoice count; paid ratio SHALL use those same displayed invoices and remain bounded from 0 to 100 percent. This chart SHALL NOT supply the complete outstanding-debt figure.
+The Hóa đơn page SHALL summarize recent invoice activity from the invoices already loaded and explicitly label that scope with the caption `Theo N hóa đơn đã tải, tối đa 6 tháng` (N is the number of loaded invoices). The home SHALL show only a compact glance of the same overview (see the home requirement), never the average or paid ratio. It SHALL exclude drafts and void invoices, group all loaded valid invoices in the same billing month into one bar, and show at most the six newest distinct months in chronological order. Average monthly value SHALL divide by displayed month count, not invoice count; paid ratio SHALL use those same displayed invoices and remain bounded from 0 to 100 percent. This chart SHALL NOT supply the complete outstanding-debt figure.
 
 #### Scenario: Tenant has enough invoice history
 - **WHEN** the loaded valid invoices cover at least two distinct months
@@ -269,14 +269,15 @@ The Hóa đơn page SHALL summarize recent invoice activity from the invoices al
 - **WHEN** two valid loaded invoices belong to the same billing month
 - **THEN** their amounts are added into one monthly bar and that month counts once in the average
 
-#### Scenario: Home carries no spending chart
-- **WHEN** a tenant opens the portal home
-- **THEN** no spending chart, average or paid ratio is rendered there
+#### Scenario: Home carries only a spending glance
+- **WHEN** a tenant opens the portal home and the loaded valid invoices cover at least two distinct months
+- **THEN** the home shows `Chi phí gần đây` with the newest month's total, compared with the average of the earlier displayed months when there are at least two of them (otherwise with the previous month's total, never a percentage over a single month), an axis-free bar sparkline with the newest month accented, the loaded-invoice scope caption and a link to Hóa đơn
+- **AND** no average, paid ratio, tooltip or axis is rendered there, and with fewer than two months the glance is omitted
 
 ---
 
 ### Requirement: Action-first portal home
-The portal home SHALL open with a greeting (time-of-day greeting, the tenant's full name, and an avatar linking to Tài khoản), then show the server-owned complete-scope `financialSummary` as the first content region: a tinted invoice card with the month (one payable invoice) or the outstanding count, the outstanding amount, the next due date with a whole-day countdown toned by urgency (`còn N ngày`, `đến hạn hôm nay`, `đã qua hạn N ngày` in grace, `quá hạn N ngày` after it), the overdue amount/count when several invoices are payable, and one primary `Thanh toán ngay` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. The home SHALL then show, in order, a room card (room, building, role, `Đang thuê` for an active contract, contract end date; the whole card links to Nơi ở, or a dashed non-interactive card without active housing), `Hỗ trợ nhanh` tiles, `Hoạt động gần đây`, and device-notification opt-in, so opt-in follows the money regions rather than interrupting them. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data. The home SHALL NOT show room photos, request categories or other data the platform does not store.
+The portal home SHALL open with a greeting (today's weekday and date by the Vietnam clock, then the time-of-day greeting with the tenant's given name, the last word of the full name, and one residence line `Phòng <room> · <building>` linking to Nơi ở (a roommate's link also names the contract holder; without active housing a plain non-interactive line; a contract ending within 60 days adds a `Hợp đồng còn N ngày` tag)), then show the server-owned complete-scope `financialSummary` as the first content region: a tinted invoice card with the month (one payable invoice) or the outstanding count, the outstanding amount, the next due date with a whole-day countdown toned by urgency (`còn N ngày`, `đến hạn hôm nay`, `đã qua hạn N ngày` in grace, `quá hạn N ngày` after it), the overdue amount/count when several invoices are payable, a meter of the issue → due window toned like the countdown, and one primary `Thanh toán ngay` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. The home SHALL then show, in order, `Hỗ trợ nhanh` shortcuts, `Hoạt động gần đây`, the spending glance, and device-notification opt-in: actions first, then what changed, then reference information, so opt-in follows the money regions rather than interrupting them. Residence details beyond the greeting line (role, term, status) live on Nơi ở, not in a separate home card. On the first visit of a session the home regions enter with one short staggered rise and the meters fill once; returning to the tab or reduced motion shows the settled page. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data. The home SHALL NOT show room photos, request categories or other data the platform does not store.
 
 #### Scenario: An older obligation remains unpaid
 - **WHEN** an older authorized invoice has payable debt, even beyond the loaded page or while the latest invoice is paid
@@ -322,8 +323,8 @@ The portal home SHALL open with a greeting (time-of-day greeting, the tenant's f
 
 #### Scenario: No duplicate navigation cards
 - **WHEN** the home renders `Hỗ trợ nhanh`
-- **THEN** it adds no tiles for destinations already in the primary navigation (invoices, residence, profile); the room card and the greeting avatar are the only home links to Nơi ở and Tài khoản
-- **AND** the tiles share one row equally, so fewer published contact channels never leave empty grid cells
+- **THEN** it adds no tiles for destinations already in the primary navigation (invoices, residence, profile); the greeting's residence line is the only home link to Nơi ở and the spending glance the only one to Hóa đơn besides the debt action
+- **AND** the shortcuts share one row equally (a row of buttons for two shortcuts, stacked tiles when call or Zalo is published), so fewer published contact channels never leave empty grid cells
 
 ---
 

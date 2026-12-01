@@ -5,7 +5,6 @@ import Home from '~/pages/portal/index.vue'
 import InvoiceDetail from '~/pages/portal/invoices/[id].vue'
 import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
 import PortalHomeHero from '~/components/portal/PortalHomeHero.vue'
-import PortalHomeRoomCard from '~/components/portal/PortalHomeRoomCard.vue'
 import PortalStatusBadge from '~/components/portal/PortalStatusBadge.vue'
 import type { TenantFinancialSummary, TenantInvoiceDetail } from '~/types/tenant-portal'
 
@@ -44,7 +43,6 @@ const stubs = {
 const homeStubs = {
   ...stubs,
   PortalHomeHero: true,
-  PortalHomeRoomCard: true,
   PortalHomeShortcuts: true,
   PortalHomeActivity: true,
   IconCalendar: true,
@@ -164,17 +162,17 @@ describe('invoice obligations rendered across portal surfaces', () => {
     }))
     const wrapper = mount(Home, {
       global: {
-        stubs: { ...homeStubs, PortalHomeHero: false, PortalHomeRoomCard: false, IconDocumentText: true, ClientOnly: { template: '<div><slot /></div>' }, PortalPushOptIn: { template: '<aside>Bật thông báo</aside>' } },
-        components: { PortalHomeHero, PortalHomeRoomCard },
+        stubs: { ...homeStubs, PortalHomeHero: false, IconDocumentText: true, ClientOnly: { template: '<div><slot /></div>' }, PortalPushOptIn: { template: '<aside>Bật thông báo</aside>' } },
+        components: { PortalHomeHero },
       },
     })
-    expect(wrapper.get('[data-hero-name]').text()).toBe('Khách giả lập')
+    expect(wrapper.get('[data-hero-name]').text()).toBe('lập')
     expect(wrapper.get('[data-room-code]').text()).toBe('101')
     expect(wrapper.get('[data-portal-identity]').attributes('href')).toBe('/portal/room')
     const text = wrapper.text()
-    expect(text.indexOf('Khách giả lập')).toBeLessThan(text.indexOf('Toàn bộ công nợ'))
-    expect(text.indexOf('Toàn bộ công nợ')).toBeLessThan(text.indexOf('Tòa A'))
-    expect(text.indexOf('Tòa A')).toBeLessThan(text.indexOf('Bật thông báo'))
+    expect(text.indexOf('Chào')).toBeLessThan(text.indexOf('Toàn bộ công nợ'))
+    expect(text.indexOf('Tòa A')).toBeLessThan(text.indexOf('Toàn bộ công nợ'))
+    expect(text.indexOf('Toàn bộ công nợ')).toBeLessThan(text.indexOf('Bật thông báo'))
     wrapper.unmount()
   })
 })

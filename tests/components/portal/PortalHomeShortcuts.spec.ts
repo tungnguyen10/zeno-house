@@ -57,9 +57,13 @@ describe('PortalHomeShortcuts', () => {
     expect(wrapper.text()).not.toContain('Nhắn Zalo')
   })
 
-  it('keeps every tile well above the 44px touch minimum', () => {
+  it('keeps every shortcut above the 44px touch minimum in both layouts', () => {
     for (const link of render({ phone: '0901234567', zalo: '0907654321' }).findAll('a')) {
-      expect(link.classes()).toContain('min-h-[5.5rem]')
+      expect(link.classes()).toEqual(expect.arrayContaining(['min-h-16', 'flex-col']))
+    }
+    for (const link of render(null).findAll('a')) {
+      expect(link.classes()).toContain('min-h-12')
+      expect(link.classes()).not.toContain('flex-col')
     }
   })
 })

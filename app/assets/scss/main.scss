@@ -575,3 +575,34 @@ html[data-portal-theme='light'] .portal-shell:not([data-theme]) {
     transform: none;
   }
 }
+
+/* Home entrance: one staggered rise on the first visit of a session (set --portal-i per child).
+   Meters fill from the leading edge; tab icons give a short settle when they become active.
+   Everything here is opt-in to motion, so reduced-motion users get the final state directly. */
+@media (prefers-reduced-motion: no-preference) {
+  .portal-stagger > * {
+    animation: portal-rise var(--portal-motion-short) var(--portal-ease-out) both;
+    animation-delay: calc(var(--portal-i, 0) * 45ms);
+  }
+  .portal-meter-fill {
+    transform-origin: left center;
+    animation: portal-meter 520ms var(--portal-ease-out) 120ms both;
+  }
+  .portal-tab-pop {
+    animation: portal-tab-pop 280ms var(--portal-ease-out);
+  }
+}
+
+@keyframes portal-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes portal-meter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes portal-tab-pop {
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}

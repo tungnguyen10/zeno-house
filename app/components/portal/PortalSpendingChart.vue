@@ -13,6 +13,8 @@ const props = defineProps<{
   limit?: number
   /** Chart canvas height in pixels (default 144) */
   height?: number
+  /** Axis-free sparkline: the newest month is accented, earlier months are muted. */
+  compact?: boolean
 }>()
 
 const overview = computed(() =>
@@ -30,7 +32,9 @@ const chartData = computed<ChartData<'bar'>>(() => ({
       data: overview.value.totalAmounts,
       borderColor: palette.value.accent,
       borderWidth: 0,
-      backgroundColor: palette.value.accent,
+      backgroundColor: props.compact
+        ? overview.value.totalAmounts.map((_, index, all) => index === all.length - 1 ? palette.value.accent : palette.value.accentSoft)
+        : palette.value.accent,
       borderRadius: 6,
       borderSkipped: 'bottom',
       maxBarThickness: 28,
@@ -41,11 +45,14 @@ const chartData = computed<ChartData<'bar'>>(() => ({
 const chartOptions = computed<ChartOptions<'bar'>>(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  animation: { duration: animationDuration.value },
+  animation: { duration: props.compact ? animationDuration.value * 2 : animationDuration.value },
+  // The compact sparkline is a glance; its numbers live in the text alternative below.
+  events: props.compact ? [] : undefined,
   interaction: { mode: 'index', intersect: false },
   plugins: {
     legend: { display: false },
     tooltip: {
+      enabled: !props.compact,
       backgroundColor: palette.value.surfaceDeep,
       titleColor: palette.value.title,
       bodyColor: palette.value.body,
@@ -63,9 +70,10 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
     x: {
       grid: { display: false },
       ticks: { color: palette.value.muted, font: { size: 11 } },
-      border: { color: palette.value.border },
+      border: { color: palette.value.border, display: !props.compact },
     },
     y: {
+      display: !props.compact,
       beginAtZero: true,
       grid: { color: palette.value.border },
       ticks: {

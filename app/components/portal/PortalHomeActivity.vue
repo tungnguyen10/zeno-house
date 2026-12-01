@@ -20,7 +20,7 @@ const badgeClass = 'flex size-10 shrink-0 items-center justify-center rounded-fu
 
 <template>
   <section aria-labelledby="portal-activity-heading" class="space-y-2">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center justify-between gap-2 pl-1">
       <h2 id="portal-activity-heading" class="portal-type-heading text-portal-title">Hoạt động gần đây</h2>
       <NuxtLink
         to="/portal/notifications"
