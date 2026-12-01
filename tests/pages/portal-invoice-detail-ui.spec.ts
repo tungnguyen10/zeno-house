@@ -79,4 +79,24 @@ describe('portal invoice detail refreshed UI', () => {
     expect(page.indexOf('Thông tin hóa đơn')).toBeLessThan(page.indexOf('<!-- Amount: context-aware headline figure -->'))
     expect(page.indexOf('<!-- Metadata: room/building + dates -->')).toBeLessThan(page.indexOf('<!-- Amount: context-aware headline figure -->'))
   })
+
+  it('lays the detail out in two columns from lg while keeping one source order', () => {
+    const grid = page.match(/<div data-invoice-detail-grid class="([^"]*)">/)
+    expect(grid?.[1]).toContain('lg:grid-cols-2')
+    expect(grid?.[1]).toContain('lg:items-start')
+    const payment = page.indexOf('data-column="payment"')
+    const details = page.indexOf('data-column="details"')
+    expect(page.indexOf('data-invoice-detail-grid')).toBeLessThan(payment)
+    expect(payment).toBeGreaterThan(-1)
+    expect(payment).toBeLessThan(details)
+    // Payment column: amount, void context, transfer instructions, report action.
+    for (const marker of ['<!-- Summary -->', '<!-- Void context -->', 'mode="outstanding"', 'portal-payment-check-heading']) {
+      expect(page.indexOf(marker)).toBeGreaterThan(payment)
+      expect(page.indexOf(marker)).toBeLessThan(details)
+    }
+    // Details column: charges, payment history, settled snapshot, notes.
+    for (const marker of ['<!-- Charge breakdown -->', 'portal-payment-history-heading', 'mode="history"', '<!-- Notes -->']) {
+      expect(page.indexOf(marker)).toBeGreaterThan(details)
+    }
+  })
 })

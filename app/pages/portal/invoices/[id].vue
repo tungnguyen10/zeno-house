@@ -96,7 +96,7 @@ function chargeLineUnit(chargeType: string): string | null {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
+  <div class="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 lg:max-w-5xl lg:px-8 lg:py-8">
     <!-- Loading -->
     <template v-if="status === 'pending' && !invoice">
       <p class="sr-only" role="status">Đang tải hóa đơn…</p>
@@ -129,6 +129,8 @@ function chargeLineUnit(chargeType: string): string | null {
         Chưa cập nhật được thông tin. Hãy kiểm tra lại trước khi chuyển khoản.
         <PortalButton variant="secondary" size="sm" class="mt-2" :loading="checking" @click="checkPayment">Thử lại</PortalButton>
       </div>
+      <div data-invoice-detail-grid class="grid gap-5 lg:grid-cols-2 lg:items-start">
+      <div data-column="payment" class="min-w-0 space-y-5">
       <!-- Summary -->
       <PortalCard>
         <!-- Header: document identity + status -->
@@ -261,6 +263,8 @@ function chargeLineUnit(chargeType: string): string | null {
         <p v-if="checkedAt" role="status" class="portal-type-caption text-portal-body">Đã kiểm tra lúc {{ checkedAt }}.</p>
       </section>
 
+      </div>
+      <div data-column="details" class="min-w-0 space-y-5">
       <!-- Charge breakdown -->
       <section v-if="chargeGroups.length" class="space-y-3">
         <h2 class="portal-type-heading px-1 text-portal-title">Chi tiết khoản thu</h2>
@@ -329,6 +333,8 @@ function chargeLineUnit(chargeType: string): string | null {
         <p class="portal-type-label text-portal-body">Ghi chú</p>
         <p class="portal-type-body mt-1 whitespace-pre-line text-portal-title">{{ invoice.notes }}</p>
       </PortalCard>
+      </div>
+      </div>
     </template>
   </div>
 </template>
