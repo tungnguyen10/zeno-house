@@ -60,7 +60,7 @@ Additional checks (all pending):
 - Giao diện: three options switch immediately and survive reload; an existing user who chose Sáng stays light; users without a choice default to "Theo hệ thống" and follow OS changes while open; keyboard focus ring is visible on the selected option — pending.
 - Dashboard (admin): install/update prompt, toast and bottom sheet show no off-theme colours after removing the old alias bridge — pending.
 - Tab bar: hidden on invoice detail, notification detail, profile edit, password change and request compose; visible on the notification list; on a phone, tapping an input on a root tab hides the tab bar and it returns when the keyboard closes; no layout jump moving focus between two inputs; the Sửa thông tin save bar sits above the home indicator — pending.
-- Home: identity line on one row (truncated at 320 px), debt directly below, notification opt-in at the bottom — pending.
+- Home: greeting with avatar, invoice card (countdown tone, single vs several invoices), room card (`Đang thuê` wraps under the room at 320 px), `Hỗ trợ nhanh` tiles share one row, `Hoạt động gần đây` loading/empty/error/populated, notification opt-in at the bottom. Local check on 2026-12-01 at 336 px light and dark: layout and error state verified; the populated activity list could not be checked because the local notifications API returned 500 — pending.
 - Notification and invoice times match Vietnam time from SSR with no jump after hydrate — pending.
 - Partial and processing badges are readable on the light background — pending.
 - Android splash and task switcher show navy `#1e3a5f`; this is the accepted D8 exception, record only — pending.

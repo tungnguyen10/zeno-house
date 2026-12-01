@@ -5,45 +5,29 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import Home from '~/pages/portal/index.vue'
 import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
-import PortalHomeAttention from '~/components/portal/PortalHomeAttention.vue'
+import PortalHomeActivity from '~/components/portal/PortalHomeActivity.vue'
+import PortalHomeHero from '~/components/portal/PortalHomeHero.vue'
+import PortalHomeRoomCard from '~/components/portal/PortalHomeRoomCard.vue'
 import PortalHomeShortcuts from '~/components/portal/PortalHomeShortcuts.vue'
 import PortalButton from '~/components/portal/PortalButton.vue'
 import type { TenantContractSummary, TenantFinancialSummary, TenantInvoiceListItem, TenantManagementContact } from '~/types/tenant-portal'
+import type { TenantNotificationListItem } from '~/types/tenant-notifications'
 
 const page = readFileSync(resolve('app/pages/portal/index.vue'), 'utf8')
 const spec = readFileSync(resolve('docs/capabilities/tenant-portal-ui.md'), 'utf8')
 
 describe('portal home refreshed statement UI', () => {
-  it('uses the shared portal page and type rhythm', () => {
+  it('uses the shared portal page rhythm and leaves the display role to the debt figure', () => {
     expect(page).toContain('space-y-5 px-4 py-5')
-    // The display role belongs to the debt figure (PortalDebtSummary), the one hero amount.
     expect(page).not.toContain('portal-type-display')
-    expect(page).toContain('portal-type-heading')
-    expect(page).toContain('portal-type-caption')
   })
 
-  it('renders the latest invoice as a status-coloured money statement without a side-stripe', () => {
-    expect(page).not.toContain(':accent=')
-    expect(page).toContain('`portal-money--${portalInvoiceStatementAccent(latestState.displayStatus)}`')
-    expect(page).toContain('portal-money')
-    expect(page).toContain('formatCurrencyNumber(latest.totalAmount)')
-    expect(page).toContain('class="portal-money-unit"')
-  })
-
-  it('leads with a one-line identity and puts the debt summary first (D3)', () => {
-    expect(page).toContain('<!-- Identity line -->')
-    expect(page).toContain('data-portal-identity')
-    expect(page).not.toContain('<!-- Identity hero')
-    expect(page).not.toContain('Room keycard')
+  it('follows the mockup order: greeting, invoice, room, quick support, activity, then opt-in', () => {
+    const order = ['<PortalHomeHero', '<PortalDebtSummary', '<PortalHomeRoomCard', '<PortalHomeShortcuts', '<PortalHomeActivity', '<PortalPushOptIn']
+    const positions = order.map(tag => page.indexOf(tag))
+    expect(positions.every(position => position > -1)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
     expect(page).not.toContain('contract.monthlyRent')
-    expect(page).not.toContain('Người đứng hợp đồng')
-    expect(page.indexOf('<!-- Identity line -->')).toBeLessThan(page.indexOf('<PortalDebtSummary'))
-    expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hóa đơn gần đây'))
-  })
-
-  it('moves the push opt-in below the money flow and the shortcuts (F24)', () => {
-    expect(page.indexOf('<PortalPushOptIn')).toBeGreaterThan(page.indexOf('<PortalHomeShortcuts'))
-    expect(page.indexOf('<PortalPushOptIn')).toBeGreaterThan(page.indexOf('Hóa đơn gần đây'))
   })
 
   it('no longer carries the spending chart or its metrics', () => {
@@ -55,10 +39,8 @@ describe('portal home refreshed statement UI', () => {
     expect(page).not.toContain("navigateTo('/portal/profile')")
   })
 
-  it('prioritizes the complete server debt summary ahead of recent history', () => {
+  it('prioritizes the complete server debt summary', () => {
     expect(page).toContain(':summary="financialSummary"')
-    expect(page.indexOf('<PortalDebtSummary')).toBeLessThan(page.indexOf('Hóa đơn gần đây'))
-    expect(page).toContain('latestState.dueLabel')
   })
 
   it('replaces misleading empty content with a retry state when bootstrap fails', () => {
@@ -66,12 +48,7 @@ describe('portal home refreshed statement UI', () => {
     expect(page).toContain('v-if="!loading && bootstrapError"')
     expect(page).toContain('title="Không tải được trang chủ"')
     expect(page).toContain('action-label="Thử lại"')
-    expect(page.indexOf('v-if="!loading && bootstrapError"')).toBeLessThan(page.indexOf('<!-- Identity line -->'))
-  })
-
-  it('uses semantic second-level headings for home sections', () => {
-    expect(page).toContain('<h2 class="portal-type-heading')
-    expect(page).not.toContain('<h3 class="portal-type-heading')
+    expect(page.indexOf('v-if="!loading && bootstrapError"')).toBeLessThan(page.indexOf('<!-- Greeting -->'))
   })
 
   it('records the financial overview behavior in the accepted portal spec', () => {
@@ -99,9 +76,10 @@ const summary = ref<TenantFinancialSummary>({
   outstandingAmount: 0, outstandingCount: 0, overdueAmount: 0, overdueCount: 0, nextInvoice: null,
 })
 const openRequests = ref(0)
-const unread = ref(0)
+const activity = ref<TenantNotificationListItem[]>([])
 const refreshInvoices = vi.fn(async () => {})
 const refreshOpenRequests = vi.fn(async () => {})
+const refreshActivity = vi.fn(async () => {})
 const bootstrapError = ref<unknown>(null)
 
 const nextInvoice = {
@@ -131,6 +109,12 @@ const stubs = {
   IconAlertCircle: true,
   IconBell: true,
   IconSpinner: true,
+  IconUser: true,
+  IconBuilding: true,
+  IconDocumentText: true,
+  IconReceipt: true,
+  IconCalendar: true,
+  IconMessageCircle: true,
 }
 
 function mountHome() {
@@ -138,14 +122,15 @@ function mountHome() {
     global: {
       stubs,
       mocks: { navigateTo: navigateToMock },
-      components: { PortalDebtSummary, PortalHomeAttention, PortalHomeShortcuts, PortalButton },
+      components: { PortalDebtSummary, PortalHomeActivity, PortalHomeHero, PortalHomeRoomCard, PortalHomeShortcuts, PortalButton },
     },
   })
 }
 
 function setContract(managementContact: TenantManagementContact | null) {
   contract.value = {
-    id: 'c1', roomNumber: '101', buildingName: 'Tòa A', managementContact,
+    id: 'c1', roomNumber: '101', buildingName: 'Tòa A', contractCode: 'HĐ-1', endDate: '2027-01-01',
+    status: 'active', assignmentRole: 'primary', primaryTenantName: null, managementContact,
   } as TenantContractSummary
 }
 
@@ -154,9 +139,13 @@ describe('portal home — action-first composition', () => {
     navigateToMock.mockClear()
     refreshInvoices.mockClear()
     refreshOpenRequests.mockClear()
+    refreshActivity.mockClear()
     bootstrapError.value = null
     openRequests.value = 2
-    unread.value = 3
+    activity.value = [{
+      id: 'n1', kind: 'invoice.issued', title: 'Hóa đơn tháng 10/2026 đã được phát hành',
+      createdAt: '2026-11-01T02:00:00Z', readAt: null, isRead: false,
+    }]
     setContract({ phone: '0901234567', zalo: '0901234567' })
     summary.value = {
       outstandingAmount: 1_200_000, outstandingCount: 3, overdueAmount: 0, overdueCount: 0, nextInvoice,
@@ -173,26 +162,33 @@ describe('portal home — action-first composition', () => {
     vi.stubGlobal('usePortalOpenRequestCount', () => ({
       count: computed(() => openRequests.value), status: ref('success'), refresh: refreshOpenRequests,
     }))
-    vi.stubGlobal('usePortalNotifications', () => ({ unreadCount: unread }))
+    vi.stubGlobal('usePortalRecentActivity', () => ({
+      items: activity, status: ref('success'), refresh: refreshActivity,
+    }))
   })
 
-  it('shows the debt block, attention items and shortcuts in that order', () => {
-    const text = mountHome().text()
-    expect(text.indexOf('Xem hóa đơn')).toBeGreaterThan(-1)
-    expect(text.indexOf('Xem hóa đơn')).toBeLessThan(text.indexOf('Cần chú ý'))
-    expect(text.indexOf('Cần chú ý')).toBeLessThan(text.indexOf('Báo sự cố'))
-  })
-
-  it('lists open requests and unread notifications in the attention block', () => {
+  it('greets, then shows the invoice, the room, quick support and recent activity in order', () => {
     const wrapper = mountHome()
-    expect(wrapper.get('a[href="/portal/requests"]').text()).toContain('2 yêu cầu đang xử lý')
-    expect(wrapper.get('a[href="/portal/notifications"]').text()).toContain('3 thông báo chưa đọc')
+    expect(wrapper.get('[data-hero-name]').text()).toBe('Khách')
+    expect(wrapper.get('[data-room-code]').text()).toBe('101')
+    expect(wrapper.get('[data-portal-identity]').attributes('href')).toBe('/portal/room')
+    const text = wrapper.text()
+    const order = ['Khách', 'Thanh toán ngay', 'Tòa A', 'Hỗ trợ nhanh', 'Hoạt động gần đây'].map(label => text.indexOf(label))
+    expect(order.every(position => position > -1)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 
-  it('hides the attention block when nothing needs attention', () => {
-    openRequests.value = 0
-    unread.value = 0
-    expect(mountHome().text()).not.toContain('Cần chú ý')
+  it('surfaces open requests on the shortcut badge and first in recent activity', () => {
+    const wrapper = mountHome()
+    expect(wrapper.get('[data-open-requests]').text()).toBe('2 đang xử lý')
+    expect(wrapper.get('[data-activity-row="requests"]').text()).toContain('2 yêu cầu đang được xử lý')
+    expect(wrapper.get('[data-activity-row="notification"]').attributes('href')).toBe('/portal/notifications/n1')
+  })
+
+  it('drops the old attention and recent-invoice blocks', () => {
+    const text = mountHome().text()
+    expect(text).not.toContain('Cần chú ý')
+    expect(text).not.toContain('Hóa đơn gần đây')
   })
 
   it('offers the contact shortcuts only when management published a number', () => {
@@ -234,14 +230,15 @@ describe('portal home — action-first composition', () => {
     bootstrapError.value = new Error('boom')
     const wrapper = mountHome()
     expect(wrapper.get('[data-empty]').attributes('data-action')).toBe('Thử lại')
-    expect(wrapper.text()).not.toContain('Cần chú ý')
+    expect(wrapper.text()).not.toContain('Hỗ trợ nhanh')
   })
 
-  it('pull-to-refresh refreshes invoices and open requests together and resolves true on success', async () => {
+  it('pull-to-refresh refreshes invoices, open requests and activity together and resolves true on success', async () => {
     mountHome()
     await expect(pullToRefresh!()).resolves.toBe(true)
     expect(refreshInvoices).toHaveBeenCalledTimes(1)
     expect(refreshOpenRequests).toHaveBeenCalledTimes(1)
+    expect(refreshActivity).toHaveBeenCalledTimes(1)
   })
 
   it('pull-to-refresh resolves false when the invoice refresh leaves a bootstrap error', async () => {

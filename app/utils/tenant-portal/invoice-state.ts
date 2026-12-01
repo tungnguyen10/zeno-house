@@ -27,3 +27,17 @@ export function portalInvoiceState(invoice: InvoiceStateInput, today = portalTod
     graceLabel: inGrace ? `Đang trong thời gian gia hạn đến ${formatViDate(invoice.overdueDate)}` : null,
   }
 }
+
+const DAY_MS = 86_400_000
+const DUE_SOON_DAYS = 5
+
+/** Days left (or passed) on an outstanding invoice, toned by how urgent it is. */
+export function portalDueCountdown(invoice: InvoiceStateInput, today = portalToday()) {
+  const state = portalInvoiceState(invoice, today)
+  if (!state.outstanding || !invoice.dueDate) return null
+  const days = Math.round((Date.parse(invoice.dueDate) - Date.parse(today)) / DAY_MS)
+  if (state.overdue) return { text: `quá hạn ${-days} ngày`, tone: 'late' as const }
+  if (days < 0) return { text: `đã qua hạn ${-days} ngày`, tone: 'soon' as const }
+  if (days === 0) return { text: 'đến hạn hôm nay', tone: 'soon' as const }
+  return { text: `còn ${days} ngày`, tone: days <= DUE_SOON_DAYS ? 'soon' as const : 'neutral' as const }
+}

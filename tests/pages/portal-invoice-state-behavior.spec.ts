@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import Home from '~/pages/portal/index.vue'
 import InvoiceDetail from '~/pages/portal/invoices/[id].vue'
+import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
+import PortalHomeHero from '~/components/portal/PortalHomeHero.vue'
+import PortalHomeRoomCard from '~/components/portal/PortalHomeRoomCard.vue'
 import PortalStatusBadge from '~/components/portal/PortalStatusBadge.vue'
 import type { TenantFinancialSummary, TenantInvoiceDetail } from '~/types/tenant-portal'
 
@@ -37,6 +40,19 @@ const stubs = {
   IconRefresh: true,
   IconAlertCircle: true,
 }
+// Home sections outside the debt card are covered by their own specs.
+const homeStubs = {
+  ...stubs,
+  PortalHomeHero: true,
+  PortalHomeRoomCard: true,
+  PortalHomeShortcuts: true,
+  PortalHomeActivity: true,
+  IconCalendar: true,
+  IconReceipt: true,
+  IconCheckSmall: true,
+  IconUser: true,
+  IconBuilding: true,
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -60,6 +76,7 @@ beforeEach(() => {
     count: computed(() => 0), status: ref('success'), refresh: vi.fn(),
   }))
   vi.stubGlobal('usePortalNotifications', () => ({ unreadCount: ref(0) }))
+  vi.stubGlobal('usePortalRecentActivity', () => ({ items: ref([]), status: ref('success'), refresh: vi.fn() }))
   vi.stubGlobal('usePortalInvoices', () => ({
     invoices: computed(() => latest.value ? [latest.value] : []), latest, financialSummary: summary,
     status: ref('success'), error: ref(null), refresh: vi.fn(),
@@ -114,58 +131,50 @@ describe('invoice obligations rendered across portal surfaces', () => {
     wrapper.unmount()
   })
 
-  it('uses overdue treatment for a separate recent partial invoice on home', () => {
-    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
-    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Quá hạn')
-    expect(wrapper.findAll('.portal-money').at(-1)?.classes()).toContain('portal-money--overdue')
-    expect(wrapper.text()).toContain('Đã trả 400.000')
-    wrapper.unmount()
-  })
-
-  it('omits the recent heading when the only invoice is already the priority action', () => {
+  it('counts overdue days on the home debt card once grace has ended', () => {
     summary.value = {
       outstandingAmount: 600_000, outstandingCount: 1, overdueAmount: 600_000,
-      overdueCount: 1, nextInvoice: latest.value,
+      overdueCount: 1, nextInvoice: fixture(),
     }
-    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
-    expect(wrapper.text()).toContain('Toàn bộ công nợ')
-    expect(wrapper.text()).not.toContain('Hóa đơn gần đây')
+    const wrapper = mount(Home, { global: { stubs: { ...homeStubs, PortalDebtSummary: false }, components: { PortalDebtSummary } } })
+    expect(wrapper.get('[data-debt-figure]').classes()).toContain('portal-money--overdue')
+    const due = wrapper.get('[data-debt-due]')
+    expect(due.text()).toBe('Hạn thanh toán: 1/11/2026 (quá hạn 5 ngày)')
+    expect(due.classes()).toContain('text-portal-danger-ink')
     wrapper.unmount()
   })
 
-  it('keeps latest paid history visible alongside older prioritized debt', () => {
-    latest.value = fixture({ id: 'latest-paid', status: 'paid', paidAmount: 1_000_000, balanceAmount: 0 })
+  it('keeps a partial debt inside grace as a warning, not overdue, on home', () => {
+    vi.setSystemTime(new Date('2026-11-03T03:00:00Z'))
     summary.value = {
-      outstandingAmount: 600_000, outstandingCount: 1, overdueAmount: 600_000,
-      overdueCount: 1, nextInvoice: fixture({ id: 'older-unpaid' }),
+      outstandingAmount: 600_000, outstandingCount: 1, overdueAmount: 0,
+      overdueCount: 0, nextInvoice: fixture(),
     }
-    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
-    expect(wrapper.text()).toContain('Toàn bộ công nợ')
-    expect(wrapper.text()).toContain('Hóa đơn gần đây')
-    expect(wrapper.getComponent(PortalStatusBadge).text()).toBe('Đã thanh toán')
+    const wrapper = mount(Home, { global: { stubs: { ...homeStubs, PortalDebtSummary: false }, components: { PortalDebtSummary } } })
+    expect(wrapper.get('[data-debt-figure]').classes()).toContain('portal-money--due')
+    expect(wrapper.get('[data-debt-due]').text()).toBe('Hạn thanh toán: 1/11/2026 (đã qua hạn 2 ngày)')
+    expect(wrapper.text()).toContain('Đang trong thời gian gia hạn đến 4/11/2026')
     wrapper.unmount()
   })
 
-  it('provides an intentional empty state when no invoice has been issued', () => {
-    latest.value = null
-    const wrapper = mount(Home, { global: { stubs, components: { PortalStatusBadge } } })
-    expect(wrapper.text()).toContain('Hóa đơn sẽ xuất hiện tại đây khi được phát hành.')
-    wrapper.unmount()
-  })
-
-  it('renders the identity as one line above the debt summary, before history (D3)', () => {
+  it('puts the debt card between the greeting and the room card, before opt-in (D3)', () => {
     vi.stubGlobal('usePortalContract', () => ({
-      contract: ref({ roomNumber: '101', buildingName: 'Tòa A', assignmentRole: 'primary' }),
+      contract: ref({ roomNumber: '101', buildingName: 'Tòa A', assignmentRole: 'primary', contractCode: 'HĐ-A', endDate: '2027-01-01', status: 'active' }),
       status: ref('success'),
     }))
-    const wrapper = mount(Home, { global: { stubs: { ...stubs, ClientOnly: { template: '<div><slot /></div>' }, PortalPushOptIn: { template: '<aside>Bật thông báo</aside>' } } } })
-    const identity = wrapper.get('[data-portal-identity]')
-    expect(identity.text()).toMatch(/^Phòng 101 · Tòa A · Chào buổi \S+, Khách giả lập$/)
-    expect(identity.attributes('href')).toBe('/portal/room')
+    const wrapper = mount(Home, {
+      global: {
+        stubs: { ...homeStubs, PortalHomeHero: false, PortalHomeRoomCard: false, IconDocumentText: true, ClientOnly: { template: '<div><slot /></div>' }, PortalPushOptIn: { template: '<aside>Bật thông báo</aside>' } },
+        components: { PortalHomeHero, PortalHomeRoomCard },
+      },
+    })
+    expect(wrapper.get('[data-hero-name]').text()).toBe('Khách giả lập')
+    expect(wrapper.get('[data-room-code]').text()).toBe('101')
+    expect(wrapper.get('[data-portal-identity]').attributes('href')).toBe('/portal/room')
     const text = wrapper.text()
-    expect(text.indexOf('Phòng 101')).toBeLessThan(text.indexOf('Toàn bộ công nợ'))
-    expect(text.indexOf('Toàn bộ công nợ')).toBeLessThan(text.indexOf('Hóa đơn gần đây'))
-    expect(text.indexOf('Hóa đơn gần đây')).toBeLessThan(text.indexOf('Bật thông báo'))
+    expect(text.indexOf('Khách giả lập')).toBeLessThan(text.indexOf('Toàn bộ công nợ'))
+    expect(text.indexOf('Toàn bộ công nợ')).toBeLessThan(text.indexOf('Tòa A'))
+    expect(text.indexOf('Tòa A')).toBeLessThan(text.indexOf('Bật thông báo'))
     wrapper.unmount()
   })
 })

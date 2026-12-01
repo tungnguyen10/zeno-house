@@ -124,7 +124,7 @@ The portal SHALL apply an explicit, reused type scale (display, title, heading, 
 ---
 
 ### Requirement: Money statement treatment as signature element
-The portal SHALL present monetary amounts (invoice balances and totals) with a consistent statement treatment using tabular numerals and a currency unit rendered distinctly from the figure, and the amount SHALL be colored by payment status through one accent mapping (`paid`, `due`, `overdue`). The invoice statement surfaces (home debt block and latest invoice, invoices list, invoice detail) SHALL indicate paid, due, or overdue through the status-colored amount and the shared status badge; cards SHALL NOT carry a decorative status side-stripe.
+The portal SHALL present monetary amounts (invoice balances and totals) with a consistent statement treatment using tabular numerals and a currency unit rendered distinctly from the figure, and the amount SHALL be colored by payment status through one accent mapping (`paid`, `due`, `overdue`). The invoice statement surfaces (home debt card, invoices list, invoice detail) SHALL indicate paid, due, or overdue through the status-colored amount (plus the shared status badge on the list and detail, and the toned due countdown on the home card); cards SHALL NOT carry a decorative status side-stripe.
 
 #### Scenario: Amounts use tabular numerals and unit styling
 - **WHEN** a monetary amount is displayed in the portal
@@ -276,7 +276,7 @@ The Hóa đơn page SHALL summarize recent invoice activity from the invoices al
 ---
 
 ### Requirement: Action-first portal home
-The portal home SHALL open with a single-line identity (room, building and greeting, linking to Nơi ở; room and contract details live on Nơi ở), then show the server-owned complete-scope `financialSummary` as the first content region: outstanding amount/count, overdue amount/count, the prioritized `nextInvoice` and one primary `Xem hóa đơn` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. The home SHALL then show, in order, `Cần chú ý` (only non-zero items: open support requests and unread notifications), the latest invoice as secondary history, shortcuts, and device-notification opt-in, so opt-in follows the money regions rather than interrupting them. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data.
+The portal home SHALL open with a greeting (time-of-day greeting, the tenant's full name, and an avatar linking to Tài khoản), then show the server-owned complete-scope `financialSummary` as the first content region: a tinted invoice card with the month (one payable invoice) or the outstanding count, the outstanding amount, the next due date with a whole-day countdown toned by urgency (`còn N ngày`, `đến hạn hôm nay`, `đã qua hạn N ngày` in grace, `quá hạn N ngày` after it), the overdue amount/count when several invoices are payable, and one primary `Thanh toán ngay` action. Overdue obligations SHALL precede other debt, with earlier known due dates first. The home SHALL then show, in order, a room card (room, building, role, `Đang thuê` for an active contract, contract end date; the whole card links to Nơi ở, or a dashed non-interactive card without active housing), `Hỗ trợ nhanh` tiles, `Hoạt động gần đây`, and device-notification opt-in, so opt-in follows the money regions rather than interrupting them. A bootstrap failure SHALL replace content with an explicit retry state instead of being rendered as empty business data. The home SHALL NOT show room photos, request categories or other data the platform does not store.
 
 #### Scenario: An older obligation remains unpaid
 - **WHEN** an older authorized invoice has payable debt, even beyond the loaded page or while the latest invoice is paid
@@ -285,12 +285,13 @@ The portal home SHALL open with a single-line identity (room, building and greet
 
 #### Scenario: No payable obligation remains
 - **WHEN** the server reports no outstanding invoices
-- **THEN** the debt region shows that state and the latest invoice remains available as history
+- **THEN** the debt region shows that state without a payment action
 
-#### Scenario: The only recent invoice is already the debt action
-- **WHEN** the latest invoice is the same invoice shown as the prioritized debt action
-- **THEN** the home omits the duplicate recent card and its stranded section heading
-- **AND** a genuinely empty history still has an intentional empty state
+#### Scenario: Recent activity
+- **WHEN** the home renders `Hoạt động gần đây`
+- **THEN** it lists open support requests first (when any) and the three newest notifications with a Vietnam-clock time (`Hôm nay`, `Hôm qua` or the date) and an unread marker, each linking to its destination, plus `Xem tất cả` to the inbox
+- **AND** it refreshes when the shell's notification revision changes or the home is pulled to refresh
+- **AND** an empty history shows an explanation and a failed first load shows `Thử lại`, without hiding the rest of the home
 
 #### Scenario: Bootstrap fails
 - **WHEN** the portal bootstrap request fails
@@ -299,20 +300,20 @@ The portal home SHALL open with a single-line identity (room, building and greet
 
 #### Scenario: One payable invoice opens directly
 - **WHEN** the complete-scope summary has exactly one payable invoice
-- **THEN** `Xem hóa đơn` opens that invoice's detail
+- **THEN** `Thanh toán ngay` opens that invoice's detail, where the transfer instructions are
 
 #### Scenario: Several payable invoices open the list
 - **WHEN** the complete-scope summary has more than one payable invoice
-- **THEN** `Xem hóa đơn` opens `/portal/invoices?view=outstanding`, which scrolls to the `Cần thanh toán` group
+- **THEN** `Thanh toán ngay` opens `/portal/invoices?view=outstanding`, which scrolls to the `Cần thanh toán` group
 
-#### Scenario: Attention lists only what needs attention
-- **WHEN** the tenant has open support requests (`new` or `in_progress`, counted from the request list `status=open` total) and/or unread notifications
-- **THEN** `Cần chú ý` shows one row per non-zero item, linking to Hỗ trợ and to the notification inbox
-- **AND** when both counts are zero the block is not rendered
+#### Scenario: Open requests stay visible
+- **WHEN** the tenant has open support requests (`new` or `in_progress`, counted from the request list `status=open` total)
+- **THEN** the `Yêu cầu của tôi` tile shows the count as a badge and `Hoạt động gần đây` leads with an `N yêu cầu đang được xử lý` row linking to Hỗ trợ
+- **AND** with no open request neither the badge nor the row is rendered; unread notifications stay on the header bell
 
 #### Scenario: Report an issue shortcut
 - **WHEN** a tenant opens the home
-- **THEN** a `Báo sự cố` shortcut opens `/portal/requests?compose=1`
+- **THEN** a `Báo sự cố` tile in `Hỗ trợ nhanh` opens `/portal/requests?compose=1`
 
 #### Scenario: Contact management shortcut only when published
 - **WHEN** the housing contract carries a published `managementContact`
@@ -320,8 +321,9 @@ The portal home SHALL open with a single-line identity (room, building and greet
 - **AND** when no number is published no contact shortcut, placeholder or disabled control is shown
 
 #### Scenario: No duplicate navigation cards
-- **WHEN** the home renders its shortcuts
-- **THEN** it adds no shortcut cards for destinations already in the primary navigation (invoices, residence, profile)
+- **WHEN** the home renders `Hỗ trợ nhanh`
+- **THEN** it adds no tiles for destinations already in the primary navigation (invoices, residence, profile); the room card and the greeting avatar are the only home links to Nơi ở and Tài khoản
+- **AND** the tiles share one row equally, so fewer published contact channels never leave empty grid cells
 
 ---
 
@@ -489,7 +491,7 @@ Tenant invoice detail and latest-outstanding surfaces SHALL display the invoice 
 
 #### Scenario: Part-paid debt passes grace
 - **WHEN** a partial invoice retains a positive balance after its overdue date
-- **THEN** home recent cards, invoice list and detail use the derived overdue badge/accent
+- **THEN** the home debt card, invoice list and detail use the derived overdue accent (and the badge where one is shown)
 - **AND** paid, remaining and total amounts remain unchanged, with no write to its stored financial status
 
 #### Scenario: Legacy due date is missing

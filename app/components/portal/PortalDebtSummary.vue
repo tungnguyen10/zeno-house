@@ -1,12 +1,29 @@
 <script setup lang="ts">
 import type { TenantPortalBootstrap } from '~/types/tenant-portal'
 import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
-import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
+import { portalDueCountdown, portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
 
 const props = defineProps<{ summary: TenantPortalBootstrap['financialSummary'] }>()
 const emit = defineEmits<{ (e: 'openInvoice', id: string): void; (e: 'openHistory'): void }>()
 const next = computed(() => props.summary.nextInvoice)
 const nextState = computed(() => next.value ? portalInvoiceState(next.value) : null)
+const countdown = computed(() => next.value ? portalDueCountdown(next.value) : null)
+const single = computed(() => props.summary.outstandingCount === 1 && next.value !== null)
+const overdue = computed(() => props.summary.overdueCount > 0)
+
+function periodOf(invoice: { periodMonth: number; periodYear: number }) {
+  return `${String(invoice.periodMonth).padStart(2, '0')}/${invoice.periodYear}`
+}
+
+const title = computed(() => single.value && next.value
+  ? `Hóa đơn tháng ${periodOf(next.value)}`
+  : `Tổng còn phải thanh toán · ${props.summary.outstandingCount} hóa đơn`)
+
+const dueToneClass = computed(() => {
+  if (countdown.value?.tone === 'late') return 'text-portal-danger-ink'
+  if (countdown.value?.tone === 'soon') return 'text-portal-warning-ink'
+  return 'text-portal-body'
+})
 
 // Several unpaid invoices belong in the list; a single one opens directly.
 function onCta() {
@@ -16,48 +33,55 @@ function onCta() {
 </script>
 
 <template>
-  <section aria-labelledby="portal-debt-heading" class="space-y-3">
-    <h2 id="portal-debt-heading" class="portal-type-heading text-portal-title">Công nợ cần xử lý</h2>
-    <PortalCard>
-      <template v-if="summary.outstandingCount > 0">
-        <p class="portal-type-caption text-portal-body">Tổng còn phải thanh toán · {{ summary.outstandingCount }} hóa đơn</p>
-        <p
-          data-debt-figure
-          class="portal-money portal-type-display mt-1 break-words"
-          :class="summary.overdueCount > 0 ? 'portal-money--overdue' : 'portal-money--due'"
+  <section aria-labelledby="portal-debt-heading">
+    <h2 id="portal-debt-heading" class="sr-only">Công nợ cần xử lý</h2>
+    <div
+      v-if="summary.outstandingCount > 0"
+      data-debt-card
+      class="rounded-2xl border p-4"
+      :class="overdue ? 'border-portal-danger/25 bg-portal-danger/5' : 'border-portal-accent/15 bg-portal-accent-soft'"
+    >
+      <div class="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          class="flex size-11 shrink-0 items-center justify-center rounded-full bg-portal-surface"
+          :class="overdue ? 'text-portal-danger-ink' : 'text-portal-accent'"
         >
-          <span>{{ formatCurrencyNumber(summary.outstandingAmount) }}</span><span class="portal-money-unit">₫</span>
+          <IconReceipt class="size-5" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p data-debt-title class="portal-type-body font-medium text-portal-title">{{ title }}</p>
+          <p
+            data-debt-figure
+            class="portal-money portal-type-display mt-0.5 break-words"
+            :class="overdue ? 'portal-money--overdue' : 'portal-money--due'"
+          >
+            <span>{{ formatCurrencyNumber(summary.outstandingAmount) }}</span><span class="portal-money-unit">₫</span>
+          </p>
+        </div>
+      </div>
+      <div class="mt-3 space-y-1 border-t border-portal-border/60 pt-3">
+        <p v-if="!single && next" class="portal-type-body text-portal-body">
+          Gần nhất: kỳ {{ periodOf(next) }} còn <span class="portal-money font-medium text-portal-title">{{ formatCurrency(next.balanceAmount) }}</span>
         </p>
-        <p v-if="summary.overdueCount > 0" class="portal-type-body mt-2 text-portal-danger-ink">
+        <p v-if="next && nextState" data-debt-due class="portal-type-body flex items-start gap-1.5" :class="dueToneClass">
+          <IconCalendar class="mt-[3px] size-4 shrink-0" aria-hidden="true" />
+          <span v-if="countdown">Hạn thanh toán: {{ nextState.dueLabel }} ({{ countdown.text }})</span>
+          <span v-else>{{ nextState.dueLabel }}</span>
+        </p>
+        <p v-if="nextState?.graceLabel" class="portal-type-caption text-portal-warning-ink">{{ nextState.graceLabel }}.</p>
+        <p v-if="overdue && !single" class="portal-type-body text-portal-danger-ink">
           Trong đó {{ summary.overdueCount }} hóa đơn quá hạn: {{ formatCurrency(summary.overdueAmount) }}.
         </p>
-        <div v-if="next && nextState" class="mt-4 border-t border-portal-border pt-4">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="portal-type-label break-words text-portal-title">Kỳ {{ String(next.periodMonth).padStart(2, '0') }}/{{ next.periodYear }}</p>
-              <p class="portal-type-caption mt-1 break-words text-portal-body">{{ next.invoiceCode }}</p>
-            </div>
-            <PortalStatusBadge :status="nextState.overdue ? 'overdue' : next.status" />
-          </div>
-          <dl class="mt-3 space-y-2">
-            <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
-              <dt class="portal-type-body text-portal-body">Còn lại của hóa đơn này</dt>
-              <dd class="portal-money portal-type-label text-portal-title">{{ formatCurrency(next.balanceAmount) }}</dd>
-            </div>
-            <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
-              <dt class="portal-type-body text-portal-body">Hạn thanh toán</dt>
-              <dd class="portal-type-body font-medium text-portal-title">{{ nextState.dueLabel }}</dd>
-            </div>
-          </dl>
-          <p v-if="nextState.graceLabel" class="portal-type-caption mt-2 text-portal-warning-ink">{{ nextState.graceLabel }}</p>
-        </div>
-        <PortalButton data-debt-cta block class="mt-4" @click="onCta">Xem hóa đơn</PortalButton>
-      </template>
-      <div v-else class="flex items-start gap-3">
-        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-portal-positive/10 text-portal-positive-ink" aria-hidden="true"><IconCheckSmall class="size-5" /></span>
-        <div>
-          <p class="portal-type-label text-portal-title">Không có khoản cần thanh toán</p>
-          <p class="portal-type-body mt-1 text-portal-body">Các khoản đã được cập nhật theo ghi nhận của quản lý.</p>
+      </div>
+      <PortalButton data-debt-cta block size="lg" class="mt-4" @click="onCta">Thanh toán ngay</PortalButton>
+    </div>
+    <PortalCard v-else>
+      <div class="flex items-center gap-3">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-portal-positive/10 text-portal-positive-ink" aria-hidden="true"><IconCheckSmall class="size-5" /></span>
+        <div class="min-w-0">
+          <p class="portal-type-body font-semibold text-portal-title">Không có khoản cần thanh toán</p>
+          <p class="portal-type-caption mt-0.5 text-portal-body">Các khoản đã được cập nhật theo ghi nhận của quản lý.</p>
         </div>
       </div>
     </PortalCard>

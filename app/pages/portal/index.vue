@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { portalInvoiceStatementAccent } from '~/utils/constants/portal-status'
-import { formatCurrency, formatCurrencyNumber } from '~/utils/format/currency'
 import { portalGreeting } from '~/utils/tenant-portal/greeting'
-import { portalInvoiceState } from '~/utils/tenant-portal/invoice-state'
 
 definePageMeta({
   layout: 'tenant',
@@ -16,27 +13,23 @@ setChrome({ title: 'Zeno House', back: null })
 const { profile, status: profileStatus } = usePortalProfile()
 const { contract, status: contractStatus } = usePortalContract()
 const {
-  latest,
   financialSummary,
   status: invoiceStatus,
   error: bootstrapError,
   refresh: refreshInvoices,
 } = usePortalInvoices()
 const { count: openRequestCount, refresh: refreshOpenRequests } = usePortalOpenRequestCount()
-const { unreadCount } = usePortalNotifications()
+const { items: activity, status: activityStatus, refresh: refreshActivity } = usePortalRecentActivity()
 
 const loading = computed(
   () => !profile.value && (profileStatus.value === 'pending'
     || contractStatus.value === 'pending'
     || invoiceStatus.value === 'pending'),
 )
-const latestState = computed(() => latest.value ? portalInvoiceState(latest.value) : null)
-const showLatest = computed(() => latest.value && latest.value.id !== financialSummary.value?.nextInvoice?.id)
-
 const greeting = computed(() => portalGreeting())
 
 async function refreshAll() {
-  await Promise.all([refreshInvoices(), refreshOpenRequests()])
+  await Promise.all([refreshInvoices(), refreshOpenRequests(), refreshActivity()])
   return !bootstrapError.value
 }
 </script>
@@ -55,19 +48,15 @@ async function refreshAll() {
 
       <template v-else>
       <p v-if="loading" class="sr-only" role="status">Đang tải trang chủ…</p>
-      <!-- Identity line -->
-      <div v-if="loading" class="flex min-h-11 items-center">
-        <PortalSkeleton variant="line" class="max-w-64" />
+      <!-- Greeting -->
+      <div v-if="loading" class="flex items-center gap-3" aria-hidden="true">
+        <div class="flex-1 space-y-2">
+          <PortalSkeleton class="h-4 w-32 rounded-md" />
+          <PortalSkeleton class="h-7 w-52 max-w-full rounded-md" />
+        </div>
+        <PortalSkeleton variant="avatar" />
       </div>
-      <NuxtLink
-        v-else-if="contract"
-        to="/portal/room"
-        data-portal-identity
-        class="-mx-1 flex min-h-11 min-w-0 items-center gap-1 rounded-xl px-1 text-portal-body transition-colors [@media(hover:hover)]:hover:text-portal-title focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent motion-reduce:transition-none"
-      ><span class="min-w-0 flex-1 truncate portal-type-body"><span class="font-semibold text-portal-title">Phòng {{ contract.roomNumber }}</span> · {{ contract.buildingName }} · {{ greeting }}, {{ profile?.fullName ?? 'Người thuê' }}</span><IconChevronRight class="size-4 shrink-0 text-portal-muted" aria-hidden="true" /></NuxtLink>
-      <p v-else data-portal-identity class="flex min-h-11 min-w-0 items-center portal-type-body text-portal-body">
-        <span class="truncate">{{ greeting }}, {{ profile?.fullName ?? 'Người thuê' }} · Chưa có nơi ở đang hoạt động.</span>
-      </p>
+      <PortalHomeHero v-else :greeting="greeting" :full-name="profile?.fullName" />
 
       <PortalDebtSummary
         v-if="!loading && financialSummary"
@@ -77,45 +66,22 @@ async function refreshAll() {
       />
       <PortalSkeleton v-else-if="loading" variant="statement" />
 
-      <PortalHomeAttention
+      <PortalHomeRoomCard v-if="!loading" :contract="contract" />
+      <PortalSkeleton v-else variant="card" />
+
+      <PortalHomeShortcuts
         v-if="!loading"
+        :contact="contract?.managementContact ?? null"
         :open-requests="openRequestCount"
-        :unread="unreadCount"
       />
 
-      <!-- Latest history is secondary to unresolved balances across all periods. -->
-      <section v-if="!loading && (showLatest || !latest)" class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="portal-type-heading text-portal-title">Hóa đơn gần đây</h2>
-          <NuxtLink to="/portal/invoices" class="portal-type-label inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-portal-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-portal-accent">
-            Xem tất cả<IconChevronRight class="size-4" aria-hidden="true" />
-          </NuxtLink>
-        </div>
-        <PortalCard
-          v-if="showLatest && latest && latestState"
-          :to="`/portal/invoices/${latest.id}`"
-        >
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="portal-type-label text-portal-title">Kỳ {{ String(latest.periodMonth).padStart(2, '0') }}/{{ latest.periodYear }}</p>
-              <p class="portal-type-caption mt-1 break-words text-portal-body">{{ latest.invoiceCode }}</p>
-            </div>
-            <PortalStatusBadge :status="latestState.displayStatus" />
-          </div>
-          <p
-            class="portal-money portal-type-title mt-3"
-            :class="latest.status === 'void' ? 'text-portal-body' : `portal-money--${portalInvoiceStatementAccent(latestState.displayStatus)}`"
-          ><span>{{ formatCurrencyNumber(latest.totalAmount) }}</span><span class="portal-money-unit">₫</span></p>
-          <p class="portal-type-caption mt-1 text-portal-body">Đã trả {{ formatCurrency(latest.paidAmount) }}</p>
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-portal-border pt-3">
-            <p class="portal-type-caption text-portal-body">{{ latest.status === 'void' ? 'Hóa đơn đã hủy' : latestState.outstanding ? latestState.dueLabel : 'Đã hoàn tất' }}</p>
-            <span class="portal-type-label inline-flex items-center gap-1 text-portal-accent">Xem chi tiết<IconChevronRight class="size-4" aria-hidden="true" /></span>
-          </div>
-        </PortalCard>
-        <p v-else-if="!latest" class="portal-type-body text-portal-body">Hóa đơn sẽ xuất hiện tại đây khi được phát hành.</p>
-      </section>
-
-      <PortalHomeShortcuts v-if="!loading" :contact="contract?.managementContact ?? null" />
+      <PortalHomeActivity
+        v-if="!loading"
+        :items="activity"
+        :status="activityStatus"
+        :open-requests="openRequestCount"
+        @retry="refreshActivity"
+      />
 
       <!-- Device notifications come after the money flow so they never interrupt it. -->
       <ClientOnly>
