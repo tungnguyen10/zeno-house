@@ -7,7 +7,9 @@ import Room from '~/pages/portal/room.vue'
 import PortalButton from '~/components/portal/PortalButton.vue'
 import PortalCard from '~/components/portal/PortalCard.vue'
 import PortalDebtSummary from '~/components/portal/PortalDebtSummary.vue'
-import PortalHomeAttention from '~/components/portal/PortalHomeAttention.vue'
+import PortalHomeActivity from '~/components/portal/PortalHomeActivity.vue'
+import PortalHomeHero from '~/components/portal/PortalHomeHero.vue'
+import PortalHomeRoomCard from '~/components/portal/PortalHomeRoomCard.vue'
 import PortalHomeShortcuts from '~/components/portal/PortalHomeShortcuts.vue'
 import PortalManagementContact from '~/components/portal/PortalManagementContact.vue'
 import PortalStatusBadge from '~/components/portal/PortalStatusBadge.vue'
@@ -94,12 +96,20 @@ const stubs = {
   IconSpinner: true,
   IconRefresh: true,
   IconDoor: true,
+  IconUser: true,
+  IconBuilding: true,
+  IconDocumentText: true,
+  IconReceipt: true,
+  IconCalendar: true,
+  IconMessageCircle: true,
 }
 const components = {
   PortalButton,
   PortalCard,
   PortalDebtSummary,
-  PortalHomeAttention,
+  PortalHomeActivity,
+  PortalHomeHero,
+  PortalHomeRoomCard,
   PortalHomeShortcuts,
   PortalManagementContact,
   PortalStatusBadge,
@@ -146,14 +156,16 @@ describe('portal Home — roommate and null data', () => {
       count: computed(() => openRequests.value), status: ref('success'), refresh: vi.fn(async () => {}),
     }))
     vi.stubGlobal('usePortalNotifications', () => ({ unreadCount: unread }))
+    vi.stubGlobal('usePortalRecentActivity', () => ({ items: ref([]), status: ref('success'), refresh: vi.fn(async () => {}) }))
   })
 
-  it('keeps the roommate identity line linked to the residence page', () => {
+  it('keeps the roommate room card linked to the residence page', () => {
     contract.value = makeContract()
     const identity = mountHome().get('[data-portal-identity]')
     expect(identity.element.tagName).toBe('A')
     expect(identity.attributes('href')).toBe('/portal/room')
-    expect(identity.text()).toContain('Phòng 101')
+    expect(identity.get('[data-room-code]').text()).toBe('101')
+    expect(identity.text()).toContain(`Người ở cùng · hợp đồng của ${PRIMARY_NAME}`)
   })
 
   it('renders an intentional empty state with no contract, no debt, no requests and no unread', () => {
@@ -163,7 +175,8 @@ describe('portal Home — roommate and null data', () => {
     expect(wrapper.get('[data-portal-identity]').element.tagName).toBe('P')
     expect(text).toContain('Chưa có nơi ở đang hoạt động')
     expect(text).toContain('Không có khoản cần thanh toán')
-    expect(text).not.toContain('Cần chú ý')
+    expect(text).toContain('Chưa có hoạt động nào')
+    expect(wrapper.find('[data-open-requests]').exists()).toBe(false)
     expect(wrapper.find('[data-debt-cta]').exists()).toBe(false)
     expect(wrapper.find('a[href^="tel:"]').exists()).toBe(false)
     expect(wrapper.find('a[href^="https://zalo.me/"]').exists()).toBe(false)
@@ -181,8 +194,7 @@ describe('portal Home — roommate and null data', () => {
 
     expect(wrapper.get('[data-portal-identity]').attributes('href')).toBe('/portal/room')
     expect(text).toContain('Không có khoản cần thanh toán')
-    expect(text).toContain('Đã hoàn tất')
-    expect(text).not.toContain('Cần chú ý')
+    expect(text).toContain('Người ở cùng · hợp đồng của')
     expect(wrapper.find('a[href^="tel:"]').exists()).toBe(false)
     expect(wrapper.find('a[href^="https://zalo.me/"]').exists()).toBe(false)
     expect(wrapper.get('a[href="/portal/requests?compose=1"]').exists()).toBe(true)
@@ -202,6 +214,7 @@ describe('portal Home — roommate and null data', () => {
 describe('portal Residence — roommate and null data', () => {
   const amendments = ref<unknown[]>([])
   const documents = ref<unknown[]>([])
+  const members = ref<unknown[]>([])
 
   function mountRoom() {
     return mount(Room, { global: { stubs, components } })
@@ -211,11 +224,13 @@ describe('portal Residence — roommate and null data', () => {
     contract.value = makeContract()
     amendments.value = [{ id: 'a1', sequenceNo: 1, title: 'Phụ lục 1' }]
     documents.value = [{ id: 'd1', type: 'contract', versionNo: 1, status: 'signed', signedDate: '2026-01-01', issuedAt: null }]
+    members.value = []
     vi.stubGlobal('definePageMeta', vi.fn())
     vi.stubGlobal('usePortalChrome', () => ({ setChrome: vi.fn() }))
     vi.stubGlobal('usePortalContract', () => ({
       contract, contractAmendments: amendments, status: ref('success'), error: ref(null), refresh: vi.fn(async () => {}),
     }))
+    vi.stubGlobal('usePortalRoomMembers', () => ({ members: computed(() => members.value) }))
     vi.stubGlobal('usePortalContractDocuments', () => ({
       documents: computed(() => documents.value),
       status: ref('success'),
@@ -236,7 +251,7 @@ describe('portal Residence — roommate and null data', () => {
     expect(wrapper.find('[data-contract-documents]').exists()).toBe(false)
     expect(wrapper.find('[data-amendments]').exists()).toBe(false)
     expect(text).not.toContain('Hợp đồng và phụ lục')
-    expect(text).not.toContain('Mở hợp đồng')
+    expect(text).not.toContain('Tải hợp đồng')
     expect(text).not.toContain('Bạn là người đứng tên hợp đồng')
     expectNoBlankHeadings(wrapper)
   })
@@ -266,10 +281,25 @@ describe('portal Residence — roommate and null data', () => {
     contract.value = makeContract({ assignmentRole: 'primary', primaryTenantName: null })
     const wrapper = mountRoom()
     expect(wrapper.find('[data-contract-documents]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Mở hợp đồng')
+    expect(wrapper.text()).toContain('Tải hợp đồng')
     expect(wrapper.get('[data-amendments]').attributes('data-count')).toBe('1')
     expect(wrapper.text()).not.toContain('Người ở cùng')
     expectNoBlankHeadings(wrapper)
+  })
+
+  it('lists room members for both roles and omits the card when the roster is empty', () => {
+    expect(mountRoom().find('[data-room-members]').exists()).toBe(false)
+
+    members.value = [
+      { id: 'o1', fullName: PRIMARY_NAME, role: 'primary', moveInDate: '2026-01-01', isSelf: false },
+      { id: 'o2', fullName: 'Trần Thị B', role: 'roommate', moveInDate: '2026-02-01', isSelf: true },
+    ]
+    const text = mountRoom().get('[data-room-members]').text()
+    expect(text).toContain('Thành viên ở phòng')
+    expect(text).toContain('2 người')
+    expect(text).toContain('Trần Thị B (Bạn)')
+    expect(text).toContain('Người đứng hợp đồng · ở từ')
+    expect(text).toContain('Người ở cùng · ở từ')
   })
 
   it('renders a labelled empty state without a contract', () => {

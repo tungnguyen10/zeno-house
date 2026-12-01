@@ -89,6 +89,15 @@ export interface TenantContractSummary {
   managementContact: TenantManagementContact | null
 }
 
+/** Display-only roster entry for the caller's room; no contact or identity details. */
+export interface TenantRoomMember {
+  id: string
+  fullName: string
+  role: 'primary' | 'roommate'
+  moveInDate: string
+  isSelf: boolean
+}
+
 export interface TenantInvoiceListItem {
   id: string
   invoiceCode: string

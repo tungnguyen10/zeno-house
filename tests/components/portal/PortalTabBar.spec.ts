@@ -38,7 +38,7 @@ describe('PortalTabBar', () => {
     expect(wrapper.text()).toContain('Tài khoản')
   })
 
-  it('uses the five SVG components exported from the Figma dark variant', () => {
+  it('renders the five line icons as dedicated SVG components', () => {
     const wrapper = mountTabBar()
 
     expect(wrapper.findAll('icon-portal-tab-home-dark-stub')).toHaveLength(1)
@@ -48,22 +48,23 @@ describe('PortalTabBar', () => {
     expect(wrapper.findAll('icon-portal-tab-account-dark-stub')).toHaveLength(1)
   })
 
-  it('uses ≥44px touch targets on every tab', () => {
+  it('keeps ≥44px touch targets on every tab', () => {
     const wrapper = mountTabBar()
     for (const link of wrapper.findAll('a')) {
-      expect(link.classes()).toContain('min-h-[56px]')
-      expect(link.classes()).toContain('max-w-[70px]')
+      expect(link.classes()).toContain('min-h-[52px]')
+      expect(link.classes()).toContain('max-w-[72px]')
     }
   })
 
-  it('marks the active tab based on the current route', () => {
+  it('marks the active tab with accent colour and a top indicator, based on the current route', () => {
     const wrapper = mountTabBar()
     const links = wrapper.findAll('a')
     // /portal/invoices → the "Hóa đơn" tab (index 1) is active.
     const active = links[1]!
     expect(active.classes()).toContain('text-portal-accent')
-    expect(active.classes()).toContain('bg-portal-accent-soft')
+    expect(active.classes()).not.toContain('bg-portal-accent-soft')
     expect(active.attributes('aria-current')).toBe('page')
+    expect(active.get('[data-tab-indicator]').classes()).toContain('opacity-100')
     expect(wrapper.get('icon-portal-tab-invoices-dark-stub').classes()).toContain('text-portal-accent')
     // Home tab is exact-match only, so it must NOT be active here.
     const home = links[0]!
@@ -72,18 +73,20 @@ describe('PortalTabBar', () => {
     expect(home.classes()).toContain('active:bg-portal-accent-soft')
     expect(home.classes()).not.toContain('active:scale-[0.98]')
     expect(home.attributes('aria-current')).toBeUndefined()
+    expect(home.get('[data-tab-indicator]').classes()).toContain('opacity-0')
     expect(wrapper.get('icon-portal-tab-home-dark-stub').classes()).toContain('text-portal-muted')
   })
 
-  it('uses the Figma mobile rail surface, active emphasis, and keyboard focus affordances', () => {
+  it('uses a flat hairline rail with safe-area padding and keyboard focus affordances', () => {
     const wrapper = mountTabBar()
     expect(wrapper.get('nav').classes()).toEqual(expect.arrayContaining([
       'portal-safe-bottom',
       'portal-safe-x',
-      'rounded-t-[20px]',
+      'border-t',
       'bg-portal-surface',
       'border-portal-border',
     ]))
+    expect(wrapper.get('nav').classes()).not.toContain('rounded-t-[20px]')
     for (const link of wrapper.findAll('a')) {
       expect(link.classes()).toContain('focus-visible:ring-2')
     }

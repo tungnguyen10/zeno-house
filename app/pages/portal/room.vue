@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PORTAL_CONTRACT_STATUS_STYLES } from '~/utils/constants/portal-status'
 import { formatCurrencyNumber } from '~/utils/format/currency'
+import { formatFileSize } from '~/utils/format/file-size'
 import { formatViDate } from '~/utils/format/time'
 import { contractEndNotice } from '~/utils/tenant-portal/contract-end'
 
@@ -16,6 +17,7 @@ setChrome({ title: 'Nơi ở', back: null })
 const { contract, contractAmendments, status, error, refresh } = usePortalContract()
 const endNotice = computed(() => contract.value?.status === 'active' ? contractEndNotice(contract.value.endDate) : null)
 const officialDocs = usePortalContractDocuments()
+const { members } = usePortalRoomMembers()
 
 async function pullRefresh() {
   await refresh()
@@ -81,6 +83,21 @@ async function pullRefresh() {
               <p class="portal-type-label text-portal-title">Người đứng hợp đồng</p>
               <p class="portal-type-body mt-1 text-portal-body">Bạn là người đứng tên hợp đồng thuê phòng này.</p>
             </template>
+          </PortalCard>
+
+          <PortalCard v-if="members.length" :padded="false" data-room-members>
+            <div class="flex items-baseline justify-between gap-3 px-4 pb-2 pt-4">
+              <h3 class="portal-type-heading text-portal-title">Thành viên ở phòng</h3>
+              <span class="portal-type-caption text-portal-body">{{ members.length }} người</span>
+            </div>
+            <ul class="divide-y divide-portal-border">
+              <li v-for="member in members" :key="member.id" class="px-4 py-3">
+                <p class="portal-type-label truncate text-portal-title">
+                  {{ member.fullName }}<span v-if="member.isSelf" class="font-normal text-portal-body"> (Bạn)</span>
+                </p>
+                <p class="portal-type-caption mt-0.5 text-portal-body">{{ member.role === 'primary' ? 'Người đứng hợp đồng' : 'Người ở cùng' }} · ở từ {{ formatViDate(member.moveInDate) }}</p>
+              </li>
+            </ul>
           </PortalCard>
         </section>
 
@@ -166,9 +183,11 @@ async function pullRefresh() {
                 <li v-for="document in officialDocs.documents.value" :key="document.id" class="space-y-2 px-4 py-3 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
                   <div class="min-w-0">
                     <p class="portal-type-label text-portal-title">{{ document.type === 'appendix' ? 'Phụ lục' : 'Hợp đồng thuê' }} · Bản {{ document.versionNo }}</p>
-                    <p class="portal-type-caption mt-1 text-portal-body">{{ document.status === 'signed' ? 'Đã ký' : 'Đã phát hành' }}<template v-if="document.signedDate || document.issuedAt"> · {{ formatViDate(document.signedDate || document.issuedAt) }}</template></p>
+                    <p data-document-meta class="portal-type-caption mt-1 text-portal-body">
+                      {{ document.status === 'signed' ? 'Đã ký' : 'Đã phát hành' }}<template v-if="document.signedDate || document.issuedAt"> · {{ formatViDate(document.signedDate || document.issuedAt) }}</template> · DOCX<template v-if="document.sizeBytes"> · {{ formatFileSize(document.sizeBytes) }}</template>
+                    </p>
                   </div>
-                  <PortalButton variant="secondary" size="sm" :loading="officialDocs.downloading.value === document.id" :disabled="Boolean(officialDocs.downloading.value && officialDocs.downloading.value !== document.id)" @click="officialDocs.download(document.id)">{{ document.type === 'appendix' ? 'Mở phụ lục' : 'Mở hợp đồng' }}</PortalButton>
+                  <PortalButton class="w-full sm:w-auto" variant="secondary" size="sm" :loading="officialDocs.downloading.value === document.id" :disabled="Boolean(officialDocs.downloading.value && officialDocs.downloading.value !== document.id)" @click="officialDocs.download(document.id)">{{ document.type === 'appendix' ? 'Tải phụ lục' : 'Tải hợp đồng' }}</PortalButton>
                 </li>
               </ul>
             </PortalCard>

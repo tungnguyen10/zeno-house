@@ -81,6 +81,13 @@ describe('portal room refreshed UI', () => {
     expect(documents).toContain('officialDocs.download(document.id)')
   })
 
+  it('keeps each document row to one meta line and a PDF download action', () => {
+    const documents = page.slice(page.indexOf('>Hợp đồng và phụ lục</h2>'), page.indexOf('>Liên hệ ban quản lý</h2>'))
+    expect(documents).toContain('data-document-meta')
+    expect(documents).not.toContain('<dl')
+    expect(documents).toContain('formatFileSize(document.sizeBytes)')
+  })
+
   it('omits the contact heading unless the building published a number', () => {
     const contact = page.slice(page.indexOf('<section v-if="contract.managementContact"'))
     expect(contact.startsWith('<section v-if="contract.managementContact"')).toBe(true)

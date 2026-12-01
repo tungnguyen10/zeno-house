@@ -135,6 +135,7 @@ and all tenant API responses, including errors, carry `private, no-store, max-ag
 | GET / PATCH | `/api/tenant/me` | Own profile / four-field contact update |
 | POST | `/api/tenant/password` | Verified password change |
 | GET | `/api/tenant/contract` | Current primary or roommate terms summary |
+| GET | `/api/tenant/room-members` | Current room roster: names, role, move-in date; no contact or identity data |
 | GET | `/api/tenant/invoices` | Exact scoped pagination |
 | GET | `/api/tenant/invoices/[id]` | Charges, safe payments and issued meter snapshots |
 | GET | `/api/tenant/contract-documents` | Current-primary issued/signed metadata |

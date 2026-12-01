@@ -6,6 +6,7 @@ import type {
   TenantInvoiceMeterReading,
   TenantInvoicePayment,
   TenantProfile,
+  TenantRoomMember,
   TenantSupportRequest,
   TenantSupportRequestStatus,
 } from '~/types/tenant-portal'
@@ -184,6 +185,25 @@ export function mapTenantContractSummary(
     assignmentRole,
     primaryTenantName,
     managementContact: tenantManagementContact(row.rooms?.buildings ?? null),
+  }
+}
+
+export interface TenantRoomMemberRow {
+  id: string
+  tenant_id: string
+  role: string
+  move_in_date: string
+  tenants: { full_name: string | null } | Array<{ full_name: string | null }> | null
+}
+
+export function mapTenantRoomMember(row: TenantRoomMemberRow, callerTenantId: string): TenantRoomMember {
+  const tenant = Array.isArray(row.tenants) ? row.tenants[0] : row.tenants
+  return {
+    id: row.id,
+    fullName: tenant?.full_name?.trim() || 'Chưa cập nhật tên',
+    role: row.role === 'primary' ? 'primary' : 'roommate',
+    moveInDate: row.move_in_date,
+    isSelf: row.tenant_id === callerTenantId,
   }
 }
 

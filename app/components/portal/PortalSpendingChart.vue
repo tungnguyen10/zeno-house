@@ -95,18 +95,21 @@ const chartSummary = computed(() => {
       <div aria-hidden="true" :style="{ height: heightPx }">
         <Bar :data="chartData" :options="chartOptions" />
       </div>
-      <table class="sr-only">
-        <caption data-test="chart-summary">{{ chartSummary }}</caption>
-        <thead>
-          <tr><th scope="col">Tháng</th><th scope="col">Tổng hóa đơn</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="(label, index) in overview.labels" :key="label" data-test="chart-row">
-            <th scope="row">{{ label }}</th>
-            <td>{{ formatCurrency(overview.totalAmounts[index] ?? 0) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- A table ignores the 1px sr-only width and widens the scroll area, so clip it in a div. -->
+      <div class="sr-only">
+        <table>
+          <caption data-test="chart-summary">{{ chartSummary }}</caption>
+          <thead>
+            <tr><th scope="col">Tháng</th><th scope="col">Tổng hóa đơn</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="(label, index) in overview.labels" :key="label" data-test="chart-row">
+              <th scope="row">{{ label }}</th>
+              <td>{{ formatCurrency(overview.totalAmounts[index] ?? 0) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
     <p v-else class="portal-type-caption py-4 text-center text-portal-body">Chưa có dữ liệu</p>
     <template #fallback>

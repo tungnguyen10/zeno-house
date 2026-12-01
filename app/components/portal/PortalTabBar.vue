@@ -20,20 +20,26 @@ function isActive(tab: PortalNavItem): boolean {
 
 <template>
   <nav
-    class="portal-safe-bottom portal-safe-x z-30 shrink-0 rounded-t-[20px] border border-portal-border bg-portal-surface lg:hidden"
+    class="portal-safe-bottom portal-safe-x z-30 shrink-0 border-t border-portal-border bg-portal-surface lg:hidden"
     aria-label="Điều hướng chính"
   >
-    <ul class="flex items-stretch justify-center px-2.5 py-2">
+    <ul class="flex items-stretch justify-around px-2 pb-1 pt-1.5">
       <li v-for="tab in tabs" :key="tab.key" class="flex min-w-0 flex-1 justify-center">
         <NuxtLink
           :to="tab.to"
-          class="flex min-h-[56px] w-full max-w-[70px] flex-col items-center justify-center gap-[5px] rounded-[10px] px-[5px] py-[5px] text-[12px] font-medium leading-normal transition-colors duration-150 [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
-          :class="isActive(tab) ? 'bg-portal-accent-soft text-portal-accent' : 'text-portal-muted'"
+          class="relative flex min-h-[52px] w-full max-w-[72px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] leading-none tracking-[0.01em] transition-colors duration-150 [@media(hover:hover)]:hover:bg-portal-accent-soft active:bg-portal-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none"
+          :class="isActive(tab) ? 'font-semibold text-portal-accent' : 'font-medium text-portal-muted'"
           :aria-current="isActive(tab) ? 'page' : undefined"
         >
+          <span
+            data-tab-indicator
+            aria-hidden="true"
+            class="absolute -top-1.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-portal-accent transition-[opacity,transform] duration-200 [transition-timing-function:var(--portal-ease-out)] motion-reduce:transition-none"
+            :class="isActive(tab) ? 'scale-x-100 opacity-100' : 'scale-x-50 opacity-0'"
+          />
           <component
             :is="tabIconComponents[tab.key]"
-            class="h-6 w-6 shrink-0"
+            class="size-[22px] shrink-0"
             :class="isActive(tab) ? 'text-portal-accent' : 'text-portal-muted'"
             aria-hidden="true"
           />

@@ -44,8 +44,8 @@ async function pullRefresh() {
 }
 
 const requestGroups = computed(() => [
-  { key: 'open', title: 'Đang xử lý', list: open, emptyCopy: 'Không có yêu cầu đang xử lý.', errorTitle: 'Không tải được yêu cầu đang xử lý' },
-  { key: 'resolved', title: 'Đã giải quyết', list: resolved, emptyCopy: '', errorTitle: 'Không tải được yêu cầu đã giải quyết' },
+  { key: 'open', title: 'Đang xử lý', list: open, emptyCopy: 'Không có yêu cầu đang xử lý.', emptyHint: 'Khi cần hỗ trợ, hãy gửi yêu cầu mới.', errorTitle: 'Không tải được yêu cầu đang xử lý' },
+  { key: 'resolved', title: 'Đã giải quyết', list: resolved, emptyCopy: '', emptyHint: '', errorTitle: 'Không tải được yêu cầu đã giải quyết' },
 ].map(({ list, ...group }) => ({
   ...group,
   items: list.items.value,
@@ -337,10 +337,13 @@ async function onSubmit() {
     <!-- List mode -->
     <PortalPullToRefresh v-if="mode === 'list'" :on-refresh="pullRefresh">
       <div class="space-y-6 px-4 py-5 lg:px-8 lg:py-8">
-        <PortalButton data-create-request class="w-full sm:w-auto" @click="startCompose">
-          <IconPlus class="h-4 w-4" aria-hidden="true" />
-          Tạo yêu cầu
-        </PortalButton>
+        <div class="flex min-h-11 items-center justify-between gap-3">
+          <p class="portal-type-body min-w-0 text-portal-body">Gửi yêu cầu cho ban quản lý và theo dõi phản hồi tại đây.</p>
+          <PortalButton data-create-request size="sm" class="shrink-0" @click="startCompose">
+            <IconPlus class="size-4" aria-hidden="true" />
+            Tạo yêu cầu
+          </PortalButton>
+        </div>
 
         <section
           v-for="group in requestGroups"
@@ -370,8 +373,14 @@ async function onSubmit() {
             />
           </PortalCard>
 
-          <PortalCard v-else-if="!group.items.length">
-            <p class="portal-type-body text-portal-body">{{ group.emptyCopy }}</p>
+          <PortalCard v-else-if="!group.items.length" class="flex items-center gap-3">
+            <span aria-hidden="true" class="flex size-11 shrink-0 items-center justify-center rounded-full bg-portal-accent-soft text-portal-accent">
+              <IconMessageCircle class="size-5" />
+            </span>
+            <div class="min-w-0">
+              <p class="portal-type-body font-semibold text-portal-title">{{ group.emptyCopy }}</p>
+              <p v-if="group.emptyHint" class="portal-type-caption mt-0.5 text-portal-body">{{ group.emptyHint }}</p>
+            </div>
           </PortalCard>
 
           <PortalCard v-else :padded="false" class="overflow-hidden">
@@ -380,20 +389,23 @@ async function onSubmit() {
                 <button
                   type="button"
                   :data-request-row="request.id"
-                  class="group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none md:px-5"
+                  class="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors [@media(hover:hover)]:hover:bg-portal-surface-muted active:bg-portal-surface-muted focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal-accent motion-reduce:transition-none md:px-5"
                   @click="openDetail(request)"
                 >
                   <span class="min-w-0 flex-1">
-                    <span class="flex flex-wrap items-center gap-2">
+                    <span class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <PortalStatusBadge :status="request.status" />
-                      <span v-if="request.publicResponse" class="portal-type-caption font-semibold text-portal-title">Đã phản hồi</span>
+                      <span class="portal-type-caption text-portal-body">{{ dateLabel(request.createdAt) }}</span>
                     </span>
                     <span class="portal-type-body mt-2 line-clamp-2 block break-words font-semibold text-portal-title">{{ request.title }}</span>
-                    <span class="portal-type-caption mt-1 block break-words text-portal-body">
-                      {{ dateLabel(request.createdAt) }}<template v-if="request.invoiceCode"> · Hóa đơn {{ request.invoiceCode }}</template>
+                    <span v-if="request.invoiceCode || request.publicResponse" class="portal-type-caption mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-portal-body">
+                      <span v-if="request.invoiceCode" class="break-words">Hóa đơn {{ request.invoiceCode }}</span>
+                      <span v-if="request.publicResponse" class="inline-flex items-center gap-1 font-semibold text-portal-accent">
+                        <IconMessageCircle class="size-3.5" aria-hidden="true" />Đã phản hồi
+                      </span>
                     </span>
                   </span>
-                  <IconChevronRight class="mt-1 size-4 shrink-0 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                  <IconChevronRight class="size-4 shrink-0 text-portal-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
                 </button>
               </li>
             </ul>

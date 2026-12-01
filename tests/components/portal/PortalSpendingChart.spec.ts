@@ -99,6 +99,14 @@ describe('PortalSpendingChart', () => {
       .toContain('tổng tiền hóa đơn của từng tháng')
   })
 
+  it('clips the text-alternative table in an sr-only wrapper so it cannot widen the scroll area', () => {
+    const wrapper = mountChart([invoice(3, 4_000_000, 3_000_000)])
+    const table = wrapper.get('table')
+
+    expect(table.classes()).not.toContain('sr-only')
+    expect(table.element.parentElement?.classList.contains('sr-only')).toBe(true)
+  })
+
   it('keeps the empty state when invoice data is unavailable', () => {
     const wrapper = mountChart([])
 

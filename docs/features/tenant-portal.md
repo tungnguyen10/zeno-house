@@ -121,6 +121,13 @@ action, home omits its duplicate recent card and heading. Optional QR/logo signi
 isolated in the shared display resolver, so tenant detail, internal detail and print retain immutable
 bank text and valid invoice data. Authorization or invoice-data failures still fail normally.
 
+## Room members
+
+The room page shows who lives in the room through `/api/tenant/room-members` (primary and roommate
+callers alike). The roster always leads with the contract holder, followed by active occupants
+(moved in, not moved out). It exposes only a display name, role, move-in date and a self flag; no
+phone, identity or tenant ids.
+
 ## Official contract documents
 
 The room page uses `/api/tenant/contract-documents` for issued/signed document metadata on the

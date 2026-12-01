@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import type { TenantContractSummary } from '~/types/tenant-portal'
-import { mapTenantContractSummary } from '~/utils/mappers/tenant-portal'
+import { mapTenantContractSummary, type TenantRoomMemberRow } from '~/utils/mappers/tenant-portal'
 import { db } from '../../utils/db'
 
 export interface TenantHousingContext {
@@ -160,8 +160,22 @@ async function resolveContractUncached(
   return contract ? contextFromContract(contract, 'roommate') : null
 }
 
+async function listRoomMembers(event: H3Event, contractId: string, today: string): Promise<TenantRoomMemberRow[]> {
+  const { data, error } = await db(event)
+    .from('contract_occupants')
+    .select('id, tenant_id, role, move_in_date, tenants(full_name)')
+    .eq('contract_id', contractId)
+    .lte('move_in_date', today)
+    .is('move_out_date', null)
+    .order('move_in_date', { ascending: true })
+    .limit(20)
+  if (error) throwDbError(error, 'tenantPortal.housing.roomMembers')
+  return (data ?? []) as unknown as TenantRoomMemberRow[]
+}
+
 export const TenantHousingRepository = {
   loadManagementContact,
+  listRoomMembers,
 
   async resolveActive(
     event: H3Event,
