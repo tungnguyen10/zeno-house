@@ -18,7 +18,7 @@ describe('portal room refreshed UI', () => {
 
   it('presents lease terms as clean divider-separated rows', () => {
     expect(page).toContain('<dl class="divide-y divide-portal-border">')
-    expect(page).toContain('Điều khoản hiện tại')
+    expect(page).toContain('Hợp đồng đang hiệu lực')
     expect(page).toContain('portal-money')
     expect(page).toContain('Tiền thuê hàng tháng')
     expect(page).toContain('Tiền cọc')
@@ -49,6 +49,42 @@ describe('portal room refreshed UI', () => {
     expect(page).toContain('Người ở cùng')
     expect(page).toContain('Người đứng hợp đồng')
     expect(page).toContain('contract.primaryTenantName')
+  })
+
+  it('orders the sections room, role, contract, documents, contact', () => {
+    const order = ['Thông tin phòng', 'Vai trò', 'Hợp đồng đang hiệu lực', 'Hợp đồng và phụ lục', 'Liên hệ ban quản lý']
+    const template = page.slice(page.indexOf('<template>'))
+    const positions = order.map(label => template.indexOf(`>${label}</h2>`))
+    expect(positions.every(position => position >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+  })
+
+  it('renders each section heading exactly once', () => {
+    const template = page.slice(page.indexOf('<template>'))
+    for (const label of ['Thông tin phòng', 'Vai trò', 'Hợp đồng đang hiệu lực', 'Hợp đồng và phụ lục', 'Liên hệ ban quản lý']) {
+      expect(template.split(`>${label}</h2>`)).toHaveLength(2)
+    }
+  })
+
+  it('labels the role with the primary tenant name for a roommate', () => {
+    const role = page.slice(page.indexOf('>Vai trò</h2>'), page.indexOf('>Hợp đồng đang hiệu lực</h2>'))
+    expect(role).toContain("contract.assignmentRole === 'roommate'")
+    expect(role).toContain('Người ở cùng')
+    expect(role).toContain('contract.primaryTenantName')
+    expect(role).not.toContain('officialDocs')
+  })
+
+  it('keeps legal document controls primary-tenant only and tagged for tests', () => {
+    expect(page).toContain('<section v-if="contract.assignmentRole === \'primary\'" aria-labelledby="portal-official-contract-heading"')
+    const documents = page.slice(page.indexOf('>Hợp đồng và phụ lục</h2>'), page.indexOf('>Liên hệ ban quản lý</h2>'))
+    expect(documents).toContain('data-contract-documents')
+    expect(documents).toContain('officialDocs.download(document.id)')
+  })
+
+  it('omits the contact heading unless the building published a number', () => {
+    const contact = page.slice(page.indexOf('<section v-if="contract.managementContact"'))
+    expect(contact.startsWith('<section v-if="contract.managementContact"')).toBe(true)
+    expect(contact).toContain('>Liên hệ ban quản lý</h2>')
   })
 
   it('shows published amendments only for the primary tenant with effective dates and diffs', () => {
