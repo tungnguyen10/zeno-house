@@ -21,13 +21,13 @@ export const PORTAL_STATUS_STYLES = {
   },
   issued: {
     label: 'Chưa thanh toán',
-    tone: 'warning',
-    className: 'bg-portal-warning/10 text-portal-warning-ink',
+    tone: 'accent',
+    className: 'bg-portal-accent-soft text-portal-accent',
   },
   partial: {
     label: 'Thanh toán một phần',
-    tone: 'accent',
-    className: 'bg-portal-accent-soft text-portal-accent',
+    tone: 'warning',
+    className: 'bg-portal-warning/10 text-portal-warning-ink',
   },
   paid: {
     label: 'Đã thanh toán',
