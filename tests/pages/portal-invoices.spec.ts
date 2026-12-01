@@ -136,6 +136,35 @@ describe('portal invoices page — states', () => {
     expect(wrapper.find('.empty').text()).toContain('Chưa có hóa đơn')
   })
 
+  it('shows a history loading placeholder instead of its empty copy while history is pending', () => {
+    setInvoices({ outstanding: [invoice({ id: 'a' })] })
+    history.status.value = 'pending'
+    const wrapper = mountPage()
+    const group = wrapper.get('[data-invoice-group="history"]')
+
+    expect(group.find('[data-group-loading]').attributes('aria-busy')).toBe('true')
+    expect(group.text()).not.toContain('Chưa có hóa đơn đã thanh toán hoặc đã hủy.')
+  })
+
+  it('shows the outstanding empty copy once both groups settle with history rows', () => {
+    setInvoices({ history: [invoice({ id: 'b', status: 'paid' })] })
+    const wrapper = mountPage()
+    const group = wrapper.get('[data-invoice-group="outstanding"]')
+
+    expect(group.text()).toContain('Không có hóa đơn cần thanh toán.')
+    expect(group.find('[data-group-loading]').exists()).toBe(false)
+  })
+
+  it('shows the outstanding loading placeholder instead of its empty copy while outstanding is pending', () => {
+    setInvoices({ history: [invoice({ id: 'b', status: 'paid' })] })
+    outstanding.status.value = 'pending'
+    const wrapper = mountPage()
+    const group = wrapper.get('[data-invoice-group="outstanding"]')
+
+    expect(group.find('[data-group-loading]').attributes('aria-busy')).toBe('true')
+    expect(group.text()).not.toContain('Không có hóa đơn cần thanh toán.')
+  })
+
   it('renders Cần thanh toán above Lịch sử and keeps an old unpaid invoice in the first group', () => {
     setInvoices({
       outstanding: [invoice({ id: 'old-unpaid', invoiceCode: 'INV-OLD-UNPAID', periodYear: 2024, periodMonth: 3 })],

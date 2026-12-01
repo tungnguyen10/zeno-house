@@ -31,6 +31,15 @@ function withState(invoices: TenantInvoiceListItem[]) {
   return invoices.map(invoice => ({ ...invoice, displayState: portalInvoiceState(invoice) }))
 }
 
+// Each group reads its own list state so one pending list never shows the other's empty copy.
+function groupFlags(list: { status: { value: string }, items: { value: unknown[] }, error: { value: unknown } }) {
+  const empty = list.items.value.length === 0
+  return {
+    loading: list.status.value === 'pending' && empty,
+    settledEmpty: list.status.value !== 'pending' && !list.error.value && empty,
+  }
+}
+
 // Both groups render through one row template; plain values keep refs unwrapped in the template.
 const groups = computed(() => [
   {
@@ -38,6 +47,7 @@ const groups = computed(() => [
     title: 'Cần thanh toán',
     emptyText: 'Không có hóa đơn cần thanh toán.',
     showEnd: false,
+    ...groupFlags(outstanding),
     sections: outstanding.items.value.length
       ? [{ year: null as number | null, invoices: withState(outstanding.items.value) }]
       : [],
@@ -51,6 +61,7 @@ const groups = computed(() => [
     title: 'Lịch sử',
     emptyText: 'Chưa có hóa đơn đã thanh toán hoặc đã hủy.',
     showEnd: true,
+    ...groupFlags(history),
     sections: groupTenantInvoicesByYear(history.items.value)
       .map(group => ({ year: group.year as number | null, invoices: withState(group.invoices) })),
     hasMore: history.hasMore.value,
@@ -137,7 +148,14 @@ watch(() => loaded.value.length, scrollToOutstanding)
           class="scroll-mt-20 space-y-3"
         >
           <h2 class="portal-type-heading px-1 text-portal-title">{{ group.title }}</h2>
-          <p v-if="!group.sections.length" class="portal-type-body px-1 text-portal-body">{{ group.emptyText }}</p>
+          <!-- Group loading: compact rows, so the empty copy never shows while the list is fetching. -->
+          <div v-if="group.loading" data-group-loading aria-busy="true" class="overflow-hidden rounded-2xl border border-portal-border bg-portal-surface shadow-[var(--portal-elevation-resting)]">
+            <div v-for="n in 2" :key="n" class="space-y-2 border-b border-portal-border px-4 py-4 last:border-b-0">
+              <PortalSkeleton class="h-4 w-2/3 rounded-md" />
+              <PortalSkeleton class="h-3 w-1/2 rounded-md" />
+            </div>
+          </div>
+          <p v-else-if="group.settledEmpty" class="portal-type-body px-1 text-portal-body">{{ group.emptyText }}</p>
 
           <section
             v-for="section in group.sections"
