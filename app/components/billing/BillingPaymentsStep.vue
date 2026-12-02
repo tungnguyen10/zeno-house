@@ -8,6 +8,7 @@ import { invoicePath, invoiceRouteSegment } from '~/utils/routes/operational'
 import { isPeriodLocked } from '~/utils/billing/lock'
 import { getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
 import { compareBillingItems } from '~/utils/billing/invoice-sort'
+import { BILLING_PAYMENT_METHODS, BILLING_PAYMENT_METHOD_LABELS } from '~/utils/constants/billing'
 
 export interface BillingPaymentsIntent {
   id: number
@@ -908,7 +909,20 @@ watch(
           <UiDatePicker v-model="paymentForm.paid_at" date-mode="payment" class="w-full" />
         </UiSection>
         <UiSection title="Hình thức">
-          <UiInput v-model="paymentForm.payment_method" placeholder="cash, bank transfer..." class="w-full" />
+          <UiCombobox
+            :model-value="paymentForm.payment_method"
+            :options="BILLING_PAYMENT_METHODS"
+            :option-key="method => method"
+            :option-label="method => BILLING_PAYMENT_METHOD_LABELS[method] ?? method"
+            :create-option="method => method"
+            allow-custom
+            aria-label="Hình thức"
+            placeholder="Chọn hình thức"
+            search-placeholder="Tìm hoặc nhập hình thức khác"
+            :disabled="paymentSubmitting"
+            class="w-full"
+            @update:model-value="paymentForm.payment_method = $event ?? ''"
+          />
         </UiSection>
         <UiSection title="Ghi chú">
           <UiInput v-model="paymentForm.note" placeholder="Tuỳ chọn" class="w-full" />

@@ -20,6 +20,15 @@ export const INVOICE_STATUSES = [
 
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
 
+export const BILLING_PAYMENT_METHODS = ['cash', 'bank_transfer', 'card', 'e_wallet']
+
+export const BILLING_PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: 'Tiền mặt',
+  bank_transfer: 'Chuyển khoản',
+  card: 'Thẻ',
+  e_wallet: 'Ví điện tử',
+}
+
 export const CHARGE_TYPES = [
   'rent',
   'electricity',

@@ -4,6 +4,7 @@ import type { UiTableColumn } from '~/components/ui/UiTable.vue'
 import type { Invoice } from '~/types/billing'
 import type { BulkPaymentItemInput } from '~/utils/validators/billing'
 import { formatCurrency } from '~/utils/format/currency'
+import { BILLING_PAYMENT_METHODS, BILLING_PAYMENT_METHOD_LABELS } from '~/utils/constants/billing'
 
 interface RowState {
   invoiceId: string
@@ -107,7 +108,20 @@ function submit() {
 
       <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
         <UiSection title="Hình thức">
-          <UiInput v-model="form.payment_method" placeholder="cash, bank transfer..." class="w-full" />
+          <UiCombobox
+            :model-value="form.payment_method"
+            :options="BILLING_PAYMENT_METHODS"
+            :option-key="method => method"
+            :option-label="method => BILLING_PAYMENT_METHOD_LABELS[method] ?? method"
+            :create-option="method => method"
+            allow-custom
+            aria-label="Hình thức"
+            placeholder="Chọn hình thức"
+            search-placeholder="Tìm hoặc nhập hình thức khác"
+            :disabled="submitting"
+            class="w-full"
+            @update:model-value="form.payment_method = $event ?? ''"
+          />
         </UiSection>
         <UiSection title="Ngày thanh toán">
           <UiDatePicker v-model="form.payment_date" date-mode="payment" class="w-full" />
