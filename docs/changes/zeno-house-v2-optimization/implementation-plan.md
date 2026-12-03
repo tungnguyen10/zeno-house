@@ -30,7 +30,7 @@ Paths without a root above are within `docs/changes/zeno-house-v2-optimization/`
 - [x] P00-D: Record safety controls, owners and pending recovery evidence; author scenario/security matrix without asserting execution.
 - [x] P00-E: Publish phased dependency/acceptance roadmap and register it under this existing bundle; retain this one checklist.
 - [x] P00-F1: Run `npm run knowledge:check`, local Markdown target validation and `git diff --check`; inspect full diff and verify only allowed Markdown paths changed versus pinned develop.
-- [ ] P00-F2: Commit/push docs branch, open PR targeting develop and inspect actual head/CI jobs; record outcome/blockers without assuming green.
+- [x] P00-F2: Commit/push docs branch, open PR targeting develop and inspect actual head/CI jobs; record outcome/blockers without assuming green.
 - [ ] P00-F3: Maintainer review and explicit merge approval; after CI/review and authorized merge record Phase 00 acceptance and enable Phase 01 readiness.
 
 ## Later phases — coordination only
