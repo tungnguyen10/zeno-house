@@ -14,10 +14,15 @@ One documentation root, one specification source, one execution workflow. The re
 
 ## Product truth
 
-- [97 accepted capability specifications](./capabilities/index.md) — approved behavioral rules and scenarios.
-- [Eight active change bundles](./changes/index.md) — proposals/designs plus a single implementation checklist per change, including three P0 Superpowers designs now in OKF.
-- [88 archived changes](./history/index.md) — immutable legacy OpenSpec provenance.
-- [39 historical Superpowers design/plan files](./history/superpowers/index.md) — deprecated historical evidence, no competing specifications.
+- [Accepted capability specifications](./capabilities/index.md) — approved behavioral rules and scenarios.
+- [Active change bundles](./changes/index.md) — proposals/designs and one execution checklist per change.
+- [Archived changes](./history/index.md) — immutable legacy OpenSpec provenance.
+- [Historical Superpowers design/plan files](./history/superpowers/index.md) — deprecated historical evidence, no competing specifications.
+
+## V2 workflow optimization
+
+- [Project Standards ZS-01–ZS-12](./architecture/project-standards.md) — engineering guardrails, risk levels and readiness/done criteria.
+- [V2 Phase 00–10 hub](./changes/zeno-house-v2-optimization/index.md) — latest pinned baseline, workflow/data ownership, safety risks, regression, roadmap, one implementation checklist and verification.
 
 ## Current engineering documentation
 
