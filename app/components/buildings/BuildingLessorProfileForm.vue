@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   error: string | null
   submitLabel?: string
 }>(), { submitLabel: 'Lưu' })
-const emit = defineEmits<{ save: [patch: BuildingContractProfilePatch] }>()
+const emit = defineEmits<{ save: [patch: BuildingContractProfilePatch]; 'dirty-change': [dirty: boolean] }>()
 
 const LESSOR_KEYS = [
   'lessor_full_name', 'lessor_date_of_birth', 'lessor_id_number', 'lessor_id_issued_date',
@@ -31,7 +31,16 @@ const toForm = (p: BuildingContractProfile | null) => ({
   lessor_permanent_address: p?.lessorPermanentAddress ?? '',
 })
 const form = reactive(toForm(props.profile))
-watch(() => props.profile, value => Object.assign(form, toForm(value)))
+const snapshot = ref(JSON.stringify(form))
+const isDirty = computed(() => props.canEdit && JSON.stringify(form) !== snapshot.value)
+watch(isDirty, value => emit('dirty-change', value), { immediate: true })
+watch(() => props.profile, (value) => {
+  // A background refresh must not overwrite a form the operator is editing.
+  if (isDirty.value && !props.saving) return
+  Object.assign(form, toForm(value))
+  snapshot.value = JSON.stringify(form)
+})
+onBeforeUnmount(() => emit('dirty-change', false))
 const fieldErrors = ref<Record<string, string>>({})
 
 // Gender is not part of the lessor profile, so it is not offered as a suggestion.
@@ -50,6 +59,7 @@ const scannerValues = computed<SuggestionValues>(() =>
 )
 
 function onScannerApply(values: SuggestionValues) {
+  if (props.saving || !props.canEdit) return
   for (const field of SCANNER_FIELDS) {
     const value = values[field]
     if (value !== undefined) form[SCANNER_FIELD_TO_FORM[field]] = value
@@ -59,6 +69,7 @@ function onScannerApply(values: SuggestionValues) {
 const HIDDEN = 'Ẩn với vai trò quản lý'
 
 function submit() {
+  if (props.saving || !props.canEdit) return
   fieldErrors.value = {}
   const result = lessorSchema.safeParse({ ...form })
   if (!result.success) {
@@ -83,7 +94,7 @@ function submit() {
         <UiDefinitionItem label="Địa chỉ thường trú">{{ profile?.lessorIdentityMasked ? HIDDEN : (profile?.lessorPermanentAddress ?? '—') }}</UiDefinitionItem>
       </UiDefinitionList>
     </template>
-    <template v-else>
+    <fieldset v-else :disabled="saving" class="min-w-0 space-y-5">
       <UiFormSection title="Danh tính" description="Người ký hợp đồng. Thông tin này in trên hợp đồng.">
         <div class="grid gap-3 sm:grid-cols-2">
           <IdentityScanner
@@ -116,6 +127,6 @@ function submit() {
       <div class="flex justify-end border-t border-ui-border pt-4">
         <UiButton data-test="lessor-profile-save" :loading="saving" :disabled="saving" @click="submit">{{ submitLabel }}</UiButton>
       </div>
-    </template>
+    </fieldset>
   </div>
 </template>

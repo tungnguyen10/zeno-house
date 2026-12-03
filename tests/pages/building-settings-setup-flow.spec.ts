@@ -65,7 +65,7 @@ describe('building settings setup flow page', () => {
   })
 
   it('guards unsaved basics edits on step switch and route leave', () => {
-    expect(page).toContain('usePortalUnsavedChanges(basicsDirty)')
+    expect(page).toContain('usePortalUnsavedChanges(settingsDirty)')
     expect(page).toContain('onBeforeRouteLeave(guardRouteLeave)')
     expect(page).toContain('title="Bỏ thay đổi chưa lưu?"')
   })

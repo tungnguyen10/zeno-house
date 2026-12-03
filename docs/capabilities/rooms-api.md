@@ -261,3 +261,7 @@ Room service mutation methods SHALL write audit events to `audit_events`.
 #### Scenario: RoomService mutations emit audit events
 - **WHEN** any mutation method on `RoomService` is called
 - **THEN** an audit event is written to `audit_events`
+
+## Phase 01 implementation under verification
+
+The shared Phase 00–01 branch implements safety/workflow changes described in the [Phase 01 design](../changes/zeno-house-v2-optimization/phase01-design.md). These are pending release acceptance; this accepted baseline does not certify their cloud rollout. The [verification record](../changes/zeno-house-v2-optimization/phase01-verification.md) separates source checks from live SQL/browser evidence. Known baseline/source differences and replacement requirements are recorded in the design until acceptance.

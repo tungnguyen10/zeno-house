@@ -1,13 +1,6 @@
 import type { H3Event } from 'h3'
 import { BuildingQaRepository } from '../repositories/buildings/qa'
 
-/**
- * Local development and production share one Supabase database, so any write that issues
- * invoices or sends tenant-facing content (email, announcements) from a non-production app reaches real tenants.
- * Only `deploymentEnv === 'production'` bypasses this guard (fail-closed); elsewhere only QA
- * buildings are writable: those flagged `buildings.is_qa` (created by the QA clone, flag immutable)
- * or listed in `nonprodWriteBuildingIds`.
- */
 export type TenantFacingWriteAction =
   | 'invoice.issue'
   | 'invoice.issue_and_pay'
@@ -42,23 +35,36 @@ function allowlistedBuildingIds(raw: unknown): Set<string> {
   )
 }
 
-export async function isTenantFacingWriteAllowed(event: H3Event, buildingId: string): Promise<boolean> {
+async function isBuildingWriteAllowed(
+  event: H3Event,
+  buildingId: string,
+  policy: 'qa-only' | 'qa-or-allowlisted',
+): Promise<boolean> {
   const config = useRuntimeConfig(event)
   if (config.deploymentEnv === 'production') return true
   const normalized = String(buildingId ?? '').trim().toLowerCase()
   if (!UUID_PATTERN.test(normalized)) return false
-  if (allowlistedBuildingIds(config.nonprodWriteBuildingIds).has(normalized)) return true
+  if (policy === 'qa-or-allowlisted' && allowlistedBuildingIds(config.nonprodWriteBuildingIds).has(normalized)) return true
   // A lookup failure propagates, so the write is refused rather than allowed.
   return BuildingQaRepository.isQaBuilding(event, normalized)
 }
 
-/** Call in services before any repository/RPC write; `buildingId` must be resolved server-side. */
+/** General building mutations can use the explicit nonproduction allowlist. */
+export function isTenantFacingWriteAllowed(event: H3Event, buildingId: string): Promise<boolean> {
+  return isBuildingWriteAllowed(event, buildingId, 'qa-or-allowlisted')
+}
+
+/**
+ * Invoice writes and notifications can enqueue work for a production worker on the shared database.
+ * Outside production require the persisted QA flag, which the worker uses to enforce recipient safety.
+ * Services must pass a server-resolved, authorized building ID before any write.
+ */
 export async function assertTenantFacingWriteAllowed(
   event: H3Event,
   buildingId: string,
   action: TenantFacingWriteAction,
 ): Promise<void> {
-  if (await isTenantFacingWriteAllowed(event, buildingId)) return
+  if (await isBuildingWriteAllowed(event, buildingId, 'qa-only')) return
   console.warn('[NONPROD_WRITE_BLOCKED]', { action, buildingId })
   throw createError({
     statusCode: 403,

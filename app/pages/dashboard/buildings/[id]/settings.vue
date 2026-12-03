@@ -80,10 +80,13 @@ const advancedSteps = computed(() => deriveAdvancedSteps({
 const openStepId = ref<string | null>(setupFlow.value.nextStepId)
 const advancedOpenId = ref<string | null>(null)
 const basicsDirty = ref(false)
+const lessorDirty = ref(false)
+const termsDirty = ref(false)
+const settingsDirty = computed(() => basicsDirty.value || lessorDirty.value || termsDirty.value)
 // undefined = no pending switch; null = the user asked to close the open step.
 const pendingStepId = ref<string | null | undefined>(undefined)
 
-const { discardOpen, guardRouteLeave, keepEditing, discardChanges, onBeforeUnload } = usePortalUnsavedChanges(basicsDirty)
+const { discardOpen, guardRouteLeave, keepEditing, discardChanges, onBeforeUnload } = usePortalUnsavedChanges(settingsDirty)
 onBeforeRouteLeave(guardRouteLeave)
 
 const discardModalOpen = computed(() => discardOpen.value || pendingStepId.value !== undefined)
@@ -95,7 +98,7 @@ function scrollToStep(stepId: string) {
 function requestOpenStep(next: string | null) {
   // Locked steps are never openable (hash links and old anchors can still ask for them).
   if (next !== null && setupFlow.value.steps.some(step => step.id === next && step.locked)) return
-  if (basicsDirty.value && openStepId.value === 'basics' && next !== 'basics') {
+  if (settingsDirty.value && next !== openStepId.value) {
     pendingStepId.value = next
     return
   }
@@ -136,6 +139,8 @@ function onDiscardConfirm() {
   const next = pendingStepId.value
   pendingStepId.value = undefined
   basicsDirty.value = false
+  lessorDirty.value = false
+  termsDirty.value = false
   openStepId.value = next
 }
 
@@ -188,12 +193,13 @@ function handleInventorySaved() {
     >
       <p v-if="building?.isQa" class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ui-muted" data-test="settings-qa-note">
         <UiBadge variant="accent">QA</UiBadge>
-        Tòa thử nghiệm với người thuê giả. Được phát hành hóa đơn và gửi thông báo khi chạy local.
+        Tòa thử nghiệm với người thuê giả. Chỉ gửi email và thông báo đến người nhận thử đã được cho phép.
       </p>
     </UiPageHeader>
 
     <SettingsReadinessCard
       :flow="setupFlow"
+      :readiness="readiness"
       :setup-mode="setupMode.active.value"
       :create-contract-path="createContractPath"
       :building-path="building ? buildingPath(building) : undefined"
@@ -205,10 +211,10 @@ function handleInventorySaved() {
 
     <SettingsStepList :steps="setupFlow.steps" :open-id="openStepId" @update:open-id="requestOpenStep">
       <template #step-lessor-profile>
-        <LessorProfileStep :submit-label="setupMode.submitLabel.value" @saved="setupMode.afterSave('lessor-profile')" />
+        <LessorProfileStep :submit-label="setupMode.submitLabel.value" @dirty-change="lessorDirty = $event" @saved="setupMode.afterSave('lessor-profile')" />
       </template>
       <template #step-contract-terms>
-        <ContractTermsStep :submit-label="setupMode.submitLabel.value" @saved="setupMode.afterSave('contract-terms')" />
+        <ContractTermsStep :submit-label="setupMode.submitLabel.value" @dirty-change="termsDirty = $event" @saved="setupMode.afterSave('contract-terms')" />
       </template>
       <template #step-basics>
         <BasicsStep

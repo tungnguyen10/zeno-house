@@ -16,6 +16,7 @@ import { BuildingRepository } from '../../repositories/buildings'
 import { RecurringExpenseRepository } from '../../repositories/operations-report/recurring-expenses'
 import { AuditService } from '../audit'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 
 const FREQUENCY_MONTHS: Record<RecurringExpenseFrequency, number> = {
   monthly: 1,
@@ -104,13 +105,15 @@ export const RecurringExpenseService = {
     input: RecurringExpenseCreateInput,
   ): Promise<RecurringExpense> {
     if (!can(user, 'recurring-expenses.write')) throwForbidden('Không có quyền cấu hình nhắc chi phí')
-    await requireBuilding(event, input.building_id)
-    await assertBuildingScope(event, user, input.building_id, 'write')
+    const building = await requireBuilding(event, input.building_id)
+    await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
 
     const created = await RecurringExpenseRepository.insert(
       event,
       {
         ...input,
+        building_id: building.id,
         next_reminder_at: computeNextReminderAt(input.frequency, input.anchor_day),
       },
       user.id,
@@ -137,6 +140,7 @@ export const RecurringExpenseService = {
     const existing = await RecurringExpenseRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy nhắc chi phí')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
 
     const frequency = input.frequency ?? existing.frequency
     const anchorDay = input.anchor_day ?? existing.anchorDay
@@ -165,6 +169,7 @@ export const RecurringExpenseService = {
     const existing = await RecurringExpenseRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy nhắc chi phí')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
     await RecurringExpenseRepository.deleteById(event, id)
     await AuditService.append(event, user, {
       building_id: existing.buildingId,
@@ -186,6 +191,7 @@ export const RecurringExpenseService = {
     const existing = await RecurringExpenseRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy nhắc chi phí')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
     if (!existing.isActive) throwConflict('Nhắc chi phí đã tắt')
 
     const period = reminderPeriod(existing.nextReminderAt)
@@ -225,6 +231,7 @@ export const RecurringExpenseService = {
     const existing = await RecurringExpenseRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy nhắc chi phí')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
     if (!existing.isActive) throwConflict('Nhắc chi phí đã tắt')
 
     const updated = await RecurringExpenseRepository.updateById(event, id, {

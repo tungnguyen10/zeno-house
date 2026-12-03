@@ -78,6 +78,7 @@ async function service() {
 describe('TenantAnnouncementService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.isQaBuilding.mockResolvedValue(false)
     vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production', nonprodWriteBuildingIds: '' }))
     mocks.findBuilding.mockImplementation(async (_event: unknown, identifier: string) => {
       if (identifier === 'toa-a' || identifier === BUILDING_ID) return { id: BUILDING_ID, slug: 'toa-a' }
@@ -178,10 +179,23 @@ describe('TenantAnnouncementService', () => {
       expect(mocks.publish).not.toHaveBeenCalled()
     })
 
-    it('allows an allowlisted QA building outside production', async () => {
-      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'development', nonprodWriteBuildingIds: BUILDING_ID }))
+    it('blocks an allowlisted building without a QA flag before publishing', async () => {
+      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: BUILDING_ID }))
       const svc = await service()
-      await expect(svc.publish(event(), users.admin as never, 'toa-a', publishInput)).resolves.toMatchObject({ announcementId: ANNOUNCEMENT_ID })
+      await expect(svc.publish(event(), users.admin as never, 'toa-a', publishInput))
+        .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+      expect(mocks.isQaBuilding).toHaveBeenCalledWith(expect.anything(), BUILDING_ID)
+      expect(mocks.publish).not.toHaveBeenCalled()
+    })
+
+    it('allows a building flagged QA by the repository without an allowlist entry', async () => {
+      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: '' }))
+      mocks.isQaBuilding.mockResolvedValueOnce(true)
+      const svc = await service()
+      await expect(svc.publish(event(), users.admin as never, 'toa-a', publishInput))
+        .resolves.toMatchObject({ announcementId: ANNOUNCEMENT_ID })
+      expect(mocks.isQaBuilding).toHaveBeenCalledWith(expect.anything(), BUILDING_ID)
+      expect(mocks.publish).toHaveBeenCalledOnce()
     })
 
     it('sends trimmed content, the resolved building id and deduped expected ids to the RPC', async () => {

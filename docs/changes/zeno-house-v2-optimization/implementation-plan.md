@@ -7,7 +7,7 @@ tags: [v2, phase-00, governance]
 
 # Phase 00 implementation plan and V2 execution checklist
 
-Goal: make the agreed standards and latest-source V2 plan reviewable without changing business logic, migrations, data, architecture or release automation. Architecture: extend the existing OKF change; engineering standards live once in architecture; link accepted capabilities and domain plans rather than duplicating them. Scope: Markdown only, `AGENTS.md` plus `docs/**`; no SaaS or parallel knowledge root.
+Phase 00 goal: make the agreed standards and latest-source V2 plan reviewable without changing business logic, migrations, data, architecture or release automation. Architecture: extend the existing OKF change; engineering standards live once in architecture; link accepted capabilities and domain plans rather than duplicating them. Phase 00 scope: Markdown only, `AGENTS.md` plus `docs/**`; no SaaS or parallel knowledge root. Phase 01 source scope is separately authorized and tracked below.
 
 This is the **single umbrella implementation checklist**. Baseline, roadmap, risk and regression tables are reference catalogs, not competing task lists. Existing domain checklists remain canonical for their own implementation. Execute inline in small reviewable steps; every checked item needs [verification evidence](./verification.md). Checkmarks for document delivery do not imply risk remediation or cloud acceptance.
 
@@ -48,4 +48,18 @@ Detailed tasks stay in linked domain plans from the [roadmap](./master-roadmap.m
 - [ ] Phase 09: Scoped automation/security/performance exits accepted (RG-21–23).
 - [ ] Phase 10: Applicable full matrix, recovery, deployed smoke and explicit release sign-off accepted.
 
-Ready for Phase 01 requires Phase 00 reviewed, CI passed, documentation synchronized and merged into develop with explicit approval; relevant safety controls must be confirmed before affected live QA. Backup/cloud checks remain open evidence requests, not required writes in this docs-only PR.
+Original sequencing required Phase 00 merge before Phase 01. On 2026-12-03 the user explicitly approved proceeding with Phase 01 on this same branch; this source-implementation exception does not mark Phase 00 accepted or authorize merge/release or shared-production writes. Relevant safety controls must be confirmed before affected live QA.
+
+## Phase 01 — approved shared-branch execution
+
+Design: [Phase 01 decisions](./phase01-design.md). Evidence: [Phase 01 verification](./phase01-verification.md). These are the canonical Phase 01 execution entries; existing domain plans are linked rather than duplicated.
+
+- [x] T01: Recheck Phase 00/latest develop and record the user's shared-branch authorization and implementation decisions.
+- [x] T02 (source/prepared artifacts; live acceptance separate): Enforce QA mutation guard and actual capability/scope boundaries across Phase 01 services; prove blocked-before-write and mixed-bulk behavior.
+- [x] T03 (source/prepared artifacts; live acceptance separate): Harden QA clone privacy and outbound containment; prepare target SQL verification/rollout without executing production SQL.
+- [x] T04 (source/prepared artifacts; live acceptance separate): Polish setup/readiness/save/refresh and recoverable-input behavior while preserving six steps/four required and optional inventory/services.
+- [x] T05 (source/prepared artifacts; live acceptance separate): Harden room setup/inventory retries, intent identity/recovery, duplicate handling and composable reuse.
+- [x] T06 (source/prepared artifacts; live acceptance separate): Enforce legal room status/deletion transitions and authoritative current-contract context, preserving archive/history and stable code URLs.
+- [x] T07 (source/prepared artifacts; live acceptance separate): Prevent stale room/building/account inheritance and future-dated meter prefills across contract handoff.
+- [x] T08-source: Complete scoped independent review and final local gates (4,605 tests, coverage, typecheck, lint, build, patterns, OKF); retain capability baselines with a pending reconciliation link and record AC01–18 evidence limits.
+- [ ] T08-live: Current-head remote CI, authenticated browser/device QA, SQL/catalog/concurrency/backup verification, capability promotion, maintainer review and release acceptance. Prepared source and SQL do not close these gates.

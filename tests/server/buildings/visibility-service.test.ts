@@ -33,6 +33,8 @@ const hidden = { ...visible, isHidden: true }
 
 describe('BuildingService.setVisibility', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     // The global stub grants every capability; this suite is about the gate.
     vi.stubGlobal('can', (u: AuthUser, capability: string) =>

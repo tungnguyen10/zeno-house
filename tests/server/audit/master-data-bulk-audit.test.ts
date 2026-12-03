@@ -10,14 +10,14 @@ describe('master-data bulk audit wiring', () => {
     expect(code).toMatch(/input\.action === 'activate'\s*\? AUDIT_ACTIONS\.TENANT_ACTIVATED/)
   })
 
-  it('uses removed children for building bulk delete', () => {
-    const code = source('server/services/buildings/index.ts')
-    expect(code).toContain("input.action === 'delete' ? AUDIT_ACTIONS.BUILDING_REMOVED")
+  it.each(['buildings', 'rooms'])('only emits a summary outside the atomic %s hard deletes', (entity) => {
+    const code = source(`server/services/${entity}/index.ts`)
+    expect(code).toContain('Repository.removeWithAudit(')
+    expect(code).not.toContain('emitAudit: false')
+    expect(code).toMatch(/items: (?:input\.action === 'delete' \? )?\[\]/)
   })
 
   it.each([
-    'server/services/buildings/index.ts',
-    'server/services/rooms/index.ts',
     'server/services/tenants/index.ts',
     'server/services/contracts/index.ts',
   ])('suppresses standalone delete audit before correlated bulk children in %s', (path) => {

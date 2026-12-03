@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   release: vi.fn(),
   send: vi.fn(),
   isValidVapid: vi.fn(),
+  pushAllowed: vi.fn(),
 }))
 
 vi.mock('../../../server/repositories/tenant-notifications/push-deliveries', () => ({
@@ -31,6 +32,7 @@ vi.mock('../../../server/repositories/tenant-notifications/push-deliveries', () 
 vi.mock('../../../server/services/tenant-notifications/web-push', () => ({
   TenantWebPushAdapter: { send: mocks.send, isValidVapid: mocks.isValidVapid },
 }))
+vi.mock('../../../server/services/qa-outbound', () => ({ QaOutboundService: { pushAllowed: mocks.pushAllowed } }))
 
 const NOW = Date.parse('2026-12-03T02:00:00.000Z')
 const SECRET_PATH = 'device-secret-path'
@@ -57,6 +59,7 @@ function row(index = 1, overrides: Partial<TenantPushClaimedDelivery> = {}): Ten
 
 function runtime(overrides: Record<string, unknown> = {}) {
   return {
+    deploymentEnv: 'production',
     tenantPushDispatchEnabled: true,
     tenantPushDispatchBatchSize: 50,
     vapidPrivateKey: 'vapid-private-key-never-logged',
@@ -87,6 +90,7 @@ describe('TenantPushDispatcher', () => {
     }
     vi.stubGlobal('useRuntimeConfig', () => runtime())
     mocks.isValidVapid.mockReturnValue(true)
+    mocks.pushAllowed.mockResolvedValue(true)
     mocks.fanOut.mockResolvedValue({ done: 0, skipped: 0, deliveries: 0 })
     mocks.claim.mockResolvedValue([])
     mocks.sendChecks.mockImplementation(async (_event: unknown, ids: string[]) =>
@@ -104,6 +108,22 @@ describe('TenantPushDispatcher', () => {
     expect(serialized).not.toContain(AUTH)
     expect(serialized).not.toContain('vapid-private-key-never-logged')
     vi.restoreAllMocks()
+  })
+
+  it.each([undefined, '', 'development', 'preview', 'Production'])('does not fan out or claim the shared queue from %s', async (deploymentEnv) => {
+    vi.stubGlobal('useRuntimeConfig', () => runtime({ deploymentEnv }))
+    await expect((await dispatcher()).run(event)).resolves.toMatchObject({ skipped: true, reason: 'nonproduction_dispatch_blocked', claimed: 0 })
+    expect(mocks.fanOut).not.toHaveBeenCalled()
+    expect(mocks.claim).not.toHaveBeenCalled()
+    expect(mocks.send).not.toHaveBeenCalled()
+  })
+
+  it('skips QA recipients outside the explicit test scope before sending', async () => {
+    mocks.claim.mockResolvedValueOnce([row()])
+    mocks.pushAllowed.mockResolvedValue(false)
+    await expect((await dispatcher()).run(event)).resolves.toMatchObject({ accepted: 0, skippedDeliveries: 1 })
+    expect(mocks.send).not.toHaveBeenCalled()
+    expect(mocks.markSkipped).toHaveBeenCalledWith(event, expect.objectContaining({ reason: 'qa_recipient_blocked' }))
   })
 
   it('is a no-op while the global kill switch is off', async () => {

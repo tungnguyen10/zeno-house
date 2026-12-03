@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ContractForm, { type ContractFormData } from '../../../app/components/contracts/ContractForm.vue'
 
 // ─── useFetch mock ──────────────────────────────────────────────────────────
-// ContractForm calls `useFetch` for 5 endpoints. We keep mutable refs per URL
-// so individual tests can swap the meter-readings response and call refresh().
+// Keep mutable fixtures per URL for initial lists and handover requests.
 
 interface FetchEntry {
   data: Ref<unknown>
@@ -47,6 +46,11 @@ vi.stubGlobal('useFetch', (url: string) => {
     error: ref(null),
     status: ref('success'),
   }
+})
+
+vi.stubGlobal('apiFetch', async (url: string) => {
+  if (!fetchEntries.has(url)) throw new Error('Unconfigured test response')
+  return fetchEntries.get(url)?.data.value
 })
 
 // ─── Stubbed UI primitives ──────────────────────────────────────────────────
@@ -123,6 +127,8 @@ function mountForm(modelValue: ContractFormData, showHandover = true, extraProps
     global: {
       stubs: {
         UiInput: passthroughInput,
+        UiDatePicker: passthroughInput,
+        InventoryItemsEditor: true,
         UiSelect: passthroughSelect,
         UiTextarea: passthroughTextarea,
         UiCombobox: passthroughCombobox,
@@ -135,7 +141,7 @@ function mountForm(modelValue: ContractFormData, showHandover = true, extraProps
 }
 
 describe('ContractForm — handover meter readings', () => {
-  it('pre-fills handover inputs when room_id is set and the latest endpoint returns prior readings', async () => {
+  it('shows dated reference values and only copies a meter after the user chooses it', async () => {
     setFetch('/api/meter-readings/latest', {
       data: {
         electricity: { id: 'r-e', roomId: 'room-1', meterType: 'electricity', readingValue: 1234, readingDate: '2026-05-31', periodYear: 2026, periodMonth: 5, readingType: 'monthly' },
@@ -146,11 +152,14 @@ describe('ContractForm — handover meter readings', () => {
     const wrapper = mountForm(buildForm({ room_id: 'room-1' }), true)
     await flushPromises()
 
+    expect(wrapper.text()).toContain('Số tham khảo: 1234 kWh')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.get('[data-test="use-handover-electricity"]').trigger('click')
     const emitted = wrapper.emitted('update:modelValue')
-    expect(emitted).toBeTruthy()
-    const lastPayload = emitted![emitted!.length - 1]![0] as ContractFormData
+    const lastPayload = emitted?.at(-1)?.[0] as ContractFormData
     expect(lastPayload.handover_electricity_reading).toBe('1234')
-    expect(lastPayload.handover_water_reading).toBe('88')
+    expect(lastPayload.handover_water_reading).toBe('')
+    expect(lastPayload.handover_reading_date).toBe('2026-06-01')
   })
 
   it('shows soft warning when entered reading is lower than the previous reference', async () => {
@@ -168,6 +177,28 @@ describe('ContractForm — handover meter readings', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Số mới thấp hơn số cũ')
+  })
+
+  it('clears room-specific handover data even when the next room cannot load its defaults', async () => {
+    const roomA = { id: 'room-1', roomNumber: 'A101', floor: 1, buildingId: 'building-1', monthlyRent: 3000 }
+    const roomB = { id: 'room-2', roomNumber: 'A102', floor: 1, buildingId: 'building-1', monthlyRent: 3500 }
+    setFetch('/api/rooms', { data: [roomA, roomB] })
+    const current = buildForm({
+      room_id: roomA.id, monthly_rent: '3000', handover_electricity_reading: '75',
+      handover_water_reading: '9', handover_reading_date: '2026-06-01',
+      inventory: [{ name: 'Ghế', quantity: 1, condition: 'good', unit_value: null, note: null }],
+    })
+    const wrapper = mountForm(current)
+    await flushPromises()
+
+    wrapper.findAllComponents(passthroughCombobox)[0]!.vm.$emit('update:modelValue', roomB)
+    const patches = wrapper.emitted<[ContractFormData]>('update:modelValue')!
+    expect(patches.at(-1)?.[0]).toMatchObject({
+      room_id: roomB.id, monthly_rent: '3500', handover_electricity_reading: '',
+      handover_water_reading: '', handover_reading_date: '',
+    })
+    expect(patches.at(-1)?.[0].inventory).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('does not render the handover section when showHandover is false (edit mode)', async () => {

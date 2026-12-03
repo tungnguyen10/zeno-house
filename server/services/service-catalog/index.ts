@@ -5,6 +5,7 @@ import type { ServiceCatalogCreateInput } from '~/utils/validators/service-catal
 import { ServiceCatalogRepository } from '../../repositories/service-catalog'
 import { BuildingRepository } from '../../repositories/buildings'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { TtlCache } from '../../utils/ttl-cache'
 import { AuditService } from '../audit'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
@@ -40,6 +41,7 @@ export const ServiceCatalogService = {
     const building = await BuildingRepository.findByIdentifier(event, input.building_id)
     if (!building) throwNotFound('Không tìm thấy tòa nhà')
     await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
 
     const existing = await ServiceCatalogRepository.findCustomByName(event, building.id, input.name)
     if (existing) throwConflict('Tòa nhà này đã có dịch vụ cùng tên')

@@ -36,6 +36,8 @@ const manager = { id: 'm-1', app_metadata: { role: 'manager' } } as AuthUser
 const ev = () => ({ context: {} }) as never
 
 beforeEach(() => {
+  // Exercise deployed mutation behavior with fixture IDs in this suite.
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
   vi.clearAllMocks()
   vi.stubGlobal('can', (user: AuthUser, cap: string) => {
     const role = String(user.app_metadata?.role)

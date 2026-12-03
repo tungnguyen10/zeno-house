@@ -108,6 +108,8 @@ export async function canDeleteMasterData(
     return buildingIds === null || buildingIds.includes(buildingId)
   }
 
+  if (!isManager(user)) return false
+
   const assignment = await AssignmentRepository.findByUserAndBuilding(event, user.id, buildingId)
   return assignment?.can_delete_master_data === true
 }

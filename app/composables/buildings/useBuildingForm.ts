@@ -6,6 +6,7 @@ import { buildingPath, buildingSetupPath } from '~/utils/routes/operational'
 import { getApiErrorDetails } from '~/utils/api-error'
 import { useLocalFormDraft } from '~/composables/useLocalFormDraft'
 import { useFormState } from '~/composables/useFormState'
+import { sortSetupRooms, unknownSetupOutcome, useSetupOperation } from '~/composables/operations/useSetupOperation'
 
 type DraftKey =
   | { mode: 'create' }
@@ -44,15 +45,15 @@ export function useBuildingForm<T = unknown>(options: UseBuildingFormOptions<T> 
     omitKeys: options.draftKey?.mode === 'create' ? REMOVED_CREATE_DRAFT_KEYS : undefined,
   })
 
-  // One id per form session so a retry after a lost response replays instead of duplicating.
-  const requestId = crypto.randomUUID()
+  const operation = useSetupOperation(() => 'building-create')
   const duplicateRoomNumbers = ref<string[]>([])
 
   async function submitCreate(input: Omit<BuildingCreateWithRoomsInput, 'request_id'>) {
+    if (isLoading.value) return
     clearErrors()
     duplicateRoomNumbers.value = []
 
-    const payload = { ...input, rooms: input.rooms?.length ? input.rooms : undefined, request_id: requestId }
+    const payload = { ...input, rooms: input.rooms?.length ? input.rooms : undefined }
     const result = buildingCreateWithRoomsSchema.safeParse(payload)
     if (!result.success) {
       applyZodErrors(result.error)
@@ -61,21 +62,45 @@ export function useBuildingForm<T = unknown>(options: UseBuildingFormOptions<T> 
 
     isLoading.value = true
     try {
-      const res = await apiFetch<ApiSuccess<Building>>('/api/buildings', { method: 'POST', body: result.data })
+      const normalized = {
+        ...result.data,
+        description: result.data.description ?? null,
+        default_electricity_rate: result.data.default_electricity_rate ?? null,
+        default_water_rate: result.data.default_water_rate ?? null,
+        meter_reading_day: result.data.meter_reading_day ?? null,
+        billing_generation_day: result.data.billing_generation_day ?? null,
+        payment_due_day: result.data.payment_due_day ?? null,
+        operational_start_year: result.data.operational_start_year ?? null,
+        operational_start_month: result.data.operational_start_month ?? null,
+        rooms: result.data.rooms && sortSetupRooms(result.data.rooms),
+      }
+      const request = await operation.begin(normalized)
+      if ('error' in request) {
+        apiError.value = request.error
+        return
+      }
+      let res: ApiSuccess<Building>
+      try {
+        res = await apiFetch<ApiSuccess<Building>>('/api/buildings', {
+          method: 'POST', body: { ...normalized, request_id: request.id },
+        })
+      }
+      catch (cause: unknown) {
+        const details = getApiErrorDetails<{ reason?: string; duplicate_room_numbers?: string[] }>(cause)
+        if (request.rejectedBeforeSave(cause) || details?.reason === 'BUILDING_SETUP_REQUEST_CONFLICT') {
+          applyApiError(cause)
+          duplicateRoomNumbers.value = details?.duplicate_room_numbers ?? []
+        }
+        else {
+          apiError.value = unknownSetupOutcome
+        }
+        return
+      }
+      request.complete()
       clearDraft()
       clearNuxtData()
       useToast().success('Đã tạo tòa nhà. Tiếp tục thiết lập để sẵn sàng cho thuê.')
       await navigateTo(useAuthStore().canManage ? buildingSetupPath(res.data) : buildingPath(res.data))
-    }
-    catch (e: unknown) {
-      const details = getApiErrorDetails<{ reason?: string; duplicate_room_numbers?: string[] }>(e)
-      applyApiError(e)
-      if (details?.reason === 'ROOM_BATCH_DUPLICATE') {
-        duplicateRoomNumbers.value = details.duplicate_room_numbers ?? []
-      }
-      else if (!details?.reason) {
-        apiError.value = 'Chưa có dữ liệu nào được lưu. Bạn có thể bấm lại để thử.'
-      }
     }
     finally {
       isLoading.value = false
@@ -83,6 +108,7 @@ export function useBuildingForm<T = unknown>(options: UseBuildingFormOptions<T> 
   }
 
   async function submitUpdate(id: string, input: BuildingUpdateInput) {
+    if (isLoading.value) return
     clearErrors()
 
     const result = buildingUpdateSchema.safeParse(input)
@@ -120,7 +146,10 @@ export function useBuildingForm<T = unknown>(options: UseBuildingFormOptions<T> 
     submitCreate,
     submitUpdate,
     duplicateRoomNumbers,
-    requestId,
+    hasPendingRequest: operation.hasPendingRequest,
+    clearPendingRequest() {
+      if (!isLoading.value && operation.clearPendingRequest()) clearErrors()
+    },
     isDirty,
     hasDraft,
     restoreDraft,

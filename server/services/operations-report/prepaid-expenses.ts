@@ -12,7 +12,9 @@ import { BuildingRepository } from '../../repositories/buildings'
 import { PrepaidExpenseRepository } from '../../repositories/operations-report/prepaid-expenses'
 import { AuditService } from '../audit'
 import { OperationsReportLockService } from './locks'
+import { vietnamDateISO } from '../../utils/date'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { invalidateOperationsReport } from './cache'
 
 function dateOnly(date: Date): string {
@@ -55,8 +57,14 @@ function prepaidPeriodRange(input: {
   }
 }
 
-function today(): string {
-  return dateOnly(new Date())
+function effectiveStatus(item: PrepaidExpense, currentDate: string): PrepaidExpense['status'] {
+  return item.status === 'active' && item.endDate <= currentDate ? 'expired' : item.status
+}
+
+function assertPrepaidActive(item: PrepaidExpense, currentDate: string): void {
+  if (effectiveStatus(item, currentDate) !== 'active') {
+    throwConflict('Khoản trả trước đã ngừng phân bổ')
+  }
 }
 
 export function computePrepaidFields(input: {
@@ -86,10 +94,6 @@ async function requireBuilding(event: H3Event, buildingId: string) {
   return building
 }
 
-async function expireOldRows(event: H3Event) {
-  await PrepaidExpenseRepository.markExpiredBefore(event, today())
-}
-
 export const PrepaidExpenseService = {
   async list(
     event: H3Event,
@@ -97,10 +101,11 @@ export const PrepaidExpenseService = {
     query: PrepaidExpenseListQuery,
   ): Promise<PrepaidExpense[]> {
     if (!can(user, 'prepaid-expenses.read')) throwForbidden('Không có quyền xem chi phí trả trước')
-    await expireOldRows(event)
     await requireBuilding(event, query.building_id)
     await assertBuildingScope(event, user, query.building_id, 'read')
-    return PrepaidExpenseRepository.listByBuilding(event, query.building_id)
+    const items = await PrepaidExpenseRepository.listByBuilding(event, query.building_id)
+    const currentDate = vietnamDateISO()
+    return items.map(item => ({ ...item, status: effectiveStatus(item, currentDate) }))
   },
 
   async listActiveAllocations(
@@ -109,7 +114,6 @@ export const PrepaidExpenseService = {
     periodYearValue: number,
     periodMonthValue: number,
   ): Promise<PrepaidExpenseAllocation[]> {
-    await expireOldRows(event)
     const items = await PrepaidExpenseRepository.listActiveInPeriod(
       event,
       buildingId,
@@ -129,15 +133,16 @@ export const PrepaidExpenseService = {
     input: PrepaidExpenseCreateInput,
   ): Promise<PrepaidExpense> {
     if (!can(user, 'prepaid-expenses.write')) throwForbidden('Không có quyền cấu hình chi phí trả trước')
-    await requireBuilding(event, input.building_id)
-    await assertBuildingScope(event, user, input.building_id, 'write')
+    const building = await requireBuilding(event, input.building_id)
+    await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
     const range = prepaidPeriodRange({
       startDate: input.start_date,
       totalMonths: input.total_months,
     })
     await OperationsReportLockService.assertNoClosedReportsInRange(
       event,
-      input.building_id,
+      building.id,
       range.fromYear,
       range.fromMonth,
       range.toYear,
@@ -146,7 +151,7 @@ export const PrepaidExpenseService = {
 
     const created = await PrepaidExpenseRepository.insert(
       event,
-      { ...input, ...computePrepaidFields(input), status: 'active' },
+      { ...input, building_id: building.id, ...computePrepaidFields(input), status: 'active' },
       user.id,
     )
 
@@ -172,6 +177,8 @@ export const PrepaidExpenseService = {
     const existing = await PrepaidExpenseRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy chi phí trả trước')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
+    assertPrepaidActive(existing, vietnamDateISO())
 
     const totalAmount = input.total_amount ?? existing.totalAmount
     const totalMonths = input.total_months ?? existing.totalMonths
@@ -238,11 +245,10 @@ export const PrepaidExpenseService = {
     const existing = await PrepaidExpenseRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy chi phí trả trước')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
-    const cancellationPeriod = currentVietnamPeriod()
-    const cancellationStart = `${cancellationPeriod}-01`
-    if (existing.status !== 'active' || existing.endDate <= cancellationStart) {
-      throwConflict('Khoản trả trước đã ngừng phân bổ')
-    }
+    await assertPhase01WriteAllowed(event, existing.buildingId)
+    const now = new Date()
+    assertPrepaidActive(existing, vietnamDateISO(now))
+    const cancellationStart = `${currentVietnamPeriod(now)}-01`
 
     let afterData: PrepaidExpense | undefined
     if (existing.startDate >= cancellationStart) {

@@ -14,6 +14,7 @@ function caught(fn: () => void): { statusCode?: number; data?: { error?: { code?
 describe('throwContractCreateError', () => {
   it.each([
     ['CONTRACT_CREATE_REQUEST_CONFLICT', 409],
+    ['ROOM_CONTRACT_UNAVAILABLE', 409],
     ['CONTRACT_OCCUPANT_LIMIT', 409],
     ['CONTRACT_OCCUPANT_BUSY', 409],
     ['CONTRACT_VEHICLE_DUPLICATE', 409],

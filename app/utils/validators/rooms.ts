@@ -16,7 +16,10 @@ export const roomCreateSchema = z.object({
   description: z.string().max(500, 'Mô tả quá dài').nullable().optional(),
 })
 
+// PATCH must preserve omitted fields; Zod 4 applies a nested create default
+// even through .partial(). A display rename must not reopen an occupied room.
 export const roomUpdateSchema = roomCreateSchema.partial().omit({ building_id: true })
+  .extend({ status: roomStatusSchema.optional() })
 
 export const roomListQuerySchema = z.object({
   page: pageSchema,

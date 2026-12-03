@@ -45,7 +45,7 @@ describe('BuildingRepository.createWithRooms', () => {
       p_assign_owner: null,
       p_request_id: opts.requestId,
       p_rooms: [{ room_number: 'P 101', slug: 'p-101', floor: 1, monthly_rent: 1, area: null }],
-      p_building: expect.objectContaining({ slug: 'toa-a', created_by: 'u-1', owner_user_id: null }),
+      p_building: expect.objectContaining({ slug: 'toa-a', setup_slug_seed: 'Tòa A', setup_atomic_audit: true, created_by: 'u-1', owner_user_id: null }),
     }))
   })
 

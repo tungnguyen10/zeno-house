@@ -6,6 +6,7 @@ import { mapBuildingInvoiceEmailSettings } from '~/utils/mappers/invoice-email'
 import { BuildingRepository } from '../../repositories/buildings'
 import { BuildingInvoiceEmailSettingsRepository } from '../../repositories/building-invoice-email-settings'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 
 async function requireBuilding(event: H3Event, identifier: string) {
   const building = await BuildingRepository.findByIdentifier(event, identifier)
@@ -43,6 +44,7 @@ export const BuildingInvoiceEmailSettingsService = {
     }
     const building = await requireBuilding(event, buildingIdentifier)
     await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
     const enabledGlobally = useRuntimeConfig(event).public.invoiceEmailEnabled === true
     if (autoSendEnabled && !enabledGlobally) {
       throwConflict('Chức năng gửi hoá đơn qua email chưa được bật trên hệ thống')

@@ -137,6 +137,10 @@ export const ContractService = {
     await assertBuildingScope(event, user, room.buildingId, 'write')
     if (room.status === 'maintenance') throwConflict(`Phòng "${room.roomNumber}" đang bảo trì, không thể tạo hợp đồng`)
 
+    if (room.status === 'archived' && (!input.status || input.status === 'active')) {
+      throwConflict('Phòng đã lưu trữ, không thể lập hợp đồng đang hiệu lực.', { reason: 'ROOM_CONTRACT_UNAVAILABLE' })
+    }
+
     const buildingId = room.buildingId
     await TenantAuthorizationService.assertLinkable(event, user, input.tenant_id, { buildingId, linkToken: input.tenant_link_token })
     for (const occupant of input.occupants ?? []) {
@@ -348,9 +352,9 @@ export const ContractService = {
     //   - active → active but moved to a different room
     if (wasActive && (!willBeActive || roomChanged)) {
       const oldRoom = await RoomRepository.findById(event, existing.roomId)
-      if (oldRoom && oldRoom.status !== 'maintenance') {
-        const releasedRoom = await RoomRepository.update(event, existing.roomId, { status: 'available' })
-        await AuditService.append(event, user, {
+      if (oldRoom?.status === 'occupied') {
+        const releasedRoom = await RoomRepository.reconcileContractOccupancy(event, oldRoom.id, 'available')
+        if (releasedRoom) await AuditService.append(event, user, {
           building_id: oldRoom.buildingId,
           action: AUDIT_ACTIONS.ROOM_UPDATED,
           entity_type: 'room',
@@ -367,9 +371,9 @@ export const ContractService = {
     //   - active → active but reassigned to a different room
     if (willBeActive && (!wasActive || roomChanged)) {
       const newRoom = await RoomRepository.findById(event, newRoomId)
-      if (newRoom && newRoom.status !== 'maintenance') {
-        const occupiedRoom = await RoomRepository.update(event, newRoomId, { status: 'occupied' })
-        await AuditService.append(event, user, {
+      if (newRoom?.status === 'available') {
+        const occupiedRoom = await RoomRepository.reconcileContractOccupancy(event, newRoom.id, 'occupied')
+        if (occupiedRoom) await AuditService.append(event, user, {
           building_id: newRoom.buildingId,
           action: AUDIT_ACTIONS.ROOM_UPDATED,
           entity_type: 'room',

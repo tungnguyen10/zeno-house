@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
   error: string | null
   submitLabel?: string
 }>(), { submitLabel: 'Lưu' })
-const emit = defineEmits<{ save: [patch: BuildingContractProfilePatch] }>()
+const emit = defineEmits<{ save: [patch: BuildingContractProfilePatch]; 'dirty-change': [dirty: boolean] }>()
 
 const TERMS_KEYS = [
   'brand_name', 'default_term_months', 'default_deposit_months', 'notice_days',
@@ -25,7 +25,16 @@ const termsSchema = buildingContractProfileBaseSchema
   .superRefine(contractProfileCopiesRule)
 
 const form = reactive(contractTermsInitialValues(props.profile))
-watch(() => props.profile, value => Object.assign(form, contractTermsInitialValues(value)))
+const snapshot = ref(JSON.stringify(form))
+const isDirty = computed(() => props.canEdit && JSON.stringify(form) !== snapshot.value)
+watch(isDirty, value => emit('dirty-change', value), { immediate: true })
+watch(() => props.profile, (value) => {
+  // A background refresh must not overwrite a form the operator is editing.
+  if (isDirty.value && !props.saving) return
+  Object.assign(form, contractTermsInitialValues(value))
+  snapshot.value = JSON.stringify(form)
+})
+onBeforeUnmount(() => emit('dirty-change', false))
 const fieldErrors = ref<Record<string, string>>({})
 
 const showSuggestionHint = computed(() => {
@@ -69,11 +78,13 @@ const depositHint = computed(() => {
 })
 
 function pickDepositPreset(months: number) {
+  if (props.saving || !props.canEdit) return
   form.default_deposit_months = months
 }
 const paymentWindow = computed(() => formatPaymentWindow(props.building))
 
 function submit() {
+  if (props.saving || !props.canEdit) return
   fieldErrors.value = {}
   const result = termsSchema.safeParse({ ...form })
   if (!result.success) {
@@ -98,7 +109,7 @@ function submit() {
         <UiDefinitionItem label="Số tháng tự gia hạn">{{ profile?.renewalMonths ?? '—' }}</UiDefinitionItem>
       </UiDefinitionList>
     </template>
-    <template v-else>
+    <fieldset v-else :disabled="saving" class="min-w-0 space-y-5">
       <UiAlert v-if="showSuggestionHint" severity="info">Đã điền sẵn giá trị thường dùng. Xem lại rồi lưu.</UiAlert>
 
       <UiFormSection title="Mặc định cho hợp đồng mới">
@@ -160,7 +171,7 @@ function submit() {
       <div class="flex justify-end border-t border-ui-border pt-4">
         <UiButton data-test="contract-terms-save" :loading="saving" :disabled="saving" @click="submit">{{ submitLabel }}</UiButton>
       </div>
-    </template>
+    </fieldset>
 
     <!-- Visible to editors and read-only viewers alike -->
     <UiFormSection title="Lịch thanh toán trên hợp đồng (chỉ đọc)">

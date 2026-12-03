@@ -42,7 +42,7 @@ Private server runtime values:
 - `NUXT_RESEND_WEBHOOK_SECRET`
 - `NUXT_INVOICE_EMAIL_DISPATCH_SECRET`
 - `NUXT_DEPLOYMENT_ENV` (`production` only on Vercel Production; see the write guard below)
-- `NUXT_NONPROD_WRITE_BUILDING_IDS` (comma-separated QA building UUIDs writable outside production)
+- `NUXT_NONPROD_WRITE_BUILDING_IDS` (comma-separated building UUIDs allowed for ordinary guarded setup writes outside production)
 - `ADMIN_EMAIL`
 - `NUXT_TURNSTILE_SECRET_KEY`
 
@@ -65,36 +65,23 @@ the relevant `/api/internal/**` endpoint when testing a worker; production sched
 
 ## Production Database Write Guard
 
-Local development uses the **production** Supabase database; there is no preview or staging
-database. Invoice email and other tenant-facing jobs written from local are picked up by the
-production Cron, so the server blocks tenant-facing writes unless it runs as production:
-
-- Guarded operations: period invoice issue, issue-and-pay, invoice reissue (including the AI
-  executors that reach them), final checkout invoices (`contract_checkout_issue_final`,
-  `contract_checkout_confirm`), and manual invoice email enqueue/resend.
-- `NUXT_DEPLOYMENT_ENV` (falls back to `VERCEL_ENV` at build time) decides the environment. Only the
-  exact value `production` bypasses the guard; missing or other values are treated as
-  non-production (fail-closed).
-- Blocked requests return HTTP 403 with code `NONPROD_WRITE_BLOCKED` and a Vietnamese message such
-  as "Môi trường phát triển không được phát hành hóa đơn cho tòa nhà thật." Nothing is written and
-  no audit row is created.
-- To test on QA data, use a QA building (no real tenant personal data). Buildings created with
-  **Tạo bản sao QA** (`buildings.is_qa = true`, see
-  [QA building clone](../changes/qa-building-clone/index.md)) are writable outside production
-  automatically; the flag cannot be changed after creation. Any other QA building must be listed in
-  `.env`:
-
-  ```bash
-  NUXT_NONPROD_WRITE_BUILDING_IDS=<qa-building-uuid>,<another-qa-building-uuid>
-  ```
-
-  Only well-formed UUIDs count; an empty or malformed list unlocks nothing. Outside production the
-  guard reads `buildings.is_qa` for ids that are not allowlisted; if that lookup fails, the write is
-  refused.
-- Operating a real building from a local machine requires deliberately setting
-  `NUXT_DEPLOYMENT_ENV=production` in local `.env`. Do not leave it set; remove it right after use.
-
+Local and preview environments use the production Supabase database. Production workers can
+process rows written by these environments. Only the exact value `production` in
+`NUXT_DEPLOYMENT_ENV` (or the build-time fallback `VERCEL_ENV`) bypasses the environment guard.
 Vercel Production must set `NUXT_DEPLOYMENT_ENV=production` explicitly.
+
+- Ordinary building, room, and inventory setup mutations outside production require either the
+  persisted QA flag or an explicit UUID entry in `NUXT_NONPROD_WRITE_BUILDING_IDS`.
+- Invoice issue, issue-and-pay, reissue, final checkout issue and confirmation, manual invoice
+  email enqueue/resend, and announcement publish require `buildings.is_qa = true` outside
+  production. The ordinary-write allowlist cannot authorize these actions. Invoice creation
+  can also enqueue outbound work through database triggers.
+- For tenant-facing tests, use an approved [QA building clone](../changes/qa-building-clone/index.md)
+  with fictional tenants. Configure the separate sender allowlists for QA email recipients,
+  QA tenant IDs, and QA push subscription IDs. Workers check these before sending a QA delivery.
+- The server fails closed on an unavailable QA lookup. A guard denial returns
+  `NONPROD_WRITE_BLOCKED` without writing the blocked change. Bulk email enqueue reports
+  the denial for each affected invoice.
 
 ## Common Commands
 

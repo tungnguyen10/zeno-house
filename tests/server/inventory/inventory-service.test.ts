@@ -8,7 +8,9 @@ const findBuilding = vi.fn()
 const findRoom = vi.fn()
 const assertBuildingScope = vi.fn()
 const appendAudit = vi.fn()
+const resolveRoomScopes = vi.fn()
 
+vi.mock('../../../server/repositories/bulk-actions', () => ({ BulkActionRepository: { resolveBuildingScopes: resolveRoomScopes } }))
 vi.mock('../../../server/repositories/inventory', () => ({ InventoryRepository: repo }))
 vi.mock('../../../server/repositories/buildings', () => ({ BuildingRepository: { findByIdentifier: findBuilding } }))
 vi.mock('../../../server/repositories/rooms', () => ({ RoomRepository: { findByIdentifier: findRoom } }))
@@ -25,11 +27,14 @@ const ev = () => ({ context: {} }) as never
 const row = (id: string, name: string) => ({ id, name, quantity: 1, condition: 'good', unit_value: null, note: null, sort_order: 0 })
 
 beforeEach(() => {
+  // Exercise deployed mutation behavior with fixture IDs in this suite.
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
   vi.clearAllMocks()
   vi.stubGlobal('can', (u: AuthUser, cap: string) => CAPS[String(u.app_metadata?.role)]?.includes(cap) ?? false)
   findBuilding.mockResolvedValue({ id: 'b-1' })
   findRoom.mockResolvedValue({ id: 'r-1', buildingId: 'b-1' })
   assertBuildingScope.mockResolvedValue(undefined)
+  resolveRoomScopes.mockImplementation(async (_, _entity, ids: string[]) => new Map(ids.map(id => [id, 'b-1'])))
 })
 
 describe('InventoryService', () => {

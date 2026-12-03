@@ -6,8 +6,10 @@ import type { InventoryApplyInput, InventoryItemInput } from '~/utils/validators
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { BuildingRepository } from '../repositories/buildings'
 import { RoomRepository } from '../repositories/rooms'
+import { BulkActionRepository } from '../repositories/bulk-actions'
 import { InventoryRepository } from '../repositories/inventory'
 import { assertBuildingScope } from '../utils/scope'
+import { assertPhase01WriteAllowed } from '../utils/phase01-write-guard'
 import { AuditService } from './audit'
 
 async function requireBuilding(event: H3Event, identifier: string) {
@@ -49,6 +51,7 @@ export const InventoryService = {
     requireCapability(user, 'buildings.update', 'Không có quyền sửa nội thất mẫu')
     const building = await requireBuilding(event, buildingIdentifier)
     await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
     const rows = await InventoryRepository.replaceTemplate(event, building.id, items)
     await AuditService.append(event, user, {
       building_id: building.id,
@@ -64,6 +67,11 @@ export const InventoryService = {
     requireCapability(user, 'rooms.update', 'Không có quyền cập nhật phòng')
     const building = await requireBuilding(event, buildingIdentifier)
     await assertBuildingScope(event, user, building.id, 'write')
+    const roomScopes = await BulkActionRepository.resolveBuildingScopes(event, 'room', input.room_ids)
+    if (input.room_ids.some(id => roomScopes.get(id.toLowerCase()) !== building.id)) {
+      throwForbidden('Có phòng không thuộc tòa nhà này')
+    }
+    await assertPhase01WriteAllowed(event, building.id)
     const result = await InventoryRepository.applyTemplate(event, building.id, input.room_ids, input.mode)
     const addedItems = Object.values(result).reduce((s, n) => s + n, 0)
     await AuditService.append(event, user, {
@@ -87,6 +95,7 @@ export const InventoryService = {
     requireCapability(user, 'rooms.update', 'Không có quyền cập nhật phòng')
     const room = await requireRoom(event, roomIdentifier)
     await assertBuildingScope(event, user, room.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, room.buildingId)
     const before = await InventoryRepository.listRoom(event, room.id)
     const rows = await InventoryRepository.replaceRoom(event, room.id, items)
     await AuditService.append(event, user, {

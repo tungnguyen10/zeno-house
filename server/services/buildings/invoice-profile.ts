@@ -7,6 +7,7 @@ import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { BuildingRepository } from '../../repositories/buildings'
 import { BuildingInvoiceProfileRepository } from '../../repositories/building-invoice-profiles'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { AuditService } from '../audit'
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -163,6 +164,7 @@ export const BuildingInvoiceProfileService = {
     }
     const building = await requireBuilding(event, buildingIdentifier)
     await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
     const existing = await BuildingInvoiceProfileRepository.findByBuildingId(event, building.id)
     if (!existing && !input.qrImage) {
       throwValidationError('Vui lòng tải ảnh QR ngân hàng khi cấu hình lần đầu')

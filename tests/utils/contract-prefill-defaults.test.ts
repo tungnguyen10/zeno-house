@@ -28,8 +28,10 @@ describe('contract defaults', () => {
   })
 
   it('prefs round-trip through localStorage without extra keys', () => {
-    savePrefs('b-1', { termMonths: 6, depositMonths: 2, openBlocks: ['vehicles'] })
-    expect(loadPrefs('b-1')).toEqual({ termMonths: 6, depositMonths: 2, openBlocks: ['vehicles'] })
-    expect(Object.keys(JSON.parse(window.localStorage.getItem('contract-create:prefs:b-1')!))).toEqual(['termMonths', 'depositMonths', 'openBlocks'])
+    savePrefs('user-a', 'b-1', { termMonths: 6, depositMonths: 2, openBlocks: ['vehicles'] })
+    expect(loadPrefs('user-a', 'b-1')).toEqual({ termMonths: 6, depositMonths: 2, openBlocks: ['vehicles'] })
+    expect(loadPrefs('user-b', 'b-1')).toBeNull()
+    expect(loadPrefs('user-a', 'b-2')).toBeNull()
+    expect(Object.keys(JSON.parse(window.localStorage.getItem('contract-create:prefs:user-a:b-1')!))).toEqual(['termMonths', 'depositMonths', 'openBlocks'])
   })
 })

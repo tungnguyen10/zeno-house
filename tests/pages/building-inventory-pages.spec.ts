@@ -21,6 +21,13 @@ describe('building inventory pages', () => {
     expect(page).not.toContain('initialRoomsPerFloor')
   })
 
+  it('includes archived rooms and explains the bounded duplicate preview', () => {
+    const page = read('app/pages/dashboard/buildings/[id]/rooms/batch.vue')
+    expect(page).toContain('status: roomStatusSchema.options')
+    expect(page).toContain('roomsPreviewIncomplete')
+    expect(page).toContain('Hệ thống vẫn kiểm tra trùng khi tạo phòng.')
+  })
+
   it('batch page links straight to the inventory template step', () => {
     expect(read('app/pages/dashboard/buildings/[id]/rooms/batch.vue')).toContain('#inventory-template')
   })

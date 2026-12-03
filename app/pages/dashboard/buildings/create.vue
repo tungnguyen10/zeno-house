@@ -31,6 +31,8 @@ const {
   apiError,
   submitCreate,
   duplicateRoomNumbers,
+  hasPendingRequest,
+  clearPendingRequest,
   hasDraft,
   restoreDraft,
   clearDraft,
@@ -40,6 +42,8 @@ const {
   formData,
   initialSnapshot,
 })
+
+const resetPendingOpen = ref(false)
 
 // Server-reported duplicates stay highlighted until the generator inputs change.
 watch(duplicateRoomNumbers, value => preview.markServerDuplicates(value))
@@ -80,6 +84,11 @@ async function onSubmit(data: BuildingFormData) {
       {{ apiError }}
     </UiAlert>
 
+    <UiAlert v-if="hasPendingRequest && !isLoading" severity="warning" class="mb-4">
+      <p>Hãy gửi lại nội dung ban đầu, kể cả danh sách phòng, hoặc kiểm tra tòa nhà trong danh sách trước khi tạo mới.</p>
+      <UiButton variant="secondary" size="sm" class="mt-2" @click="resetPendingOpen = true">Đã kiểm tra kết quả</UiButton>
+    </UiAlert>
+
     <UiAlert v-if="roomsBlocked" severity="danger" class="mb-4">
       Sửa lỗi tạo phòng nhanh trước khi tạo tòa nhà.
     </UiAlert>
@@ -106,5 +115,14 @@ async function onSubmit(data: BuildingFormData) {
         </UiFormSection>
       </template>
     </BuildingForm>
+
+    <UiConfirmModal
+      :open="resetPendingOpen"
+      title="Bắt đầu yêu cầu tạo tòa nhà mới?"
+      message="Chỉ tiếp tục sau khi đã kiểm tra danh sách tòa nhà. Nếu yêu cầu trước đã thành công, việc gửi lại dưới dạng yêu cầu mới có thể tạo tòa nhà trùng."
+      confirm-label="Bắt đầu yêu cầu mới"
+      @confirm="clearPendingRequest(); resetPendingOpen = false"
+      @cancel="resetPendingOpen = false"
+    />
   </div>
 </template>

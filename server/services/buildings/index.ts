@@ -11,6 +11,8 @@ import type {
 import { BuildingRepository } from '../../repositories/buildings'
 import { BulkActionRepository } from '../../repositories/bulk-actions'
 import { assertBuildingScope, getAssignedBuildingIds, getVisibleBuildingIds } from '../../utils/scope'
+import { assertPhase01BuildingCreationAllowed, assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
+import { NONPROD_WRITE_BLOCKED } from '../../utils/tenant-facing-write-guard'
 import { AuditService } from '../audit'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 
@@ -63,6 +65,7 @@ export const BuildingService = {
     const { rooms = [], request_id: requestId, ...buildingInput } = input
     if (rooms.length > 0) requireCapability(user, 'rooms.create', 'Không có quyền tạo phòng')
 
+    assertPhase01BuildingCreationAllowed(event)
     const owner = isOwner(user)
     // Building + owner assignment + rooms are created in one atomic RPC; the
     // owner is assigned inside the same transaction so there is no partial state.
@@ -75,7 +78,7 @@ export const BuildingService = {
     // request includes the newly created building.
     event.context.__buildingScope = undefined
 
-    if (!result.replayed) {
+    if (!result.replayed && !result.audited) {
       const buildingId = result.building.id
       if (owner) {
         await AuditService.append(event, user, {
@@ -119,6 +122,7 @@ export const BuildingService = {
     const existing = await BuildingRepository.findByIdentifier(event, id)
     if (!existing) throwNotFound('Không tìm thấy tòa nhà')
     await assertBuildingScope(event, user, existing.id, 'write')
+    await assertPhase01WriteAllowed(event, existing.id)
     const updated = await BuildingRepository.update(event, existing.id, input)
     await AuditService.append(event, user, {
       building_id: updated.id,
@@ -142,7 +146,9 @@ export const BuildingService = {
     requireCapability(user, 'buildings.visibility.manage', 'Không có quyền đổi hiển thị tòa nhà')
     const existing = await BuildingRepository.findByIdentifier(event, id)
     if (!existing) throwNotFound('Không tìm thấy tòa nhà')
+    await assertBuildingScope(event, user, existing.id, 'write')
     if (existing.isHidden === input.is_hidden) return existing
+    await assertPhase01WriteAllowed(event, existing.id)
 
     const updated = await BuildingRepository.setVisibility(event, existing.id, input.is_hidden)
     event.context.__visibleBuildingScope = undefined
@@ -163,16 +169,18 @@ export const BuildingService = {
     event: H3Event,
     user: AuthUser,
     id: string,
-    opts: { force?: boolean; emitAudit?: boolean } = {},
+    opts: { force?: boolean } = {},
   ): Promise<Building | undefined> {
     requireCapability(user, 'buildings.delete', 'Không có quyền xoá tòa nhà')
     const existing = await BuildingRepository.findByIdentifier(event, id)
     if (!existing) throwNotFound('Không tìm thấy tòa nhà')
     await assertBuildingScope(event, user, existing.id, 'write')
 
+    await assertPhase01WriteAllowed(event, existing.id)
+
     if (opts.force) {
       const archived = await BuildingRepository.softArchive(event, existing.id)
-      if (opts.emitAudit !== false) await AuditService.append(event, user, {
+      await AuditService.append(event, user, {
         building_id: existing.id,
         action: AUDIT_ACTIONS.BUILDING_ARCHIVED,
         entity_type: 'building',
@@ -201,12 +209,7 @@ export const BuildingService = {
       })
     }
 
-    if (opts.emitAudit === false) {
-      await BuildingRepository.remove(event, existing.id)
-    }
-    else {
-      await BuildingRepository.removeWithAudit(event, existing.id, user.id, randomUUID())
-    }
+    await BuildingRepository.removeWithAudit(event, existing.id, user.id, randomUUID())
     return undefined
   },
 
@@ -219,31 +222,45 @@ export const BuildingService = {
 
     const succeeded: string[] = []
     const failed: { id: string; reason: string }[] = []
-    const beforeSnapshots = await BulkActionRepository.resolveSnapshots(event, 'building', input.ids)
+    const allowed: { id: string; buildingId: string }[] = []
 
     for (const id of input.ids) {
       try {
-        if (input.action === 'delete') {
-          await BuildingService.remove(event, user, id, { emitAudit: false })
-          succeeded.push(id)
-          continue
-        }
-
         const existing = await BuildingRepository.findByIdentifier(event, id)
         if (!existing) {
           failed.push({ id, reason: 'not_found' })
           continue
         }
+        await assertBuildingScope(event, user, existing.id, 'write')
+        await assertPhase01WriteAllowed(event, existing.id)
+        allowed.push({ id, buildingId: existing.id })
+      }
+      catch (error: unknown) {
+        const detail = error as { data?: { error?: { code?: string } }; message?: string }
+        const reason = detail?.data?.error?.code === NONPROD_WRITE_BLOCKED ? NONPROD_WRITE_BLOCKED : detail?.message ?? 'error'
+        failed.push({ id, reason })
+      }
+    }
 
-        if (input.action === 'archive') {
-          await assertBuildingScope(event, user, existing.id, 'write')
-          await BuildingRepository.softArchive(event, existing.id)
+    if (allowed.length === 0) return { succeeded, failed }
+    const beforeSnapshots = input.action === 'delete'
+      ? new Map<string, Record<string, unknown>>()
+      : await BulkActionRepository.resolveSnapshots(event, 'building', allowed.map(({ buildingId }) => buildingId))
+    const succeededBuildingIds: string[] = []
+
+    for (const { id, buildingId } of allowed) {
+      try {
+        if (input.action === 'delete') {
+          await BuildingService.remove(event, user, buildingId)
+        }
+        else if (input.action === 'archive') {
+          await BuildingRepository.softArchive(event, buildingId)
         }
         else if (input.action === 'activate') {
-          await assertBuildingScope(event, user, existing.id, 'write')
-          await BuildingRepository.update(event, existing.id, { status: 'active' })
+          await BuildingRepository.update(event, buildingId, { status: 'active' })
         }
         succeeded.push(id)
+        succeededBuildingIds.push(buildingId)
       }
       catch (err: unknown) {
         const e = err as { data?: { error?: { code?: string; details?: { rooms?: number; activeContracts?: number } } }; message?: string }
@@ -254,6 +271,9 @@ export const BuildingService = {
           else if (details?.activeContracts && details.activeContracts > 0) failed.push({ id, reason: 'has_active_contracts' })
           else failed.push({ id, reason: 'conflict' })
         }
+        else if (code === NONPROD_WRITE_BLOCKED) {
+          failed.push({ id, reason: code })
+        }
         else if (code === 'NOT_FOUND') {
           failed.push({ id, reason: 'not_found' })
         }
@@ -263,21 +283,23 @@ export const BuildingService = {
       }
     }
 
+    if (succeeded.length === 0) return { succeeded, failed }
     const afterSnapshots = input.action === 'delete'
       ? new Map<string, Record<string, unknown>>()
-      : await BulkActionRepository.resolveSnapshots(event, 'building', succeeded)
+      : await BulkActionRepository.resolveSnapshots(event, 'building', succeededBuildingIds)
     await AuditService.appendBulk(event, user, {
       building_id: null,
       entity_type: 'building',
       aggregate_action: `building.bulk_${input.action}`,
-      items: succeeded.map(id => ({
+      // The per-building deletion events already committed within each delete RPC.
+      items: input.action === 'delete' ? [] : succeededBuildingIds.map(id => ({
         entity_id: id,
         building_id: id,
-        action: input.action === 'delete' ? AUDIT_ACTIONS.BUILDING_REMOVED : input.action === 'archive' ? AUDIT_ACTIONS.BUILDING_ARCHIVED : AUDIT_ACTIONS.BUILDING_ACTIVATED,
+        action: input.action === 'archive' ? AUDIT_ACTIONS.BUILDING_ARCHIVED : AUDIT_ACTIONS.BUILDING_ACTIVATED,
         before_data: beforeSnapshots.get(id),
         after_data: afterSnapshots.get(id),
       })),
-      succeeded,
+      succeeded: succeededBuildingIds,
       total: input.ids.length,
       failed: failed.length,
     })

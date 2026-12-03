@@ -79,6 +79,7 @@ describe('API namespace classification', () => {
     ['/api/buildings', 'manager', 'internal'],
     ['/api/tenant/profile', 'tenant', 'tenant'],
   ])('allows %s for a %s user', async (path, role, expected) => {
+    userRepo.getAuthAccount.mockResolvedValue({ role, deletedAt: null, bannedUntil: null, tenantOnboardingStage: null })
     const event = {
       path,
       context: { user: { app_metadata: { role } } },
@@ -86,6 +87,18 @@ describe('API namespace classification', () => {
 
     await expect(Promise.resolve(namespaceMiddleware(event))).resolves.toBeUndefined()
     expect(event.context.apiNamespace).toBe(expected)
+  })
+
+  it.each(['admin', 'owner', 'manager'] as const)('rejects a revoked %s account even when its JWT role remains valid', async (role) => {
+    const event = { path: '/api/rooms', context: { user: { id: 'revoked', app_metadata: { role } } } }
+    for (const account of [null,
+      { role, deletedAt: '2026-01-01', bannedUntil: null },
+      { role, deletedAt: null, bannedUntil: '2999-01-01T00:00:00Z' },
+      { role: 'tenant', deletedAt: null, bannedUntil: null },
+    ]) {
+      userRepo.getAuthAccount.mockResolvedValueOnce(account)
+      await expect(Promise.resolve(namespaceMiddleware(event))).rejects.toMatchObject({ statusCode: 404 })
+    }
   })
 
   it('allows a missing-role session only into the auth API namespace', () => {

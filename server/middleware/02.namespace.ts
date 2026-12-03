@@ -22,20 +22,22 @@ export default defineEventHandler((event) => {
   if (apiNamespace === 'tenant' && requiresTenantOnboarding(user)) {
     throwForbidden('Cần hoàn tất thiết lập tài khoản trước khi sử dụng portal')
   }
-  if (apiNamespace === 'tenant' && role === ROLES.TENANT) {
-    return measureApiSegment(event, 'namespace', async () => {
-      const account = await UserRepository.getAuthAccount(event, user.id)
-      if (!account || account.deletedAt || account.role !== ROLES.TENANT) {
-        throwNotFound('Không tìm thấy')
-      }
-      if (account?.tenantOnboardingStage === 'password_required') {
-        throwForbidden('Cần hoàn tất thiết lập tài khoản trước khi sử dụng portal')
-      }
-    })
-  }
   const allowed = apiNamespace === 'tenant'
     ? role === ROLES.TENANT
     : role !== null && INTERNAL_ROLES.has(role)
 
   if (!allowed) throwNotFound('Không tìm thấy')
+  return measureApiSegment(event, 'namespace', async () => {
+    // JWT claims can outlive deletion, suspension or a role change. The existing
+    // per-request Auth account cache keeps this check shared with domain services.
+    const account = await UserRepository.getAuthAccount(event, user.id)
+    const banExpiry = account?.bannedUntil ? Date.parse(account.bannedUntil) : null
+    if (!account || account.deletedAt || account.role !== role
+      || (banExpiry !== null && (!Number.isFinite(banExpiry) || banExpiry > Date.now()))) {
+      throwNotFound('Không tìm thấy')
+    }
+    if (apiNamespace === 'tenant' && account.tenantOnboardingStage === 'password_required') {
+      throwForbidden('Cần hoàn tất thiết lập tài khoản trước khi sử dụng portal')
+    }
+  })
 })

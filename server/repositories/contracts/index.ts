@@ -9,7 +9,11 @@ import type { ContractVehicleInput } from '~/utils/validators/contract-vehicles'
 import type { HandoverInventory } from '~/types/inventory'
 import { isUuid } from '~/utils/format/slug'
 
+const ROOM_CONTRACT_UNAVAILABLE = 'ROOM_CONTRACT_UNAVAILABLE'
+const roomContractUnavailableMessage = 'Phòng đã lưu trữ hoặc đang bảo trì, không thể lập hợp đồng đang hiệu lực.'
+
 const CONTRACT_CREATE_ERRORS: Record<string, { status: 409 | 422; message: string }> = {
+  [ROOM_CONTRACT_UNAVAILABLE]: { status: 409, message: roomContractUnavailableMessage },
   CONTRACT_CREATE_REQUEST_CONFLICT: { status: 409, message: 'Yêu cầu tạo hợp đồng bị trùng với một thao tác khác. Vui lòng tải lại trang.' },
   CONTRACT_OCCUPANT_LIMIT: { status: 409, message: 'Số người ở cùng vượt quá số người ở của hợp đồng.' },
   CONTRACT_OCCUPANT_PRIMARY: { status: 422, message: 'Người ở cùng trùng với khách đứng tên.' },
@@ -212,6 +216,18 @@ export const ContractRepository = {
     return data
   },
 
+  async findActiveContextByRoom(event: H3Event, roomId: string, buildingId: string): Promise<ContractWithDetails[]> {
+    const { data, error } = await serverSupabaseClient(event)
+      .from('contracts')
+      .select(DETAIL_SELECT)
+      .eq('room_id', roomId)
+      .eq('building_id', buildingId)
+      .eq('status', 'active')
+      .limit(2)
+    if (error) throwDbError(error, 'contracts.findActiveContextByRoom')
+    return (data ?? []).map(mapContractWithDetails)
+  },
+
   async findActiveByRoomId(event: H3Event, roomId: string, excludeId?: string): Promise<Contract | null> {
     const client = await serverSupabaseClient(event)
     let query = client
@@ -395,6 +411,9 @@ export const ContractRepository = {
       .select(DETAIL_SELECT)
       .single()
 
+    if (error?.message === ROOM_CONTRACT_UNAVAILABLE) {
+      throwConflict(roomContractUnavailableMessage, { reason: ROOM_CONTRACT_UNAVAILABLE })
+    }
     if (error) throwDbError(error, 'contracts.update')
     return mapContractWithDetails(data as Parameters<typeof mapContractWithDetails>[0])
   },

@@ -4,6 +4,7 @@ import type { BuildingExpense, BuildingReserveFundRate } from '~/types/operation
 import { can as realCan } from '../../../server/utils/permissions'
 
 const findBuildingById = vi.fn()
+const isQaBuilding = vi.fn()
 const assertBuildingScope = vi.fn()
 const createReserveFundedExpenseWithAudit = vi.fn()
 const upsertExpenseDeduction = vi.fn()
@@ -18,6 +19,10 @@ const appendAudit = vi.fn()
 
 vi.mock('../../../server/repositories/buildings', () => ({
   BuildingRepository: { findById: findBuildingById },
+}))
+
+vi.mock('../../../server/repositories/buildings/qa', () => ({
+  BuildingQaRepository: { isQaBuilding },
 }))
 
 vi.mock('../../../server/utils/scope', () => ({
@@ -44,6 +49,7 @@ vi.mock('../../../server/services/operations-report/locks', () => ({
   },
 }))
 
+const realBuildingId = '00000000-0000-4000-8000-000000000001'
 const owner = { id: 'owner-1', app_metadata: { role: 'owner' } } as AuthUser
 const manager = { id: 'manager-1', app_metadata: { role: 'manager' } } as AuthUser
 
@@ -201,7 +207,48 @@ describe('ReserveFundService', () => {
     })
   })
 
+  it('blocks creating a reserve rate for a real building in preview', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview' }))
+    findBuildingById.mockResolvedValue({ id: realBuildingId })
+    isQaBuilding.mockResolvedValue(false)
+    listRatesByBuilding.mockResolvedValue([])
+    const { ReserveFundService } = await import('../../../server/services/operations-report/reserve-funds')
+
+    await expect(
+      ReserveFundService.createRate({} as never, owner, {
+        building_id: realBuildingId,
+        reserve_rate_percent: 3,
+        effective_from_period_year: 2026,
+        effective_from_period_month: 7,
+      }),
+    ).rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), owner, realBuildingId, 'write')
+    expect(isQaBuilding).toHaveBeenCalledWith(expect.anything(), realBuildingId)
+    expect(insertRate).not.toHaveBeenCalled()
+    expect(appendAudit).not.toHaveBeenCalled()
+  })
+
+  it('blocks ending a reserve rate for a real building in preview', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview' }))
+    findBuildingById.mockResolvedValue({ id: realBuildingId })
+    findRateById.mockResolvedValue(rate({ buildingId: realBuildingId }))
+    isQaBuilding.mockResolvedValue(false)
+    const { ReserveFundService } = await import('../../../server/services/operations-report/reserve-funds')
+
+    await expect(
+      ReserveFundService.updateRate({} as never, owner, 'rate-1', {
+        effective_to_period_year: 2026,
+        effective_to_period_month: 7,
+      }),
+    ).rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), owner, realBuildingId, 'write')
+    expect(isQaBuilding).toHaveBeenCalledWith(expect.anything(), realBuildingId)
+    expect(updateRateById).not.toHaveBeenCalled()
+    expect(appendAudit).not.toHaveBeenCalled()
+  })
+
   it('rejects overlapping reserve rate ranges', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     const { ReserveFundService } = await import('../../../server/services/operations-report/reserve-funds')
 
     await expect(
@@ -216,6 +263,7 @@ describe('ReserveFundService', () => {
   })
 
   it('audits reserve rate create and update snapshots', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     listRatesByBuilding.mockResolvedValue([])
     const { ReserveFundService } = await import('../../../server/services/operations-report/reserve-funds')
 
