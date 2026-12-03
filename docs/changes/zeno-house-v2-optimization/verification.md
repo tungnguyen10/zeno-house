@@ -27,7 +27,7 @@ Local full lint/typecheck/test execution is not claimed: the fresh isolated chec
 
 ## Scope and semantic review
 
-Inspected the existing-file diff and new document contents against the immutable base. Scope check passed: **16 Markdown files only**, in `AGENTS.md` and `docs/**`; no source, migration, lockfile, generated-type, application/config or CI workflow changes. Full ID coverage, existing-change reuse, single umbrella checklist and proposed/accepted/runtime distinctions were checked. Independent review is requested before final delivery.
+Inspected the existing-file diff and new document contents against the immutable base. Scope check passed: **16 Markdown files only**, in `AGENTS.md` and `docs/**`; no source, migration, lockfile, generated-type, application/config or CI workflow changes. Full ID coverage, existing-change reuse, single umbrella checklist and proposed/accepted/runtime distinctions were checked. Independent read-only review found two documentation issues: deposit target mislabeled as accepted and notification rollout evidence summarized too broadly. Corrected BR-010/ownership/standards/R-007/regression to preserve accepted contract-based held-deposit semantics and require a product/finance decision on the proposed delta. Retained attributed production notification SQL/Vault/flag evidence and identified its stale unchecked SQL list, separately from open Vercel/main/device gates. No reviewer cloud/CI verification is implied.
 
 ## Cloud, backup and business verification
 

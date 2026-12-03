@@ -43,7 +43,7 @@ This maps responsibilities; it creates no new tables or schema. Reuse accepted [
 | Contract services, vehicles, handover inventory | Contract associations/snapshots | Copy selected defaults at confirmation | Edit according to status/document locks; building template updates are not retroactive |
 | DOCX contents/version | Document snapshot + private artifact | Freeze at issue from authorized source data | Download authorized immutable version; regenerate/void/reissue explicitly |
 | Invoice lines/amounts | Billing calculation → issued invoice snapshot | Validate inputs and freeze issue | Corrections use accepted void/reissue/adjustment/unissue; profile edits do not recalculate history |
-| Receipts/allocations/held deposit/refunds | Financial transaction/source ledger | Record actual money separately from agreed deposit | Settlement consumes source-linked available funds once; actual refund requires a refund record |
+| Receipts/allocations/held deposit/refunds | Contract deposit source + financial ledger | Current accepted held deposit = `contracts.deposit` less allocations/refunds, held from creation; deposit receipts do not change it | Preserve accepted formula and protected source links; proposed actual-received-funds semantics require the BR-010 policy decision; actual refund needs its own record |
 | Expenses/reserve/profit/report | Finance source entries and report lifecycle | Reconcile with invoices, collections and allocations | Closure locks, adjustments and distributions preserve provenance; QA filtering remains a target |
 | Portal/dashboard/AI | Authorized projections/orchestrators | Read or invoke existing services | Never establish parallel business truth; cache and session scope must follow actor/resource |
 
@@ -62,7 +62,7 @@ This maps responsibilities; it creates no new tables or schema. Reuse accepted [
 | BR-007 | Handover readings match room/contract/time: [checkout](../../capabilities/contract-checkout-settlement.md) | Accepted; 03/04/05 |
 | BR-008 | Issued invoice is a snapshot: [monthly billing](../../capabilities/monthly-billing-database.md) | Accepted; 04/06 |
 | BR-009 | No double utility billing across successor contracts: [checkout](../../capabilities/contract-checkout-settlement.md) | Accepted; 04/05 |
-| BR-010 | Agreed deposit differs from received/held funds: [payments](../../capabilities/contract-payments.md), [settlement](../../capabilities/contract-checkout-settlement.md) | Accepted; compatibility evidence open; 03/05/06 |
+| BR-010 | Agreed deposit versus actual receipt distinction: [payments](../../capabilities/contract-payments.md), [settlement](../../capabilities/contract-checkout-settlement.md) | **Unresolved proposed delta**: current accepted held-deposit formula is contract-based, not receipt-based; product/finance must decide before semantics change; 03/05/06 |
 | BR-011 | Trace every payment: [billing API](../../capabilities/billing-api.md) | Accepted; 04/06 |
 | BR-012 | Retry never duplicates a critical transaction: [standards](../../architecture/project-standards.md) | Target across uncovered paths; payment replay R-002; 03/04/05 |
 | BR-013 | Physical return is separate from settlement: [checkout](../../capabilities/contract-checkout-settlement.md) | Accepted; 05 |
@@ -73,6 +73,10 @@ This maps responsibilities; it creates no new tables or schema. Reuse accepted [
 | BR-018 | Real aggregate reports exclude QA by default | Target; current QA verification records report inclusion; 06/08 |
 | BR-019 | Primary and eligible roommates receive scoped notifications: [notification change](../tenant-notifications/implementation-plan.md) | Active-change target; rollout unverified; 07 |
 | BR-020 | AI never bypasses service rights/rules: [AI foundation](../../capabilities/ai-agent-foundation.md) | Accepted; 09 |
+
+## Explicit deposit-policy discrepancy
+
+The planning discussion requests separating agreed deposit from actual received/held money. Accepted `contract-payments` currently treats `contracts.deposit` as held from creation, subtracts allocations/refunds, and states that deposit receipts do not change held funds. Migration `20261110090000_contract_deposit_single_source.sql` implements that model. Therefore BR-010 is a proposed policy delta, not an accepted receipt-based balance rule. Preserve the existing formula and history in Phase 00; product/finance must choose whether to retain it or approve a compatibility/reconciliation plan before any implementation change. The older renewal verification warning remains an unresolved checkpoint, not authority to supersede the capability.
 
 ## Dependency and conflict handling
 
