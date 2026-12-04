@@ -213,11 +213,11 @@ export const InvoicePaymentService = {
     }))
 
     const client = await serverSupabaseClient(event)
-    const { data, error } = await client.rpc('record_bulk_payments_idempotent' as never, {
+    const { data, error } = await client.rpc('record_bulk_payments_idempotent', {
       p_actor_id: user.id ?? null,
       p_payments: payload,
       p_operation_id: body.operation_id ?? newCorrelationId(),
-    } as never)
+    })
 
     if (error) {
       const code = (error as { code?: string }).code

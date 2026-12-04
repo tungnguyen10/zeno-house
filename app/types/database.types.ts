@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       access_requests: {
@@ -1239,6 +1264,42 @@ export type Database = {
           },
         ]
       }
+      building_tenant_notification_settings: {
+        Row: {
+          building_id: string
+          created_at: string
+          invoice_notifications_enabled: boolean
+          push_enabled: boolean
+          push_enabled_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          building_id: string
+          created_at?: string
+          invoice_notifications_enabled?: boolean
+          push_enabled?: boolean
+          push_enabled_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          building_id?: string
+          created_at?: string
+          invoice_notifications_enabled?: boolean
+          push_enabled?: boolean
+          push_enabled_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "building_tenant_notification_settings_building_id_fkey"
+            columns: ["building_id"]
+            isOneToOne: true
+            referencedRelation: "buildings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       buildings: {
         Row: {
           address: string
@@ -1253,6 +1314,7 @@ export type Database = {
           grace_period_days: number
           id: string
           is_hidden: boolean
+          is_qa: boolean
           meter_reading_day: number | null
           name: string
           operational_start_month: number | null
@@ -1262,6 +1324,7 @@ export type Database = {
           owner_phone: string | null
           owner_user_id: string | null
           payment_due_day: number | null
+          qa_source_building_id: string | null
           reserve_fund_rate_percent: number | null
           slug: string
           status: string
@@ -1282,6 +1345,7 @@ export type Database = {
           grace_period_days?: number
           id?: string
           is_hidden?: boolean
+          is_qa?: boolean
           meter_reading_day?: number | null
           name: string
           operational_start_month?: number | null
@@ -1291,6 +1355,7 @@ export type Database = {
           owner_phone?: string | null
           owner_user_id?: string | null
           payment_due_day?: number | null
+          qa_source_building_id?: string | null
           reserve_fund_rate_percent?: number | null
           slug: string
           status?: string
@@ -1310,6 +1375,7 @@ export type Database = {
           grace_period_days?: number
           id?: string
           is_hidden?: boolean
+          is_qa?: boolean
           meter_reading_day?: number | null
           name?: string
           operational_start_month?: number | null
@@ -1319,13 +1385,22 @@ export type Database = {
           owner_phone?: string | null
           owner_user_id?: string | null
           payment_due_day?: number | null
+          qa_source_building_id?: string | null
           reserve_fund_rate_percent?: number | null
           slug?: string
           status?: string
           updated_at?: string
           water_pricing_type?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "buildings_qa_source_building_id_fkey"
+            columns: ["qa_source_building_id"]
+            isOneToOne: false
+            referencedRelation: "buildings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contract_amendments: {
         Row: {
@@ -3522,6 +3597,281 @@ export type Database = {
           },
         ]
       }
+      tenant_announcements: {
+        Row: {
+          audience: NonNullable<Json>
+          body: string
+          building_id: string
+          created_at: string
+          created_by: string
+          id: string
+          idempotency_key: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience: NonNullable<Json>
+          body: string
+          building_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          idempotency_key: string
+          title: string
+        }
+        Update: {
+          audience?: NonNullable<Json>
+          body?: string
+          building_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          idempotency_key?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_announcements_building_id_fkey"
+            columns: ["building_id"]
+            isOneToOne: false
+            referencedRelation: "buildings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_notification_recipients: {
+        Row: {
+          created_at: string
+          id: string
+          notification_id: string
+          read_at: string | null
+          skip_reason: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          notification_id: string
+          read_at?: string | null
+          skip_reason?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notification_id?: string
+          read_at?: string | null
+          skip_reason?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_notification_recipients_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "tenant_notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_notification_recipients_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_notifications: {
+        Row: {
+          announcement_id: string | null
+          building_id: string
+          created_at: string
+          id: string
+          invoice_id: string | null
+          kind: string
+          push_fanout_checkpoint: string | null
+          push_fanout_state: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id?: string | null
+          building_id: string
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          kind: string
+          push_fanout_checkpoint?: string | null
+          push_fanout_state?: string
+        }
+        Update: {
+          announcement_id?: string | null
+          building_id?: string
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          kind?: string
+          push_fanout_checkpoint?: string | null
+          push_fanout_state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_notifications_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "tenant_announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_notifications_building_id_fkey"
+            columns: ["building_id"]
+            isOneToOne: false
+            referencedRelation: "buildings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_notifications_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_browse_rows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_notifications_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_push_deliveries: {
+        Row: {
+          accepted_at: string | null
+          attempt_count: number
+          binding_version: number
+          created_at: string
+          id: string
+          last_error_code: string | null
+          lease_expires_at: string | null
+          locked_by: string | null
+          next_attempt_at: string | null
+          recipient_id: string
+          status: string
+          subscription_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          attempt_count?: number
+          binding_version: number
+          created_at?: string
+          id?: string
+          last_error_code?: string | null
+          lease_expires_at?: string | null
+          locked_by?: string | null
+          next_attempt_at?: string | null
+          recipient_id: string
+          status?: string
+          subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          attempt_count?: number
+          binding_version?: number
+          created_at?: string
+          id?: string
+          last_error_code?: string | null
+          lease_expires_at?: string | null
+          locked_by?: string | null
+          next_attempt_at?: string | null
+          recipient_id?: string
+          status?: string
+          subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_push_deliveries_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "tenant_notification_recipients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_push_deliveries_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "tenant_push_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_push_subscriptions: {
+        Row: {
+          auth_secret: string
+          auth_user_id: string
+          binding_version: number
+          created_at: string
+          disabled_reason: string | null
+          eligible_from: string
+          endpoint: string
+          id: string
+          last_success_at: string | null
+          p256dh: string
+          status: string
+          tenant_id: string
+          updated_at: string
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_secret: string
+          auth_user_id: string
+          binding_version?: number
+          created_at?: string
+          disabled_reason?: string | null
+          eligible_from?: string
+          endpoint: string
+          id?: string
+          last_success_at?: string | null
+          p256dh: string
+          status?: string
+          tenant_id: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Update: {
+          auth_secret?: string
+          auth_user_id?: string
+          binding_version?: number
+          created_at?: string
+          disabled_reason?: string | null
+          eligible_from?: string
+          endpoint?: string
+          id?: string
+          last_success_at?: string | null
+          p256dh?: string
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_push_subscriptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenant_user_links: {
         Row: {
           approval_claim_token: string | null
@@ -4240,6 +4590,23 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_tenant_push_deliveries: {
+        Args: { p_lease_seconds: number; p_limit: number; p_worker: string }
+        Returns: {
+          attempt_count: number
+          auth_secret: string
+          binding_version: number
+          created_at: string
+          endpoint: string
+          id: string
+          notification_created_at: string
+          notification_id: string
+          p256dh: string
+          recipient_id: string
+          subscription_id: string
+          tenant_id: string
+        }[]
+      }
       cleanup_expired_ai_conversations: {
         Args: { p_limit?: number }
         Returns: number
@@ -4247,6 +4614,24 @@ export type Database = {
       cleanup_expired_ai_rate_limits: {
         Args: { p_limit?: number }
         Returns: number
+      }
+      clone_building_for_qa: {
+        Args: {
+          p_actor: string
+          p_idempotency_key: string
+          p_name: string
+          p_source_building: string
+        }
+        Returns: Json
+      }
+      clone_building_for_qa_sanitized: {
+        Args: {
+          p_actor: string
+          p_idempotency_key: string
+          p_name: string
+          p_source_building: string
+        }
+        Returns: Json
       }
       close_billing_period_atomic: {
         Args: {
@@ -4770,8 +5155,21 @@ export type Database = {
         }
         Returns: undefined
       }
+      delete_room_with_audit: {
+        Args: {
+          p_actor_id: string
+          p_building_id: string
+          p_reason: string
+          p_room_id: string
+        }
+        Returns: boolean
+      }
       enqueue_invoice_email_delivery: {
         Args: { p_actor_id: string; p_invoice_id: string }
+        Returns: Json
+      }
+      expire_stale_tenant_push_work: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       fail_ai_action_plan: {
@@ -4841,6 +5239,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      fan_out_tenant_push_notifications: {
+        Args: { p_limit?: number }
+        Returns: Json
       }
       finalize_contract_document: {
         Args: {
@@ -5216,6 +5618,17 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      preview_tenant_announcement_audience: {
+        Args: { p_audience: Json; p_building_id: string }
+        Returns: {
+          active_device_count: number
+          full_name: string
+          has_portal_account: boolean
+          room_id: string
+          room_number: string
+          tenant_id: string
+        }[]
+      }
       publish_contract_amendment: {
         Args: {
           p_actor_id: string
@@ -5253,6 +5666,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      publish_tenant_announcement: {
+        Args: {
+          p_actor: string
+          p_audience: Json
+          p_body: string
+          p_building: string
+          p_expected_recipient_ids: string[]
+          p_idempotency_key: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      purge_expired_tenant_notifications: {
+        Args: { p_batch_size?: number; p_max_batches?: number }
+        Returns: number
+      }
+      purge_expired_tenant_push_deliveries: {
+        Args: { p_batch_size?: number; p_max_batches?: number }
+        Returns: number
+      }
       record_ai_invoice_payments_with_audit: {
         Args: {
           p_actor_id: string
@@ -5280,6 +5713,32 @@ export type Database = {
           p_correlation_id?: string
           p_payments: Json
         }
+        Returns: {
+          amount: number
+          checkout_source_id: string | null
+          checkout_statement_id: string | null
+          created_at: string
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          funding_source: string
+          id: string
+          invoice_id: string
+          note: string | null
+          paid_at: string
+          payment_method: string | null
+          recorded_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "invoice_payments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      record_bulk_payments_idempotent: {
+        Args: { p_actor_id: string; p_operation_id: string; p_payments: Json }
         Returns: {
           amount: number
           checkout_source_id: string | null
@@ -5693,7 +6152,87 @@ export type Database = {
           change_id: string
         }[]
       }
+      tenant_announcement_audience: {
+        Args: { p_as_of: string; p_audience: Json; p_building_id: string }
+        Returns: {
+          has_portal_account: boolean
+          room_id: string
+          tenant_id: string
+        }[]
+      }
+      tenant_announcement_residents: {
+        Args: { p_as_of: string; p_building_id: string }
+        Returns: {
+          is_primary: boolean
+          room_id: string
+          tenant_id: string
+        }[]
+      }
+      tenant_announcement_stats: {
+        Args: { p_announcement_ids: string[] }
+        Returns: {
+          announcement_id: string
+          inbox_count: number
+          push_accepted_count: number
+          push_device_count: number
+          push_failed_count: number
+          push_pending_count: number
+          push_people_count: number
+          push_skipped_count: number
+          push_state: string
+          read_count: number
+          recipient_count: number
+          without_account_count: number
+        }[]
+      }
+      tenant_can_read_invoice: {
+        Args: { p_as_of: string; p_invoice_id: string; p_tenant_id: string }
+        Returns: boolean
+      }
+      tenant_has_portal_account: {
+        Args: { p_tenant_id: string }
+        Returns: boolean
+      }
+      tenant_invoice_notification_candidates: {
+        Args: { p_as_of: string; p_invoice_id: string }
+        Returns: {
+          skip_reason: string
+          tenant_id: string
+        }[]
+      }
+      tenant_invoice_scope_contract: {
+        Args: { p_as_of: string; p_tenant_id: string }
+        Returns: string
+      }
+      tenant_is_current_resident: {
+        Args: { p_as_of: string; p_building_id: string; p_tenant_id: string }
+        Returns: boolean
+      }
+      tenant_push_delivery_send_checks: {
+        Args: { p_delivery_ids: string[] }
+        Returns: {
+          delivery_id: string
+          skip_reason: string
+        }[]
+      }
+      tenant_push_dispatch_has_work: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      tenant_push_dispatch_tick: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       unaccent: { Args: { "": string }; Returns: string }
+      unissue_billing_period_atomic: {
+        Args: {
+          p_actor_id: string
+          p_correlation_id: string
+          p_period_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       update_billing_incidental_charge_with_audit: {
         Args: {
           p_actor_id: string
@@ -5947,8 +6486,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -5972,8 +6510,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -5997,8 +6534,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -6030,6 +6566,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       utility_type: ["electricity", "water"],

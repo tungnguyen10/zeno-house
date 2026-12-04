@@ -93,12 +93,12 @@ export const BillingPeriodRepository = {
     correlationId: string
   }): Promise<{ period: BillingPeriod, voidedCount: number, retainedCount: number, replayed: boolean }> {
     const client = await serverSupabaseClient(event)
-    const { data, error } = await client.rpc('unissue_billing_period_atomic' as never, {
+    const { data, error } = await client.rpc('unissue_billing_period_atomic', {
       p_period_id: input.periodId,
       p_actor_id: input.actorId,
       p_reason: input.reason,
       p_correlation_id: input.correlationId,
-    } as never)
+    })
     if (error) throwUnissueRpcError(error)
     const row = data as unknown as {
       period?: Tables<'billing_periods'>
