@@ -205,7 +205,18 @@ Plan: [wave-4-plan.md](./wave-4-plan.md). Covers P02-2, P02-3, P03-3 and P04-3 (
   - Final-review fixes (`83822387`): contract-detail hash scroll made a one-shot composable (`useInitialSectionScroll`, hydration TDZ); handover with nothing metered is `not_required` ("Không cần ghi số bàn giao"); checklist skeleton while status is not loaded; pending DOCX reads "Đang tạo file DOCX"; an empty building id rate link falls back to the row detail.
 - **Rulings R1–R12** (wave-4-plan.md, applied as recommended): R1 primary tenant only; R2 deposit done when received ≥ agreed (agreed 0 → `not_required`); R3 handover from metered utilities; R4 DOCX done at `issued` or `signed`; R5 missing permission → `unavailable`; R6 three code attempts then 409; R7 no new unique index; R8 appendix rules identity only; R9 new contract-template rules; R10 exception review rows = rows needing a draft decision; R11 rate blockers link to building settings `#basics`; R12 no per-field DOCX fix links (Wave 5, P08-2).
 - **R3 owner answer:** not given; the owner allowed the run to continue. Applied with a refinement (nothing metered → `not_required`) and recorded as **D-13**, "applied, owner may revisit".
-- **Local checks:** `npx vitest run` 676 files / 4982 tests pass; `npx vue-tsc -b --noEmit` 0 errors. Per-task targeted vitest runs were recorded in the task reports under `.superpowers/sdd/wave-4-plan/`. `npm run knowledge:check` and `git diff --check` are run on the docs commit. ESLint could not run in the sandbox. **CI pending** (the owner pushes).
+- **Local checks:** `npx vitest run` 676 files / 4982 tests pass; `npx vue-tsc -b --noEmit` 0 errors. Per-task targeted evidence:
+  - Task 1: tenant identity repository suites, 21 files / 250 tests pass (5 new cases red then green); controller-only SQL fixture passed rollback-only on production.
+  - Task 2: `npx vitest run tests/server/contract-documents`, 7 files / 50 tests pass.
+  - Task 3: contract document readiness suites, 45 files / 371 tests pass.
+  - Task 4: move-in-status 11/11; related suites 44 files / 403 tests pass.
+  - Task 5: move-in checklist composable and component tests, 2 files / 7 tests pass.
+  - Task 6: `npx vitest run tests/utils/contract-section-hash.test.ts tests/pages`, 60 files / 464 tests pass.
+  - Task 7: `npx vitest run tests/server/billing`, 57 files / 381 tests pass.
+  - Task 8: `tests/utils/billing-draft-exceptions.test.ts`, 4/4 pass.
+  - Task 9: `tests/components/billing` plus workspace performance, 59 tests pass.
+  - Final fixes: focused vitest 83 files / 572 tests pass.
+  - Docs: `npm run knowledge:check` 393 concepts / 40 index files; `git diff --check` clean. ESLint could not run in the sandbox. **CI pending** (the owner pushes).
 - **Controller SQL evidence (production, read-only plus one rollback fixture):**
   - Rechecks: `tenants_code_uq`, `tenants_id_number_uq`, `tenants_phone_uq` unchanged; `contract_deposit_received` exists; 0 duplicate phones or ID numbers among 64 tenants; all 4 buildings have complete invoice bank details and room numbers, so the new DOCX rules block nothing; 0 QA buildings.
   - `supabase/tests/p02-2-tenant-identity-index-order.sql` in one `BEGIN…ROLLBACK`: PASSED (CHECK 1 `tenants_code_uq` reports first, CHECK 2, CHECK 3). Negative control (CHECK 1 expecting `tenants_phone_uq`) failed with "CHECK 1 FAILED: reported by tenants_code_uq". Tenants 64 before and after; 0 tenants with code `zz-2099-%`.

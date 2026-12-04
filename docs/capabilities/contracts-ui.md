@@ -153,7 +153,7 @@ After a contract is created, the Done screen SHALL show a checklist of deposit, 
 - Deposit: "Ghi nhận cọc" → `#payments`, with agreed / received / outstanding.
 - DOCX: "Mở tài liệu" → `#documents` with the missing labels (first three, then "và N mục khác"), "Đang tạo file DOCX" while pending, "Tạo lại file DOCX" after a failure; done offers "Tải DOCX".
 - Portal: "Cấp tài khoản" → `/dashboard/settings/tenant-accounts?provision=<tenantCode>`, or "Quản lý tài khoản" → `?q=<tenantCode>` when an account exists but is not active.
-- Handover (ruling R3, D-13): done when every meter billed by reading has a contract-linked `handover_in` reading; "Ghi số bàn giao" → `#meter-readings` lists the missing meters; "Không cần ghi số bàn giao" when no meter is read.
+- Handover (ruling R3, D-13; applied, owner may revisit): done when every meter billed by reading has a contract-linked `handover_in` reading; "Ghi số bàn giao" → `#meter-readings` lists the missing meters; "Không cần ghi số bàn giao" when no meter is read.
 
 The contract detail page scrolls once to the `#hash` section after load.
 
