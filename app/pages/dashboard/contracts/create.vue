@@ -19,8 +19,9 @@ import { formatDateOnlyVi } from '~/utils/format/date-only'
 import type { ContractCreateDraftInput } from '~/utils/validators/contract-create-draft'
 import { depositReceivedError, resolveDepositReceived, type DepositReceivedMode } from '~/utils/contracts/deposit-received'
 import { createLatestGuard } from '~/utils/contracts/latest-guard'
-import type { ContractDocument, ContractDocumentReadiness } from '~/types/contract-documents'
+import type { ContractDocumentReadiness } from '~/types/contract-documents'
 import { checkContractDocumentReadiness, useContractDocuments } from '~/composables/contracts/useContractDocuments'
+import { useContractMoveInStatus } from '~/composables/contracts/useContractMoveInStatus'
 
 definePageMeta({ title: 'Thêm hợp đồng mới' })
 
@@ -108,7 +109,7 @@ const draftStatusText = computed(() => {
 // DOCX readiness (PR4b): drives the primary button + post-create issue.
 const documentsApi = useContractDocuments(() => createdContract.value?.id ?? '')
 const docReadiness = ref<ContractDocumentReadiness | null>(null)
-const issuedDoc = ref<ContractDocument | null>(null)
+const moveIn = useContractMoveInStatus(() => createdContract.value?.id ?? null)
 const issueError = ref<string | null>(null)
 
 const readinessGuard = createLatestGuard()
@@ -291,7 +292,7 @@ watch(accountId, (_owner, previousOwner) => {
   createdContract.value = null
   createdEarlier.value = false
   replayConflict.value = null
-  issuedDoc.value = null
+  moveIn.status.value = null
   issueError.value = null
   roomSearch.value = ''
   // A request id saved under another account must never be reused; the restored draft may replace this one.
@@ -470,13 +471,13 @@ async function create(exportDocx: boolean) {
     await nextTick()
     if (accountId.value !== author) return
     try {
-      const document = await documentsApi.issue({ type: 'contract', signed_date: payload.start_date })
-      if (accountId.value === author) issuedDoc.value = document
+      await documentsApi.issue({ type: 'contract', signed_date: payload.start_date })
     }
     catch (e) {
       if (accountId.value === author) issueError.value = getApiErrorMessage(e, 'Không thể xuất DOCX. Bạn có thể tạo lại ở trang hợp đồng.')
     }
   }
+  if (accountId.value === author) await moveIn.refresh()
 }
 
 onMounted(() => { void restoreForAccount() })
@@ -603,20 +604,26 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
     </p>
 
     <!-- Done screen -->
-    <section v-if="createdContract" class="rounded-xl border border-ui-border bg-ui-surface p-6 text-center">
-      <template v-if="createdEarlier">
-        <p class="text-base font-semibold text-ui-primary">Hợp đồng {{ createdContract.contractCode }}</p>
-        <UiAlert severity="info" class="mt-3 text-left">Hợp đồng này đã được tạo trước đó nên không có hợp đồng mới nào được tạo thêm.</UiAlert>
-      </template>
-      <template v-else>
-        <p class="text-base font-semibold text-ui-primary">Đã tạo hợp đồng {{ createdContract.contractCode }}</p>
-        <p class="mt-1 text-sm text-ui-muted">Hợp đồng đã được tạo thành công.</p>
-      </template>
-      <UiAlert v-if="issueError" severity="warning" class="mt-3 text-left">{{ issueError }}</UiAlert>
-      <div class="mt-4 flex justify-center gap-2">
-        <UiButton v-if="issuedDoc" variant="secondary" data-test="done-download" @click="documentsApi.download(issuedDoc.id)">
-          Tải hợp đồng DOCX
-        </UiButton>
+    <section v-if="createdContract" class="space-y-4">
+      <div class="rounded-xl border border-ui-border bg-ui-surface p-5">
+        <template v-if="createdEarlier">
+          <p class="text-base font-semibold text-ui-primary">Hợp đồng {{ createdContract.contractCode }}</p>
+          <UiAlert severity="info" class="mt-3">Hợp đồng này đã được tạo trước đó nên không có hợp đồng mới nào được tạo thêm.</UiAlert>
+        </template>
+        <template v-else>
+          <p class="text-base font-semibold text-ui-primary">Đã tạo hợp đồng {{ createdContract.contractCode }}</p>
+          <p class="mt-1 text-sm text-ui-muted">Các việc dưới đây có thể làm ngay hoặc sau, không bắt buộc để hợp đồng có hiệu lực.</p>
+        </template>
+        <UiAlert v-if="issueError" severity="warning" class="mt-3">{{ issueError }}</UiAlert>
+      </div>
+      <ContractMoveInChecklist
+        :status="moveIn.status.value"
+        :loading="moveIn.loading.value"
+        :error="moveIn.error.value"
+        @retry="moveIn.refresh()"
+        @download="documentsApi.download($event)"
+      />
+      <div class="flex justify-end">
         <NuxtLink :to="`/dashboard/contracts/${createdContract.contractCode}`">
           <UiButton variant="primary">Xem hợp đồng</UiButton>
         </NuxtLink>

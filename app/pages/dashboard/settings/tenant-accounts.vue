@@ -33,6 +33,8 @@ onBeforeUnmount(() => {
   if (headerTitle.value === compactTitle.value) headerTitle.value = null
 })
 
+const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const authStore = useAuthStore()
 const {
@@ -119,12 +121,12 @@ async function runSearch(query: string) {
   }
 }
 
-function openProvision() {
+function openProvision(initialQuery = '') {
   searchResults.value = []
   selectedTenant.value = null
   provisionEmail.value = ''
   provisionOpen.value = true
-  void runSearch('')
+  return runSearch(initialQuery)
 }
 
 async function handleProvision() {
@@ -263,8 +265,19 @@ async function confirmReconcileOrphan() {
   }
 }
 
-onMounted(() => {
+// Deep links from the contract Done screen: ?q= prefills the search, ?provision= opens the modal.
+onMounted(async () => {
   if (canReconcileOrphans.value) void loadOrphans()
+  const initialSearch = typeof route.query.q === 'string' ? route.query.q : ''
+  const provisionCode = typeof route.query.provision === 'string' ? route.query.provision.trim() : ''
+  if (initialSearch) query.value = initialSearch
+  if (provisionCode) {
+    await openProvision(provisionCode)
+    selectedTenant.value = availableTenants.value.find(tenant => tenant.code === provisionCode) ?? null
+  }
+  if (initialSearch || provisionCode) {
+    await router.replace({ query: { ...route.query, provision: undefined, q: undefined } })
+  }
 })
 </script>
 
@@ -279,7 +292,7 @@ onMounted(() => {
     >
       <div ref="titleSentinel" aria-hidden="true" />
       <template #actions>
-        <UiButton variant="primary" class="min-h-11 sm:min-h-0" aria-label="Cấp tài khoản" @click="openProvision">
+        <UiButton variant="primary" class="min-h-11 sm:min-h-0" aria-label="Cấp tài khoản" @click="openProvision()">
           <IconPlus class="h-4 w-4" aria-hidden="true" />
           <span class="sm:hidden">Cấp</span><span class="hidden sm:inline">Cấp tài khoản</span>
         </UiButton>

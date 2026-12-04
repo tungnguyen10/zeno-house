@@ -32,7 +32,8 @@ beforeEach(() => {
   pending.value = false
   requestStatus.value = 'success'
   vi.stubGlobal('definePageMeta', vi.fn())
-  vi.stubGlobal('useRoute', () => ({ params: { code: 'khach-1' } }))
+  vi.stubGlobal('useRoute', () => ({ params: { code: 'khach-1' }, query: {} }))
+  vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }))
   vi.stubGlobal('useAuthStore', () => ({ can: () => true }))
   vi.stubGlobal('useIntersectionObserver', vi.fn())
   vi.stubGlobal('useAppHeaderTitle', () => ref(null))
