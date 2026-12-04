@@ -74,7 +74,7 @@ export const ContractDocumentService = {
     const contract = await requireContractScope(event, user, identifier, 'read')
     assertContractType(input.type)
     const sources = await gatherContractSources(event, contract.id, new Date().toISOString().slice(0, 10))
-    const missing = collectMissing(sources)
+    const missing = collectMissing(sources, CONTRACT_TEMPLATES['hop-dong-thue-phong'])
     return { ready: missing.length === 0, missing }
   },
 
@@ -83,7 +83,7 @@ export const ContractDocumentService = {
     const contract = await requireContractScope(event, user, identifier, 'read')
     assertContractType(input.type)
     const sources = await gatherContractSources(event, contract.id, input.signed_date)
-    const missing = collectMissing(sources)
+    const missing = collectMissing(sources, CONTRACT_TEMPLATES['hop-dong-thue-phong'])
     if (missing.length > 0) {
       throwValidationError('Thiếu thông tin để xuất tài liệu', { reason: 'CONTRACT_DOCUMENT_INCOMPLETE', missing })
     }
@@ -110,7 +110,7 @@ export const ContractDocumentService = {
     }
 
     const sources = await gatherContractSources(event, contract.id, input.signed_date)
-    const missing = collectMissing(sources)
+    const missing = collectMissing(sources, CONTRACT_TEMPLATES['hop-dong-thue-phong'])
     if (missing.length > 0) {
       throwValidationError('Thiếu thông tin để xuất tài liệu', { reason: 'CONTRACT_DOCUMENT_INCOMPLETE', missing })
     }
@@ -225,7 +225,7 @@ export const ContractDocumentService = {
       roomId: input.room_id, tenantId: input.tenant_id, occupantTenantIds: input.occupant_tenant_ids,
     })
     await assertBuildingScope(event, user, buildingId, 'read')
-    const missing = collectMissing(sources)
+    const missing = collectMissing(sources, CONTRACT_TEMPLATES['hop-dong-thue-phong'])
     return { ready: missing.length === 0, missing }
   },
 
