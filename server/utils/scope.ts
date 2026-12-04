@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
+import type { DataScope } from '~/utils/constants/data-scope'
 import { AssignmentRepository } from '../repositories/assignments'
 import { BuildingVisibilityRepository } from '../repositories/buildings/visibility'
 import { getTenantIdForAuthUser } from '../repositories/tenant-portal/links'
@@ -76,6 +77,51 @@ export async function getVisibleBuildingIds(
 
   event.context.__visibleBuildingScope = visible
   return visible
+}
+
+async function getQaBuildingIds(event: H3Event): Promise<string[]> {
+  if (event.context.__qaBuildingIds !== undefined) return event.context.__qaBuildingIds
+  const ids = await BuildingVisibilityRepository.findQaIds(event)
+  event.context.__qaBuildingIds = ids
+  return ids
+}
+
+export interface ReportingScope {
+  /** Ids to aggregate; `null` = every building (only when no QA building must be excluded). */
+  buildingIds: string[] | null
+  dataScope: DataScope
+  /** QA buildings inside the caller's visible scope, independent of `dataScope`. */
+  qaBuildingIds: string[]
+}
+
+/**
+ * Reporting scope (R-009): visibility scope narrowed by the QA flag. Never widens
+ * `getVisibleBuildingIds`; `null` is returned only where it already meant "all".
+ */
+export async function getReportingScope(
+  event: H3Event,
+  user: AuthUser,
+  dataScope: DataScope,
+): Promise<ReportingScope> {
+  const visible = await getVisibleBuildingIds(event, user)
+  const qaIds = await getQaBuildingIds(event)
+  const qaSet = new Set(qaIds)
+
+  if (visible === null) {
+    if (dataScope === 'all') return { buildingIds: null, dataScope, qaBuildingIds: qaIds }
+    if (dataScope === 'qa') return { buildingIds: qaIds, dataScope, qaBuildingIds: qaIds }
+    if (qaIds.length === 0) return { buildingIds: null, dataScope, qaBuildingIds: [] }
+    const all = await BuildingVisibilityRepository.findVisibleIds(event)
+    return { buildingIds: all.filter(id => !qaSet.has(id)), dataScope, qaBuildingIds: qaIds }
+  }
+
+  const qaInScope = visible.filter(id => qaSet.has(id))
+  const buildingIds = dataScope === 'all'
+    ? visible
+    : dataScope === 'qa'
+      ? qaInScope
+      : visible.filter(id => !qaSet.has(id))
+  return { buildingIds, dataScope, qaBuildingIds: qaInScope }
 }
 
 export async function assertBuildingScope(

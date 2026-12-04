@@ -152,6 +152,7 @@ export const BuildingService = {
 
     const updated = await BuildingRepository.setVisibility(event, existing.id, input.is_hidden)
     event.context.__visibleBuildingScope = undefined
+    event.context.__qaBuildingIds = undefined
     event.context.__hiddenBuildingIds = undefined
 
     await AuditService.append(event, user, {
