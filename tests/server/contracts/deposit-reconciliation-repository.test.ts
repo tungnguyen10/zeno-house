@@ -5,6 +5,7 @@ interface TableQueryStub {
   in: (column: string, values: unknown[]) => TableQueryStub
   eq: (column: string, value: unknown) => TableQueryStub
   is: (column: string, value: unknown) => TableQueryStub
+  order: (column: string, opts?: unknown) => TableQueryStub
   range: (from: number, to: number) => TableQueryStub
   then: (resolve: (value: { data: unknown; error: unknown }) => unknown) => Promise<unknown>
 }
@@ -15,6 +16,7 @@ function thenable(result: { data: unknown; error: unknown }): TableQueryStub {
     in: () => stub,
     eq: () => stub,
     is: () => stub,
+    order: () => stub,
     // Single-page default: a plain `.range()` call just resolves the same full result, which
     // matches every existing fixture (well under the 1000-row page size).
     range: () => stub,
@@ -165,6 +167,7 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
       in: () => browseStub,
       eq: () => browseStub,
       is: () => browseStub,
+      order: () => browseStub,
       range: (from, to) => {
         rangeCalls.push([from, to])
         return thenable({ data: allRows.slice(from, to + 1), error: null })
@@ -181,6 +184,33 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
     expect(rows).toHaveLength(totalRows)
   })
 
+  it('applies deterministic .order() before .range() for pagination to prevent skipped/duplicate rows across pages', async () => {
+    const totalRows = 1030
+    const allRows = Array.from({ length: totalRows }, (_, i) => browseRow({ id: `contract-${i}`, contract_code: `HD-${i}` }))
+    const orderCalls: Array<[string, unknown]> = []
+    const browseStub: TableQueryStub = {
+      select: () => browseStub,
+      in: () => browseStub,
+      eq: () => browseStub,
+      is: () => browseStub,
+      order: (column, opts) => {
+        orderCalls.push([column, opts])
+        return browseStub
+      },
+      range: (from, to) => {
+        return thenable({ data: allRows.slice(from, to + 1), error: null })
+      },
+      then: resolve => Promise.resolve(resolve({ data: allRows, error: null })),
+    }
+    fromImpl.mockImplementation((table: string) => (table === 'contract_browse_rows' ? browseStub : thenable({ data: [], error: null })))
+
+    const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
+    await DepositReconciliationRepository.listShortfalls(event, null)
+
+    // .order('id', { ascending: true }) must be called to ensure deterministic pagination.
+    expect(orderCalls).toContainEqual(['id', { ascending: true }])
+  })
+
   it('chunks every subsequent .in() id-list query (250 ids -> 3 calls of 100/100/50)', async () => {
     const total = 250
     const rows = Array.from({ length: total }, (_, i) => browseRow({ id: `contract-${i}`, contract_code: `HD-${i}` }))
@@ -193,6 +223,7 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
       },
       eq: () => sourcesStub,
       is: () => sourcesStub,
+      order: () => sourcesStub,
       range: () => sourcesStub,
       then: resolve => Promise.resolve(resolve({ data: [], error: null })),
     }
@@ -229,6 +260,7 @@ describe('DepositReconciliationRepository.findContractsByIds', () => {
       },
       eq: () => contractsStub,
       is: () => contractsStub,
+      order: () => contractsStub,
       range: () => contractsStub,
       then: resolve => Promise.resolve(resolve({ data: [], error: null })),
     }

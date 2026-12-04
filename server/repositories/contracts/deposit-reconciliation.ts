@@ -220,6 +220,8 @@ export const DepositReconciliationRepository = {
     if (buildingId) query = query.eq('building_id', buildingId)
     else if (buildingIds) query = query.in('building_id', buildingIds)
 
+    query = query.order('id', { ascending: true })
+
     const rows = (await fetchAllPages(
       (from, to) => query.range(from, to),
       'depositReconciliation.listShortfalls',
