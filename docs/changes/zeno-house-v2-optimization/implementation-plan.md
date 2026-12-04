@@ -80,6 +80,8 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 - [ ] S7: QA/real parity. Existing `is_hidden` already removes a building from lists and cross-building aggregates through `getVisibleBuildingIds` (`server/utils/scope.ts`: dashboard, billing, contracts, tenants, export, AI); operations reports are per building. Interim procedure: keep the QA building visible only while testing, then hide it. Remaining work: default QA exclusion without hiding (R-009, P06-1), and remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices` (separate approval).
 - [ ] S5 ver/ro: Reconcile migration history: record the five manually applied versions with the agreed mechanism (D-02), and decide rollout of `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention`.
 
+- [ ] S8 deferred: QA building teardown. Never runs automatically or as part of another task. Only when the owner explicitly requests it for a named QA building: prepare a script locked to `is_qa = true` and that `building_id`, run it first in `BEGIN…ROLLBACK` with per-table preflight counts, show the counts and real-building totals, and execute only after the owner confirms that exact run. Until then QA buildings are hidden, not deleted.
+
 ### Phase 02 — Tenant & Identity (mostly Keep; gaps are verification)
 
 - [ ] P02-1 ver/qa: Cross-building identity, conflict, busy-tenant and no-existence-leak acceptance matrix (P02-B/C) with negative tests for admin/owner/manager/tenant × full/basic/none and building switch (P02-F).
