@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
 import type { CheckoutBundle, CheckoutDraftInput } from '~/types/checkout'
-import type { CheckoutChargeInput, CheckoutChargeModesInput, CheckoutConfirmInput, CheckoutCorrectionInput, CheckoutCreditInput, CheckoutRefundInput, CheckoutReturnInput } from '~/utils/validators/checkout'
+import type { CheckoutChargeInput, CheckoutChargeModesInput, CheckoutConfirmInput, CheckoutCorrectionInput, CheckoutCreditInput, CheckoutDepositShortfallAckInput, CheckoutRefundInput, CheckoutReturnInput } from '~/utils/validators/checkout'
 import { CheckoutRepository } from '../repositories/checkout'
 import { ContractRepository } from '../repositories/contracts'
 import { assertBuildingScope } from '../utils/scope'
@@ -80,6 +80,12 @@ export const CheckoutService = {
     if (input.paid_at > vietnamDateISO()) throwValidationError('Ngày hoàn tiền không được trong tương lai')
     const result = await CheckoutRepository.refund(event, contract.id, user.id, input)
     invalidateOperationsReport(contract.buildingId)
+    return enabled(result, checkoutEnabledForBuilding(event, contract.buildingId))
+  },
+  async ackDepositShortfall(event: H3Event, user: AuthUser, identifier: string, input: CheckoutDepositShortfallAckInput) {
+    const contract = await writable(event, user, identifier, 'contracts.refund')
+    if (!checkoutEnabledForBuilding(event, contract.buildingId)) throwConflict('Xác nhận thiếu cọc trong quyết toán chỉ được bật cho tòa nhà thí điểm')
+    const result = await CheckoutRepository.ackDepositShortfall(event, contract.id, user.id, input)
     return enabled(result, checkoutEnabledForBuilding(event, contract.buildingId))
   },
   async credit(event: H3Event, user: AuthUser, identifier: string, input: CheckoutCreditInput) {

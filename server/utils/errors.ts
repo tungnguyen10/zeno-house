@@ -70,11 +70,16 @@ export function throwDbError(error: unknown, context?: string): never {
   // Database guards also protect legacy write paths after checkout is enabled.
   // Expose only the stable domain code, never PostgreSQL query/details text.
   if (error && typeof error === 'object' && 'message' in error) {
-    const reason = String(error.message).match(/^CHECKOUT_[A-Z_]+$/)?.[0]
+    const message = String(error.message)
+    // A deposit receipt already used to cash-in-advance an invoice or a refund is immutable:
+    // give the specific reason before the generic CHECKOUT_* receipt-guard fallback below.
+    if (message === 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED' || message === 'CHECKOUT_RECEIPT_ALLOCATED') {
+      throwConflict('Khoản cọc này đã được dùng để cấn trừ hoặc hoàn tiền, không thể sửa hoặc xoá.', { reason: message })
+    }
+    const reason = message.match(/^CHECKOUT_[A-Z_]+$/)?.[0]
     if (reason) {
       throwConflict('Dữ liệu đã được liên kết với hồ sơ trả phòng. Mở Trả phòng & tất toán để kiểm tra hoặc điều chỉnh.', { reason })
     }
-    const message = String(error.message)
     if (message === 'TENANT_BUSY') {
       throwConflict('Khách thuê này đang ở theo hợp đồng khác', { reason: 'TENANT_BUSY' })
     }

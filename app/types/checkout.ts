@@ -48,6 +48,13 @@ export interface CheckoutInvoiceBalance {
   balance: number
 }
 
+export interface CheckoutDepositShortfallAck {
+  amount: number
+  reason: string
+  acknowledgedBy: string
+  createdAt: string
+}
+
 export interface CheckoutPreview {
   snapshotHash: string
   depositHeld: number
@@ -65,6 +72,12 @@ export interface CheckoutPreview {
   waivedCharges?: Array<{ key: string; label: string; reason: string }>
   invoices: CheckoutInvoiceBalance[]
   blockers: string[]
+  // D-11: held deposit follows the actually received deposit money. Optional so the app keeps
+  // reading older bundles deployed before the migration that adds these keys.
+  depositAgreed?: number
+  depositReceived?: number
+  depositShortfall?: number
+  depositShortfallAck?: CheckoutDepositShortfallAck | null
 }
 
 export interface CheckoutStatement {
@@ -116,4 +129,8 @@ export interface CheckoutBundle {
   refunds: CheckoutRefund[]
   sources: CheckoutSource[]
   invoices?: CheckoutInvoiceBalance[]
+  depositAgreed?: number
+  depositReceived?: number
+  depositShortfall?: number
+  depositShortfallAck?: CheckoutDepositShortfallAck | null
 }
