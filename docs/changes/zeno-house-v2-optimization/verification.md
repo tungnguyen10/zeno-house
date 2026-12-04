@@ -59,5 +59,11 @@ Documentation delivery can be reviewable while Phase 00 acceptance is pending. P
 - Applied with owner approval 2026-12-04 via Management API, one file: `20261209090000_billing_unissue_atomic.sql`. Preflight: function absent, no long transactions.
 - Post-migration: security invoker, `search_path=""`, execute denied to `anon` and `authenticated`, granted to `service_role`. The fixture reran 9/9 passed, with invoice, period, audit and payment counts unchanged (440 / 37 / 1059 / 415).
 - Not covered: a two-session concurrent payment/unissue race (the lock order mirrors `record_bulk_payments`, but no second session was run), browser QA of the unissue dialog, and deployment of the new app code.
-- Migration history: not recorded yet; include `20261209090000` in the owner-run `supabase migration repair` (D-02).
+- Migration history: recorded by the owner-run repair below.
 - Recovery: `drop function public.unissue_billing_period_atomic(uuid, uuid, text, uuid)`; no data was changed.
+
+### S5 / D-02 — migration history repair, 2026-12-04
+
+- Pre-repair: 134 history rows. All six versions verified present in the schema by read-only checks; none was recorded yet.
+- The owner ran `supabase migration repair --status applied` on the linked production project (CLI v3.1.0) for `20261205090000`, `20261208095000`, `20261208100000`, `20261208110000`, `20261208120000` and `20261209090000`. Only history rows were written; no migration SQL was rerun and `db push` was not used. The agent sandbox could not reach the database pooler, so the agent did not run the command.
+- Post-repair read-only check: 140 history rows, all six versions present, no history row without a repo file. Only `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention` remain unapplied, as intended.
