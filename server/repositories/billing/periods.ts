@@ -16,6 +16,27 @@ interface CloseAtomicRow {
   replayed: boolean
 }
 
+function throwUnissueRpcError(error: { message?: string, code?: string } | null): never {
+  const message = error?.message ?? ''
+  if (message.includes('BILLING_PERIOD_LOCKED') || message.includes('PERIOD_CLOSED_LOCKED')) {
+    throwConflict('Kỳ đã chốt — không thể huỷ phát hành')
+  }
+  if (message.includes('PERIOD_NOT_FOUND')) throwNotFound('Không tìm thấy kỳ vận hành')
+  if (message.includes('PERIOD_UNISSUE_OPERATION_CONFLICT')) {
+    throwConflict('Mã thao tác đã được dùng cho một yêu cầu khác. Vui lòng thử lại.')
+  }
+  if (message.includes('PERIOD_UNISSUE_REASON_INVALID')) {
+    throwValidationError('Lý do huỷ phát hành phải có ít nhất 10 ký tự')
+  }
+  if (error?.code === '42883' || error?.code === 'PGRST202') {
+    throw createError({
+      statusCode: 503,
+      data: { error: { code: 'BILLING_UNISSUE_NOT_READY', message: 'Chức năng huỷ phát hành đang chờ cập nhật cơ sở dữ liệu. Vui lòng thử lại sau.' } },
+    })
+  }
+  throwDbError(error, 'billing.periods.unissueAtomic')
+}
+
 export const BillingPeriodRepository = {
   async closeAtomic(event: H3Event, input: {
     periodId: string
@@ -64,6 +85,34 @@ export const BillingPeriodRepository = {
     const row = data as unknown as { period?: Tables<'billing_periods'> } | null
     if (!row?.period) throwInternal(new Error('Empty period reopen result'), 'billing.periods.reopenAtomic')
     return mapBillingPeriod(row.period)
+  },
+  async unissueAtomic(event: H3Event, input: {
+    periodId: string
+    actorId: string
+    reason: string
+    correlationId: string
+  }): Promise<{ period: BillingPeriod, voidedCount: number, retainedCount: number, replayed: boolean }> {
+    const client = await serverSupabaseClient(event)
+    const { data, error } = await client.rpc('unissue_billing_period_atomic' as never, {
+      p_period_id: input.periodId,
+      p_actor_id: input.actorId,
+      p_reason: input.reason,
+      p_correlation_id: input.correlationId,
+    } as never)
+    if (error) throwUnissueRpcError(error)
+    const row = data as unknown as {
+      period?: Tables<'billing_periods'>
+      voided_count?: number
+      retained_count?: number
+      replayed?: boolean
+    } | null
+    if (!row?.period) throwInternal(new Error('Empty period unissue result'), 'billing.periods.unissueAtomic')
+    return {
+      period: mapBillingPeriod(row.period),
+      voidedCount: Number(row.voided_count ?? 0),
+      retainedCount: Number(row.retained_count ?? 0),
+      replayed: row.replayed === true,
+    }
   },
   async openOrGetWithAudit(event: H3Event, input: {
     building_id: string

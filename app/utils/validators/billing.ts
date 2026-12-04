@@ -28,6 +28,7 @@ export type BillingPeriodOpenInput = z.infer<typeof billingPeriodOpenSchema>
 
 export const billingPeriodUnissueSchema = z.object({
   reason: z.string().min(1).max(500),
+  operation_id: z.string().uuid().optional(),
 })
 export type BillingPeriodUnissueInput = z.infer<typeof billingPeriodUnissueSchema>
 

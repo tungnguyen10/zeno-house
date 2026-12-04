@@ -241,12 +241,17 @@ export function useBillingPeriodWorkspace(
     return resp.data
   }
 
+  // Kept across a failed attempt so a retry after a lost response replays it.
+  let pendingUnissue: { reason: string, operationId: string } | null = null
+
   async function unissue(reason: string): Promise<{ voided: number; retained: number; status: BillingPeriod['status'] }> {
     if (!id.value) throw new Error('No period id')
+    if (pendingUnissue?.reason !== reason) pendingUnissue = { reason, operationId: crypto.randomUUID() }
     const resp = await apiFetch<ApiSuccess<{ voided: number; retained: number; status: BillingPeriod['status'] }>>(
       `/api/billing/periods/${id.value}/unissue`,
-      { method: 'POST', body: { reason } },
+      { method: 'POST', body: { reason, operation_id: pendingUnissue.operationId } },
     )
+    pendingUnissue = null
     await Promise.all([loadInvoices(), loadGrid(), loadAudit()])
     return resp.data
   }
