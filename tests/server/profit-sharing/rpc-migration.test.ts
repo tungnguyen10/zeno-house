@@ -91,6 +91,27 @@ describe('profit sharing RPC migration', () => {
     expect(raw.match(/public\.user_building_assignments/g)).toHaveLength(2)
   })
 
+  it('re-checks the report before recording a distribution, locking in the same order as lock', () => {
+    const mutate = raw.slice(raw.indexOf('create function public.mutate_profit_distribution'))
+    const report = mutate.indexOf("format('operations-report:%s:%s:%s', v_building, v_year, v_month)")
+    const share = mutate.indexOf("'profit-share:' || v_building::text")
+    const replay = mutate.indexOf('where operation_id = v_operation')
+    const check = mutate.indexOf("raise exception 'profit_share_report_open'")
+    expect(report).toBeGreaterThan(0)
+    expect(report).toBeLessThan(share)
+    expect(share).toBeLessThan(replay)
+    expect(replay).toBeLessThan(check)
+    expect(mutate).toContain("raise exception 'profit_share_report_changed'")
+    expect(mutate).toContain('v_period.closed_at is distinct from v_alloc_closed')
+    expect(mutate).toContain('a.report_closed_at')
+  })
+
+  it('treats a missing expected_closed_at as invalid and lets integrity checks raise in lock', () => {
+    expect(raw).toContain("jsonb_typeof(p_payload->'expected_closed_at') is distinct from 'string'")
+    const lock = raw.slice(raw.indexOf('create function public.lock_profit_allocation'), raw.indexOf('create function public.mutate_profit_distribution'))
+    expect(lock).not.toContain('check_violation')
+  })
+
   it('writes audit rows in the same transaction', () => {
     for (const action of ['building_profit_share_plan.saved', 'building_profit_allocation.locked', 'building_profit_distribution.recorded', 'building_profit_distribution.voided']) {
       expect(raw).toContain(`'${action}'`)
@@ -117,6 +138,6 @@ describe('profit sharing RPC migration', () => {
     expect(fixture).toContain('begin;')
     expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
     expect(fixture).not.toContain('commit')
-    for (let check = 1; check <= 11; check += 1) expect(fixture).toContain(`check ${check}`)
+    for (let check = 1; check <= 15; check += 1) expect(fixture).toContain(`check ${check}`)
   })
 })

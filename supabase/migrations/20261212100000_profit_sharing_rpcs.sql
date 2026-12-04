@@ -171,7 +171,8 @@ begin
     or p_payload - array['building_id', 'period_year', 'period_month', 'operation_id', 'profit_basis', 'basis',
       'expected_closed_at', 'supersede_reason'] <> '{}'::jsonb
     or jsonb_typeof(p_payload->'profit_basis') is distinct from 'number'
-    or jsonb_typeof(p_payload->'basis') is distinct from 'object' then
+    or jsonb_typeof(p_payload->'basis') is distinct from 'object'
+    or jsonb_typeof(p_payload->'expected_closed_at') is distinct from 'string' then
     raise exception 'PROFIT_SHARE_INVALID';
   end if;
   v_building := (p_payload->>'building_id')::uuid;
@@ -260,7 +261,7 @@ begin
   if not found then raise exception 'PROFIT_SHARE_NOT_FOUND'; end if;
 
   return v_result;
-exception when data_exception or check_violation then
+exception when data_exception then
   raise exception 'PROFIT_SHARE_INVALID';
 end $$;
 
@@ -277,7 +278,9 @@ declare
   v_shareholder uuid;
   v_amount numeric;
   v_allocated numeric;
+  v_alloc_closed timestamptz;
   v_paid numeric;
+  v_period public.operations_report_periods%rowtype;
   v_audit public.audit_events%rowtype;
   v_before public.building_profit_distributions%rowtype;
   v_row public.building_profit_distributions%rowtype;
@@ -315,9 +318,15 @@ begin
     raise exception 'PROFIT_SHARE_FORBIDDEN';
   end if;
 
+  -- Recording takes the report lock first (same key and order as lock_profit_allocation) so a close/reopen
+  -- cannot interleave. Voiding a mistaken record stays allowed on a reopened month, so it skips it.
+  if p_action = 'create' then
+    perform pg_advisory_xact_lock(hashtextextended(format('operations-report:%s:%s:%s', v_building, v_year, v_month), 0));
+  end if;
   perform pg_advisory_xact_lock(hashtextextended('profit-share:' || v_building::text, 0));
 
   if p_action = 'create' then
+    -- A replay of an already recorded operation returns the original row even if the report changed since.
     select * into v_audit from public.audit_events where operation_id = v_operation;
     if found then
       if v_audit.action <> 'building_profit_distribution.recorded' or v_audit.actor_id is distinct from p_actor_id
@@ -327,7 +336,7 @@ begin
       return v_audit.after_data;
     end if;
 
-    select l.amount into v_allocated
+    select l.amount, a.report_closed_at into v_allocated, v_alloc_closed
     from public.building_profit_allocations a
     join public.building_profit_allocation_lines l on l.allocation_id = a.id
     where a.building_id = v_building and a.period_year = v_year and a.period_month = v_month
@@ -339,6 +348,11 @@ begin
       end if;
       raise exception 'PROFIT_SHARE_SHAREHOLDER_NOT_FOUND';
     end if;
+
+    select * into v_period from public.operations_report_periods
+    where building_id = v_building and period_year = v_year and period_month = v_month;
+    if not found or v_period.status <> 'closed' then raise exception 'PROFIT_SHARE_REPORT_OPEN'; end if;
+    if v_period.closed_at is distinct from v_alloc_closed then raise exception 'PROFIT_SHARE_REPORT_CHANGED'; end if;
 
     select coalesce(sum(amount), 0) into v_paid from public.building_profit_distributions
     where building_id = v_building and period_year = v_year and period_month = v_month

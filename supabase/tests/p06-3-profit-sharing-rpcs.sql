@@ -3,7 +3,7 @@
 -- transaction wrappers); this file ends with ROLLBACK. Fictional building, period 2099, operation ids generated here.
 -- Reads auth.users to pick one admin, one owner and one tenant-role user; the owner's assignment is created inside the transaction.
 -- Negative control: run this file once with ONLY the schema body. It must fail at CHECK 1 with
--- `function public.save_profit_share_plan(uuid, jsonb) does not exist`. CHECKs 2, 3, 4, 6, 7, 8, 9 and 10
+-- `function public.save_profit_share_plan(uuid, jsonb) does not exist`. CHECKs 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14 and 15
 -- contain inline expected-failure assertions.
 begin;
 set local statement_timeout = '30s';
@@ -16,6 +16,10 @@ declare
   admin_id uuid;
   owner_id uuid;
   tenant_user_id uuid;
+  manager_id uuid;
+  stranger uuid;
+  dist2_payload jsonb;
+  dist2 jsonb;
   fund uuid;
   a_id uuid;
   closed timestamptz := '2099-02-01T00:00:00Z';
@@ -31,6 +35,7 @@ begin
   select id into admin_id from auth.users where raw_app_meta_data->>'role' = 'admin' order by created_at limit 1;
   select id into owner_id from auth.users where raw_app_meta_data->>'role' = 'owner' order by created_at limit 1;
   select id into tenant_user_id from auth.users where raw_app_meta_data->>'role' = 'tenant' order by created_at limit 1;
+  select id into manager_id from auth.users where raw_app_meta_data->>'role' = 'manager' order by created_at limit 1;
   if admin_id is null or owner_id is null or tenant_user_id is null then
     raise exception 'Fixture requires an admin, an owner and a tenant auth user';
   end if;
@@ -215,5 +220,75 @@ begin
     raise exception 'CHECK 11 FAILED: audit rows do not match';
   end if;
   raise notice 'CHECK 11 ok';
+
+  -- CHECK 12 (R9, negative): users without access cannot record or void distributions.
+  -- The owner's assignment is removed inside the transaction; a manager is only tested when one exists.
+  dist2_payload := dist_payload || jsonb_build_object('operation_id', gen_random_uuid(), 'amount', 1000);
+  dist2 := public.mutate_profit_distribution('create', null, dist2_payload, owner_id);
+  delete from public.user_building_assignments where user_id = owner_id and building_id = b;
+  foreach stranger in array array[owner_id, tenant_user_id, coalesce(manager_id, tenant_user_id)] loop
+    begin
+      perform public.mutate_profit_distribution('create', null,
+        dist_payload || jsonb_build_object('operation_id', gen_random_uuid(), 'amount', 1), stranger);
+      raise exception 'CHECK 12 FAILED: create accepted';
+    exception when raise_exception then
+      if sqlerrm <> 'PROFIT_SHARE_FORBIDDEN' then raise exception 'CHECK 12 FAILED: create %', sqlerrm; end if;
+    end;
+    begin
+      perform public.mutate_profit_distribution('void', (dist2->>'id')::uuid, jsonb_build_object('void_reason', 'Không có quyền'), stranger);
+      raise exception 'CHECK 12 FAILED: void accepted';
+    exception when raise_exception then
+      if sqlerrm <> 'PROFIT_SHARE_FORBIDDEN' then raise exception 'CHECK 12 FAILED: void %', sqlerrm; end if;
+    end;
+  end loop;
+  insert into public.user_building_assignments(user_id, building_id) values (owner_id, b);
+  if (select voided_at from public.building_profit_distributions where id = (dist2->>'id')::uuid) is not null then
+    raise exception 'CHECK 12 FAILED: distribution voided by an unauthorized user';
+  end if;
+  raise notice 'CHECK 12 ok';
+
+  -- CHECK 13: after the report is reopened, recording is rejected, a replay still returns the original row,
+  -- and voiding a mistaken record is still allowed.
+  update public.operations_report_periods
+    set status = 'open', close_source = null, closed_at = null, closed_by = null,
+      reopened_at = now(), reopened_by = admin_id
+    where building_id = b and period_year = 2099 and period_month = 1;
+  begin
+    perform public.mutate_profit_distribution('create', null,
+      dist_payload || jsonb_build_object('operation_id', gen_random_uuid(), 'amount', 1), owner_id);
+    raise exception 'CHECK 13 FAILED: recorded against a reopened report';
+  exception when raise_exception then
+    if sqlerrm <> 'PROFIT_SHARE_REPORT_OPEN' then raise exception 'CHECK 13 FAILED: %', sqlerrm; end if;
+  end;
+  if public.mutate_profit_distribution('create', null, dist2_payload, owner_id)->>'id' <> dist2->>'id' then
+    raise exception 'CHECK 13 FAILED: replay changed after reopen';
+  end if;
+  perform public.mutate_profit_distribution('void', (dist2->>'id')::uuid, jsonb_build_object('void_reason', 'Nhập nhầm'), owner_id);
+  if (select voided_at from public.building_profit_distributions where id = (dist2->>'id')::uuid) is null then
+    raise exception 'CHECK 13 FAILED: void rejected on a reopened month';
+  end if;
+  raise notice 'CHECK 13 ok';
+
+  -- CHECK 14: a report re-closed with a different close time rejects recording (figures may have changed).
+  update public.operations_report_periods
+    set status = 'closed', close_source = 'manual', closed_at = closed + interval '1 day', closed_by = admin_id
+    where building_id = b and period_year = 2099 and period_month = 1;
+  begin
+    perform public.mutate_profit_distribution('create', null,
+      dist_payload || jsonb_build_object('operation_id', gen_random_uuid(), 'amount', 1), owner_id);
+    raise exception 'CHECK 14 FAILED: recorded against a re-closed report';
+  exception when raise_exception then
+    if sqlerrm <> 'PROFIT_SHARE_REPORT_CHANGED' then raise exception 'CHECK 14 FAILED: %', sqlerrm; end if;
+  end;
+  raise notice 'CHECK 14 ok';
+
+  -- CHECK 15 (negative): a lock without expected_closed_at is malformed, not a stale report.
+  begin
+    perform public.lock_profit_allocation(admin_id, (lock_payload - 'expected_closed_at') || jsonb_build_object('operation_id', gen_random_uuid()));
+    raise exception 'CHECK 15 FAILED: lock without expected_closed_at accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'PROFIT_SHARE_INVALID' then raise exception 'CHECK 15 FAILED: %', sqlerrm; end if;
+    raise notice 'CHECK 15 ok';
+  end;
 end $$;
 rollback;
