@@ -13,7 +13,6 @@ import type {
 import { REVENUE_CATEGORY_ORDER } from '~/utils/constants/revenue-categories'
 import { DATA_SCOPES, DATA_SCOPE_LABELS } from '~/utils/constants/data-scope'
 import type { DataScope } from '~/utils/constants/data-scope'
-import { parseDataScope } from '~/utils/data-scope'
 
 definePageMeta({
   title: 'Dashboard',
@@ -36,17 +35,15 @@ onBeforeUnmount(() => {
   if (headerTitle.value === compactTitle.value) headerTitle.value = null
 })
 
-const route = useRoute()
-const router = useRouter()
-const dataScope = computed<DataScope>({
-  get: () => parseDataScope(route.query.data_scope),
-  set: (value) => {
-    router.replace({ query: { ...route.query, data_scope: value === 'real' ? undefined : value } })
-  },
-})
+const dataScope = useDashboardDataScope()
 const { summary, meta, isLoading, error, errorCode, refresh } = useDashboardSummary(dataScope)
 
-const showScopeSelect = computed(() => meta.value?.qaBuildingsAvailable === true || dataScope.value !== 'real')
+// Remembered so the selector doesn't vanish while a newly selected scope is loading.
+const qaBuildingsAvailable = ref(false)
+watch(meta, (value) => {
+  if (value) qaBuildingsAvailable.value = value.qaBuildingsAvailable === true
+}, { immediate: true })
+const showScopeSelect = computed(() => qaBuildingsAvailable.value || dataScope.value !== 'real')
 const scopeOptions = DATA_SCOPES.map(value => ({ value, label: DATA_SCOPE_LABELS[value] }))
 const scopeBadgeLabel = computed(() => {
   if (dataScope.value === 'qa') return 'Chỉ dữ liệu QA'

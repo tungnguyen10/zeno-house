@@ -6,7 +6,7 @@ const {
   error: dashboardSummaryError,
   errorCode: dashboardSummaryErrorCode,
   refresh: refreshDashboardSummary,
-} = useDashboardSummary()
+} = useDashboardSummary(useDashboardDataScope())
 
 initializeDashboardTheme()
 onBeforeUnmount(disposeDashboardTheme)
