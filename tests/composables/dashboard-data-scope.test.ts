@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { useDashboardDataScope } from '~/composables/useDashboardDataScope'
 
-const route = reactive<{ query: Record<string, unknown> }>({ query: {} })
+const route = reactive<{ path: string, query: Record<string, unknown> }>({ path: '/dashboard', query: {} })
 const replace = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  route.path = '/dashboard'
   route.query = {}
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('useRouter', () => ({ replace }))
@@ -20,6 +21,15 @@ describe('useDashboardDataScope', () => {
     expect(scope.value).toBe('qa')
     route.query = { data_scope: 'bogus' }
     expect(scope.value).toBe('real')
+  })
+
+  it('ignores the query outside the dashboard home', () => {
+    route.query = { data_scope: 'qa' }
+    const scope = useDashboardDataScope()
+    route.path = '/dashboard/operations-report'
+    expect(scope.value).toBe('real')
+    route.path = '/dashboard/'
+    expect(scope.value).toBe('qa')
   })
 
   it('writes qa to the query and removes the param for real', () => {

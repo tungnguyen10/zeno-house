@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   bumpReportingDataVersion,
   getReportingDataVersion,
@@ -30,13 +30,28 @@ describe('reporting data version', () => {
 })
 
 describe('reporting data version plugin', () => {
-  let hook: ((event: unknown) => void) | undefined
+  let hook: ((event: unknown, response?: unknown) => void) | undefined
 
   beforeEach(async () => {
     vi.resetModules()
     vi.stubGlobal('defineNitroPlugin', (fn: (app: unknown) => void) => fn)
     const plugin = (await import('../../../server/plugins/reporting-data-version')).default as unknown as (app: unknown) => void
-    plugin({ hooks: { hook: (name: string, fn: (event: unknown) => void) => { if (name === 'beforeResponse') hook = fn } } })
+    plugin({ hooks: { hook: (name: string, fn: (event: unknown, response?: unknown) => void) => { if (name === 'beforeResponse') hook = fn } } })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('does not bump when the response body is an h3 error', async () => {
+    const { createError } = await import('h3')
+    const { getReportingDataVersion: version } = await import('../../../server/utils/reporting-data-version')
+    const start = version()
+    hook!(
+      { method: 'POST', path: '/api/billing/payments', node: { res: { statusCode: 200 } } },
+      { body: createError({ statusCode: 422 }) },
+    )
+    expect(version()).toBe(start)
   })
 
   it('bumps after a successful mutation and not after a read or failure', async () => {

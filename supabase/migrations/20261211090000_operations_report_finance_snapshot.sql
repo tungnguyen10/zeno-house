@@ -3,7 +3,7 @@
 begin;
 set local lock_timeout = '5s';
 
-create or replace function public.operations_report_finance_snapshot(p_building_id uuid, p_period_year integer, p_period_month integer)
+create function public.operations_report_finance_snapshot(p_building_id uuid, p_period_year integer, p_period_month integer)
 returns jsonb
 language sql
 stable

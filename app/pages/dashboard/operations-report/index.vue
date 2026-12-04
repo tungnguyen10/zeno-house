@@ -523,7 +523,13 @@ function signedClass(value: number): string {
       {{ errorMessage }}
     </UiAlert>
 
-    <div v-if="isLoading" class="grid grid-cols-2 gap-2 lg:grid-cols-3">
+    <UiEmptyState
+      v-if="buildings.length > 0 && scopedBuildings.length === 0"
+      title="Không có tòa nhà trong phạm vi dữ liệu này"
+      description="Chọn phạm vi dữ liệu khác để xem báo cáo vận hành."
+    />
+
+    <div v-else-if="isLoading" class="grid grid-cols-2 gap-2 lg:grid-cols-3">
       <UiSkeleton v-for="n in 6" :key="n" class="h-[72px] rounded-xl" />
     </div>
 
@@ -534,11 +540,17 @@ function signedClass(value: number): string {
           label="Tổng doanh thu vận hành" :value="formatCurrency(metrics.totalOperatingRevenue)"
           :caption="`Thu khác vào lợi nhuận: ${formatCurrency(metrics.otherIncomeProfitTotal)}`"
         />
-        <UiMetric label="Tổng đã thu của kỳ" :value="formatCurrency(metrics.totalCollectedCash)" tone="accent" />
+        <UiMetric
+          label="Tổng đã thu của kỳ"
+          :value="formatCurrency(metrics.totalCollectedCash)"
+          tone="accent"
+          caption="Gồm tiền hóa đơn kỳ này và thu nhập khác"
+        />
         <UiMetric
           label="Công nợ"
           :value="formatCurrency(metrics.debt)"
           :tone="metrics.debt > 0 ? 'warning' : 'default'"
+          caption="Số dư còn phải thu của hóa đơn kỳ này"
         />
         <UiMetric label="Tổng chi phí" :value="formatCurrency(metrics.totalExpense)" />
         <UiMetric

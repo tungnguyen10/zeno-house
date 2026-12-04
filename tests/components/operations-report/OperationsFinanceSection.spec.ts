@@ -39,7 +39,7 @@ describe('OperationsFinanceSection', () => {
 
   it('explains a missing finance snapshot instead of showing zeros', () => {
     const wrapper = section(null)
-    expect(wrapper.text()).toContain('Chỉ số dòng tiền chưa sẵn sàng')
+    expect(wrapper.text()).toContain('Chỉ số dòng tiền đang được cập nhật')
     expect(wrapper.text()).not.toContain('Dòng tiền ròng')
   })
 })

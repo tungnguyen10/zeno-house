@@ -7,7 +7,6 @@ const OPEN_REPORT_TTL_MS = 15_000
 export const CLOSED_REPORT_TTL_MS = 300_000
 
 const reportCache = new TtlCache<OperationsReport>(500)
-const closedVersionByBaseKey = new Map<string, string>()
 
 export function operationsReportCacheKey(
   buildingId: string,
@@ -20,30 +19,19 @@ export function operationsReportCacheKey(
 }
 
 export function getCachedOperationsReport(key: string): OperationsReport | undefined {
-  return reportCache.get(closedVersionByBaseKey.get(key) ?? key)
+  return reportCache.get(key)
 }
 
 export function cacheOperationsReport(key: string, report: OperationsReport): void {
-  if (report.closure.status === 'closed') {
-    const version = report.closure.updatedAt ?? report.closure.closedAt ?? 'closed'
-    const versionedKey = `${key}:version:${version}`
-    closedVersionByBaseKey.set(key, versionedKey)
-    reportCache.set(versionedKey, report, CLOSED_REPORT_TTL_MS)
-    return
-  }
-  closedVersionByBaseKey.delete(key)
-  reportCache.set(key, report, OPEN_REPORT_TTL_MS)
+  const ttl = report.closure.status === 'closed' ? CLOSED_REPORT_TTL_MS : OPEN_REPORT_TTL_MS
+  reportCache.set(key, report, ttl)
 }
 
 export function invalidateOperationsReport(buildingId: string): void {
   reportCache.deleteMatching(key => key.startsWith(`${buildingId}:`))
-  for (const key of closedVersionByBaseKey.keys()) {
-    if (key.startsWith(`${buildingId}:`)) closedVersionByBaseKey.delete(key)
-  }
   bumpReportingDataVersion()
 }
 
 export function clearOperationsReportCache(): void {
   reportCache.clear()
-  closedVersionByBaseKey.clear()
 }

@@ -294,6 +294,17 @@ describe('OperationsReportService.getReport', () => {
     expect(report.finance?.collection.reconciles).toBe(true)
   })
 
+  it('returns finance null and logs when the finance RPC fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchFinanceSnapshot.mockRejectedValue(new Error('boom'))
+    const report = await run()
+    expect(report.finance).toBeNull()
+    expect(report.metrics.issuedRevenue).toBeGreaterThan(0)
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+    expect(errorSpy.mock.calls[0]![0]).toContain('building-1')
+    errorSpy.mockRestore()
+  })
+
   it('returns finance null when the RPC is not deployed', async () => {
     const report = await run()
     expect(report.finance).toBeNull()
@@ -591,6 +602,7 @@ describe('OperationsReportService data scope', () => {
       closeSource: 'manual', closedAt: '2026-06-30T16:55:00Z', closedBy: 'admin-1',
       reopenedAt: null, reopenedBy: null, reopenReason: null, createdAt: '', updatedAt: '',
     })
+    fetchFinanceSnapshot.mockResolvedValue(null)
     fetchSnapshot.mockImplementation(async () => ({
       billing,
       otherIncomes: [],
@@ -642,6 +654,18 @@ describe('OperationsReportService data scope', () => {
     await OperationsReportService.getReport({} as never, admin, view())
     expect(fetchSnapshot).toHaveBeenCalledTimes(1)
     reportingVersion.value += 1
+    await OperationsReportService.getReport({} as never, admin, view())
+    expect(fetchSnapshot).toHaveBeenCalledTimes(2)
+  })
+
+  it('recomputes after invalidateOperationsReport bumps the version', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'B', isQa: false })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    const { invalidateOperationsReport } = await import('../../../server/services/operations-report/cache')
+    await OperationsReportService.getReport({} as never, admin, view())
+    const before = reportingVersion.value
+    invalidateOperationsReport('building-1')
+    expect(reportingVersion.value).toBe(before + 1)
     await OperationsReportService.getReport({} as never, admin, view())
     expect(fetchSnapshot).toHaveBeenCalledTimes(2)
   })

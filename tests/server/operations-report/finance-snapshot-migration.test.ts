@@ -16,7 +16,7 @@ describe('operations report finance snapshot migration', () => {
 
   it('adds one hardened, read-only, service-role-only function', () => {
     expect(raw).toContain(
-      'create or replace function public.operations_report_finance_snapshot(p_building_id uuid, p_period_year integer, p_period_month integer)',
+      'create function public.operations_report_finance_snapshot(p_building_id uuid, p_period_year integer, p_period_month integer)',
     )
     expect(raw).toContain('language sql')
     expect(raw).toContain('stable')
@@ -24,7 +24,8 @@ describe('operations report finance snapshot migration', () => {
     expect(raw).toContain("set search_path = ''")
     expect(raw).toContain('revoke all on function public.operations_report_finance_snapshot(uuid, integer, integer) from public, anon, authenticated;')
     expect(raw).toContain('grant execute on function public.operations_report_finance_snapshot(uuid, integer, integer) to service_role;')
-    expect(raw.match(/create or replace function/g)).toHaveLength(1)
+    expect(raw).not.toContain('create or replace')
+    expect(raw.match(/create function/g)).toHaveLength(1)
   })
 
   it('reuses the D-11 balance and returns every documented key', () => {

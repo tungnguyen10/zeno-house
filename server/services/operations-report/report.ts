@@ -178,7 +178,13 @@ export const OperationsReportService = {
       ),
       OperationsReportRepository.fetchFinanceSnapshot(
         event, query.building_id, query.period_year, query.period_month,
-      ),
+      ).catch((error: unknown) => {
+        console.error(
+          `[operations-report] finance snapshot failed building=${query.building_id} period=${query.period_year}-${query.period_month}`,
+          (error as { message?: string })?.message ?? 'unknown error',
+        )
+        return null
+      }),
     ])
     const { billing, fixedCosts: allFixedCosts, expenses, prepaidItems, closure } = snapshot
 

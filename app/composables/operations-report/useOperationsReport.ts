@@ -61,7 +61,7 @@ export function useOperationsReport() {
   // `idle` means the building-scoped fetch has not started yet. SSR stops there while the
   // client has already begun, so treat it as loading and let both render the skeleton.
   const isLoading = computed(() =>
-    status.value === 'pending' || (status.value === 'idle' && buildings.value.length > 0),
+    status.value === 'pending' || (status.value === 'idle' && scopedBuildings.value.length > 0),
   )
   const errorMessage = computed<string | null>(() => {
     if (!error.value) return null
@@ -92,7 +92,13 @@ export function useOperationsReport() {
   }
 
   // Re-fetch whenever a complete filter set is available.
-  watch(query, () => { void reload() }, { immediate: true })
+  watch(query, () => {
+    if (!buildingId.value) {
+      data.value = undefined
+      return
+    }
+    void reload()
+  }, { immediate: true })
 
   return {
     buildings,

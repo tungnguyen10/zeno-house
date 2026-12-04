@@ -22,7 +22,7 @@ const otherReceipts = computed(() =>
 <template>
   <UiSection title="Thu tiền, dòng tiền và tiền cọc" class="mt-4">
     <UiAlert v-if="!finance" severity="info">
-      Chỉ số dòng tiền chưa sẵn sàng vì cơ sở dữ liệu chưa được cập nhật.
+      Chỉ số dòng tiền đang được cập nhật.
     </UiAlert>
 
     <template v-else>
@@ -37,7 +37,7 @@ const otherReceipts = computed(() =>
             label="Đã thu tiền"
             :value="formatCurrency(finance.collection.cash)"
             tone="accent"
-            hint="Tổng thanh toán tiền mặt hoặc chuyển khoản của hóa đơn kỳ này"
+            hint="Chỉ tiền mặt hoặc chuyển khoản của hóa đơn kỳ này, chưa gồm thu nhập khác nên có thể thấp hơn Tổng đã thu của kỳ"
           />
           <UiMetric
             label="Cấn trừ từ cọc"
@@ -53,7 +53,7 @@ const otherReceipts = computed(() =>
             label="Còn nợ"
             :value="formatCurrency(finance.collection.outstanding)"
             :tone="finance.collection.outstanding > 0 ? 'warning' : 'default'"
-            hint="Tổng số dư còn phải thu của hóa đơn kỳ này"
+            hint="Cùng số với Công nợ ở trên: tổng số dư còn phải thu của hóa đơn kỳ này"
           />
         </UiMetricGrid>
       </div>

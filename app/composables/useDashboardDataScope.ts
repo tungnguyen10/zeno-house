@@ -7,7 +7,10 @@ export function useDashboardDataScope() {
   const route = useRoute()
   const router = useRouter()
   return computed<DataScope>({
-    get: () => parseDataScope(route.query.data_scope),
+    get: () => {
+      const isHome = route.path === '/dashboard' || route.path === '/dashboard/'
+      return isHome ? parseDataScope(route.query.data_scope) : 'real'
+    },
     set: (value) => {
       router.replace({ query: { ...route.query, data_scope: value === 'real' ? undefined : value } })
     },
