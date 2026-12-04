@@ -11,6 +11,9 @@ import type {
   RevenueCategoryKey,
 } from '~/types/dashboard'
 import { REVENUE_CATEGORY_ORDER } from '~/utils/constants/revenue-categories'
+import { DATA_SCOPES, DATA_SCOPE_LABELS } from '~/utils/constants/data-scope'
+import type { DataScope } from '~/utils/constants/data-scope'
+import { parseDataScope } from '~/utils/data-scope'
 
 definePageMeta({
   title: 'Dashboard',
@@ -33,7 +36,23 @@ onBeforeUnmount(() => {
   if (headerTitle.value === compactTitle.value) headerTitle.value = null
 })
 
-const { summary, meta, isLoading, error, errorCode, refresh } = useDashboardSummary()
+const route = useRoute()
+const router = useRouter()
+const dataScope = computed<DataScope>({
+  get: () => parseDataScope(route.query.data_scope),
+  set: (value) => {
+    router.replace({ query: { ...route.query, data_scope: value === 'real' ? undefined : value } })
+  },
+})
+const { summary, meta, isLoading, error, errorCode, refresh } = useDashboardSummary(dataScope)
+
+const showScopeSelect = computed(() => meta.value?.qaBuildingsAvailable === true || dataScope.value !== 'real')
+const scopeOptions = DATA_SCOPES.map(value => ({ value, label: DATA_SCOPE_LABELS[value] }))
+const scopeBadgeLabel = computed(() => {
+  if (dataScope.value === 'qa') return 'Chỉ dữ liệu QA'
+  if (dataScope.value === 'all') return 'Gồm dữ liệu QA'
+  return null
+})
 
 const isForbidden = computed(() => errorCode.value === 'FORBIDDEN')
 const hasError = computed(() => Boolean(error.value) && !isForbidden.value)
@@ -157,12 +176,23 @@ const previousCollectionRate = computed<number | null>(() => {
     <div class="space-y-3 sm:space-y-4 lg:space-y-6">
       <UiPageHeader title="Dashboard" description="Tổng quan vận hành nhà cho thuê">
       <div ref="titleSentinel" aria-hidden="true" />
+      <p v-if="scopeBadgeLabel" class="mt-1.5">
+        <UiBadge variant="warning">{{ scopeBadgeLabel }}</UiBadge>
+      </p>
       <template #actions>
         <div class="flex items-center gap-3">
+          <UiSelect
+            v-if="showScopeSelect"
+            v-model="dataScope"
+            :options="scopeOptions"
+            density="compact"
+            aria-label="Phạm vi dữ liệu"
+            class="w-36"
+          />
           <span
             v-if="relativeLabel"
             :title="absoluteLabel"
-            class="text-xs text-ui-muted"
+            class="hidden text-xs text-ui-muted sm:inline"
           >
             {{ relativeLabel }}
           </span>

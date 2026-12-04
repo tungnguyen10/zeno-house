@@ -1,12 +1,18 @@
+import type { MaybeRefOrGetter } from 'vue'
 import type { DashboardSummaryResponse } from '~/types/dashboard'
 import type { ApiErrorLike } from '~/utils/api-error'
+import type { DataScope } from '~/utils/constants/data-scope'
 
 const GENERIC_ERROR = 'Không tải được dữ liệu dashboard. Vui lòng thử lại.'
 
-export function useDashboardSummary() {
+export function useDashboardSummary(dataScope: MaybeRefOrGetter<DataScope> = 'real') {
+  const scope = computed(() => toValue(dataScope))
   const { data, status, error, refresh } = useFetch<DashboardSummaryResponse>(
     '/api/dashboard/summary',
-    { key: 'dashboard-summary' },
+    {
+      key: computed(() => `dashboard-summary:${scope.value}`),
+      query: computed(() => ({ data_scope: scope.value })),
+    },
   )
 
   const summary = computed(() => data.value?.data ?? null)
