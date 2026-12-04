@@ -317,6 +317,24 @@ describe('BillingDraftService.calculateDraft', () => {
     expect(result.drafts[0]?.lines.find(line => line.chargeType === 'electricity')).toMatchObject({ quantity: 5, metadata: { previous_reading_id: 'own-handover' } })
   })
 
+  it('tags meter-scoped blockers with meta.meter_type (P04-3)', async () => {
+    const { BillingDraftService } = await import('../../../server/services/billing/drafts')
+    const base = await loadSnapshot()
+    loadSnapshot.mockResolvedValueOnce({
+      ...base,
+      readings: [
+        { id: 'current-electricity', room_id: 'room-1', meter_type: 'electricity', reading_type: 'monthly', period_year: 2026, period_month: 5, reading_value: 90 },
+        { id: 'previous-electricity', room_id: 'room-1', meter_type: 'electricity', reading_type: 'monthly', period_year: 2026, period_month: 4, reading_value: 100 },
+        { id: 'previous-water', room_id: 'room-1', meter_type: 'water', reading_type: 'monthly', period_year: 2026, period_month: 4, reading_value: 10 },
+      ],
+    })
+    const result = await BillingDraftService.calculateDraft({} as never, { id: 'user-1', app_metadata: { role: 'admin' } } as never, 'period-1')
+    expect(result.drafts[0]!.blockers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'negative_consumption', meta: expect.objectContaining({ meter_type: 'electricity', room_id: 'room-1' }) }),
+      expect.objectContaining({ code: 'missing_current_reading', meta: expect.objectContaining({ meter_type: 'water', room_id: 'room-1' }) }),
+    ]))
+  })
+
   describe('same-month multi-contract utility split (period 2026-07)', () => {
     const admin = { id: 'user-1', app_metadata: { role: 'admin' } } as never
 
