@@ -43,6 +43,23 @@ describe('profit sharing schema migration', () => {
     }
   })
 
+  it('builds a balanced audit constraint expression', () => {
+    const literal = raw.match(/format\('((?:[^']|'')*)'/)?.[1] ?? ''
+    expect(literal).toContain('check ((%s) or entity_type in (')
+    expect(literal.trimEnd().endsWith("''building_profit_distribution''))")).toBe(true)
+    const stripped = literal.replace(/''[^']*''/g, '')
+    expect(stripped.split('(').length).toBe(stripped.split(')').length)
+  })
+
+  it('has balanced parentheses in every statement', () => {
+    for (const sql of [raw, fixture]) {
+      const code = sql.replace(/--[^\n]*/g, '').replace(/'(?:[^']|'')*'/g, "''")
+      for (const statement of code.split(';')) {
+        expect(statement.split('(').length, statement.trim().slice(0, 80)).toBe(statement.split(')').length)
+      }
+    }
+  })
+
   it('ships a rollback-only fixture with negative checks', () => {
     expect(fixture).toContain('negative control')
     expect(fixture).toContain('begin;')

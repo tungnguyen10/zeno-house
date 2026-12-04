@@ -142,7 +142,7 @@ begin
   where conrelid = 'public.audit_events'::regclass and conname = 'audit_events_entity_type_check';
   alter table public.audit_events drop constraint audit_events_entity_type_check;
   execute format('alter table public.audit_events add constraint audit_events_entity_type_check
-    check ((%s) or entity_type in (''building_profit_share_plan'', ''building_profit_allocation'', ''building_profit_distribution'')))', old_shape);
+    check ((%s) or entity_type in (''building_profit_share_plan'', ''building_profit_allocation'', ''building_profit_distribution''))', old_shape);
 end $$;
 
 commit;
