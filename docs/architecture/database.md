@@ -256,6 +256,15 @@ All `contract_checkout_*` RPCs are `SECURITY INVOKER`, deny `anon`/`authenticate
 
 Physical return and standard final billing are available after schema deployment. The pilot settlement/cash allocation path is gated by `server/utils/checkout-feature.ts`, which reads a runtime-config enabled flag plus a per-building allowlist. Previously returned checkout records in an upgraded database are classified as read-only `legacy`; their financial records remain intact and they do not enter the new final-billing queue. Older terminated contracts are not backfilled into pilot statements.
 
+## Profit Sharing And Search (Wave 5)
+
+Migrations `20261212080000_global_search_unaccent.sql`, `20261212090000_profit_sharing_schema.sql` and `20261212100000_profit_sharing_rpcs.sql` (applied 2026-12-05, one file at a time).
+
+- **Search:** `public.search_fold` and `public.search_core_entities` are `SECURITY INVOKER`, `search_path = ''`, executable by `service_role` only. They use the installed `unaccent` extension and receive explicit building and tenant id arrays from `GlobalSearchService`; a null or empty array returns nothing.
+- **Tables (six, RLS on, `select` for `service_role` only, writes only through the RPCs):** `building_profit_shareholders`, `building_profit_share_plans`, `building_profit_share_plan_lines`, `building_profit_allocations`, `building_profit_allocation_lines`, `building_profit_distributions`. `audit_events_entity_type_check` additionally allows `building_profit_share_plan`, `building_profit_allocation` and `building_profit_distribution`.
+- **RPCs (`search_path = ''`, `service_role` execute only):** `save_profit_share_plan`, `lock_profit_allocation` and `mutate_profit_distribution` are `SECURITY DEFINER`; `profit_share_split` is `SECURITY INVOKER`. They take the per-building lock `profit-share:<building>` and, for lock and distribution writes, the report lock `operations-report:<building>:<year>:<month>` shared with report close and reopen, replay by `operation_id` and audit in the same transaction.
+- `app/types/database.types.ts` has not been regenerated for these objects; repositories use a typed local client or the `as never` cast until it is.
+
 ## RLS And Security Notes
 
 - Public-schema tables should have RLS enabled.

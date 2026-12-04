@@ -7,6 +7,8 @@ tags: [v2, routing, search, operations-report, profit-sharing, building-setup, s
 
 # V2 Wave 5 Implementation Plan
 
+> **Status (2026-12-05):** executed. Source is complete on `master-implementation-plan`, the three migrations are applied, evidence is in [verification.md](./verification.md) ("Wave 5") and decisions are in D-14. Browser checks are partial; CI is pending. The body below is the plan as written and is not rewritten.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps are numbered, not checkboxes: the single status checklist stays in [implementation-plan.md](./implementation-plan.md) and progress during execution lives in the SDD ledger (repository rule: one checklist per change).
 
 **Goal:** An operator lands on the right building and month from any link, finds any core record in two keystrokes without seeing anything outside their scope, and the owners of a building can see — and record — how a closed month's profit is split between them.

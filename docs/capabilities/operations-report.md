@@ -267,3 +267,34 @@ Each amount counts exactly once: a deposit receipt is cash-in once; applying it 
 #### Scenario: Finance RPC unavailable
 - **WHEN** the finance RPC is missing or fails
 - **THEN** the report still renders with `finance: null`, the failure is logged with `console.error`, and the UI shows "Chỉ số dòng tiền đang được cập nhật." instead of a 5xx
+
+### Requirement: Profit sharing between building owners
+The operations report SHALL show "Chia lợi nhuận" for a building and month. Shareholders are named people per building (optional link to a user account, unique active name, case-insensitive). A plan holds ratios in basis points (1 to 10000) that total exactly 10000 (100.00 %), has one remainder recipient, applies from its effective month until a later plan, and saving a plan for a month that already has one voids the old row (history kept). Distributable profit follows the accrual basis: `max(profitByRevenue − applied reserve accrual, 0)`, where the accrual is read by the database function from non-voided `monthly_accrual` reserve transactions; the cash net is context only and shown with a warning. An allocation can be locked only for a closed report whose `closed_at` equals the value the server read. The split is `floor(distributable × ratio_bp / 10000)` per shareholder and the whole remainder goes to the remainder recipient. Actual distributions are recorded by hand after money was paid outside the app (amount, paid date, method, reference, note); the sum of active distributions per shareholder and month never exceeds that shareholder's allocated amount, and a distribution is voided with a reason, never deleted. Nothing moves money automatically. Roles: admin and owners assigned to the building read, save plans and ratios, record and void distributions; only admin locks or re-locks an allocation; managers and tenants have no access. Writes are audited `SECURITY DEFINER` functions that re-check role and assignment, serialize on the same advisory lock as report close and reopen, replay idempotently by `operation_id` and append the audit row in the same transaction.
+
+#### Scenario: Remainder goes to one recipient
+- **WHEN** distributable is 1,000,001 VND and the lines are A 3334 bp (remainder recipient), B 3333 bp and C 3333 bp
+- **THEN** the amounts are A 333,401, B 333,300 and C 333,300, totalling 1,000,001
+
+#### Scenario: Ratios must total 100 %
+- **WHEN** a plan whose ratios do not total 10000 bp is saved
+- **THEN** it is rejected with `PROFIT_SHARE_RATIO_TOTAL`
+
+#### Scenario: Owner cannot lock
+- **WHEN** an owner tries to lock an allocation
+- **THEN** it is rejected with `PROFIT_SHARE_FORBIDDEN` and the UI shows no lock button to owners
+
+#### Scenario: Report not closed or changed
+- **WHEN** locking or recording while the report is open, or after it was reopened and closed again
+- **THEN** the call fails with `PROFIT_SHARE_REPORT_OPEN` or `PROFIT_SHARE_REPORT_CHANGED`; recording also fails when the live applied reserve accrual differs from the locked one
+
+#### Scenario: Over-distribution
+- **WHEN** a recorded amount would push a shareholder's active distributions above the allocated amount
+- **THEN** it is rejected with 409 `PROFIT_SHARE_OVER_DISTRIBUTED`
+
+#### Scenario: Plan changes after allocation
+- **WHEN** a plan change would affect a month that already has an active allocation
+- **THEN** it is rejected with `PROFIT_SHARE_PERIOD_ALLOCATED`; re-locking over recorded distributions fails with `PROFIT_SHARE_HAS_DISTRIBUTIONS`
+
+#### Scenario: Other stable error codes
+- **WHEN** other rules fail
+- **THEN** the code is one of `PROFIT_SHARE_NO_PLAN`, `NOT_ALLOCATED`, `ALREADY_ALLOCATED`, `VOIDED`, `NOT_FOUND`, `SHAREHOLDER_NOT_FOUND`, `OPERATION_CONFLICT`, `INVALID` (all prefixed `PROFIT_SHARE_`)

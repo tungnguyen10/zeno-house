@@ -58,7 +58,15 @@ Reading requires `building-contract-profile.read`, writing requires `building-co
 - **THEN** `building.contract_profile.updated` is appended with `configured_first_time` and the names of the changed fields, never their values
 
 ### Requirement: Building readiness
-`GET /api/buildings/:id/readiness` and the settings bootstrap SHALL report `contract` and `billing` readiness with the list of missing codes. Contract readiness needs the seven lessor fields (not the email), the two contract defaults, the six terms, the billing schedule (generation day and payment due day) and an invoice profile. Billing readiness needs the schedule, the electricity rate unless pricing is tiered, the water rate and an invoice profile. Readiness is computed from unmasked data for every role.
+`GET /api/buildings/:id/readiness` and the settings bootstrap SHALL report `contract` and `billing` readiness with the list of missing codes. Contract readiness needs the seven lessor fields (not the email), the two contract defaults, the six terms, the billing schedule (generation day and payment due day) and an invoice profile. Billing readiness needs the schedule, the electricity rate unless pricing is tiered, the water rate and an invoice profile. Readiness is computed from unmasked data for every role. Contract readiness also checks the building-level fields that the `hop-dong-thue-phong` DOCX template declares as required, so "ready to create a contract" and "ready to issue the DOCX" agree: the codes `building.address`, `invoice_profile.bank_name`, `invoice_profile.account_holder` and `invoice_profile.account_number` are reported when the address or a bank field is blank. A coverage test keeps these rules in sync with the template's `requiredFields`.
+
+#### Scenario: Missing DOCX building fields
+- **WHEN** the building address or any of the invoice profile bank name, account holder or account number is blank
+- **THEN** contract readiness lists the matching code and the setup step points at the field to fix
+
+#### Scenario: Complete data stays ready
+- **WHEN** every required field is filled
+- **THEN** contract readiness stays ready
 
 #### Scenario: Optional email
 - **WHEN** only `lessor_email` is empty
