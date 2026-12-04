@@ -199,6 +199,57 @@ begin
   if not failed or msg is distinct from 'DEPOSIT_RECONCILE_ITEMS_INVALID' then
     raise exception 'CHECK 6c FAILED: amount failed=% message=%', failed, msg;
   end if;
+  failed := false;
+  begin
+    perform public.contract_deposit_reconcile(actor, gen_random_uuid(), jsonb_build_array(jsonb_build_object('contract_id', c3, 'amount', 1000000)), null);
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'DEPOSIT_RECONCILE_ITEMS_INVALID' then
+    raise exception 'CHECK 6d FAILED: failed=% message=%', failed, msg;
+  end if;
+  failed := false;
+  begin
+    perform public.contract_deposit_reconcile(actor, gen_random_uuid(), jsonb_build_array(jsonb_build_object('contract_id', c3, 'paid_at', '2026-01-04')), null);
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'DEPOSIT_RECONCILE_ITEMS_INVALID' then
+    raise exception 'CHECK 6e FAILED: failed=% message=%', failed, msg;
+  end if;
+  failed := false;
+  begin
+    perform public.contract_deposit_reconcile(actor, gen_random_uuid(), jsonb_build_array(jsonb_build_object('amount', 1000000, 'paid_at', '2026-01-04')), null);
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'DEPOSIT_RECONCILE_ITEMS_INVALID' then
+    raise exception 'CHECK 6f FAILED: failed=% message=%', failed, msg;
+  end if;
+  failed := false;
+  begin
+    perform public.contract_deposit_reconcile(actor, gen_random_uuid(), jsonb_build_array(jsonb_build_object('contract_id', gen_random_uuid(), 'amount', 1000000, 'paid_at', '2026-01-04')), null);
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'DEPOSIT_RECONCILE_CONTRACT_NOT_FOUND' then
+    raise exception 'CHECK 6g FAILED: failed=% message=%', failed, msg;
+  end if;
+  update public.contracts set status = 'renewed' where id = c3;
+  failed := false;
+  begin
+    perform public.contract_deposit_reconcile(actor, gen_random_uuid(), jsonb_build_array(jsonb_build_object('contract_id', c3, 'amount', 1000000, 'paid_at', '2026-01-04')), null);
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'DEPOSIT_RECONCILE_CONTRACT_LOCKED' then
+    raise exception 'CHECK 6h FAILED: failed=% message=%', failed, msg;
+  end if;
   raise notice 'CHECK 6 ok';
 
   -- 7. create_contract_full with deposit received equal to the deposit.

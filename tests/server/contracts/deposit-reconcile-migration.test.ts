@@ -97,4 +97,13 @@ describe('deposit reconcile and create receipt migration', () => {
       expect(outside).not.toContain(forbidden)
     }
   })
+
+  it('rejects missing item keys and invalid deposit_received', () => {
+    const fn = body('contract_deposit_reconcile')
+    expect(fn).not.toMatch(/jsonb_typeof\(v_item[^)]*\) <> '/)
+    expect(fn.match(/is distinct from '(object|string|number)'/g)).toHaveLength(4)
+    const full = body('create_contract_full')
+    expect(full).toContain("not in ('number', 'null')")
+    expect(full).toContain('trunc(v_deposit_received)')
+  })
 })

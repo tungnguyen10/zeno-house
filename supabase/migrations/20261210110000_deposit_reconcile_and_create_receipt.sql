@@ -35,10 +35,10 @@ begin
 
   for v_item in select value from pg_catalog.jsonb_array_elements(p_items) loop
     begin
-      if pg_catalog.jsonb_typeof(v_item) <> 'object'
-         or pg_catalog.jsonb_typeof(v_item->'contract_id') <> 'string'
-         or pg_catalog.jsonb_typeof(v_item->'amount') <> 'number'
-         or pg_catalog.jsonb_typeof(v_item->'paid_at') <> 'string' then
+      if pg_catalog.jsonb_typeof(v_item) is distinct from 'object'
+         or pg_catalog.jsonb_typeof(v_item->'contract_id') is distinct from 'string'
+         or pg_catalog.jsonb_typeof(v_item->'amount') is distinct from 'number'
+         or pg_catalog.jsonb_typeof(v_item->'paid_at') is distinct from 'string' then
         raise exception 'DEPOSIT_RECONCILE_ITEMS_INVALID' using errcode = '22023';
       end if;
       v_contract_id := (v_item->>'contract_id')::uuid;
@@ -145,7 +145,7 @@ declare
   v_contract public.contracts%rowtype;
   v_occupant_count integer;
   v_roommates integer := coalesce(jsonb_array_length(p_occupants), 0);
-  v_deposit_received numeric := coalesce((p_contract->>'deposit_received')::numeric, 0);
+  v_deposit_received numeric;
 begin
   if p_request_id is null or p_actor_id is null then
     raise exception 'CONTRACT_CREATE_REQUEST_REQUIRED' using errcode = '22023';
@@ -172,7 +172,12 @@ begin
     raise exception 'CONTRACT_OCCUPANT_PRIMARY' using errcode = '23514';
   end if;
 
-  if v_deposit_received < 0 or v_deposit_received > coalesce((p_contract->>'deposit')::numeric, 0) then
+  if coalesce(jsonb_typeof(p_contract->'deposit_received'), 'null') not in ('number', 'null') then
+    raise exception 'CONTRACT_DEPOSIT_RECEIVED_INVALID' using errcode = '22023';
+  end if;
+  v_deposit_received := coalesce((p_contract->>'deposit_received')::numeric, 0);
+  if v_deposit_received < 0 or v_deposit_received <> trunc(v_deposit_received)
+     or v_deposit_received > coalesce((p_contract->>'deposit')::numeric, 0) then
     raise exception 'CONTRACT_DEPOSIT_RECEIVED_INVALID' using errcode = '22023';
   end if;
 
