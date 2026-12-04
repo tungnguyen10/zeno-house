@@ -77,7 +77,7 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 - [ ] S3 ver/ro: Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
 - [x] S4 ver/ro: Recovery state recorded (R-013): Free plan, zero backups, PITR off. Owner accepted the risk on 2026-12-04; no backup is built now.
 - [ ] S6 deferred: Automated off-Supabase backup (D-01) — deferred by owner decision; P10-3 restore drill is blocked until it is revisited.
-- [ ] S7 impl: QA/real parity blockers before creating a QA building: exclude QA from dashboard/report/export aggregates by default (R-009, shares P06-1) and remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices`.
+- [ ] S7: QA/real parity. Existing `is_hidden` already removes a building from lists and cross-building aggregates through `getVisibleBuildingIds` (`server/utils/scope.ts`: dashboard, billing, contracts, tenants, export, AI); operations reports are per building. Interim procedure: keep the QA building visible only while testing, then hide it. Remaining work: default QA exclusion without hiding (R-009, P06-1), and remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices` (separate approval).
 - [ ] S5 ver/ro: Reconcile migration history: record the five manually applied versions with the agreed mechanism (D-02), and decide rollout of `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention`.
 
 ### Phase 02 — Tenant & Identity (mostly Keep; gaps are verification)
