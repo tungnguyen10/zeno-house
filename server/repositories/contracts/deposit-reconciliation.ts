@@ -75,7 +75,7 @@ function reconcileError(error: { message?: string; code?: string }): never {
   if (message === 'DEPOSIT_RECONCILE_EXCEEDS_SHORTFALL') {
     throwConflict('Số tiền vượt phần cọc còn thiếu (có thể vừa có người ghi nhận). Tải lại danh sách và thử lại.', { reason: message })
   }
-  if (message === 'DEPOSIT_RECONCILE_CONTRACT_LOCKED') {
+  if (message === 'DEPOSIT_RECONCILE_CONTRACT_LOCKED' || message === 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED') {
     throwConflict('Có hợp đồng đã quyết toán hoặc đã gia hạn, không thể đối soát cọc.', { reason: message })
   }
   if (message === 'DEPOSIT_RECONCILE_CONFLICT') {
@@ -118,7 +118,7 @@ async function findSettledContractIds(client: DbClient, contractIds: string[]): 
 
 /**
  * Agreed deposit = `contract_checkout_sources.approved_amount` for `source_type = 'deposit'` and
- * `payment_id is null` (D-11). Falls back to `contracts.deposit` for a contract with no source row.
+ * `payment_id is null` (D-11). A contract with no deposit source row has agreed = 0 and is never listed.
  */
 async function findAgreedDeposits(client: DbClient, contractIds: string[]): Promise<Map<string, number>> {
   const map = new Map<string, number>()
@@ -240,7 +240,7 @@ export const DepositReconciliationRepository = {
 
     const result: DepositReconciliationRow[] = []
     for (const row of candidates) {
-      const agreed = agreedByContract.get(row.id) ?? row.deposit ?? 0
+      const agreed = agreedByContract.get(row.id) ?? 0
       const received = receivedByContract.get(row.id) ?? 0
       const shortfall = Math.max(agreed - received, 0)
       if (shortfall <= 0) continue

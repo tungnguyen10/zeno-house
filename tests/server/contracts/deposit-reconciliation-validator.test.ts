@@ -77,6 +77,15 @@ describe('depositReconciliationSubmitSchema', () => {
     }).success).toBe(false)
   })
 
+  it('rejects a paid_at after today in Vietnam time', () => {
+    const result = depositReconciliationSubmitSchema.safeParse({
+      operation_id: '22222222-2222-4222-8222-222222222222',
+      items: [{ ...validItem, paid_at: '2999-01-01' }],
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.message).toBe('Ngày thu không được sau hôm nay')
+  })
+
   it('rejects a paid_at not in YYYY-MM-DD format', () => {
     expect(depositReconciliationSubmitSchema.safeParse({
       operation_id: '22222222-2222-4222-8222-222222222222',

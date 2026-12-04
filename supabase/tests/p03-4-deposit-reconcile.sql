@@ -29,6 +29,8 @@ declare
   c2 uuid := gen_random_uuid();
   c3 uuid := gen_random_uuid();
   new_contract uuid;
+  checkout uuid := gen_random_uuid();
+  statement uuid := gen_random_uuid();
   actor uuid;
   src uuid;
   op1 uuid := gen_random_uuid();
@@ -249,6 +251,22 @@ begin
   end;
   if not failed or msg is distinct from 'DEPOSIT_RECONCILE_CONTRACT_LOCKED' then
     raise exception 'CHECK 6h FAILED: failed=% message=%', failed, msg;
+  end if;
+  -- A settlement statement locks the contract even when it is not renewed.
+  update public.contracts set status = 'active' where id = c3;
+  insert into public.contract_checkouts(id, contract_id, building_id, actual_return_date, reason, status, financial_mode)
+    values (checkout, c3, b, '2026-06-30', 'P03-4 fixture', 'returned', 'settlement');
+  insert into public.contract_checkout_statements(id, checkout_id, operation_id, snapshot_hash, preview, code, confirmed_by)
+    values (statement, checkout, gen_random_uuid(), 'p034', '{}'::jsonb, 'P034-' || upper(substr(replace(checkout::text, '-', ''), 1, 16)), actor);
+  failed := false;
+  begin
+    perform public.contract_deposit_reconcile(actor, gen_random_uuid(), jsonb_build_array(jsonb_build_object('contract_id', c3, 'amount', 1000000, 'paid_at', '2026-01-04')), null);
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'DEPOSIT_RECONCILE_CONTRACT_LOCKED' then
+    raise exception 'CHECK 6i FAILED: failed=% message=%', failed, msg;
   end if;
   raise notice 'CHECK 6 ok';
 

@@ -45,7 +45,7 @@ describe('deposit reconciliation page', () => {
     expect(button.attributes('disabled')).toBeUndefined()
     await button.trigger('click')
     expect(wrapper.find('[data-test="confirm"]').text().replace(/\u00a0/g, ' ')).toBe(
-      'Tạo 2 phiếu thu cọc, tổng 6.000.000 ₫. Thao tác được ghi lịch sử và không tự hoàn tác.',
+      'Tạo 2 phiếu thu cọc, tổng 6.000.000 ₫. Thao tác được ghi lịch sử và không tự hoàn tác. Ngày thu mặc định là ngày bắt đầu hợp đồng nếu bạn không đổi.',
     )
   })
 

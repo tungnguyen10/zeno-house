@@ -51,7 +51,7 @@ const canReconcile = computed(() => authStore.can('contracts.update'))
 const confirmOpen = ref(false)
 
 const confirmMessage = computed(
-  () => `Tạo ${selectedCount.value} phiếu thu cọc, tổng ${formatCurrency(total.value)}. Thao tác được ghi lịch sử và không tự hoàn tác.`,
+  () => `Tạo ${selectedCount.value} phiếu thu cọc, tổng ${formatCurrency(total.value)}. Thao tác được ghi lịch sử và không tự hoàn tác. Ngày thu mặc định là ngày bắt đầu hợp đồng nếu bạn không đổi.`,
 )
 
 async function handleConfirm() {

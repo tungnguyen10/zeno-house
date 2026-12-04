@@ -1,6 +1,7 @@
 import type { ApiSuccess } from '~/types/api'
 import type { DepositReconciliationRow, DepositReconciliationSubmitResult } from '~/types/deposit-reconciliation'
 import { getApiErrorMessage } from '~/utils/api-error'
+import { vietnamToday } from '~/utils/validators/deposit-reconciliation'
 import { createRetryOperation } from '~/utils/retry-operation'
 
 const ENDPOINT = '/api/contracts/deposit-reconciliation'
@@ -58,7 +59,9 @@ export function useDepositReconciliation(buildingId: MaybeRef<string> = '') {
   }
 
   function dateError(row: DepositReconciliationRow): string | undefined {
-    return /^\d{4}-\d{2}-\d{2}$/.test(paidAt.value[row.contractId] ?? '') ? undefined : 'Chọn ngày thu.'
+    const value = paidAt.value[row.contractId] ?? ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'Chọn ngày thu.'
+    return value > vietnamToday() ? 'Ngày thu không được sau hôm nay' : undefined
   }
 
   const selectedRows = computed(() => rows.value.filter(row => selected.value[row.contractId]))

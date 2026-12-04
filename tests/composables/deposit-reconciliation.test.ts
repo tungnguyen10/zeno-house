@@ -56,6 +56,13 @@ describe('useDepositReconciliation', () => {
     expect(s.rows.value).toHaveLength(2)
   })
 
+  it('flags a paid_at after today and blocks submit', async () => {
+    const s = await loaded()
+    s.paidAt.value[rows[0]!.contractId] = '2999-01-01'
+    expect(s.dateError(rows[0]!)).toBe('Ngày thu không được sau hôm nay')
+    expect(s.canSubmit.value).toBe(false)
+  })
+
   it('blocks submit for invalid amounts and when nothing is selected', async () => {
     const s = await loaded()
     const id = rows[0]!.contractId

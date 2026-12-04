@@ -113,7 +113,7 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
     ])
   })
 
-  it('falls back to contracts.deposit when there is no contract_checkout_sources row', async () => {
+  it('does not list a contract with a deposit but no deposit source row (agreed = 0)', async () => {
     stubTables({
       contract_browse_rows: { data: [browseRow({ deposit: 4_000_000 })] },
       contract_checkouts: { data: [] },
@@ -122,7 +122,7 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
     })
     const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
     const rows = await DepositReconciliationRepository.listShortfalls(event, null)
-    expect(rows).toEqual([expect.objectContaining({ agreed: 4_000_000, shortfall: 4_000_000 })])
+    expect(rows).toEqual([])
   })
 
   it('excludes a contract that already has a checkout settlement statement', async () => {
@@ -174,7 +174,11 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
       },
       then: resolve => Promise.resolve(resolve({ data: allRows, error: null })),
     }
-    fromImpl.mockImplementation((table: string) => (table === 'contract_browse_rows' ? browseStub : thenable({ data: [], error: null })))
+    const sources = thenable({ data: allRows.map(r => ({ contract_id: r.id, approved_amount: 4_000_000 })), error: null })
+    fromImpl.mockImplementation((table: string) => {
+      if (table === 'contract_browse_rows') return browseStub
+      return table === 'contract_checkout_sources' ? sources : thenable({ data: [], error: null })
+    })
 
     const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
     const rows = await DepositReconciliationRepository.listShortfalls(event, null)
@@ -320,6 +324,7 @@ describe('DepositReconciliationRepository.reconcile', () => {
   it.each([
     ['DEPOSIT_RECONCILE_EXCEEDS_SHORTFALL', 409, 'Số tiền vượt phần cọc còn thiếu (có thể vừa có người ghi nhận). Tải lại danh sách và thử lại.'],
     ['DEPOSIT_RECONCILE_CONTRACT_LOCKED', 409, 'Có hợp đồng đã quyết toán hoặc đã gia hạn, không thể đối soát cọc.'],
+    ['CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED', 409, 'Có hợp đồng đã quyết toán hoặc đã gia hạn, không thể đối soát cọc.'],
     ['DEPOSIT_RECONCILE_CONFLICT', 409, 'Thao tác này đã được ghi với nội dung khác.'],
   ])('maps %s to status %i with the exact Vietnamese message', async (code, status, message) => {
     rpc.mockResolvedValue({ data: null, error: { message: code } })

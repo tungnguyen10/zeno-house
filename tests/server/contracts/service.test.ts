@@ -18,8 +18,10 @@ const mocks = vi.hoisted(() => ({
   findActiveOccupancyByTenant: vi.fn(),
   cloneFromBuilding: vi.fn(),
   cancelScheduledForContract: vi.fn(),
+  auditAppend: vi.fn(),
 }))
 
+vi.mock('../../../server/services/audit', () => ({ AuditService: { append: mocks.auditAppend } }))
 vi.mock('../../../server/utils/checkout-feature', () => ({ checkoutEnabledForBuilding: mocks.checkoutEnabled }))
 vi.mock('../../../server/services/tenants/authorization', () => ({ TenantAuthorizationService: { assertLinkable: vi.fn().mockResolvedValue(undefined) } }))
 
@@ -276,6 +278,9 @@ describe('ContractService.create with handover readings', () => {
       handover_water_reading: 1,
       ...extra,
     } as never)
+
+    const created = mocks.auditAppend.mock.calls.map(c => c[2]).find(a => a.entity_type === 'contract' && a.entity_id === 'c-1')
+    expect(created?.metadata).toEqual({ deposit_received: expected ? expected.deposit_received : null })
 
     const [, payload] = mocks.createFull.mock.calls.at(-1)!
     if (expected) expect(payload.contract).toMatchObject(expected)

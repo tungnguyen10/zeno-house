@@ -240,6 +240,7 @@ export const ContractService = {
         entity_id: contract.id,
         correlation_id: correlationId,
         after_data: contract,
+        metadata: { deposit_received: input.deposit_received ?? null },
       })
       for (const occupant of input.occupants ?? []) {
         await AuditService.append(event, user, {
