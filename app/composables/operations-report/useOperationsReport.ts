@@ -98,8 +98,11 @@ export function useOperationsReport(initial: RouteContext = {}) {
     )
   }
 
-  // Re-fetch whenever a complete filter set is available.
-  watch(query, () => {
+  // Re-fetch whenever a complete filter set is available. A linked building is only
+  // requested after the scoped list has loaded and validated it.
+  const buildingsLoaded = computed(() => Boolean(buildingsData.value))
+  watch([query, buildingsLoaded], () => {
+    if (!buildingsLoaded.value) return
     if (!buildingId.value) {
       data.value = undefined
       return

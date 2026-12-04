@@ -63,8 +63,11 @@ export function buildProfitSharingPeriod(input: PeriodInput): ProfitSharingPerio
     : null
   const allocation = allocations.find(item => !item.supersededAt) ?? null
   // Compare instants: the report and Postgres serialize the close time differently.
+  // A refreshed reserve accrual changes the figures without changing the close time.
   const reopenedAfterAllocation = Boolean(allocation)
-    && (!closed || Date.parse(report.closure.closedAt!) !== Date.parse(allocation!.reportClosedAt))
+    && (!closed
+      || Date.parse(report.closure.closedAt!) !== Date.parse(allocation!.reportClosedAt)
+      || reserveAccrual !== allocation!.reserveAccrual)
 
   return {
     buildingId: query.building_id,

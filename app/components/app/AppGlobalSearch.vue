@@ -19,6 +19,15 @@ const indexedGroups = computed(() => {
 const showIdleHint = computed(() => status.value === 'idle')
 const showEmpty = computed(() => status.value === 'ready' && indexedGroups.value.length === 0)
 const showPartial = computed(() => status.value === 'ready' && result.value?.partial === true)
+// List `q` filters are accent-sensitive, so an unaccented letters-only term (e.g. "nguyen") would
+// open an empty list. Offer "Xem tất cả" only for terms the lists can match: accented or code-like.
+const listCanMatchTerm = computed(() => {
+  const value = term.value.trim()
+  return /[^\x00-\x7F]/.test(value) || /[^a-z\s]/i.test(value)
+})
+const moreGroups = computed(() =>
+  listCanMatchTerm.value ? indexedGroups.value.filter(group => group.hasMore && group.moreHref) : [],
+)
 const showOptions = computed(() => status.value !== 'error' && indexedGroups.value.length > 0)
 
 watch(result, () => {
@@ -103,22 +112,24 @@ function onKeydown(event: KeyboardEvent) {
         >
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
-        <p v-if="showIdleHint" class="px-1 py-6 text-center text-sm text-ui-muted">
-          Gõ ít nhất 2 ký tự, có dấu hoặc không dấu
-        </p>
-        <p v-else-if="status === 'loading' && !showOptions" class="px-1 py-6 text-center text-sm text-ui-muted">
-          Đang tìm…
-        </p>
-        <p v-else-if="status === 'error'" class="px-1 py-6 text-center text-sm text-ui-muted">
-          Không tìm được. Thử lại sau.
-        </p>
-        <p v-else-if="showEmpty" class="px-1 py-6 text-center text-sm text-ui-muted">
-          Không có kết quả. Thử từ khóa khác hoặc mã đầy đủ.
-        </p>
-        <p v-if="showPartial" class="px-1 pb-2 text-xs text-ui-muted">
-          Một số nhóm chưa tải được.
-        </p>
+      <div class="min-h-0 flex-1 overflow-y-auto">
+        <div aria-live="polite">
+          <p v-if="showIdleHint" class="px-1 py-6 text-center text-sm text-ui-muted">
+            Gõ ít nhất 2 ký tự, có dấu hoặc không dấu
+          </p>
+          <p v-else-if="status === 'loading' && !showOptions" class="px-1 py-6 text-center text-sm text-ui-muted">
+            Đang tìm…
+          </p>
+          <p v-else-if="status === 'error'" class="px-1 py-6 text-center text-sm text-ui-muted">
+            Không tìm được. Thử lại sau.
+          </p>
+          <p v-else-if="showEmpty" class="px-1 py-6 text-center text-sm text-ui-muted">
+            Không có kết quả. Thử từ khóa khác hoặc mã đầy đủ.
+          </p>
+          <p v-if="showPartial" class="px-1 pb-2 text-xs text-ui-muted">
+            Một số nhóm chưa tải được.
+          </p>
+        </div>
 
         <ul v-if="showOptions" id="global-search-listbox" role="listbox" aria-label="Kết quả tìm kiếm" class="space-y-3">
           <template v-for="group in indexedGroups" :key="group.type">
@@ -147,17 +158,21 @@ function onKeydown(event: KeyboardEvent) {
                   </NuxtLink>
                 </li>
               </ul>
-              <NuxtLink
-                v-if="group.hasMore && group.moreHref"
-                :to="group.moreHref"
-                class="mt-1 flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-ui-accent hover:bg-ui-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
-                @click="close"
-              >
-                Xem tất cả
-              </NuxtLink>
             </li>
           </template>
         </ul>
+
+        <nav v-if="showOptions && moreGroups.length" aria-label="Xem tất cả kết quả" class="mt-2 flex flex-wrap gap-x-2">
+          <NuxtLink
+            v-for="group in moreGroups"
+            :key="group.type"
+            :to="group.moreHref!"
+            class="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-ui-accent hover:bg-ui-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+            @click="close"
+          >
+            Xem tất cả {{ group.label.toLowerCase() }}
+          </NuxtLink>
+        </nav>
       </div>
     </div>
   </UiModal>

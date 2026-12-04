@@ -17,6 +17,8 @@ const props = defineProps<{
   shareholders: ProfitShareholder[]
   busy: boolean
   error: string | null
+  /** The viewed month already has a locked allocation, so a new ratio can only start later. */
+  periodAllocated?: boolean
 }>()
 const emit = defineEmits<{ save: [input: ProfitSharePlanSaveInput], close: [] }>()
 
@@ -35,8 +37,9 @@ function newLine(shareholderId: string | null = null, isNew = false, displayName
 
 function seed() {
   operationId.value = crypto.randomUUID()
-  effectiveYear.value = props.periodYear
-  effectiveMonth.value = props.periodMonth
+  const shiftMonth = props.periodAllocated ? 1 : 0
+  effectiveYear.value = props.periodYear + (props.periodMonth + shiftMonth > 12 ? 1 : 0)
+  effectiveMonth.value = props.periodMonth + shiftMonth > 12 ? 1 : props.periodMonth + shiftMonth
   note.value = ''
   const planLines = props.plan?.lines ?? []
   lines.value = planLines.length
@@ -141,7 +144,10 @@ function submit() {
           @update:model-value="effectiveYear = Number($event)"
         />
       </div>
-      <p class="-mt-2 text-xs text-ui-muted">Áp dụng từ tháng này cho đến khi có tỷ lệ mới.</p>
+      <p class="-mt-2 text-xs text-ui-muted">
+        Áp dụng từ tháng này cho đến khi có tỷ lệ mới.
+        <template v-if="periodAllocated">Tháng {{ periodMonth }}/{{ periodYear }} đã chốt số chia nên tỷ lệ mới bắt đầu từ tháng sau.</template>
+      </p>
 
       <fieldset class="min-w-0 space-y-3" :disabled="busy">
         <legend class="mb-1 text-sm font-medium text-ui-primary">Người nhận</legend>

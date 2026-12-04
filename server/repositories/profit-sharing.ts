@@ -68,8 +68,8 @@ function client(event: H3Event) {
 const CONFLICTS: Record<string, string> = {
   PROFIT_SHARE_RATIO_TOTAL: 'Tổng tỷ lệ phải bằng 100%.',
   PROFIT_SHARE_PERIOD_ALLOCATED: 'Tháng này hoặc một tháng sau đó đã chốt số chia, nên không đổi được tỷ lệ áp dụng từ tháng này.',
-  PROFIT_SHARE_REPORT_OPEN: 'Báo cáo tháng chưa chốt. Chốt báo cáo trước khi chốt số chia.',
-  PROFIT_SHARE_REPORT_CHANGED: 'Báo cáo vừa được mở lại hoặc chốt lại. Tải lại để xem số mới.',
+  PROFIT_SHARE_REPORT_OPEN: 'Báo cáo tháng đang mở. Cần chốt lại báo cáo và chốt lại số chia trước khi ghi nhận.',
+  PROFIT_SHARE_REPORT_CHANGED: 'Số liệu tháng đã thay đổi sau khi chốt số chia. Tải lại và chốt lại số chia.',
   PROFIT_SHARE_NO_PLAN: 'Chưa có tỷ lệ chia áp dụng cho tháng này.',
   PROFIT_SHARE_ALREADY_ALLOCATED: 'Tháng này đã chốt số chia. Nhập lý do để chốt lại.',
   PROFIT_SHARE_HAS_DISTRIBUTIONS: 'Đã ghi nhận khoản chi cho tháng này. Hủy các khoản chi trước khi chốt lại.',

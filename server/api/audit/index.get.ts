@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AuditRepository } from '../../repositories/audit'
 import { BuildingRepository } from '../../repositories/buildings'
 import { enrichAuditEvents } from '../../services/audit-enrichment'
-import { AUDIT_ENTITY_TYPES, type AuditEntityType } from '~/utils/constants/audit'
+import { AUDIT_ENTITY_TYPES, PROFIT_SHARING_AUDIT_ENTITY_TYPES, type AuditEntityType } from '~/utils/constants/audit'
 
 const querySchema = z.object({
   building_id: z.string().trim().min(1).optional(),
@@ -31,7 +31,14 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // Profit-sharing events carry shareholder names, ratios and payouts: only profit-sharing.read may see them.
+  const canReadProfitSharing = can(user, 'profit-sharing.read')
+  if (!canReadProfitSharing && entity_type && PROFIT_SHARING_AUDIT_ENTITY_TYPES.includes(entity_type)) {
+    throwForbidden('Không có quyền xem nhật ký chia lợi nhuận')
+  }
+
   const opts = {
+    excludeEntityTypes: canReadProfitSharing ? undefined : PROFIT_SHARING_AUDIT_ENTITY_TYPES,
     limit,
     entityType: entity_type as AuditEntityType | undefined,
     entityId: entity_id,

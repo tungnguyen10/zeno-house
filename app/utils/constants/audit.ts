@@ -184,3 +184,9 @@ export const AUDIT_ENTITY_TYPES = [
 ] as const
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]
+
+export const PROFIT_SHARING_AUDIT_ENTITY_TYPES: readonly AuditEntityType[] = [
+  'building_profit_share_plan',
+  'building_profit_allocation',
+  'building_profit_distribution',
+]

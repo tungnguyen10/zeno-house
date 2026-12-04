@@ -41,7 +41,7 @@ export const AUDIT_ENTITY_CATALOG: Record<AuditEntityType, AuditEntityCatalogEnt
   reserve_fund_rate: { label: 'Tỷ lệ quỹ dự phòng', group: 'Vận hành', snapshotKeys: ['reserveRatePercent', 'reserve_rate_percent'], icon: 'IconShield', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   operations_report_period: { label: 'Kỳ báo cáo vận hành', group: 'Vận hành', snapshotKeys: ['periodLabel', 'period_label'], icon: 'IconCalendar', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   building_profit_share_plan: { label: 'Tỷ lệ chia lợi nhuận', group: 'Vận hành', snapshotKeys: ['note'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
-  building_profit_allocation: { label: 'Chốt số chia lợi nhuận', group: 'Vận hành', snapshotKeys: ['periodLabel', 'period_label'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
+  building_profit_allocation: { label: 'Chốt số chia lợi nhuận', group: 'Vận hành', snapshotKeys: ['period_month', 'period_year'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   building_profit_distribution: { label: 'Khoản chi lợi nhuận', group: 'Vận hành', snapshotKeys: ['reference', 'note'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   tenant_document: { label: 'Tài liệu khách thuê', group: 'Tenant portal', snapshotKeys: ['name'], icon: 'IconDocumentText', ring: 'ring-blue-500/30', bg: 'bg-blue-500/15', fg: 'text-blue-300' },
 }
@@ -278,6 +278,9 @@ export function auditEntityDisplay(event: Pick<AuditEvent, 'entityType' | 'entit
   const snapshot = event.afterData ?? event.beforeData
   if (isPlainObject(snapshot)) {
     const entry = AUDIT_ENTITY_CATALOG[event.entityType]
+    if (entry.snapshotKeys.includes('period_month') && snapshot.period_month && snapshot.period_year) {
+      return `${snapshot.period_month}/${snapshot.period_year}`
+    }
     for (const key of entry.snapshotKeys) {
       const value = snapshot[key]
       if ((typeof value === 'string' || typeof value === 'number') && String(value).trim()) return String(value)

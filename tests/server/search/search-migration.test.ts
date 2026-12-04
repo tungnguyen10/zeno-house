@@ -46,5 +46,6 @@ describe('global search migration', () => {
     expect(fixture).toContain('negative control')
     expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
     expect(fixture).not.toContain('commit')
+    expect(fixture).toContain('check 7')
   })
 })

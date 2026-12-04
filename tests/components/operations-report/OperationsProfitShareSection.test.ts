@@ -68,6 +68,13 @@ describe('OperationsProfitShareSection', () => {
     expect(open.text()).toContain('Chốt báo cáo tháng trước khi chốt số chia.')
   })
 
+  it('hides payout buttons and explains when the allocation is stale', () => {
+    const stale = { ...allocated, report: { ...allocated.report, reopenedAfterAllocation: true } }
+    const wrapper = mountWith({ view: stale })
+    expect(wrapper.find('[data-test="profit-record"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Cần chốt lại số chia trước khi ghi nhận khoản chi mới')
+  })
+
   it('shows balances and only offers recording where money remains', async () => {
     const wrapper = mountWith({ view: allocated })
     const buttons = wrapper.findAll('[data-test="profit-record"]')

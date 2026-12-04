@@ -13,7 +13,7 @@ const groups = [
   { type: 'tenant', label: 'Khách thuê', hasMore: true, moreHref: '/dashboard/tenants?q=kh', items: [items[1]] },
 ]
 const state = {
-  term: ref('kh'),
+  term: ref('khách'),
   status: ref<'idle' | 'loading' | 'ready' | 'error'>('ready'),
   result: ref<{ query: string, partial: boolean, groups: typeof groups } | null>(null),
   flatItems: computed(() => state.result.value?.groups.flatMap(group => group.items) ?? []),
@@ -32,6 +32,7 @@ const mountSearch = () => mount(AppGlobalSearch, { global: { stubs }, attachTo: 
 beforeEach(() => {
   navigate.mockReset()
   state.reset.mockReset()
+  state.term.value = 'khách'
   state.status.value = 'ready'
   state.result.value = { query: 'kh', partial: false, groups }
   vi.stubGlobal('navigateTo', navigate)
@@ -47,7 +48,24 @@ describe('AppGlobalSearch', () => {
     expect(input.attributes('aria-expanded')).toBe('true')
     expect(wrapper.findAll('[role="option"]')).toHaveLength(2)
     expect(wrapper.text()).toContain('Khách thuê')
-    expect(wrapper.get('a[href="/dashboard/tenants?q=kh"]').text()).toContain('Xem tất cả')
+    const more = wrapper.get('a[href="/dashboard/tenants?q=kh"]')
+    expect(more.text()).toContain('Xem tất cả')
+    expect(more.element.closest('[role="listbox"]')).toBeNull()
+    expect(wrapper.get('[aria-live]').element.contains(wrapper.get('[role="listbox"]').element)).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['nguyen', false],
+    ['  phong  ', false],
+    ['Nguyễn', true],
+    ['HD-2026-001', true],
+    ['101', true],
+  ])('shows "Xem tất cả" for %j: %s', async (term, shown) => {
+    state.term.value = term
+    const wrapper = mountSearch()
+    await wrapper.get('[data-test="global-search-trigger"]').trigger('click')
+    expect(wrapper.text().includes('Xem tất cả')).toBe(shown)
     wrapper.unmount()
   })
 

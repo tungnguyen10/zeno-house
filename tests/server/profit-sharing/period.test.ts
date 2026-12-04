@@ -52,6 +52,14 @@ describe('buildProfitSharingPeriod', () => {
     expect(view.balances).toEqual([{ shareholderId: 'a', displayName: 'A', allocated: 5_460_001, distributed: 460_001, remaining: 5_000_000 }])
   })
 
+  it('flags a refreshed reserve accrual even when the close time is unchanged', () => {
+    const allocation = { id: 'al-1', planId: 'p-1', profitBasis: 0, reserveAccrual: 900_000, distributable: 0, reportClosedAt: '2026-12-01T00:00:00.000000+00:00', createdAt: '', supersededAt: null, supersedeReason: null, lines: [] }
+    const closed = (monthlyAccrual: number) => report({ closure: { status: 'closed', closedAt: '2026-12-01T00:00:00Z' }, reserveFund: { monthlyAccrual, monthlyAccrualEstimated: 0 } })
+    const build = (monthlyAccrual: number) => buildProfitSharingPeriod({ query, report: closed(monthlyAccrual), plan, allocations: [allocation], distributions: [], shareholders: [] })
+    expect(build(950_000).report.reopenedAfterAllocation).toBe(true)
+    expect(build(900_000).report.reopenedAfterAllocation).toBe(false)
+  })
+
   it('does not flag the same close instant written in another ISO format', () => {
     const view = buildProfitSharingPeriod({
       query, report: report({ closure: { status: 'closed', closedAt: '2026-12-01T00:00:00Z' } }), plan,

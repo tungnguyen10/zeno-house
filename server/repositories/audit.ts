@@ -22,6 +22,7 @@ interface AuditListOptions {
   entityId?: string
   correlationId?: string
   cursor?: string
+  excludeEntityTypes?: readonly AuditEntityType[]
 }
 
 export function decodeAuditCursor(cursor?: string): { createdAt: string | null, id: string | null } {
@@ -118,6 +119,11 @@ export const AuditRepository = {
       countQuery = countQuery.eq('entity_type', opts.entityType)
       query = query.eq('entity_type', opts.entityType)
     }
+    if (opts?.excludeEntityTypes?.length) {
+      const list = `(${opts.excludeEntityTypes.join(',')})`
+      countQuery = countQuery.not('entity_type', 'in', list)
+      query = query.not('entity_type', 'in', list)
+    }
     if (opts?.entityId) {
       countQuery = countQuery.eq('entity_id', opts.entityId)
       query = query.eq('entity_id', opts.entityId)
@@ -167,6 +173,11 @@ export const AuditRepository = {
     if (opts?.entityType) {
       countQuery = countQuery.eq('entity_type', opts.entityType)
       query = query.eq('entity_type', opts.entityType)
+    }
+    if (opts?.excludeEntityTypes?.length) {
+      const list = `(${opts.excludeEntityTypes.join(',')})`
+      countQuery = countQuery.not('entity_type', 'in', list)
+      query = query.not('entity_type', 'in', list)
     }
     if (opts?.entityId) {
       countQuery = countQuery.eq('entity_id', opts.entityId)

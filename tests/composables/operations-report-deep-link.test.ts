@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { hasCapability } from '../../app/utils/constants/permissions'
 
-const buildingsData = ref<{ data: unknown[] } | null>(null)
+let buildingsData = ref<{ data: unknown[] } | null>(null)
+const refresh = vi.fn()
 const role = ref<'admin' | 'owner'>('owner')
 
 beforeEach(() => {
   vi.resetModules()
   role.value = 'owner'
-  buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }, { id: 'b-2', name: 'B', isQa: false }] }
+  refresh.mockClear()
+  // Fresh ref per test so watchers from earlier composables do not fire.
+  buildingsData = ref({ data: [{ id: 'b-1', name: 'A', isQa: false }, { id: 'b-2', name: 'B', isQa: false }] })
 })
 
 async function setup(initial: Record<string, unknown>) {
@@ -19,7 +22,7 @@ async function setup(initial: Record<string, unknown>) {
   vi.stubGlobal('useAuthStore', () => ({ can: (capability: string) => hasCapability(role.value, capability) }))
   vi.stubGlobal('useFetch', (url: string) => url === '/api/buildings'
     ? { data: buildingsData }
-    : { data: ref(null), status: ref('idle'), error: ref(null), refresh: vi.fn() })
+    : { data: ref(null), status: ref('idle'), error: ref(null), refresh })
   const { useOperationsReport } = await import('../../app/composables/operations-report/useOperationsReport')
   return useOperationsReport(initial)
 }
@@ -52,6 +55,27 @@ describe('useOperationsReport deep link', () => {
     buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }] }
     await nextTick()
     expect(state.buildingId.value).toBe('b-1')
+  })
+
+  it('never requests a report for a foreign linked building', async () => {
+    buildingsData.value = null
+    const state = await setup({ buildingId: 'not-mine' })
+    expect(refresh).not.toHaveBeenCalled()
+    buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }] }
+    await nextTick()
+    await nextTick()
+    expect(state.buildingId.value).toBe('b-1')
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('requests the linked building once the list has validated it', async () => {
+    buildingsData.value = null
+    await setup({ buildingId: 'b-2' })
+    expect(refresh).not.toHaveBeenCalled()
+    buildingsData.value = { data: [{ id: 'b-2', name: 'B', isQa: false }] }
+    await nextTick()
+    await nextTick()
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
   it('ignores data_scope without reporting.qa-scope', async () => {

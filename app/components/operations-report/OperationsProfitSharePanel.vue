@@ -26,11 +26,15 @@ const lockReason = ref('')
 const voidTarget = ref<string | null>(null)
 const voidReason = ref('')
 const actionError = ref<string | null>(null)
+const reasonAttempted = ref(false)
 
 const voidItem = computed(() => view.value?.distributions.find(item => item.id === voidTarget.value) ?? null)
 const sharesToLock = computed(() => view.value?.preview ?? null)
 const lockNeedsReason = computed(() => lockMode.value === 'relock' && !lockReason.value.trim())
 const voidNeedsReason = computed(() => !voidReason.value.trim())
+const REASON_REQUIRED = 'Nhập lý do'
+const lockReasonError = computed(() => reasonAttempted.value && lockNeedsReason.value ? REASON_REQUIRED : undefined)
+const voidReasonError = computed(() => reasonAttempted.value && voidNeedsReason.value ? REASON_REQUIRED : undefined)
 
 // A report that changed under the dialog makes the shown figures stale, so reload them while the error stays visible.
 const conflictReason = (error: unknown) => getApiErrorDetails<{ reason?: string }>(error)?.reason
@@ -58,6 +62,7 @@ function openRecord(shareholderId: string) {
 function openLock(mode: 'lock' | 'relock') {
   if (!canLock.value) return
   actionError.value = null
+  reasonAttempted.value = false
   lockReason.value = ''
   lockOperationId.value = crypto.randomUUID()
   lockMode.value = mode
@@ -66,6 +71,7 @@ function openLock(mode: 'lock' | 'relock') {
 function openVoid(distributionId: string) {
   if (!canRecord.value) return
   actionError.value = null
+  reasonAttempted.value = false
   voidReason.value = ''
   voidTarget.value = distributionId
 }
@@ -99,7 +105,11 @@ async function onRecord(input: ProfitDistributionCreateInput) {
 }
 
 async function onLock() {
-  if (!lockMode.value || lockNeedsReason.value) return
+  if (!lockMode.value) return
+  if (lockNeedsReason.value) {
+    reasonAttempted.value = true
+    return
+  }
   actionError.value = null
   try {
     await lockAllocation({
@@ -116,7 +126,11 @@ async function onLock() {
 }
 
 async function onVoid() {
-  if (!voidTarget.value || voidNeedsReason.value) return
+  if (!voidTarget.value) return
+  if (voidNeedsReason.value) {
+    reasonAttempted.value = true
+    return
+  }
   actionError.value = null
   try {
     await voidDistribution(voidTarget.value, { void_reason: voidReason.value.trim() })
@@ -146,7 +160,7 @@ async function onVoid() {
 
     <OperationsProfitSharePlanModal
       :open="planOpen" :building-id="buildingId" :period-year="periodYear" :period-month="periodMonth"
-      :plan="view?.plan ?? null" :shareholders="view?.shareholders ?? []" :busy="busy" :error="actionError"
+      :plan="view?.plan ?? null" :period-allocated="Boolean(view?.allocation)" :shareholders="view?.shareholders ?? []" :busy="busy" :error="actionError"
       @save="onSavePlan" @close="closeAll"
     />
 
@@ -178,7 +192,7 @@ async function onVoid() {
         </ul>
         <template v-if="lockMode === 'relock'">
           <p class="text-sm text-ui-muted">Số chia cũ được giữ trong lịch sử. Nhập lý do chốt lại.</p>
-          <UiTextarea v-model="lockReason" label="Lý do chốt lại" maxlength="500" :rows="2" required />
+          <UiTextarea v-model="lockReason" label="Lý do chốt lại" :error="lockReasonError" maxlength="500" :rows="2" required />
         </template>
         <UiAlert v-if="actionError && lockMode" severity="danger">{{ actionError }}</UiAlert>
       </div>
@@ -197,7 +211,7 @@ async function onVoid() {
           · {{ formatDateOnlyVi(voidItem.paidDate) }}
         </p>
         <p class="text-sm text-ui-muted">Khoản chi đã hủy được giữ trong lịch sử. Nhập lý do hủy.</p>
-        <UiTextarea v-model="voidReason" label="Lý do hủy" maxlength="500" :rows="2" required />
+        <UiTextarea v-model="voidReason" label="Lý do hủy" :error="voidReasonError" maxlength="500" :rows="2" required />
         <UiAlert v-if="actionError && voidTarget" severity="danger">{{ actionError }}</UiAlert>
       </div>
     </UiConfirmModal>

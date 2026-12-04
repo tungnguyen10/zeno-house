@@ -24,6 +24,19 @@ describe('ProfitSharingRepository error mapping', () => {
     if (status === 409) expect(JSON.stringify(error)).toContain(code)
   })
 
+  it('uses neutral copy for a stale or open report that fits both locking and recording', async () => {
+    const { ProfitSharingRepository } = await import('../../../server/repositories/profit-sharing')
+    for (const [code, text] of [
+      ['PROFIT_SHARE_REPORT_OPEN', 'Báo cáo tháng đang mở. Cần chốt lại báo cáo và chốt lại số chia trước khi ghi nhận.'],
+      ['PROFIT_SHARE_REPORT_CHANGED', 'Số liệu tháng đã thay đổi sau khi chốt số chia. Tải lại và chốt lại số chia.'],
+    ] as const) {
+      rpc.mockResolvedValue({ data: null, error: { message: code } })
+      const error = await ProfitSharingRepository.mutateDistribution({} as never, { p_action: 'create', p_distribution_id: null, p_payload: {} as never, p_actor_id: 'u' })
+        .catch((e: unknown) => e)
+      expect(JSON.stringify(error)).toContain(text)
+    }
+  })
+
   it('treats a raw integrity error from the lock RPC as a generic 500', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'new row violates check constraint "x"' } })
     const { ProfitSharingRepository } = await import('../../../server/repositories/profit-sharing')

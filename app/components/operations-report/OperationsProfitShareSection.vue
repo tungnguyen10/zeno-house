@@ -50,6 +50,7 @@ const distributions = computed(() =>
     b.paidDate.localeCompare(a.paidDate) || b.createdAt.localeCompare(a.createdAt)),
 )
 
+const stale = computed(() => Boolean(props.view?.report.reopenedAfterAllocation))
 const reportClosed = computed(() => props.view?.report.status === 'closed')
 const rowGrid = 'sm:grid sm:grid-cols-[minmax(0,1.6fr)_5rem_repeat(3,minmax(0,1fr))_9.5rem] sm:items-center sm:gap-3'
 const visible = computed(() => props.loading || !!props.error || !!props.view)
@@ -108,7 +109,7 @@ const visible = computed(() => props.loading || !!props.error || !!props.view)
 
     <template v-else-if="view && figures">
       <UiAlert v-if="view.report.reopenedAfterAllocation" severity="warning">
-        Báo cáo đã thay đổi sau khi chốt số chia. Kiểm tra lại và chốt lại nếu cần.
+        Báo cáo đã thay đổi sau khi chốt số chia. Cần chốt lại số chia trước khi ghi nhận khoản chi mới.
       </UiAlert>
       <UiAlert v-if="cashBelowDistributable" severity="warning">
         Tiền thu thực tế trong tháng thấp hơn số được chia.
@@ -180,7 +181,7 @@ const visible = computed(() => props.loading || !!props.error || !!props.view)
             </p>
             <div role="cell" class="flex justify-end">
               <UiButton
-                v-if="canRecord && allocation && row.balance && row.balance.remaining > 0"
+                v-if="canRecord && allocation && !stale && row.balance && row.balance.remaining > 0"
                 size="sm" variant="secondary" data-test="profit-record"
                 :aria-label="`Ghi nhận đã chi cho ${row.displayName}`"
                 :disabled="busy" @click="emit('record', row.shareholderId)"

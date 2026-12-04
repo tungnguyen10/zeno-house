@@ -106,6 +106,14 @@ describe('profit sharing RPC migration', () => {
     expect(mutate).toContain('a.report_closed_at')
   })
 
+  it('rejects recording when the live reserve accrual differs from the locked one', () => {
+    const mutate = raw.slice(raw.indexOf('create function public.mutate_profit_distribution'))
+    expect(mutate).toContain('a.reserve_accrual into v_allocated, v_alloc_closed, v_alloc_reserve')
+    expect(mutate).toContain("t.source = 'monthly_accrual' and t.voided_at is null")
+    expect(mutate).toContain("if v_live_reserve is distinct from v_alloc_reserve then raise exception 'profit_share_report_changed'")
+    expect(mutate.indexOf('v_live_reserve is distinct')).toBeLessThan(mutate.indexOf('v_paid + v_amount'))
+  })
+
   it('treats a missing expected_closed_at as invalid and lets integrity checks raise in lock', () => {
     expect(raw).toContain("jsonb_typeof(p_payload->'expected_closed_at') is distinct from 'string'")
     const lock = raw.slice(raw.indexOf('create function public.lock_profit_allocation'), raw.indexOf('create function public.mutate_profit_distribution'))
@@ -138,6 +146,6 @@ describe('profit sharing RPC migration', () => {
     expect(fixture).toContain('begin;')
     expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
     expect(fixture).not.toContain('commit')
-    for (let check = 1; check <= 15; check += 1) expect(fixture).toContain(`check ${check}`)
+    for (let check = 1; check <= 16; check += 1) expect(fixture).toContain(`check ${check}`)
   })
 })

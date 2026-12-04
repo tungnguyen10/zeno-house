@@ -19,6 +19,13 @@ beforeEach(() => {
 })
 
 describe('OperationsProfitSharePlanModal', () => {
+  it('starts a new ratio the month after an allocated month, rolling over the year', () => {
+    const selects = (p: Record<string, unknown>) => mount(OperationsProfitSharePlanModal, { props: { ...props, ...p }, global: { stubs } }).findAll('select').slice(0, 2).map(select => select.element.value)
+    expect(selects({ periodAllocated: true, periodMonth: 11 })).toEqual(['12', '2026'])
+    expect(selects({ periodAllocated: true, periodMonth: 12 })).toEqual(['1', '2027'])
+    expect(selects({ periodAllocated: false, periodMonth: 12 })).toEqual(['12', '2026'])
+  })
+
   it('blocks saving until ratios total 100 % and shows the running total', async () => {
     const wrapper = mount(OperationsProfitSharePlanModal, { props, global: { stubs } })
     const inputs = () => wrapper.findAll('input')
