@@ -23,7 +23,7 @@ const showPartial = computed(() => status.value === 'ready' && result.value?.par
 // open an empty list. Offer "Xem tất cả" only for terms the lists can match: accented or code-like.
 const listCanMatchTerm = computed(() => {
   const value = term.value.trim()
-  return /[^\x00-\x7F]/.test(value) || /[^a-z\s]/i.test(value)
+  return /[^\p{ASCII}]/u.test(value) || /[^a-z\s]/i.test(value)
 })
 const moreGroups = computed(() =>
   listCanMatchTerm.value ? indexedGroups.value.filter(group => group.hasMore && group.moreHref) : [],
