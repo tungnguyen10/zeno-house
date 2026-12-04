@@ -97,7 +97,7 @@ begin
 
   -- 2. One audit row per contract.
   select count(*) into n from public.audit_events
-   where operation_id = op1 and action = 'contract.deposit_receipt.reconciled'
+   where correlation_id = op1 and action = 'contract.deposit_receipt.reconciled'
      and entity_type = 'contract' and entity_id in (c1, c2);
   if n <> 2 then raise exception 'CHECK 2 FAILED: expected 2 audit rows got %', n; end if;
   raise notice 'CHECK 2 ok';

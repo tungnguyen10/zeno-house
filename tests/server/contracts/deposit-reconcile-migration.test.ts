@@ -63,6 +63,15 @@ describe('deposit reconcile and create receipt migration', () => {
     expect(fn).toContain("'deposit'")
   })
 
+  it('per-contract audit row uses correlation id and not the unique operation_id', () => {
+    const fn = body('contract_deposit_reconcile')
+    const m = fn.match(/insert into public\.audit_events[\s\S]*?values \(([\s\S]*?)jsonb_build_object/)
+    expect(m).not.toBeNull()
+    expect(m![1]).toMatch(/p_operation_id,\s*null,/)
+    expect(m![1]).not.toMatch(/p_operation_id,\s*p_operation_id/)
+    expect(body('create_contract_full')).not.toContain('audit_events')
+  })
+
   it('replaces create_contract_full with the live signature and deposit received', () => {
     const fn = body('create_contract_full')
     expect(fn).toContain(

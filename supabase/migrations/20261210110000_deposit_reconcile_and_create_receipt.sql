@@ -104,7 +104,7 @@ begin
     insert into public.audit_events (building_id, actor_id, action, entity_type, entity_id, correlation_id, operation_id, after_data)
     values (
       v_contract.building_id, p_actor_id, 'contract.deposit_receipt.reconciled', 'contract', v_contract_id,
-      p_operation_id, p_operation_id,
+      p_operation_id, null,
       pg_catalog.jsonb_build_object(
         'payment_id', v_payment_id, 'amount', v_amount, 'paid_at', v_paid_at,
         'agreed', v_agreed, 'received_before', v_received
