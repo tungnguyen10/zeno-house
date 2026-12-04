@@ -248,6 +248,40 @@ describe('ContractService.create with handover readings', () => {
     expect(result.id).toBe(contract.id)
   })
 
+  it.each([
+    [{ deposit_received: 1_000_000 }, { deposit_received: 1_000_000 }],
+    [{ deposit_received: 0 }, { deposit_received: 0 }],
+    [{}, null],
+  ])('forwards deposit_received %j inside the contract payload', async (extra, expected) => {
+    mocks.findRoomById.mockResolvedValue({ id: 'room-1', roomNumber: 'A101', status: 'available', buildingId: 'building-1', monthlyRent: 3_000_000 })
+    mocks.findActiveByRoomId.mockResolvedValue(null)
+    mocks.findActiveByTenantId.mockResolvedValue(null)
+    mocks.findActiveOccupancyByTenant.mockResolvedValue(null)
+    mocks.createFull.mockResolvedValue({ contract: { id: 'c-1', status: 'draft', buildingId: 'building-1' }, replayed: false })
+
+    const { ContractService } = await import('../../../server/services/contracts')
+    await ContractService.create(event(), user(), {
+      request_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b800000',
+      room_id: 'room-1',
+      tenant_id: 'tenant-1',
+      start_date: '2026-06-01',
+      end_date: '2027-06-01',
+      monthly_rent: 3_000_000,
+      deposit: 3_000_000,
+      occupant_count: 1,
+      discount_amount: 0,
+      surcharge_amount: 0,
+      status: 'active',
+      handover_electricity_reading: 1,
+      handover_water_reading: 1,
+      ...extra,
+    } as never)
+
+    const [, payload] = mocks.createFull.mock.calls.at(-1)!
+    if (expected) expect(payload.contract).toMatchObject(expected)
+    else expect(payload.contract).not.toHaveProperty('deposit_received')
+  })
+
   it('refuses to create a contract when the room has no rent set', async () => {
     mocks.findRoomById.mockResolvedValue({
       id: 'room-1',

@@ -129,3 +129,37 @@ describe('renewal operation ID', () => {
     expect(contractRenewSchema.safeParse({ mode, new_end_date: '2027-01-01', new_monthly_rent: 100, operation_id: 'invalid' }).success).toBe(false)
   })
 })
+
+describe('contractCreateSchema — deposit_received', () => {
+  const base = {
+    request_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b8e0000',
+    room_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b8e1111',
+    tenant_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b8e2222',
+    start_date: '2026-06-01',
+    end_date: '2027-06-01',
+    monthly_rent: 3_000_000,
+    deposit: 3_000_000,
+    handover_electricity_reading: 1,
+    handover_water_reading: 1,
+  }
+
+  it('stays optional for old clients', () => {
+    const result = contractCreateSchema.safeParse(base)
+    expect(result.success).toBe(true)
+    expect(result.data).not.toHaveProperty('deposit_received')
+  })
+
+  it.each([0, 1_000_000, 3_000_000])('accepts %s', (deposit_received) => {
+    expect(contractCreateSchema.safeParse({ ...base, deposit_received }).success).toBe(true)
+  })
+
+  it.each([-1, 1.5])('rejects %s', (deposit_received) => {
+    expect(contractCreateSchema.safeParse({ ...base, deposit_received }).success).toBe(false)
+  })
+
+  it('rejects more than the deposit with the field message', () => {
+    const result = contractCreateSchema.safeParse({ ...base, deposit_received: 3_000_001 })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]).toMatchObject({ path: ['deposit_received'], message: 'Số đã thu không được lớn hơn tiền đặt cọc' })
+  })
+})

@@ -32,6 +32,12 @@ describe('throwContractCreateError', () => {
     expect(e?.statusCode).toBe(422)
   })
 
+  it('maps CONTRACT_DEPOSIT_RECEIVED_INVALID to 400', () => {
+    const e = caught(() => throwContractCreateError({ message: 'CONTRACT_DEPOSIT_RECEIVED_INVALID' })) as { statusCode?: number; data?: { error?: { message?: string } } } | null
+    expect(e?.statusCode).toBe(400)
+    expect(e?.data?.error?.message).toBe('Số tiền cọc đã thu không hợp lệ.')
+  })
+
   it('maps legacy P0001 to 409', () => {
     const e = caught(() => throwContractCreateError({ code: 'P0001', message: 'end_date must be after start_date' }))
     expect(e?.statusCode).toBe(409)

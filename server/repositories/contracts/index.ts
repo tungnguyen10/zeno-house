@@ -12,7 +12,7 @@ import { isUuid } from '~/utils/format/slug'
 const ROOM_CONTRACT_UNAVAILABLE = 'ROOM_CONTRACT_UNAVAILABLE'
 const roomContractUnavailableMessage = 'Phòng đã lưu trữ hoặc đang bảo trì, không thể lập hợp đồng đang hiệu lực.'
 
-const CONTRACT_CREATE_ERRORS: Record<string, { status: 409 | 422; message: string }> = {
+const CONTRACT_CREATE_ERRORS: Record<string, { status: 400 | 409 | 422; message: string }> = {
   [ROOM_CONTRACT_UNAVAILABLE]: { status: 409, message: roomContractUnavailableMessage },
   CONTRACT_CREATE_REQUEST_CONFLICT: { status: 409, message: 'Yêu cầu tạo hợp đồng bị trùng với một thao tác khác. Vui lòng tải lại trang.' },
   CONTRACT_OCCUPANT_LIMIT: { status: 409, message: 'Số người ở cùng vượt quá số người ở của hợp đồng.' },
@@ -21,6 +21,7 @@ const CONTRACT_CREATE_ERRORS: Record<string, { status: 409 | 422; message: strin
   TENANT_BUSY: { status: 409, message: 'Khách thuê này đang ở theo hợp đồng khác.' },
   CONTRACT_SERVICE_INVALID: { status: 422, message: 'Dịch vụ không thuộc tòa nhà này.' },
   CONTRACT_VEHICLE_DUPLICATE: { status: 409, message: 'Biển số xe bị trùng.' },
+  CONTRACT_DEPOSIT_RECEIVED_INVALID: { status: 400, message: 'Số tiền cọc đã thu không hợp lệ.' },
 }
 
 /** Maps create_contract_full domain errors to friendly API errors; returns silently for unknown errors. */
@@ -29,6 +30,9 @@ export function throwContractCreateError(error: unknown): void {
   const message = String((error as { message?: string }).message)
   const mapped = CONTRACT_CREATE_ERRORS[message]
   if (mapped) {
+    if (mapped.status === 400) {
+      throw createError({ statusCode: 400, data: { error: { code: 'VALIDATION_ERROR', message: mapped.message, details: { reason: message } } } })
+    }
     if (mapped.status === 422) throwValidationError(mapped.message)
     throwConflict(mapped.message, { reason: message })
   }

@@ -47,6 +47,7 @@ export const contractCreateSchema = z.object({
   end_date: z.string().min(1, 'Ngày kết thúc là bắt buộc'),
   monthly_rent: z.number().min(0, 'Giá thuê không được âm'),
   deposit: z.number().min(0, 'Đặt cọc không được âm').optional().default(0),
+  deposit_received: z.number().int('Số đã thu phải là số nguyên').min(0, 'Số đã thu không được âm').optional(),
   payment_due_day: z.number().int().min(1).max(31).nullable().optional(),
   occupant_count: z.number().int().min(1, 'Số người ở ít nhất là 1').optional().default(1),
   discount_amount: z.number().min(0, 'Giảm giá không được âm').optional().default(0),
@@ -77,6 +78,9 @@ export const contractCreateSchema = z.object({
   (data) => new Date(data.end_date) > new Date(data.start_date),
   { message: 'Ngày kết thúc phải sau ngày bắt đầu', path: ['end_date'] },
 ).superRefine((data, ctx) => {
+  if (data.deposit_received !== undefined && data.deposit_received > data.deposit) {
+    ctx.addIssue({ code: 'custom', path: ['deposit_received'], message: 'Số đã thu không được lớn hơn tiền đặt cọc' })
+  }
   const ids = new Set<string>()
   data.occupants?.forEach((o, i) => {
     if (o.tenant_id === data.tenant_id) ctx.addIssue({ code: 'custom', path: ['occupants', i, 'tenant_id'], message: 'Người ở cùng trùng với khách đứng tên' })

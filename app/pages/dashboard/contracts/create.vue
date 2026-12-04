@@ -17,6 +17,7 @@ import { HANDOVER_READING_FIELDS, readRoomInventory, type HandoverReadings } fro
 import { useHandoverSuggestions } from '~/composables/contracts/useHandoverSuggestions'
 import { formatDateOnlyVi } from '~/utils/format/date-only'
 import type { ContractCreateDraftInput } from '~/utils/validators/contract-create-draft'
+import { depositReceivedError, resolveDepositReceived, type DepositReceivedMode } from '~/utils/contracts/deposit-received'
 import { createLatestGuard } from '~/utils/contracts/latest-guard'
 import type { ContractDocument, ContractDocumentReadiness } from '~/types/contract-documents'
 import { checkContractDocumentReadiness, useContractDocuments } from '~/composables/contracts/useContractDocuments'
@@ -45,6 +46,8 @@ function emptyForm() {
     end_date: '',
     monthly_rent: '',
     deposit: '',
+    deposit_received_mode: 'full' as DepositReceivedMode,
+    deposit_received_amount: '',
     payment_due_day: '',
     occupant_count: '1',
     notes: '',
@@ -160,6 +163,8 @@ function clearRoomContext() {
     room_id: '',
     monthly_rent: '',
     deposit: '',
+    deposit_received_mode: 'full',
+    deposit_received_amount: '',
     end_date: '',
     handover_electricity_reading: '',
     handover_water_reading: '',
@@ -376,6 +381,7 @@ function buildPayload() {
     end_date: form.value.end_date,
     monthly_rent: Number(form.value.monthly_rent),
     deposit: form.value.deposit ? Number(form.value.deposit) : 0,
+    deposit_received: resolveDepositReceived(form.value.deposit_received_mode, form.value.deposit, form.value.deposit_received_amount),
     payment_due_day: form.value.payment_due_day ? Number(form.value.payment_due_day) : null,
     occupant_count: form.value.occupant_count ? Number(form.value.occupant_count) : 1,
     status: 'active' as const,
@@ -390,8 +396,26 @@ function buildPayload() {
   }
 }
 
+const hasDeposit = computed(() => Number(form.value.deposit) > 0)
+const depositModeOptions: { value: DepositReceivedMode, label: string }[] = [
+  { value: 'full', label: 'Thu đủ' },
+  { value: 'partial', label: 'Một phần' },
+  { value: 'none', label: 'Chưa thu' },
+]
+const depositModeName = useId()
+const depositReceivedAttempted = ref(false)
+const depositReceivedInlineError = computed(() => {
+  const message = depositReceivedError(form.value.deposit_received_mode, form.value.deposit, form.value.deposit_received_amount)
+  return depositReceivedAttempted.value ? message : undefined
+})
+
 async function create(exportDocx: boolean) {
   if (!draftReady.value) return
+  depositReceivedAttempted.value = true
+  if (depositReceivedError(form.value.deposit_received_mode, form.value.deposit, form.value.deposit_received_amount)) {
+    openAndScrollTo('terms')
+    return
+  }
   if (restoredServices.value !== undefined) {
     openAndScrollTo('services')
     return
@@ -521,6 +545,8 @@ function applyDraft(restored: ContractCreateDraftInput) {
     : []))
   if (!restored.room_id) return
 
+  if (restored.deposit_received_mode) form.value.deposit_received_mode = restored.deposit_received_mode
+  if (restored.deposit_received_amount !== undefined) form.value.deposit_received_amount = String(restored.deposit_received_amount)
   for (const field of savedRoomFields) {
     if (restored[field] === undefined) continue
     form.value[field] = String(restored[field])
@@ -541,6 +567,8 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
     start_date: form.value.start_date || undefined,
     monthly_rent: roomId && touched.has('monthly_rent') ? form.value.monthly_rent : undefined,
     deposit: roomId && touched.has('deposit') ? form.value.deposit : undefined,
+    deposit_received_mode: roomId ? form.value.deposit_received_mode : undefined,
+    deposit_received_amount: roomId && form.value.deposit_received_mode === 'partial' && form.value.deposit_received_amount ? form.value.deposit_received_amount : undefined,
     end_date: roomId && touched.has('end_date') ? form.value.end_date : undefined,
     handover_electricity_reading: roomId && touched.has('handover_electricity_reading') ? form.value.handover_electricity_reading : undefined,
     handover_water_reading: roomId && touched.has('handover_water_reading') ? form.value.handover_water_reading : undefined,
@@ -657,7 +685,34 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
           <UiInput :model-value="form.start_date" label="Ngày bắt đầu" type="date" :error="errors.start_date?.[0]" @update:model-value="(v) => { form.start_date = v; markTouched('start_date') }" />
           <UiInput :model-value="form.end_date" label="Ngày kết thúc" type="date" :error="errors.end_date?.[0]" @update:model-value="(v) => { form.end_date = v; markTouched('end_date') }" />
           <UiInput :model-value="form.monthly_rent" label="Giá thuê (đ)" type="number" number-mode="currency" :error="errors.monthly_rent?.[0]" @update:model-value="(v) => { form.monthly_rent = v; markTouched('monthly_rent') }" />
-          <UiInput :model-value="form.deposit" label="Tiền cọc (đ)" type="number" number-mode="currency" @update:model-value="(v) => { form.deposit = v; markTouched('deposit') }" />
+          <UiInput :model-value="form.deposit" label="Tiền cọc (đ)" type="number" number-mode="currency" :error="errors.deposit?.[0]" @update:model-value="(v) => { form.deposit = v; markTouched('deposit') }" />
+          <fieldset v-if="hasDeposit" class="min-w-0 sm:col-span-2" data-test="deposit-received">
+            <legend class="mb-1.5 text-sm font-medium text-ui-primary">Đã thu cọc</legend>
+            <div class="grid grid-cols-3 gap-2">
+              <label
+                v-for="option in depositModeOptions" :key="option.value"
+                class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-ui-accent"
+                :class="form.deposit_received_mode === option.value ? 'border-ui-accent bg-ui-surface text-ui-primary' : 'border-ui-border text-ui-muted'"
+              >
+                <input
+                  v-model="form.deposit_received_mode" type="radio" :name="depositModeName" :value="option.value"
+                  class="accent-ui-accent"
+                >
+                {{ option.label }}
+              </label>
+            </div>
+            <UiInput
+              v-if="form.deposit_received_mode === 'partial'"
+              v-model="form.deposit_received_amount"
+              label="Số đã thu"
+              type="number"
+              number-mode="currency"
+              placeholder="0"
+              class="mt-3"
+              :error="depositReceivedInlineError || errors.deposit_received?.[0]"
+            />
+            <p class="mt-1.5 text-xs text-ui-muted">Hệ thống tạo phiếu thu cọc cùng lúc với hợp đồng.</p>
+          </fieldset>
           <UiInput :model-value="form.payment_due_day" label="Ngày đến hạn (tùy chọn)" type="number" number-mode="integer" @update:model-value="(v) => form.payment_due_day = v" />
           <UiInput :model-value="form.occupant_count" label="Số người ở" type="number" number-mode="integer" @update:model-value="(v) => form.occupant_count = v" />
         </div>

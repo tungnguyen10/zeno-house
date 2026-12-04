@@ -13,9 +13,9 @@ const readings = (roomId: string, readingValue: number, readingDate = '2025-01-0
 })
 
 const inputStub = defineComponent({
-  props: ['modelValue', 'label', 'type', 'hint'],
+  props: ['modelValue', 'label', 'type', 'hint', 'error'],
   emits: ['update:modelValue'],
-  template: '<input :aria-label="label" :title="hint" :type="type ?? \'text\'" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  template: '<div><input :aria-label="label" :title="hint" :type="type ?? \'text\'" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><small v-if="error" data-test="field-error">{{ error }}</small></div>',
 })
 
 const editorStub = (name: string) => defineComponent({
@@ -261,6 +261,51 @@ describe('Create contract room handoff', () => {
     const wrapper = mountPage()
     await flushPromises()
     expect(useRequestIdMock).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222')
+    wrapper.unmount()
+  })
+
+  it('submits the deposit received for each choice and hides the control without a deposit', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await pick(wrapper, A.id)
+    await flushPromises()
+    const radio = (label: string) => wrapper.findAll('label').find(l => l.text() === label)!.get('input')
+    expect(wrapper.find('[data-test="deposit-received"]').exists()).toBe(true)
+    await input(wrapper, 'Tiền cọc (đ)').setValue('2000')
+    await create(wrapper)
+    expect(submitCreate).toHaveBeenLastCalledWith(expect.objectContaining({ deposit: 2000, deposit_received: 2000 }))
+    await input(wrapper, 'Tiền cọc (đ)').setValue('3000')
+    await create(wrapper)
+    expect(submitCreate).toHaveBeenLastCalledWith(expect.objectContaining({ deposit_received: 3000 }))
+    await radio('Chưa thu').setValue(true)
+    await create(wrapper)
+    expect(submitCreate).toHaveBeenLastCalledWith(expect.objectContaining({ deposit_received: 0 }))
+    await radio('Một phần').setValue(true)
+    submitCreate.mockClear()
+    await create(wrapper)
+    expect(submitCreate).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Nhập số đã thu lớn hơn 0')
+    await input(wrapper, 'Số đã thu').setValue('3000')
+    await create(wrapper)
+    expect(submitCreate).not.toHaveBeenCalled()
+    await input(wrapper, 'Số đã thu').setValue('1000')
+    await create(wrapper)
+    expect(submitCreate).toHaveBeenLastCalledWith(expect.objectContaining({ deposit_received: 1000 }))
+    expect(saveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ deposit_received_mode: 'partial', deposit_received_amount: '1000' }))
+    await input(wrapper, 'Tiền cọc (đ)').setValue('0')
+    expect(wrapper.find('[data-test="deposit-received"]').exists()).toBe(false)
+    await create(wrapper)
+    expect(submitCreate).toHaveBeenLastCalledWith(expect.objectContaining({ deposit: 0, deposit_received: 0 }))
+    wrapper.unmount()
+  })
+
+  it('restores the saved deposit received choice and amount', async () => {
+    query.room_id = A.id
+    restoreDraft.mockResolvedValue({ room_id: A.id, start_date: '2026-06-01', deposit: 5000, deposit_received_mode: 'partial', deposit_received_amount: '1200' })
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(value(wrapper, 'Số đã thu')).toBe('1200')
+    expect(wrapper.findAll('label').find(l => l.text() === 'Một phần')!.get('input').element.checked).toBe(true)
     wrapper.unmount()
   })
 

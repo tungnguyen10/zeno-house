@@ -198,6 +198,7 @@ export const ContractService = {
           end_date: input.end_date,
           monthly_rent: resolvedRent,
           deposit: input.deposit ?? 0,
+          ...(input.deposit_received !== undefined && { deposit_received: input.deposit_received }),
           payment_due_day: input.payment_due_day ?? null,
           occupant_count: input.occupant_count ?? 1,
           discount_amount: input.discount_amount ?? 0,
