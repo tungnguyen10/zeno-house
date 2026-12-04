@@ -93,12 +93,12 @@ begin
       from public.contract_checkout_sources
      where contract_id = v_contract_id and source_type = 'deposit' and payment_id is null;
     v_received := public.contract_deposit_received(v_contract_id);
-    if v_amount > pg_catalog.greatest(v_agreed - v_received, 0) then
+    if v_amount > greatest(v_agreed - v_received, 0::numeric) then
       raise exception 'DEPOSIT_RECONCILE_EXCEEDS_SHORTFALL' using errcode = '23514';
     end if;
 
-    insert into public.contract_payments (contract_id, tenant_id, payment_type, amount, paid_at, payment_method, note)
-    values (v_contract_id, v_contract.tenant_id, 'deposit', v_amount, v_paid_at, null, v_note)
+    insert into public.contract_payments (contract_id, payment_type, amount, paid_at, payment_method, note)
+    values (v_contract_id, 'deposit', v_amount, v_paid_at, null, v_note)
     returning id into v_payment_id;
 
     insert into public.audit_events (building_id, actor_id, action, entity_type, entity_id, correlation_id, operation_id, after_data)
@@ -241,8 +241,8 @@ begin
   end if;
 
   if v_deposit_received > 0 then
-    insert into public.contract_payments (contract_id, tenant_id, payment_type, amount, paid_at, note)
-    values (v_contract.id, v_contract.tenant_id, 'deposit', v_deposit_received, v_contract.start_date, 'Thu cọc khi ký hợp đồng');
+    insert into public.contract_payments (contract_id, payment_type, amount, paid_at, note)
+    values (v_contract.id, 'deposit', v_deposit_received, v_contract.start_date, 'Thu cọc khi ký hợp đồng');
   end if;
 
   insert into public.audit_operations (

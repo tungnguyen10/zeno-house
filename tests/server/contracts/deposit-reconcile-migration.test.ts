@@ -75,6 +75,13 @@ describe('deposit reconcile and create receipt migration', () => {
     expect(raw).not.toContain('grant execute on function public.create_contract_full')
   })
 
+  it('uses production-valid SQL: no schema-qualified greatest/least and no tenant_id on receipts', () => {
+    expect(raw).not.toMatch(/pg_catalog\.(greatest|least|coalesce|nullif)\b/)
+    const inserts = [...raw.matchAll(/insert into public\.contract_payments\s*\(([^)]*)\)/g)]
+    expect(inserts).toHaveLength(2)
+    for (const m of inserts) expect(m[1]).not.toContain('tenant_id')
+  })
+
   it('performs no data change outside function bodies', () => {
     const outside = raw.replace(/\$function\$[\s\S]*?\$function\$/g, '').replace(/\$\$[\s\S]*?\$\$/g, '')
     for (const forbidden of ['delete from', 'truncate', 'drop table', 'insert into', 'update public.']) {
