@@ -183,7 +183,9 @@ onKeyStroke('Escape', () => {
         <dd class="mt-0.5 text-sm font-semibold text-ui-primary">
           {{ depositHeld == null ? '—' : formatCurrency(depositHeld) }}
         </dd>
-        <p v-if="depositShortfallHint" class="mt-0.5 text-xs text-ui-muted" data-test="deposit-shortfall-hint">{{ depositShortfallHint }}</p>
+        <p v-if="depositShortfallHint" class="mt-0.5 text-xs text-ui-muted" data-test="deposit-shortfall-hint">
+          <NuxtLink :to="`/dashboard/contracts/deposit-reconciliation?building_id=${contract.buildingId}`" class="rounded-sm text-ui-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40">{{ depositShortfallHint }}</NuxtLink>
+        </p>
       </div>
     </dl>
   </UiSurfacePanel>

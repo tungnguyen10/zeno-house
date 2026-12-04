@@ -5,6 +5,7 @@ import type { Building } from '~/types/buildings'
 import type { ApiSuccess } from '~/types/api'
 import type { ContractBulkAction, ContractBulkActionResult } from '~/composables/contracts/useContractBulkActions'
 import { CONTRACT_LIST_ASYNC_KEY } from '~/composables/contracts/useContractList'
+import { useDepositReconciliationNotice } from '~/composables/contracts/useDepositReconciliation'
 import { formatCurrency } from '~/utils/format/currency'
 import { contractPath } from '~/utils/routes/operational'
 
@@ -45,6 +46,14 @@ const {
   refresh,
 } = useContractList()
 const toast = useToast()
+
+const { count: unreconciledDepositCount, refresh: refreshDepositNotice } = useDepositReconciliationNotice(buildingFilter)
+onMounted(refreshDepositNotice)
+watch(buildingFilter, refreshDepositNotice)
+const depositReconciliationLink = computed(() => ({
+  path: '/dashboard/contracts/deposit-reconciliation',
+  query: buildingFilter.value ? { building_id: buildingFilter.value } : {},
+}))
 
 function handleSortChange(value: typeof sort.value) {
   sort.value = value
@@ -142,6 +151,18 @@ watch(contracts, () => {
       @update:sort="handleSortChange"
       @reset="resetFilters"
     />
+
+    <UiAlert
+      v-if="unreconciledDepositCount > 0 && authStore.can('contracts.update')"
+      severity="warning"
+      class="mb-4"
+      data-test="deposit-reconciliation-notice"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span>{{ unreconciledDepositCount }} hợp đồng chưa đối soát tiền cọc</span>
+        <NuxtLink :to="depositReconciliationLink" class="font-medium text-ui-accent hover:underline">Đối soát</NuxtLink>
+      </div>
+    </UiAlert>
 
     <!-- Loading -->
     <div v-if="isLoading" class="space-y-3">
