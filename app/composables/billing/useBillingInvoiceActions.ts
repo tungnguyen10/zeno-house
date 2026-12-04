@@ -25,7 +25,9 @@ export interface BulkPaymentsResult {
  * reissue, add adjustment, record payment.
  */
 export function useBillingInvoiceActions() {
-  const paymentOperation = createRetryOperation()
+  // One retry slot per flow so a bulk submit never rotates a pending single-payment id.
+  const singlePaymentOperation = createRetryOperation()
+  const bulkPaymentOperation = createRetryOperation()
 
   function createAdjustmentPayload(input: {
     label: string
@@ -73,22 +75,22 @@ export function useBillingInvoiceActions() {
   }
 
   async function recordPayment(invoiceId: string, input: InvoicePaymentCreateInput): Promise<{ payment: InvoicePayment; invoice: Invoice }> {
-    const operationId = paymentOperation.idFor(JSON.stringify(['single', invoiceId, input]))
+    const operationId = singlePaymentOperation.idFor(JSON.stringify(['single', invoiceId, input]))
     const resp = await apiFetch<ApiSuccess<{ payment: InvoicePayment; invoice: Invoice }>>(`/api/billing/invoices/${invoiceId}/payments`, {
       method: 'POST',
       body: { ...input, operation_id: operationId },
     })
-    paymentOperation.settle()
+    singlePaymentOperation.settle()
     return resp.data
   }
 
   async function recordBulkPayments(payments: BulkPaymentItemInput[]): Promise<BulkPaymentsResult> {
-    const operationId = paymentOperation.idFor(JSON.stringify(['bulk', payments]))
+    const operationId = bulkPaymentOperation.idFor(JSON.stringify(['bulk', payments]))
     const resp = await apiFetch<ApiSuccess<BulkPaymentsResult>>(`/api/billing/invoices/bulk-payments`, {
       method: 'POST',
       body: { payments, operation_id: operationId },
     })
-    paymentOperation.settle()
+    bulkPaymentOperation.settle()
     return resp.data
   }
 

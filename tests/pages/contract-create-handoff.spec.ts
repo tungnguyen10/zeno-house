@@ -92,7 +92,7 @@ function mountPage() {
         UiTextarea: inputStub,
         UiDatePicker: inputStub,
         UiPageHeader: true,
-        UiAlert: true,
+        UiAlert: defineComponent({ props: ['severity'], template: '<div role="alert" :data-severity="severity"><slot /></div>' }),
         UiButton: defineComponent({
           props: ['disabled', 'type'],
           template: `<button :disabled="disabled" :type="type ?? 'button'"><slot /></button>`,
@@ -399,6 +399,109 @@ describe('Create contract room handoff', () => {
       clearing.resolve(undefined)
     }
     finally { storage.mockRestore() }
+    wrapper.unmount()
+  })
+
+  it('gives the form a fresh request id on an account switch, and lets the restored id win', async () => {
+    const FRESH = '33333333-3333-4333-8333-333333333333'
+    const SAVED = '44444444-4444-4444-8444-444444444444'
+    const uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue(FRESH)
+    try {
+      const wrapper = mountPage()
+      await flushPromises()
+      expect(useRequestIdMock).not.toHaveBeenCalled()
+
+      auth.user = { sub: 'user-b' }
+      await flushPromises()
+      expect(useRequestIdMock.mock.calls).toEqual([[FRESH]])
+
+      useRequestIdMock.mockClear()
+      restoreDraft.mockResolvedValueOnce({ request_id: SAVED })
+      auth.user = { sub: 'user-a' }
+      await flushPromises()
+      expect(useRequestIdMock.mock.calls).toEqual([[FRESH], [SAVED]])
+      wrapper.unmount()
+    }
+    finally { uuid.mockRestore() }
+  })
+
+  it('tells the user a replayed create returned an earlier contract and clears the draft', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await pick(wrapper, A.id)
+    await flushPromises()
+    submitCreate.mockResolvedValueOnce({ contract: { id: 'created', contractCode: 'HĐ-01', roomId: A.id }, replayed: true })
+    await create(wrapper)
+    await flushPromises()
+    expect(wrapper.text()).toContain('HĐ-01')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Hợp đồng này đã được tạo trước đó nên không có hợp đồng mới nào được tạo thêm.')
+    expect(wrapper.text()).not.toContain('Đã tạo hợp đồng')
+    expect(clearDraft).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('does not show the done screen when a replay returns a contract for another room', async () => {
+    const FRESH = '55555555-5555-4555-8555-555555555555'
+    const uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue(FRESH)
+    try {
+      const wrapper = mountPage()
+      await flushPromises()
+      await pick(wrapper, A.id)
+      await flushPromises()
+      submitCreate.mockResolvedValueOnce({ contract: { id: 'old', contractCode: 'HĐ-07', roomId: B.id }, replayed: true })
+      await create(wrapper)
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('Đã tạo hợp đồng')
+      expect(wrapper.get('[role="alert"]').text()).toContain('HĐ-07')
+      expect(useRequestIdMock).toHaveBeenCalledWith(FRESH)
+      expect(clearDraft).not.toHaveBeenCalled()
+      expect(input(wrapper, 'Giá thuê (đ)').exists()).toBe(true)
+
+      submitCreate.mockResolvedValueOnce(null)
+      await create(wrapper)
+      await flushPromises()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      wrapper.unmount()
+    }
+    finally { uuid.mockRestore() }
+  })
+
+  it('shows no replay notice for a first-time create', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await pick(wrapper, A.id)
+    await flushPromises()
+    submitCreate.mockResolvedValueOnce({ contract: { id: 'created', contractCode: 'HĐ-01', roomId: A.id }, replayed: false })
+    await create(wrapper)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Đã tạo hợp đồng HĐ-01')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps one autosave status region mounted from the first ready render', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    const region = wrapper.get('[role="status"]')
+    expect(region.attributes('aria-live')).toBe('polite')
+    expect(region.text()).toBe('')
+
+    draftLastSavedAt.value = '2026-06-01T08:30:00.000Z'
+    await nextTick()
+    expect(wrapper.get('[role="status"]').element).toBe(region.element)
+    expect(region.text()).toContain('Đã lưu bản nháp lúc')
+    wrapper.unmount()
+  })
+
+  it('keeps the autosave region empty while a saved draft is preserved', async () => {
+    query.room_id = B.id
+    restoreDraft.mockResolvedValue({ room_id: A.id, monthly_rent: 1700 })
+    const wrapper = mountPage()
+    await flushPromises()
+    draftSaveError.value = 'Chưa lưu được bản nháp.'
+    await nextTick()
+    const region = wrapper.get('[role="status"]')
+    expect(region.text()).toBe('')
     wrapper.unmount()
   })
 })

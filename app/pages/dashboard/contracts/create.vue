@@ -83,6 +83,12 @@ function toggleBlock(key: ContractCreateBlock) { openBlocks.value[key] = !openBl
 const { errors, apiError, isLoading, submitCreate, requestId, useRequestId } = useContractForm()
 const draft = useContractCreateDraft(() => accountId.value)
 const createdContract = ref<ContractWithDetails | null>(null)
+const createdEarlier = ref(false)
+const replayConflict = ref<string | null>(null)
+
+function newRequestId() {
+  useRequestId(crypto.randomUUID())
+}
 
 // A compact autosave status line so a silently failed save is never mistaken for a saved one.
 const draftStatusIsError = computed(() => !draft.saving.value && !!draft.saveError.value)
@@ -278,9 +284,13 @@ watch(accountId, (_owner, previousOwner) => {
   vehicles.value = []
   showOccupantForm.value = false
   createdContract.value = null
+  createdEarlier.value = false
+  replayConflict.value = null
   issuedDoc.value = null
   issueError.value = null
   roomSearch.value = ''
+  // A request id saved under another account must never be reused; the restored draft may replace this one.
+  newRequestId()
   if (previousOwner) {
     restoreWithRoute = false
     buildingFilter.value = ''
@@ -392,6 +402,7 @@ async function create(exportDocx: boolean) {
   }
   const author = accountId.value
   if (!author) return
+  replayConflict.value = null
   const payload = buildPayload()
   const sourceBuilding = buildingId.value
   const canExport = exportDocx && docReadiness.value?.ready
@@ -410,8 +421,15 @@ async function create(exportDocx: boolean) {
     }
     return
   }
+  if (result.replayed && result.contract.roomId !== payload.room_id) {
+    // The id belongs to an earlier contract; the contract the user entered was not created.
+    newRequestId()
+    replayConflict.value = `Bản nháp này trùng với hợp đồng ${result.contract.contractCode} đã được tạo trước đó nên chưa có hợp đồng mới nào được tạo. Hãy kiểm tra lại thông tin rồi tạo lại.`
+    return
+  }
   draftReady.value = false
   savedDraftPreserved.value = false
+  createdEarlier.value = result.replayed
   createdContract.value = result.contract
   void draft.clear()
   if (sourceBuilding) {
@@ -513,7 +531,7 @@ function applyDraft(restored: ContractCreateDraftInput) {
 }
 
 // Save edits with their room. Suggestions are fetched again when the draft opens.
-watch([form, occupants, vehicles, services, inventory, touched, restoredServices], () => {
+watch([form, occupants, vehicles, services, inventory, touched, restoredServices, requestId], () => {
   if (!draftReady.value || savedDraftPreserved.value) return
   const roomId = form.value.room_id || undefined
   draft.schedule({
@@ -547,19 +565,25 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
       back-label="Danh sách hợp đồng"
     />
     <p
-      v-if="draftReady && !savedDraftPreserved && draftStatusText"
+      v-if="draftReady"
       role="status"
       aria-live="polite"
-      class="mb-4 text-xs"
+      class="mb-2 min-h-4 text-xs"
       :class="draftStatusIsError ? 'text-ui-danger' : 'text-ui-muted'"
     >
-      {{ draftStatusText }}
+      <template v-if="!savedDraftPreserved && draftStatusText">{{ draftStatusText }}</template>
     </p>
 
     <!-- Done screen -->
     <section v-if="createdContract" class="rounded-xl border border-ui-border bg-ui-surface p-6 text-center">
-      <p class="text-base font-semibold text-ui-primary">Đã tạo hợp đồng {{ createdContract.contractCode }}</p>
-      <p class="mt-1 text-sm text-ui-muted">Hợp đồng đã được tạo thành công.</p>
+      <template v-if="createdEarlier">
+        <p class="text-base font-semibold text-ui-primary">Hợp đồng {{ createdContract.contractCode }}</p>
+        <UiAlert severity="info" class="mt-3 text-left">Hợp đồng này đã được tạo trước đó nên không có hợp đồng mới nào được tạo thêm.</UiAlert>
+      </template>
+      <template v-else>
+        <p class="text-base font-semibold text-ui-primary">Đã tạo hợp đồng {{ createdContract.contractCode }}</p>
+        <p class="mt-1 text-sm text-ui-muted">Hợp đồng đã được tạo thành công.</p>
+      </template>
       <UiAlert v-if="issueError" severity="warning" class="mt-3 text-left">{{ issueError }}</UiAlert>
       <div class="mt-4 flex justify-center gap-2">
         <UiButton v-if="issuedDoc" variant="secondary" data-test="done-download" @click="documentsApi.download(issuedDoc.id)">
@@ -583,6 +607,7 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
 
     <div v-else class="space-y-4 pb-24">
       <UiAlert v-if="apiError" severity="danger">{{ apiError }}</UiAlert>
+      <UiAlert v-if="replayConflict" severity="danger">{{ replayConflict }}</UiAlert>
 
       <!-- Room -->
       <section data-block="room" class="rounded-xl border border-ui-border bg-ui-surface p-5">

@@ -100,16 +100,17 @@ export const InvoicePaymentService = {
     const invoice = await InvoiceRepository.findByIdentifier(event, invoiceId)
     if (!invoice) throwNotFound('Không tìm thấy hoá đơn')
 
-    // A caller-supplied operation_id means this may be a retry of a request
-    // whose response was lost after the RPC already committed (invoice is
-    // now fully paid / its period closed). These three business pre-checks
-    // read post-commit state, so they would reject a legitimate replay with
-    // a 400/409 before the idempotent RPC ever runs. Skip them when
-    // operation_id is present — the RPC re-validates all three on a true
-    // first attempt, so a genuinely invalid first call is still rejected.
-    const isReplay = Boolean(input.operation_id)
-    if (!isReplay && invoice.status === 'void') throwConflict('Hoá đơn đã huỷ — không thể ghi nhận thanh toán')
-    if (!isReplay && input.amount > invoice.balanceAmount) {
+    // When operation_id is present this may be a retry of a request whose
+    // response was lost after the RPC already committed (invoice is now fully
+    // paid / its period closed). These three business pre-checks read
+    // post-commit state, so they would reject a legitimate replay with a
+    // 400/409 before the idempotent RPC ever runs. The UI always sends an
+    // operation_id, so for UI calls these friendly pre-checks never run and the
+    // RPC is the single validator; a stale UI then sees the RPC's per-line
+    // error. Calls without operation_id still get the friendly messages.
+    const hasOperationId = Boolean(input.operation_id)
+    if (!hasOperationId && invoice.status === 'void') throwConflict('Hoá đơn đã huỷ — không thể ghi nhận thanh toán')
+    if (!hasOperationId && input.amount > invoice.balanceAmount) {
       throwValidationError('Số tiền vượt quá công nợ còn lại của hoá đơn', {
         balance: invoice.balanceAmount,
         amount: input.amount,
@@ -131,7 +132,7 @@ export const InvoicePaymentService = {
     const period = await BillingPeriodRepository.findById(event, invoice.billingPeriodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
-    if (!isReplay && period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
+    if (!hasOperationId && period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
 
     const result = await this.recordBatch(event, user, {
       operation_id: input.operation_id,
@@ -158,10 +159,10 @@ export const InvoicePaymentService = {
    * `payments.bulk_recorded` audit event — to the
    * `public.record_bulk_payments_idempotent` PL/pgSQL function. The caller
    * may supply `operation_id` so a retried request (e.g. after a dropped
-   * response) replays the same write instead of recording it twice; when
-   * omitted we mint one so a first attempt is still idempotent if it is
-   * retried at a lower layer. The function raises `PAYMENT_OPERATION_CONFLICT`
-   * when the same operation id is replayed with different payment data,
+   * response) replays the same write instead of recording it twice. When
+   * omitted we mint one for the RPC, but nothing retries with that id, so it
+   * protects nothing; only a caller-supplied id gives replay safety. The
+   * function raises `PAYMENT_OPERATION_CONFLICT` when the same operation id is replayed with different payment data,
    * which we map to 409. A missing function (not yet migrated) returns 503
    * rather than silently falling back to the old, non-atomic `record_bulk_payments`.
    */

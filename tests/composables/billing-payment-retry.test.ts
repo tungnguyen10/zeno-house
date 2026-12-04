@@ -81,6 +81,24 @@ describe('useBillingInvoiceActions payment retry', () => {
     expect(third).not.toBe(failed)
   })
 
+  it('keeps the single-payment id across an interleaved bulk submit', async () => {
+    const { useBillingInvoiceActions } = await import('../../app/composables/billing/useBillingInvoiceActions')
+    const actions = useBillingInvoiceActions()
+    const input = { amount: 500_000, paid_at: '2026-06-02', payment_method: 'cash' } as never
+    const items = [{ invoice_id: 'invoice-9', amount: 1_000, payment_date: '2026-06-02' }] as never
+
+    fetchMock.mockRejectedValueOnce(new Error('network lost'))
+    fetchMock.mockResolvedValueOnce({ data: { count: 1, totalAmount: 1_000, invoiceIds: ['invoice-9'], payments: [] } })
+    fetchMock.mockResolvedValueOnce({ data: { payment: {}, invoice: {} } })
+
+    await expect(actions.recordPayment('invoice-1', input)).rejects.toThrow('network lost')
+    await actions.recordBulkPayments(items)
+    await actions.recordPayment('invoice-1', input)
+
+    const [failed, retried] = singlePaymentOperationIds()
+    expect(retried).toBe(failed)
+  })
+
   it('mints a different operation id for a single payment with different payload after a failure', async () => {
     const { useBillingInvoiceActions } = await import('../../app/composables/billing/useBillingInvoiceActions')
     const actions = useBillingInvoiceActions()
