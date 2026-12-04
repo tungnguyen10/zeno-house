@@ -65,7 +65,7 @@ export const DashboardService = {
         ...summary,
         buildingBreakdown: summary.buildingBreakdown.map(b => ({ ...b, isQa: qaSet.has(b.id) })),
       },
-      meta: { generatedAt, dataScope: query.data_scope, qaBuildingsAvailable: scope.qaBuildingIds.length > 0 },
+      meta: { generatedAt, dataScope: query.data_scope, qaBuildingsAvailable: can(user, 'reporting.qa-scope') && scope.qaBuildingIds.length > 0 },
     }
   },
 }

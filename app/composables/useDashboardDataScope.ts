@@ -6,10 +6,13 @@ import { parseDataScope } from '~/utils/data-scope'
 export function useDashboardDataScope() {
   const route = useRoute()
   const router = useRouter()
+  const authStore = useAuthStore()
   return computed<DataScope>({
     get: () => {
       const isHome = route.path === '/dashboard' || route.path === '/dashboard/'
-      return isHome ? parseDataScope(route.query.data_scope) : 'real'
+      // A stale QA link must not fire a request the server would reject for non-admins.
+      if (!isHome || !authStore.can('reporting.qa-scope')) return 'real'
+      return parseDataScope(route.query.data_scope)
     },
     set: (value) => {
       router.replace({ query: { ...route.query, data_scope: value === 'real' ? undefined : value } })

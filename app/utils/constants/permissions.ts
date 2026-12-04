@@ -95,6 +95,8 @@ export const ADMIN_ONLY_CAPABILITIES = [
   // Hiding a building removes it from every list and aggregate for everyone, so
   // it stays out of the owner's `buildings.update` grant.
   'buildings.visibility.manage',
+  // Choosing the QA or all data scope in dashboard and operations reporting.
+  'reporting.qa-scope',
 ] as const
 
 export const TENANT_CAPABILITIES = [

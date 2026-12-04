@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
+import { hasCapability } from '~/utils/constants/permissions'
 import { useDashboardDataScope } from '~/composables/useDashboardDataScope'
 
 const route = reactive<{ path: string, query: Record<string, unknown> }>({ path: '/dashboard', query: {} })
 const replace = vi.fn()
+const role = ref<'admin' | 'manager'>('admin')
 
 beforeEach(() => {
   vi.clearAllMocks()
   route.path = '/dashboard'
   route.query = {}
+  role.value = 'admin'
+  vi.stubGlobal('useAuthStore', () => ({ can: (capability: string) => hasCapability(role.value, capability) }))
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('useRouter', () => ({ replace }))
 })
@@ -39,5 +43,14 @@ describe('useDashboardDataScope', () => {
     expect(replace).toHaveBeenLastCalledWith({ query: { other: '1', data_scope: 'qa' } })
     scope.value = 'real'
     expect(replace).toHaveBeenLastCalledWith({ query: { other: '1', data_scope: undefined } })
+  })
+
+  it('falls back to real for a non-admin with a stale QA link', () => {
+    role.value = 'manager'
+    route.query = { data_scope: 'qa' }
+    const scope = useDashboardDataScope()
+    expect(scope.value).toBe('real')
+    route.query = { data_scope: 'all' }
+    expect(scope.value).toBe('real')
   })
 })

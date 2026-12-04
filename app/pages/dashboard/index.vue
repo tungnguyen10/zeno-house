@@ -43,7 +43,8 @@ const qaBuildingsAvailable = ref(false)
 watch(meta, (value) => {
   if (value) qaBuildingsAvailable.value = value.qaBuildingsAvailable === true
 }, { immediate: true })
-const showScopeSelect = computed(() => qaBuildingsAvailable.value || dataScope.value !== 'real')
+const canChooseScope = useAuthStore().can('reporting.qa-scope')
+const showScopeSelect = computed(() => canChooseScope && (qaBuildingsAvailable.value || dataScope.value !== 'real'))
 const scopeOptions = DATA_SCOPES.map(value => ({ value, label: DATA_SCOPE_LABELS[value] }))
 const scopeBadgeLabel = computed(() => {
   if (dataScope.value === 'qa') return 'Chỉ dữ liệu QA'

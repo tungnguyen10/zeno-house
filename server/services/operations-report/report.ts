@@ -27,7 +27,7 @@ import { calculateAccrualAmount, computeAccrualFormula, fixedCostApplies } from 
 import { computeAccrualInputs } from './accrual'
 import { buildFinanceMetrics } from './finance-metrics'
 import { ReserveFundService } from './reserve-funds'
-import { assertBuildingScope } from '../../utils/scope'
+import { assertBuildingScope, assertReportingScopeAllowed } from '../../utils/scope'
 import { getReportingDataVersion } from '../../utils/reporting-data-version'
 import { matchesDataScope } from '~/utils/data-scope'
 import {
@@ -154,6 +154,7 @@ export const OperationsReportService = {
     query: OperationsReportViewQuery,
   ): Promise<OperationsReport> {
     if (!can(user, 'operations-report.read')) throwForbidden('Không có quyền xem báo cáo vận hành')
+    assertReportingScopeAllowed(user, query.data_scope)
 
     const building = await assertBuildingReadable(event, user, query.building_id, 'read')
     const isQaBuilding = building.isQa === true

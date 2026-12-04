@@ -86,6 +86,12 @@ async function getQaBuildingIds(event: H3Event): Promise<string[]> {
   return ids
 }
 
+/** QA and all scopes expose QA data, so only admins may request them. */
+export function assertReportingScopeAllowed(user: AuthUser, dataScope: DataScope): void {
+  if (dataScope === 'real') return
+  if (!can(user, 'reporting.qa-scope')) throwForbidden('Chỉ quản trị viên được xem dữ liệu QA.')
+}
+
 export interface ReportingScope {
   /** Ids to aggregate; `null` = every building (only when no QA building must be excluded). */
   buildingIds: string[] | null
@@ -103,6 +109,7 @@ export async function getReportingScope(
   user: AuthUser,
   dataScope: DataScope,
 ): Promise<ReportingScope> {
+  assertReportingScopeAllowed(user, dataScope)
   const visible = await getVisibleBuildingIds(event, user)
   const qaIds = await getQaBuildingIds(event)
   const qaSet = new Set(qaIds)

@@ -19,7 +19,7 @@ import {
 } from '../../utils/excel'
 import { BuildingRepository } from '../../repositories/buildings'
 import { OperationsReportService } from './report'
-import { assertBuildingScope } from '../../utils/scope'
+import { assertBuildingScope, assertReportingScopeAllowed } from '../../utils/scope'
 
 const COL_COUNT = 5
 
@@ -51,6 +51,7 @@ export const OperationsReportExportService = {
     query: OperationsReportViewQuery,
   ): Promise<{ buffer: Buffer, fileName: string }> {
     if (!can(user, 'operations-report.export')) throwForbidden('Không có quyền xuất báo cáo vận hành')
+    assertReportingScopeAllowed(user, query.data_scope)
 
     const building = await BuildingRepository.findById(event, query.building_id)
     if (!building) throwNotFound('Không tìm thấy tòa nhà')

@@ -65,7 +65,8 @@ vi.mock('../../../server/services/operations-report/reserve-funds', () => ({
   },
 }))
 
-vi.mock('../../../server/utils/scope', () => ({
+vi.mock('../../../server/utils/scope', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../server/utils/scope')>(),
   assertBuildingScope,
 }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: { append: appendAudit } }))
@@ -638,6 +639,14 @@ describe('OperationsReportService data scope', () => {
     const { OperationsReportService } = await import('../../../server/services/operations-report/report')
     const report = await OperationsReportService.getReport({} as never, admin, view({ data_scope: dataScope }))
     expect(report.isQaBuilding).toBe(isQa)
+  })
+
+  it.each(['qa', 'all'] as const)('rejects a non-admin under the %s scope before any read', async (dataScope) => {
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    await expect(OperationsReportService.getReport({} as never, manager, view({ data_scope: dataScope })))
+      .rejects.toMatchObject({ statusCode: 403, message: 'Chỉ quản trị viên được xem dữ liệu QA.' })
+    expect(findBuildingById).not.toHaveBeenCalled()
+    expect(fetchSnapshot).not.toHaveBeenCalled()
   })
 
   it('still enforces building scope before the data-scope gate', async () => {

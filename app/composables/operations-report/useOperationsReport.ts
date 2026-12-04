@@ -35,7 +35,8 @@ export function useOperationsReport() {
   const buildings = computed(() => buildingsData.value?.data ?? [])
 
   const scopedBuildings = computed(() => filterByDataScope(buildings.value, dataScope.value))
-  const hasQaBuildings = computed(() => buildings.value.some(b => b.isQa))
+  const authStore = useAuthStore()
+  const hasQaBuildings = computed(() => authStore.can('reporting.qa-scope') && buildings.value.some(b => b.isQa))
 
   // Keep the current building while it is in scope, otherwise fall back to the first one.
   watch(

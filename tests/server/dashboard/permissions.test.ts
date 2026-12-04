@@ -81,6 +81,14 @@ describe('DashboardService permission gate', () => {
     expect(getSummary).toHaveBeenCalledWith(expect.anything(), ['building-1'])
   })
 
+  it('reports QA buildings as available to admin only', async () => {
+    scopeMocks.getReportingScope.mockResolvedValue({ buildingIds: ['building-1'], dataScope: 'real', qaBuildingIds: ['qa-1'] })
+    const adminResult = await DashboardService.getSummary(event(), makeUser('admin'), real)
+    const managerResult = await DashboardService.getSummary(event(), makeUser('manager'), real)
+    expect(adminResult.meta.qaBuildingsAvailable).toBe(true)
+    expect(managerResult.meta.qaBuildingsAvailable).toBe(false)
+  })
+
   it('user without role gets FORBIDDEN', async () => {
     await expect(DashboardService.getSummary(event(), makeUser(null), real)).rejects.toMatchObject({
       statusCode: 403,

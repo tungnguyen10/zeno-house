@@ -16,7 +16,8 @@ vi.mock('../../../server/services/operations-report/report', () => ({
   OperationsReportService: { getReport },
 }))
 
-vi.mock('../../../server/utils/scope', () => ({
+vi.mock('../../../server/utils/scope', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../server/utils/scope')>(),
   assertBuildingScope,
 }))
 
@@ -106,11 +107,12 @@ describe('OperationsReportExportService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('can', canMock)
-    canMock.mockImplementation((user: AuthUser, capability: string) =>
-      capability === 'operations-report.export'
+    canMock.mockImplementation((user: AuthUser, capability: string) => {
+      if (capability === 'reporting.qa-scope') return user.app_metadata.role === 'admin'
+      return capability === 'operations-report.export'
         ? user.app_metadata.role === 'admin' || user.app_metadata.role === 'owner'
-        : true,
-    )
+        : true
+    })
     findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Nhà Mẫu' })
     assertBuildingScope.mockResolvedValue(undefined)
     getReport.mockResolvedValue(report)
@@ -166,6 +168,16 @@ describe('OperationsReportExportService', () => {
     expect(sheet?.getCell('A4').fill).toMatchObject({ fgColor: { argb: 'FFEEF3F7' } })
     expect(sheet?.getCell('C5').numFmt).toBe('#,##0')
     expect(sheet?.getCell('C5').border?.bottom?.style).toBe('thin')
+  })
+
+  it('rejects a non-admin export under the qa scope before any read', async () => {
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const owner = { id: 'owner-1', app_metadata: { role: 'owner' } } as AuthUser
+    await expect(OperationsReportExportService.buildWorkbook({} as never, owner, {
+      building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'qa',
+    })).rejects.toMatchObject({ statusCode: 403 })
+    expect(findBuildingById).not.toHaveBeenCalled()
+    expect(getReport).not.toHaveBeenCalled()
   })
 
   it('passes the data scope through and keeps real-building naming', async () => {
