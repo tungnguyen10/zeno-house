@@ -28,6 +28,8 @@ declare
   inv uuid := gen_random_uuid();
   actor uuid;
   preview jsonb;
+  bundle jsonb;
+  hash_before text;
   charge jsonb;
   base_b numeric;
   start_invoices bigint;
@@ -67,10 +69,17 @@ begin
     values (inv, 'adjustment', 'Prior balance', 200000, 200000);
 
   -- 1. A leaves on day 15 with final reading 1280: only the 80 kWh segment is charged.
-  perform public.contract_checkout_save(ca, actor, jsonb_build_object(
+  -- The pricing snapshot and final charges exist only after the return step, so drive it
+  -- like supabase/tests/contract-checkout-settlement.sql. Rent is waived to isolate utilities.
+  bundle := public.contract_checkout_save(ca, actor, jsonb_build_object(
     'actual_return_date', '2026-05-15', 'reason', 'P05-3 fixture',
     'electricity', jsonb_build_object('reading', 1280),
     'water', jsonb_build_object('reading', 0)));
+  bundle := public.contract_checkout_return(ca, actor, gen_random_uuid(),
+    (bundle->'checkout'->>'updatedAt')::timestamptz, 'standard');
+  bundle := public.contract_checkout_save_charge_modes(ca, actor,
+    (bundle->'checkout'->>'updatedAt')::timestamptz,
+    jsonb_build_object('rent', jsonb_build_object('mode', 'waived', 'reason', 'P05-3 fixture')));
   preview := public.contract_checkout_preview(ca);
   if jsonb_array_length(preview->'blockers') <> 0 then
     raise exception 'CHECK 1 FAILED: unexpected blockers %', preview->'blockers';
@@ -86,6 +95,7 @@ begin
   if (preview->>'finalChargesTotal')::numeric <> 240000 then
     raise exception 'CHECK 1 FAILED: final charges total %', preview->>'finalChargesTotal';
   end if;
+  hash_before := preview->>'snapshotHash';
   raise notice 'CHECK 1 ok';
 
   -- 2. A's unpaid invoice stays on A and is counted as existing debt.
@@ -121,15 +131,16 @@ begin
   end if;
   raise notice 'CHECK 3 ok';
 
-  -- 4. A's preview is unaffected by B's baseline row.
-  if public.contract_checkout_preview(ca)->>'finalChargesTotal' <> '240000' then
+  -- 4. A's returned preview is unaffected by B's baseline row (B reads belong to cb only).
+  preview := public.contract_checkout_preview(ca);
+  if preview->>'finalChargesTotal' <> '240000' or preview->>'snapshotHash' is distinct from hash_before then
     raise exception 'CHECK 4 FAILED: preview changed after B move-in';
   end if;
   raise notice 'CHECK 4 ok';
 
   -- 5. Nothing outside the fixture changed.
   if (select count(*) from public.invoices) - 1 <> start_invoices
-     or (select count(*) from public.meter_readings) - 3 <> start_readings then
+     or (select count(*) from public.meter_readings) - 5 <> start_readings then
     raise exception 'CHECK 5 FAILED: rows outside the fixture changed';
   end if;
   raise notice 'CHECK 5 ok';
