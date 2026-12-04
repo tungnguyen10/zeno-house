@@ -6,6 +6,8 @@ import type { ContractCreateDraftInput } from '~/utils/validators/contract-creat
 // Legacy wizard draft keys (localStorage) replaced by the server draft.
 const LEGACY_DRAFT_KEYS = ['contract-form:create']
 
+const DRAFT_SAVE_ERROR = 'Chưa lưu được bản nháp. Hệ thống sẽ thử lại khi bạn tiếp tục chỉnh sửa.'
+
 export function useContractCreateDraft(accountId: () => string) {
   const restoreGuard = createLatestGuard()
   let accountVersion = 0
@@ -13,6 +15,7 @@ export function useContractCreateDraft(accountId: () => string) {
   const payload = ref<ContractCreateDraftInput | null>(null)
   const saving = ref(false)
   const lastSavedAt = ref<string | null>(null)
+  const saveError = ref<string | null>(null)
 
   watch(accountId, () => {
     accountVersion++
@@ -20,6 +23,7 @@ export function useContractCreateDraft(accountId: () => string) {
     payload.value = null
     saving.value = false
     lastSavedAt.value = null
+    saveError.value = null
   }, { flush: 'sync' })
 
   if (typeof window !== 'undefined') {
@@ -48,9 +52,12 @@ export function useContractCreateDraft(accountId: () => string) {
           method: 'PUT',
           body: { payload: value },
         })
-        if (isCurrent()) lastSavedAt.value = res.data?.updatedAt ?? new Date().toISOString()
+        if (isCurrent()) {
+          lastSavedAt.value = res.data?.updatedAt ?? new Date().toISOString()
+          saveError.value = null
+        }
       }
-      catch { /* autosave is best effort */ }
+      catch { if (isCurrent()) saveError.value = DRAFT_SAVE_ERROR }
       finally { if (isCurrent()) saving.value = false }
     })
     return pendingSave
@@ -72,6 +79,7 @@ export function useContractCreateDraft(accountId: () => string) {
     saving.value = false
     payload.value = null
     lastSavedAt.value = null
+    saveError.value = null
     await pendingSave
     if (version !== accountVersion || owner !== accountId()) return
     try {
@@ -82,5 +90,5 @@ export function useContractCreateDraft(accountId: () => string) {
     }
   }
 
-  return { payload, restore, schedule, clear, saving, lastSavedAt }
+  return { payload, restore, schedule, clear, saving, lastSavedAt, saveError: readonly(saveError) }
 }

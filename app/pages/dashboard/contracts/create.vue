@@ -84,6 +84,18 @@ const { errors, apiError, isLoading, submitCreate, requestId, useRequestId } = u
 const draft = useContractCreateDraft(() => accountId.value)
 const createdContract = ref<ContractWithDetails | null>(null)
 
+// A compact autosave status line so a silently failed save is never mistaken for a saved one.
+const draftStatusIsError = computed(() => !draft.saving.value && !!draft.saveError.value)
+const draftStatusText = computed(() => {
+  if (draft.saving.value) return 'Đang lưu bản nháp…'
+  if (draft.saveError.value) return draft.saveError.value
+  if (draft.lastSavedAt.value) {
+    const time = new Date(draft.lastSavedAt.value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    return `Đã lưu bản nháp lúc ${time}`
+  }
+  return null
+})
+
 // DOCX readiness (PR4b): drives the primary button + post-create issue.
 const documentsApi = useContractDocuments(() => createdContract.value?.id ?? '')
 const docReadiness = ref<ContractDocumentReadiness | null>(null)
@@ -534,6 +546,15 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
       :back-to="'/dashboard/contracts'"
       back-label="Danh sách hợp đồng"
     />
+    <p
+      v-if="draftReady && !savedDraftPreserved && draftStatusText"
+      role="status"
+      aria-live="polite"
+      class="mb-4 text-xs"
+      :class="draftStatusIsError ? 'text-ui-danger' : 'text-ui-muted'"
+    >
+      {{ draftStatusText }}
+    </p>
 
     <!-- Done screen -->
     <section v-if="createdContract" class="rounded-xl border border-ui-border bg-ui-surface p-6 text-center">

@@ -32,6 +32,9 @@ const fetchApi = vi.fn()
 const saveDraft = vi.fn()
 const restoreDraft = vi.fn()
 const clearDraft = vi.fn()
+const draftSaving = ref(false)
+const draftLastSavedAt = ref<string | null>(null)
+const draftSaveError = ref<string | null>(null)
 const submitCreate = vi.fn()
 const useRequestIdMock = vi.fn()
 const fetchRooms = vi.fn()
@@ -46,6 +49,9 @@ beforeEach(() => {
   restoreDraft.mockReset().mockResolvedValue(null)
   saveDraft.mockReset()
   clearDraft.mockReset().mockResolvedValue(undefined)
+  draftSaving.value = false
+  draftLastSavedAt.value = null
+  draftSaveError.value = null
   submitCreate.mockReset().mockResolvedValue(null)
   useRequestIdMock.mockReset()
   fetchRooms.mockReset().mockReturnValue({ data: ref({ data: [A, B, C] }), status: ref('success') })
@@ -66,7 +72,10 @@ beforeEach(() => {
     errors: ref({}), apiError: ref(null), isLoading: ref(false), submitCreate,
     requestId: ref('11111111-1111-4111-8111-111111111111'), useRequestId: useRequestIdMock,
   }))
-  vi.stubGlobal('useContractCreateDraft', () => ({ restore: restoreDraft, schedule: saveDraft, clear: clearDraft }))
+  vi.stubGlobal('useContractCreateDraft', () => ({
+    restore: restoreDraft, schedule: saveDraft, clear: clearDraft,
+    saving: draftSaving, lastSavedAt: draftLastSavedAt, saveError: draftSaveError,
+  }))
 })
 
 function mountPage() {
@@ -262,6 +271,15 @@ describe('Create contract room handoff', () => {
     await flushPromises()
     await input(wrapper, 'Giá thuê (đ)').setValue('1900')
     expect(saveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ request_id: '11111111-1111-4111-8111-111111111111' }))
+    wrapper.unmount()
+  })
+
+  it('shows the autosave error message in the status line', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    draftSaveError.value = 'Chưa lưu được bản nháp. Hệ thống sẽ thử lại khi bạn tiếp tục chỉnh sửa.'
+    await nextTick()
+    expect(wrapper.get('[role="status"]').text()).toBe('Chưa lưu được bản nháp. Hệ thống sẽ thử lại khi bạn tiếp tục chỉnh sửa.')
     wrapper.unmount()
   })
 
