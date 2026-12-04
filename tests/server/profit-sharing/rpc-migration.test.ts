@@ -11,6 +11,38 @@ const SIGNATURES = [
   'public.mutate_profit_distribution(text, uuid, jsonb, uuid)',
 ]
 
+// PL/pgSQL ends an IF/ELSIF condition at the first top-level THEN, so a CASE there must be parenthesized.
+function unparenthesizedCaseInCondition(sql: string): string[] {
+  const code = sql.replace(/--[^\n]*/g, '').replace(/'(?:[^']|'')*'/g, "''")
+  const offenders: string[] = []
+  for (const start of code.matchAll(/(?<!end )\b(?:if|elsif)\b/g)) {
+    let depth = 0
+    for (const token of code.slice(start.index + start[0].length).matchAll(/\(|\)|\b(?:then|case)\b/g)) {
+      if (token[0] === '(') depth += 1
+      else if (token[0] === ')') depth -= 1
+      else if (depth === 0 && token[0] === 'then') break
+      else if (depth === 0) {
+        offenders.push(code.slice(start.index, start.index + 80))
+        break
+      }
+    }
+  }
+  return offenders
+}
+
+describe('PL/pgSQL parser pitfalls', () => {
+  it('flags a CASE directly inside an IF condition', () => {
+    const bad = "if a or p - case x when 'a' then array[1] else array[2] end <> '{}' then raise exception 'x'; end if;"
+    expect(unparenthesizedCaseInCondition(bad)).toHaveLength(1)
+    expect(unparenthesizedCaseInCondition(bad.replace('case x', '(case x').replace('end <>', 'end) <>'))).toHaveLength(0)
+  })
+
+  it('has no unparenthesized CASE in any IF/ELSIF condition', () => {
+    expect(unparenthesizedCaseInCondition(raw)).toEqual([])
+    expect(unparenthesizedCaseInCondition(fixture)).toEqual([])
+  })
+})
+
 describe('profit sharing RPC migration', () => {
   it('is one transaction with a lock timeout', () => {
     expect(raw.trimStart().startsWith('-- ')).toBe(true)

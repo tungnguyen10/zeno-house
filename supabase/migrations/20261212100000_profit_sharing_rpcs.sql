@@ -285,10 +285,10 @@ declare
 begin
   if p_action is null or p_action not in ('create', 'void') or jsonb_typeof(p_payload) is distinct from 'object'
     or (p_action = 'create') <> (p_distribution_id is null)
-    or p_payload - case p_action
+    or p_payload - (case p_action
       when 'create' then array['building_id', 'period_year', 'period_month', 'shareholder_id', 'amount', 'paid_date',
         'operation_id', 'method', 'reference', 'note']
-      else array['void_reason'] end <> '{}'::jsonb then
+      else array['void_reason'] end) <> '{}'::jsonb then
     raise exception 'PROFIT_SHARE_INVALID';
   end if;
 
