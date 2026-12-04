@@ -40,6 +40,36 @@ Local and production share Supabase. QA buildings use the same business services
 
 Follow accepted [database change control](../capabilities/database-change-control.md): reviewed SQL in `supabase/migrations/`, manual Supabase Dashboard SQL Editor execution; no automatic `supabase db push`. Document compatibility, object/grant/RLS changes, scoped backfill, verification queries and rollback/forward-fix before execution. Obtain explicit approval for destructive changes and historical repair. Regenerate database types after verified schema changes; never edit them by hand. Phase 00 requires no schema or data changes.
 
+### Production database safety policy (owner-approved 2026-12-04)
+
+There is one shared production Supabase database and no separate staging. Security and data integrity are mandatory gates and are never skipped for schedule.
+
+| Activity | Allowed? | Conditions |
+| --- | --- | --- |
+| Read-only queries (analysis, preflight, verification, reconciliation) | Yes | Bounded load; aggregate or redact sensitive data in results |
+| Additive, backward-compatible migration | Yes, after per-file approval | SQL, dependency, lock-impact, recovery and verification review first |
+| Fixture tests in `BEGIN … ROLLBACK` | Yes | Short `lock_timeout`/`statement_timeout`; must not touch real data or trigger email, push, webhook or other external side effects |
+| Full business testing inside a sanitized QA building | Yes | Fictional data only; same schema and business logic as real buildings |
+| Development or Preview writes to a real building | No | — |
+| Data repair, backfill, destructive SQL, RLS/grant changes, behavior change of a critical RPC/trigger | Only with separate explicit approval | Never as part of an additive migration |
+| `supabase db push` against shared production | No | — |
+| Test notifications to real tenants; edits to historical financial data | No | — |
+
+Agent migration procedure, applied one file at a time through the Supabase Management API after owner approval of that specific file (fall back to prepared SQL for the owner's SQL Editor if the API is unavailable):
+
+1. Inspect current schema and migration history.
+2. Review SQL, dependencies, backward compatibility and lock impact.
+3. Run read-only preflight.
+4. Present the change, risk and recovery plan.
+5. Wait for owner approval.
+6. Apply the single file.
+7. Run post-migration verification.
+8. Check RLS, grants, constraints and related RPCs.
+9. Regenerate database types when the schema changed.
+10. Record results in the change `verification.md` and in the agreed migration history.
+
+If any step fails, stop, report the cause and propose recovery. Every change carries verification evidence and a recovery path proportional to its risk.
+
 ## UI, automation and performance
 
 Use the existing UI quality workflow in `AGENTS.md`. Verify mobile/tablet/desktop, keyboard/focus/labels/contrast, loading/empty/error/success/disabled/offline states, unsaved changes and contextual validation when affected. Draft restoration must not overwrite a different room/building context.

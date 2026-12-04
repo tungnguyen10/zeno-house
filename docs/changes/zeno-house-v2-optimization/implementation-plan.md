@@ -63,3 +63,90 @@ Design: [Phase 01 decisions](./phase01-design.md). Evidence: [Phase 01 verificat
 - [x] T07 (source/prepared artifacts; live acceptance separate): Prevent stale room/building/account inheritance and future-dated meter prefills across contract handoff.
 - [x] T08-source: Complete scoped independent review and final local gates (4,605 tests, coverage, typecheck, lint, build, patterns, OKF); retain capability baselines with a pending reconciliation link and record AC01–18 evidence limits.
 - [ ] T08-live: Current-head remote CI, authenticated browser/device QA, SQL/catalog/concurrency/backup verification, capability promotion, maintainer review and release acceptance. Prepared source and SQL do not close these gates.
+
+## Safety track and Phase 02–10 task breakdown (discovery 2026-12-04)
+
+Source: read-only discovery at `master-implementation-plan@19af52ad` against the owner's Phase 02–10 brief. Every task follows the [production database safety policy](../../architecture/project-standards.md#production-database-safety-policy-owner-approved-2026-12-04), works test-first, lands as one commit on `master-implementation-plan` (owner decision 2026-12-04) and records evidence in the matching verification record. Type: **impl** = source change, **ver** = evidence only (code exists), **dec** = owner/product decision before code. DB: **none**, **ro** (read-only checks), **add** (additive migration, per-file approval), **qa** (sanitized QA building writes).
+
+Each task gets a detailed TDD step plan when it starts; it is not pre-written here, so it is based on the source as it stands then. Decisions D-01–D-10 are tracked below; dependent tasks stay blocked until resolved.
+
+### S — Safety track (P0, before Phase 02)
+
+- [ ] S1 impl/add: Atomic billing unissue (R-001). One RPC voids invoices, updates the period and writes the audit under a lock that rechecks payments; paid invoices are preserved. Fixture covers an injected failure plus a payment race in `BEGIN…ROLLBACK`. File: `server/services/billing/periods.ts:416-490`.
+- [ ] S2 impl/add: Payment idempotency (R-002). Stable operation ID from client through API to DB for single and bulk payments; same ID returns the original result, a changed payload is rejected. Files: `server/services/billing/payments.ts:101-205`, `record_bulk_payments`.
+- [ ] S3 ver/ro: Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
+- [ ] S4 dec+ver: Backup/recovery evidence (R-013): plan, retention, last recoverable point, agreed RPO/RTO. Owner supplies dashboard evidence (D-01).
+- [ ] S5 ver/ro: Reconcile migration history: record the five manually applied versions with the agreed mechanism (D-02), and decide rollout of `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention`.
+
+### Phase 02 — Tenant & Identity (mostly Keep; gaps are verification)
+
+- [ ] P02-1 ver/qa: Cross-building identity, conflict, busy-tenant and no-existence-leak acceptance matrix (P02-B/C) with negative tests for admin/owner/manager/tenant × full/basic/none and building switch (P02-F).
+- [ ] P02-2 impl: Concurrent quick-create with the same phone/identity creates one profile or a clear conflict; no auto-merge (P02-C). DB: none, or add if a constraint is needed.
+- [ ] P02-3 dec+impl: DOCX required-field list per template (D-03); readiness matches it (P02-E).
+- [ ] P02-4 ver: OCR stays flag-off; confirm runtime flag state, no real IDs (P02-G, R-012). Enabling needs D-04.
+
+### Phase 03 — Contract & Move-in
+
+- [ ] P03-1 impl: Contract create idempotency survives reload/lost response: persist `request_id` with the draft so a retry replays instead of conflicting (`useContractForm.ts:208-215`).
+- [ ] P03-2 impl: Visible autosave status; surface draft save errors instead of swallowing them (`useContractCreateDraft.ts:27-38`); confirm and test 30-day draft expiry on the server.
+- [ ] P03-3 dec+impl: Done screen shows real follow-ups (deposit receipt, DOCX, portal account, handover) per D-05.
+- [ ] P03-4 dec: Whether quick create records the actually received deposit as a separate payment (D-06; held-deposit formula unchanged, BR-010).
+- [ ] P03-5 ver: Amendments rollout status and appendix scope (not implemented today); record decision rather than build.
+
+### Phase 04 — Billing & Collection (after S1–S2)
+
+- [ ] P04-1 impl/ver: Fixture for 2–3 sequential contracts in one room per month (1200→1280→1400 → 80 + 120), including `legacy` checkout mode and a utility override. Overrides are keyed room+meter (`drafts.ts:251-252`); scope them per contract if the fixture fails.
+- [ ] P04-2 ver: Close/reopen against concurrent payment and two concurrent closes (R-006) in `BEGIN…ROLLBACK` fixtures.
+- [ ] P04-3 impl: Exception review links each blocker/warning to the exact row to fix (P04-D), reusing the existing draft codes.
+
+### Phase 05 — Renewal, Checkout & Settlement
+
+- [ ] P05-1 ver: Renewal successor/occupant/service inheritance and retry (no duplicate successor) with 0/1/many roommates (R-007 checks).
+- [ ] P05-2 ver: Settlement never refunds more than held = contract deposit − allocations − refunds; concurrent settlement commits once.
+- [ ] P05-3 ver/qa: Same-month turnover end-to-end (shares the P04-1 fixture) with the old tenant's debt kept.
+
+### Phase 06 — Finance & Operations
+
+- [ ] P06-1 impl: Real/QA/All scope for report snapshot, dashboard and export; Real is the default (R-009). Files: `server/repositories/operations-report/report.ts:76-105`, dashboard repository/cache.
+- [ ] P06-2 dec+impl: Clarify "total collected cash" (other income and reserve-allocated receipts) per D-07.
+- [ ] P06-3 dec: Multi-owner profit sharing (not implemented): basis, effective-dated ratios, rounding (D-08). No code before the decision.
+
+### Phase 07 — Tenant Portal & Communication (mostly Keep; gaps are device/runtime)
+
+- [ ] P07-1 ver: Push runtime gates: Vercel secrets, function duration ≥35 s, kill switch, QA-only recipients, real-device pilot (iOS/Android) (D-09).
+- [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices.
+
+### Phase 08 — Management Experience
+
+- [ ] P08-1 impl: Dashboard cache key includes a data version/invalidation and is proven scope-safe; QA exclusion shares P06-1.
+- [ ] P08-2 impl: Deep links preserve building/period/filter consistently; one shared route helper.
+- [ ] P08-3 dec: Global search: whether to build it, result types, permission scope (D-10).
+- [ ] P08-4 ver: Keyboard/focus/accessibility and mobile pass on representative management flows, with before/after step counts.
+
+### Phase 09 — Automation & Performance (separate changes; each needs a decision first)
+
+- [ ] P09-1 dec: Bank reconciliation — provider, credentials, matching policy (no integration exists; external dependency).
+- [ ] P09-2 dec+impl: Payment and expiry reminders — cadence, recipients, dedupe, kill switch; reuses the notification queue.
+- [ ] P09-3 ver: Confirm actual scheduler configuration (`vercel.json` declares no crons; Supabase Cron per docs).
+- [ ] P09-4 ver: Performance baseline (P95, payload, query count) on fictional data; no load test on production.
+
+### Phase 10 — Production Acceptance
+
+- [ ] P10-1 dec: E2E tooling. No Playwright today; adding it is a dependency install needing approval.
+- [ ] P10-2 ver/qa: Full lifecycle scenario in a sanitized QA building (RG-01–25 applicable rows).
+- [ ] P10-3 ver: Isolated restore drill (needs S4), release sign-off and production smoke.
+
+### Open decisions
+
+| ID | Decision | Blocks |
+| --- | --- | --- |
+| D-01 | Backup plan/retention/RPO/RTO evidence source | S4, P10-3 |
+| D-02 | Migration-history mechanism for manually applied versions (`migration repair` vs a record table) | S5 |
+| D-03 | Required tenant/lessor fields per DOCX template | P02-3 |
+| D-04 | OCR launch (consent, provider, retention, budget) | P02-4 enablement |
+| D-05 | What the contract Done screen must show and which items block | P03-3 |
+| D-06 | Record actual deposit receipt during quick create? | P03-4 |
+| D-07 | Definition of "total collected cash" | P06-2 |
+| D-08 | Multi-owner profit-sharing rules | P06-3 |
+| D-09 | Push pilot buildings, latency/retry target, production sign-off | P07-1 |
+| D-10 | Global search scope | P08-3 |
