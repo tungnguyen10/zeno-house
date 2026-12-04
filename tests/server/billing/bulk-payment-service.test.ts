@@ -9,6 +9,9 @@ const findManyInvoices = vi.fn()
 const findManyPeriods = vi.fn()
 const findInvoice = vi.fn()
 const findPeriod = vi.fn()
+const assertBuildingScope = vi.fn()
+
+vi.mock('../../../server/utils/scope', () => ({ assertBuildingScope }))
 
 vi.mock('#supabase/server', () => ({
   serverSupabaseClient: vi.fn(async () => ({
@@ -63,6 +66,7 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     findManyPeriods.mockImplementation(async (_event, ids: string[]) =>
       ids.map(id => buildPeriod({ id, buildingId: 'building-1' })),
     )
+    assertBuildingScope.mockResolvedValue(undefined)
   })
 
   function rowFromPayment(p: ReturnType<typeof buildInvoicePayment>) {
@@ -271,7 +275,19 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
     await expect(InvoicePaymentService.recordBatch(event(), user(), {
       payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
-    })).rejects.toMatchObject({ statusCode: 409 })
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      data: {
+        error: {
+          message: 'Mã thao tác thanh toán đã được dùng cho dữ liệu khác. Vui lòng tải lại và thử lại.',
+        },
+      },
+    })
+    await expect(InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })).rejects.not.toMatchObject({
+      data: { error: { details: expect.anything() } },
+    })
   })
 
   it('returns 503 instead of a non-idempotent fallback when the rpc is missing', async () => {
@@ -281,5 +297,92 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
       payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
     })).rejects.toMatchObject({ statusCode: 503 })
     expect(rpcMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe('record() replay with operation_id past the point of commit', () => {
+    function paidEvent() {
+      return { context: {}, node: { req: { headers: {} } } } as never
+    }
+
+    it('replays a single payment through the rpc when balance is already 0 and period is closed', async () => {
+      const paidInvoice = buildInvoice({
+        id: 'invoice-1',
+        status: 'paid',
+        paidAmount: 500_000,
+        balanceAmount: 0,
+        totalAmount: 500_000,
+      })
+      findInvoice.mockResolvedValueOnce(paidInvoice).mockResolvedValueOnce(paidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: paidInvoice.billingPeriodId, status: 'closed' }))
+      const rpcPayment = buildInvoicePayment({ amount: 500_000 })
+      rpcMock.mockResolvedValueOnce({ data: [rowFromPayment(rpcPayment)], error: null })
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      const result = await InvoicePaymentService.record(paidEvent(), user(), paidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+        operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      })
+
+      expect(rpcMock).toHaveBeenCalledWith('record_bulk_payments_idempotent', expect.objectContaining({
+        p_operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      }))
+      expect(result.payment.id).toBe(rpcPayment.id)
+      expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), user(), 'building-1', 'write')
+    })
+
+    it('rejects the same balance-0 input with a 400 and never calls the rpc when operation_id is absent', async () => {
+      const paidInvoice = buildInvoice({
+        id: 'invoice-1',
+        status: 'paid',
+        paidAmount: 500_000,
+        balanceAmount: 0,
+        totalAmount: 500_000,
+      })
+      findInvoice.mockResolvedValueOnce(paidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: paidInvoice.billingPeriodId, status: 'closed' }))
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      await expect(InvoicePaymentService.record(paidEvent(), user(), paidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+      })).rejects.toMatchObject({ statusCode: 422 })
+      expect(rpcMock).not.toHaveBeenCalled()
+    })
+
+    it('reaches the rpc for a void invoice when operation_id is present', async () => {
+      const voidInvoice = buildInvoice({ id: 'invoice-1', status: 'void', balanceAmount: 0 })
+      findInvoice.mockResolvedValueOnce(voidInvoice).mockResolvedValueOnce(voidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: voidInvoice.billingPeriodId }))
+      const rpcPayment = buildInvoicePayment({ amount: 500_000 })
+      rpcMock.mockResolvedValueOnce({ data: [rowFromPayment(rpcPayment)], error: null })
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      const result = await InvoicePaymentService.record(paidEvent(), user(), voidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+        operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      })
+
+      expect(rpcMock).toHaveBeenCalledTimes(1)
+      expect(result.payment.id).toBe(rpcPayment.id)
+    })
+
+    it('rejects a void invoice with a 409 and never calls the rpc when operation_id is absent', async () => {
+      const voidInvoice = buildInvoice({ id: 'invoice-1', status: 'void', balanceAmount: 0 })
+      findInvoice.mockResolvedValueOnce(voidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: voidInvoice.billingPeriodId }))
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      await expect(InvoicePaymentService.record(paidEvent(), user(), voidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+      })).rejects.toMatchObject({ statusCode: 409 })
+      expect(rpcMock).not.toHaveBeenCalled()
+    })
   })
 })

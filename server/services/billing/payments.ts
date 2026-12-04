@@ -99,8 +99,17 @@ export const InvoicePaymentService = {
 
     const invoice = await InvoiceRepository.findByIdentifier(event, invoiceId)
     if (!invoice) throwNotFound('Không tìm thấy hoá đơn')
-    if (invoice.status === 'void') throwConflict('Hoá đơn đã huỷ — không thể ghi nhận thanh toán')
-    if (input.amount > invoice.balanceAmount) {
+
+    // A caller-supplied operation_id means this may be a retry of a request
+    // whose response was lost after the RPC already committed (invoice is
+    // now fully paid / its period closed). These three business pre-checks
+    // read post-commit state, so they would reject a legitimate replay with
+    // a 400/409 before the idempotent RPC ever runs. Skip them when
+    // operation_id is present — the RPC re-validates all three on a true
+    // first attempt, so a genuinely invalid first call is still rejected.
+    const isReplay = Boolean(input.operation_id)
+    if (!isReplay && invoice.status === 'void') throwConflict('Hoá đơn đã huỷ — không thể ghi nhận thanh toán')
+    if (!isReplay && input.amount > invoice.balanceAmount) {
       throwValidationError('Số tiền vượt quá công nợ còn lại của hoá đơn', {
         balance: invoice.balanceAmount,
         amount: input.amount,
@@ -122,7 +131,7 @@ export const InvoicePaymentService = {
     const period = await BillingPeriodRepository.findById(event, invoice.billingPeriodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
-    if (period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
+    if (!isReplay && period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
 
     const result = await this.recordBatch(event, user, {
       operation_id: input.operation_id,
