@@ -23,6 +23,7 @@ import type {
 } from '~/utils/validators/billing'
 import type { IssueAndPayInput } from '~/utils/validators/billing-issue-pay'
 import type { MeterReadingBulkInput } from '~/utils/validators/meter-readings'
+import { createRetryOperation } from '~/utils/retry-operation'
 
 export interface SaveReadingsOptions {
   refresh?: boolean
@@ -241,17 +242,15 @@ export function useBillingPeriodWorkspace(
     return resp.data
   }
 
-  // Kept across a failed attempt so a retry after a lost response replays it.
-  let pendingUnissue: { reason: string, operationId: string } | null = null
+  const unissueOperation = createRetryOperation()
 
   async function unissue(reason: string): Promise<{ voided: number; retained: number; status: BillingPeriod['status'] }> {
     if (!id.value) throw new Error('No period id')
-    if (pendingUnissue?.reason !== reason) pendingUnissue = { reason, operationId: crypto.randomUUID() }
     const resp = await apiFetch<ApiSuccess<{ voided: number; retained: number; status: BillingPeriod['status'] }>>(
       `/api/billing/periods/${id.value}/unissue`,
-      { method: 'POST', body: { reason, operation_id: pendingUnissue.operationId } },
+      { method: 'POST', body: { reason, operation_id: unissueOperation.idFor(reason) } },
     )
-    pendingUnissue = null
+    unissueOperation.settle()
     await Promise.all([loadInvoices(), loadGrid(), loadAudit()])
     return resp.data
   }
