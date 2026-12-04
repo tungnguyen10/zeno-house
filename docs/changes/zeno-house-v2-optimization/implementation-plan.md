@@ -75,22 +75,23 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 - [ ] S1 impl/add: Atomic billing unissue (R-001). One RPC voids invoices, updates the period and writes the audit under a lock that rechecks payments; paid invoices are preserved. Fixture covers an injected failure plus a payment race in `BEGIN…ROLLBACK`. File: `server/services/billing/periods.ts:416-490`.
 - [ ] S2 impl/add: Payment idempotency (R-002). Stable operation ID from client through API to DB for single and bulk payments; same ID returns the original result, a changed payload is rejected. Files: `server/services/billing/payments.ts:101-205`, `record_bulk_payments`.
 - [ ] S3 ver/ro: Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
-- [ ] S4 dec+ver: Backup/recovery evidence (R-013): plan, retention, last recoverable point, agreed RPO/RTO. Owner supplies dashboard evidence (D-01).
+- [ ] S4 ver/ro: Recovery evidence (R-013). Confirmed 2026-12-04: Free plan, zero backups, PITR off. Take a manual logical backup before the next migration (S1).
+- [ ] S6 impl: Daily encrypted logical backup + Storage backup outside Supabase with 14/8/6 retention, plus restore runbook (D-01). Needs a runner/secret/storage choice and approval for the secret.
 - [ ] S5 ver/ro: Reconcile migration history: record the five manually applied versions with the agreed mechanism (D-02), and decide rollout of `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention`.
 
 ### Phase 02 — Tenant & Identity (mostly Keep; gaps are verification)
 
 - [ ] P02-1 ver/qa: Cross-building identity, conflict, busy-tenant and no-existence-leak acceptance matrix (P02-B/C) with negative tests for admin/owner/manager/tenant × full/basic/none and building switch (P02-F).
 - [ ] P02-2 impl: Concurrent quick-create with the same phone/identity creates one profile or a clear conflict; no auto-merge (P02-C). DB: none, or add if a constraint is needed.
-- [ ] P02-3 dec+impl: DOCX required-field list per template (D-03); readiness matches it (P02-E).
-- [ ] P02-4 ver: OCR stays flag-off; confirm runtime flag state, no real IDs (P02-G, R-012). Enabling needs D-04.
+- [ ] P02-3 impl: Per-template DOCX required fields checked at issue time (D-03).
+- [ ] P02-4 ver: OCR stays off until privacy/security/benchmark gates pass; human confirmation required (D-04).
 
 ### Phase 03 — Contract & Move-in
 
 - [ ] P03-1 impl: Contract create idempotency survives reload/lost response: persist `request_id` with the draft so a retry replays instead of conflicting (`useContractForm.ts:208-215`).
 - [ ] P03-2 impl: Visible autosave status; surface draft save errors instead of swallowing them (`useContractCreateDraft.ts:27-38`); confirm and test 30-day draft expiry on the server.
-- [ ] P03-3 dec+impl: Done screen shows real follow-ups (deposit receipt, DOCX, portal account, handover) per D-05.
-- [ ] P03-4 dec: Whether quick create records the actually received deposit as a separate payment (D-06; held-deposit formula unchanged, BR-010).
+- [ ] P03-3 impl: Action-oriented Done screen from server state (D-05).
+- [ ] P03-4 impl: Record none/partial/full deposit receipt during create, separate from agreed deposit (D-06). Held-deposit formula unchanged until D-11.
 - [ ] P03-5 ver: Amendments rollout status and appendix scope (not implemented today); record decision rather than build.
 
 ### Phase 04 — Billing & Collection (after S1–S2)
@@ -102,25 +103,25 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 ### Phase 05 — Renewal, Checkout & Settlement
 
 - [ ] P05-1 ver: Renewal successor/occupant/service inheritance and retry (no duplicate successor) with 0/1/many roommates (R-007 checks).
-- [ ] P05-2 ver: Settlement never refunds more than held = contract deposit − allocations − refunds; concurrent settlement commits once.
+- [ ] P05-2 ver (+impl per D-11): Settlement refund cap and single commit under concurrency.
 - [ ] P05-3 ver/qa: Same-month turnover end-to-end (shares the P04-1 fixture) with the old tenant's debt kept.
 
 ### Phase 06 — Finance & Operations
 
 - [ ] P06-1 impl: Real/QA/All scope for report snapshot, dashboard and export; Real is the default (R-009). Files: `server/repositories/operations-report/report.ts:76-105`, dashboard repository/cache.
-- [ ] P06-2 dec+impl: Clarify "total collected cash" (other income and reserve-allocated receipts) per D-07.
-- [ ] P06-3 dec: Multi-owner profit sharing (not implemented): basis, effective-dated ratios, rounding (D-08). No code before the decision.
+- [ ] P06-2 impl: Separate revenue / collection / cash flow / deposit / offset / refund metrics with formulas (D-07).
+- [ ] P06-3 impl/add: Multi-owner effective-dated ratios, distributable profit and recorded actual distribution (D-08); no automatic payout.
 
 ### Phase 07 — Tenant Portal & Communication (mostly Keep; gaps are device/runtime)
 
-- [ ] P07-1 ver: Push runtime gates: Vercel secrets, function duration ≥35 s, kill switch, QA-only recipients, real-device pilot (iOS/Android) (D-09).
+- [ ] P07-1 ver/qa: Push pilot in the QA building first (D-09): Vercel secrets, function duration ≥35 s, kill switch, primary + roommate test devices.
 - [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices.
 
 ### Phase 08 — Management Experience
 
 - [ ] P08-1 impl: Dashboard cache key includes a data version/invalidation and is proven scope-safe; QA exclusion shares P06-1.
 - [ ] P08-2 impl: Deep links preserve building/period/filter consistently; one shared route helper.
-- [ ] P08-3 dec: Global search: whether to build it, result types, permission scope (D-10).
+- [ ] P08-3 impl: Scoped search for core entities reusing existing APIs/PostgreSQL (D-10).
 - [ ] P08-4 ver: Keyboard/focus/accessibility and mobile pass on representative management flows, with before/after step counts.
 
 ### Phase 09 — Automation & Performance (separate changes; each needs a decision first)
@@ -136,17 +137,20 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 - [ ] P10-2 ver/qa: Full lifecycle scenario in a sanitized QA building (RG-01–25 applicable rows).
 - [ ] P10-3 ver: Isolated restore drill (needs S4), release sign-off and production smoke.
 
-### Open decisions
+### Decision register (owner decisions 2026-12-04)
 
-| ID | Decision | Blocks |
-| --- | --- | --- |
-| D-01 | Backup plan/retention/RPO/RTO evidence source | S4, P10-3 |
-| D-02 | Migration-history mechanism for manually applied versions (`migration repair` vs a record table) | S5 |
-| D-03 | Required tenant/lessor fields per DOCX template | P02-3 |
-| D-04 | OCR launch (consent, provider, retention, budget) | P02-4 enablement |
-| D-05 | What the contract Done screen must show and which items block | P03-3 |
-| D-06 | Record actual deposit receipt during quick create? | P03-4 |
-| D-07 | Definition of "total collected cash" | P06-2 |
-| D-08 | Multi-owner profit-sharing rules | P06-3 |
-| D-09 | Push pilot buildings, latency/retry target, production sign-off | P07-1 |
-| D-10 | Global search scope | P08-3 |
+Decisions are design direction. Each is reconciled with accepted capabilities and current source before behavior changes; conflicts are reported, not silently resolved.
+
+| ID | Decision | Acceptance criteria | Tasks | Conflict / blocker found |
+| --- | --- | --- | --- | --- |
+| D-01 Backup | Stay on Supabase Free if confirmed. Daily logical backup, encrypted copy outside Supabase. Retention 14 daily / 8 weekly / 6 monthly. Target RPO ≤ 24 h, RTO ≤ 4 h. Separate Storage backup, risk-based pre-migration backup, monthly restore drill on an independent target. | A scheduled job produces a dated encrypted dump plus a Storage copy and enforces retention. A restore into an isolated database reconciles row counts and key financial totals within the RTO. Targets count as met only after a recorded restore. | S4, S6, P10-3 | Management API 2026-12-04: org plan `free`, `backups: 0`, PITR off, so **production currently has no backup**. Runner, secrets and off-Supabase storage provider still need choosing. |
+| D-02 Migration history | `supabase migration repair` syncs `schema_migrations`. Exactly the five applied versions, after owner-approved preflight. Never rerun SQL or `db push`. Docs keep provenance only. | History lists `20261205090000`, `20261208095000`, `20261208100000`, `20261208110000`, `20261208120000` as applied. Unapplied `20261206090000` and `20261208090000` stay absent. | S5 | Supabase CLI cannot write `~/.supabase` inside the agent sandbox; the owner may need to run the repair command. |
+| D-03 DOCX | Required fields per template, checked at issue time. | Each template declares its own required fields; issue rejects with the list of missing fields; contract creation itself is not blocked. | P02-3 | — |
+| D-04 OCR | Optional, human confirmation, privacy/security/benchmark gates before enabling. | Flag stays off until gates have evidence; extracted values never save without explicit user confirmation. | P02-4 | — |
+| D-05 Done screen | Action-oriented: status plus remaining work; no extra mandatory steps. | Shows the real state of deposit receipt, DOCX, portal account and handover, with a link to each pending action; never reports a follow-up as done without server state. | P03-3 | — |
+| D-06 Deposit receipt | Allow recording the actually received deposit in the create flow, kept separate from the agreed deposit; supports none, partial and full. | Receipt is a separate `deposit` payment (atomic with create or a clearly separate step); agreed amount unchanged; UI shows agreed vs received vs outstanding. | P03-4 | **Conflict:** accepted `contract-payments` capability defines held deposit = contract deposit − allocations − refunds, independent of receipts. With partial receipts, settlement could refund more than was actually received. Needs a refund-cap decision (D-11) before P05-2. |
+| D-07 Collection | Separate issued revenue, collection by invoice period, cash flow by transaction date, deposits, offsets and refunds; no double counting. | Each metric has a written formula and source; a fixture month with deposit, offset, refund, other income and reserve shows every amount counted exactly once. | P06-2 | Current `totalCollectedCash` adds all other income, including reserve-allocated receipts (`server/services/operations-report/report.ts:162-172`). |
+| D-08 Profit sharing | Multiple owners, effective-dated ratios, distributable profit and recorded actual distribution; no automatic money movement. | Ratios per period total 100% with a defined rounding remainder rule; distributable and actually distributed amounts are stored separately with history. | P06-3 | Not implemented; no owner-share tables exist. Needs additive schema. |
+| D-09 Push pilot | QA building first; real buildings after approval. Primary tenant and eligible roommates both receive. | QA pilot delivers only to test devices; a real building is enabled only by recorded approval; primary and roommate receive invoice notifications; a departed roommate does not. | P07-1 | Vercel secrets, function duration and kill switch are still unverified. |
+| D-10 Search | Scoped search for core entities, reusing existing APIs and PostgreSQL. | Returns only entities in the actor's building scope; no PII beyond the actor's access level; no new search engine. | P08-3 | — |
+| D-11 Refund cap (proposed) | Pending owner decision: when receipts are partial, cap refunds at held deposit (current capability) or at actually received funds. | — | P05-2 | Raised by D-06. |
