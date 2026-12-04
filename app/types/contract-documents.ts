@@ -33,4 +33,5 @@ export interface ContractDocumentMissing {
 export interface ContractDocumentReadiness {
   ready: boolean
   missing: ContractDocumentMissing[]
+  template: { key: string; version: number }
 }
