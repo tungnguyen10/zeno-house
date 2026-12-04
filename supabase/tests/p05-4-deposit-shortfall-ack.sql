@@ -19,6 +19,9 @@ declare
   t2 uuid := gen_random_uuid();
   c1 uuid := gen_random_uuid();
   c2 uuid := gen_random_uuid();
+  r3 uuid := gen_random_uuid();
+  t3 uuid := gen_random_uuid();
+  c3 uuid := gen_random_uuid();
   actor uuid;
   op1 uuid := gen_random_uuid();
   p jsonb;
@@ -33,16 +36,21 @@ begin
     values (b, 'P05-4 ack fixture', 'Fixture', 'p054a-' || b::text, 'p054a-' || b::text);
   insert into public.rooms(id, building_id, room_number, code, slug) values
     (r1, b, '101', 'p054a-' || r1::text, 'p054a-' || r1::text),
-    (r2, b, '102', 'p054a-' || r2::text, 'p054a-' || r2::text);
+    (r2, b, '102', 'p054a-' || r2::text, 'p054a-' || r2::text),
+    (r3, b, '103', 'p054a-' || r3::text, 'p054a-' || r3::text);
   insert into public.tenants(id, full_name, phone, code) values
     (t1, 'P05-4 ack tenant 1', '+999' || lpad((floor(random() * 100000000000))::bigint::text, 11, '0'), 'p054a-' || t1::text),
-    (t2, 'P05-4 ack tenant 2', '+999' || lpad((floor(random() * 100000000000))::bigint::text, 11, '0'), 'p054a-' || t2::text);
+    (t2, 'P05-4 ack tenant 2', '+999' || lpad((floor(random() * 100000000000))::bigint::text, 11, '0'), 'p054a-' || t2::text),
+    (t3, 'P05-4 ack tenant 3', '+999' || lpad((floor(random() * 100000000000))::bigint::text, 11, '0'), 'p054a-' || t3::text);
   insert into public.contracts(id, contract_code, building_id, room_id, tenant_id,
     start_date, end_date, monthly_rent, deposit, payment_due_day, occupant_count)
     values (c1, 'p054a-' || c1::text, b, r1, t1, '2026-01-01', '2026-12-31', 3000000, 5000000, 5, 1);
   insert into public.contracts(id, contract_code, building_id, room_id, tenant_id,
     start_date, end_date, monthly_rent, deposit, payment_due_day, occupant_count)
     values (c2, 'p054a-' || c2::text, b, r2, t2, '2026-01-01', '2026-12-31', 3000000, 3000000, 5, 1);
+  insert into public.contracts(id, contract_code, building_id, room_id, tenant_id,
+    start_date, end_date, monthly_rent, deposit, payment_due_day, occupant_count)
+    values (c3, 'p054a-' || c3::text, b, r3, t3, '2026-01-01', '2026-12-31', 3000000, 1000000, 5, 1);
 
   insert into public.contract_payments(contract_id, payment_type, amount, paid_at)
     values (c1, 'deposit', 2000000, '2026-01-01');
@@ -53,6 +61,11 @@ begin
     jsonb_build_object('actual_return_date', '2026-06-30', 'reason', 'P05-4 ack fixture'));
   perform public.contract_checkout_save(c2, actor,
     jsonb_build_object('actual_return_date', '2026-06-30', 'reason', 'P05-4 ack fixture'));
+  perform public.contract_checkout_save(c3, actor,
+    jsonb_build_object('actual_return_date', '2026-06-30', 'reason', 'P05-4 ack fixture'));
+  -- The reconciliation blocker applies to settlement mode only: c1/c2 settlement, c3 standard.
+  update public.contract_checkouts set financial_mode = 'settlement' where contract_id in (c1, c2);
+  update public.contract_checkouts set financial_mode = 'standard' where contract_id = c3;
 
   -- 1. Shortfall is reported and blocks the preview.
   p := public.contract_checkout_preview(c1);
@@ -150,6 +163,14 @@ begin
     raise exception 'CHECK 7 FAILED: failed=% message=%', failed, msg;
   end if;
   raise notice 'CHECK 7 ok';
+
+  -- 8. Standard mode with a shortfall reports it but adds no reconciliation blocker.
+  p := public.contract_checkout_preview(c3);
+  if (p->>'depositShortfall')::numeric <> 1000000
+     or p->'blockers' ? 'CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED' then
+    raise exception 'CHECK 8 FAILED: %', p;
+  end if;
+  raise notice 'CHECK 8 ok';
 end $$;
 
 rollback;

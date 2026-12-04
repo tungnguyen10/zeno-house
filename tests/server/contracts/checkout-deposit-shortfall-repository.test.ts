@@ -37,7 +37,6 @@ describe('CheckoutRepository.ackDepositShortfall', () => {
 
   it.each([
     ['CHECKOUT_ALREADY_CONFIRMED', 409],
-    ['CHECKOUT_DRAFT_REQUIRED', 422],
     ['CHECKOUT_OPERATION_REQUIRED', 422],
     ['CHECKOUT_CONTRACT_NOT_FOUND', 404],
   ])('keeps mapping pre-existing %s as before (status %i)', async (code, status) => {
@@ -45,6 +44,23 @@ describe('CheckoutRepository.ackDepositShortfall', () => {
     const { CheckoutRepository } = await import('../../../server/repositories/checkout')
     const error = await CheckoutRepository.ackDepositShortfall(event, 'contract-1', 'actor-1', input).catch(e => e)
     expect(error.statusCode).toBe(status)
+  })
+
+  it('gives the ack path its own draft-required message', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'CHECKOUT_DRAFT_REQUIRED' } })
+    const { CheckoutRepository } = await import('../../../server/repositories/checkout')
+    const error = await CheckoutRepository.ackDepositShortfall(event, 'contract-1', 'actor-1', input).catch(e => e)
+    expect(error.statusCode).toBe(422)
+    expect(error.data.error.message).toBe('Cần lưu hồ sơ trả phòng trước khi xác nhận thiếu cọc.')
+    expect(error.data.error.details.reason).toBe('CHECKOUT_DRAFT_REQUIRED')
+  })
+
+  it('maps a reused operation id (Postgres 23505) to the ack conflict instead of a 500', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } })
+    const { CheckoutRepository } = await import('../../../server/repositories/checkout')
+    const error = await CheckoutRepository.ackDepositShortfall(event, 'contract-1', 'actor-1', input).catch(e => e)
+    expect(error.statusCode).toBe(409)
+    expect(error.data.error.details.reason).toBe('CHECKOUT_DEPOSIT_ACK_CONFLICT')
   })
 
   it('fails with HTTP 503 CHECKOUT_DEPOSIT_ACK_NOT_READY when the RPC is not deployed yet', async () => {

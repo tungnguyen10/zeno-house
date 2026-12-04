@@ -47,7 +47,7 @@ const shortfallAck = computed(() => props.bundle?.depositShortfallAck ?? null)
 const shortfallAcked = computed(() => shortfall.value > 0 && shortfallAck.value?.amount === shortfall.value)
 // A stale ack (amount no longer equals the shortfall) must be re-confirmed.
 const shortfallNeedsAck = computed(() => shortfall.value > 0 && !shortfallAcked.value)
-const showShortfall = computed(() => returned.value && !legacyReturn.value && !statement.value && shortfall.value > 0)
+const showShortfall = computed(() => returned.value && settlementPilot.value && !statement.value && shortfall.value > 0)
 const ackOpen = ref(false)
 const ackReason = ref('')
 const ackError = ref<string | null>(null)
@@ -374,7 +374,7 @@ const confirmationContent = computed(() => {
         <UiAlert v-if="showShortfall && shortfallNeedsAck" severity="warning" data-testid="deposit-shortfall-callout">
           <p class="break-words">Mới nhận {{ formatCurrency(bundle.depositReceived ?? 0) }} / {{ formatCurrency(bundle.depositAgreed ?? 0) }} tiền cọc. Ghi nhận khoản cọc còn thiếu ở mục Thanh toán, hoặc xác nhận số cọc thực nhận để tiếp tục quyết toán.</p>
           <div class="mt-2 flex flex-wrap gap-2">
-            <UiButton v-if="canSettle" size="sm" variant="secondary" :disabled="pending" @click="openAck">Xác nhận số cọc thực nhận</UiButton>
+            <UiButton v-if="canRefund" size="sm" variant="secondary" :disabled="pending" @click="openAck">Xác nhận số cọc thực nhận</UiButton>
           </div>
         </UiAlert>
         <p v-else-if="showShortfall && shortfallAck" class="break-words text-sm text-ui-muted" data-testid="deposit-shortfall-ack">Đã xác nhận thiếu cọc {{ formatCurrency(shortfallAck.amount) }}: {{ shortfallAck.reason }}</p>

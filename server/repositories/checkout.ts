@@ -18,6 +18,13 @@ function checkoutError(error: { message?: string; code?: string }, context: stri
       data: { error: { code: 'CHECKOUT_DEPOSIT_ACK_NOT_READY', message: 'Chức năng xác nhận thiếu cọc đang chờ cập nhật cơ sở dữ liệu. Vui lòng thử lại sau.' } },
     })
   }
+  // The operation id is unique across contracts; reusing it elsewhere is a replay conflict, not a server error.
+  if (context === ACK_DEPOSIT_SHORTFALL_RPC && error.code === '23505') {
+    throwConflict('Thao tác xác nhận này đã được ghi với nội dung khác.', { reason: 'CHECKOUT_DEPOSIT_ACK_CONFLICT' })
+  }
+  if (context === ACK_DEPOSIT_SHORTFALL_RPC && message.includes('CHECKOUT_DRAFT_REQUIRED')) {
+    throwValidationError('Cần lưu hồ sơ trả phòng trước khi xác nhận thiếu cọc.', { reason: 'CHECKOUT_DRAFT_REQUIRED' })
+  }
   if (/CHECKOUT_|SETTLEMENT_|REFUND_|CREDIT_|BILLING_PERIOD_LOCKED|BILLING_INVOICE_LOCKED/.test(message)) {
     if (message.includes('CHECKOUT_READING_REQUIRED')) throwValidationError('Cần nhập chỉ số cuối cho mọi đồng hồ tính theo lượng dùng.', { reason: 'CHECKOUT_READING_REQUIRED' })
     if (message.includes('CHECKOUT_BASELINE_REQUIRED')) throwValidationError('Chưa có chỉ số đầu hoặc mốc đã tính tiền để đối chiếu.', { reason: 'CHECKOUT_BASELINE_REQUIRED' })

@@ -16,7 +16,8 @@ create table public.contract_deposit_shortfall_acks (
 create index contract_deposit_shortfall_acks_contract_idx
   on public.contract_deposit_shortfall_acks (contract_id, created_at desc, id desc);
 alter table public.contract_deposit_shortfall_acks enable row level security;
-revoke all on table public.contract_deposit_shortfall_acks from anon, authenticated;
+revoke all on table public.contract_deposit_shortfall_acks from public, anon, authenticated;
+grant select, insert on table public.contract_deposit_shortfall_acks to service_role;
 
 create or replace function public.contract_deposit_shortfall_ack_immutable()
 returns trigger
@@ -27,6 +28,7 @@ as $$
 begin
   raise exception 'CHECKOUT_DEPOSIT_ACK_IMMUTABLE';
 end $$;
+revoke all on function public.contract_deposit_shortfall_ack_immutable() from public, anon, authenticated;
 
 create trigger contract_deposit_shortfall_acks_immutable
   before update or delete on public.contract_deposit_shortfall_acks
@@ -56,7 +58,7 @@ begin
  dep_received:=public.contract_deposit_received(c.id);
  dep_shortfall:=greatest(dep_agreed-dep_received,0);
  select * into dep_ack from public.contract_deposit_shortfall_acks where contract_id=c.id order by created_at desc,id desc limit 1;
- if dep_shortfall>0 and (dep_ack.id is null or dep_ack.amount<>dep_shortfall) then blockers:=blockers||jsonb_build_array('CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED'); end if;
+ if h.financial_mode='settlement' and dep_shortfall>0 and (dep_ack.id is null or dep_ack.amount<>dep_shortfall) then blockers:=blockers||jsonb_build_array('CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED'); end if;
  select coalesce(sum(balance_amount),0),coalesce(jsonb_agg(jsonb_build_object('id',id,'code',invoice_code,'dueDate',coalesce(due_date,c.end_date),'balance',balance_amount) order by due_date nulls last,id),'[]') into n,debts from public.invoices where contract_id=c.id and status<>'void' and balance_amount>0;
  select coalesce(sum(p.amount),0) into cash_collected from public.invoice_payments p join public.invoices i on i.id=p.invoice_id where i.contract_id=c.id and i.status<>'void' and p.deleted_at is null and p.funding_source='cash';
  if exists(select 1 from public.invoices i where i.contract_id=c.id and i.status<>'void' and (i.paid_amount is distinct from coalesce((select sum(p.amount) from public.invoice_payments p where p.invoice_id=i.id and p.deleted_at is null),0) or i.balance_amount is distinct from i.total_amount-i.paid_amount)) then blockers:=blockers||jsonb_build_array('CHECKOUT_INVOICE_TOTALS_INCONSISTENT'); end if;

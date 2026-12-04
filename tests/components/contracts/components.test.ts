@@ -215,6 +215,25 @@ describe('ContractBulkActionsBar', () => {
   })
 })
 
+describe('ContractDetailHero held deposit', () => {
+  const norm = (t: string) => t.replace(/\u00a0/g, ' ')
+  const heroText = (props: Record<string, unknown>) => mount(ContractDetailHero, { props: { contract: buildContract(), ...props }, global: { stubs } }).text()
+
+  it('shows the received-versus-agreed hint when the held deposit is below the agreement', () => {
+    const text = norm(heroText({ depositHeld: 0, depositAgreed: 3000000, depositReceived: 0 }))
+    expect(text).toContain('Đã nhận 0 ₫ / 3.000.000 ₫ theo hợp đồng')
+  })
+  it('hides the hint for fully received deposits or older bundles', () => {
+    expect(heroText({ depositHeld: 3000000, depositAgreed: 3000000, depositReceived: 3000000 })).not.toContain('Đã nhận')
+    expect(heroText({ depositHeld: 3000000 })).not.toContain('Đã nhận')
+  })
+  it('never presents the agreed contract deposit as held while the held value is unknown', () => {
+    const text = norm(heroText({}))
+    expect(text).not.toContain('3.000.000')
+    expect(text).toContain('Cọc đang giữ')
+  })
+})
+
 describe('ContractDetailHero', () => {
   it('renders stat tiles and exposes lifecycle actions via the Quản trị menu', async () => {
     const wrapper = mount(ContractDetailHero, {

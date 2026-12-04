@@ -135,14 +135,47 @@ begin
   if not failed or msg is distinct from 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED' then
     raise exception 'CHECK 7a FAILED: failed=% message=%', failed, msg;
   end if;
-  delete from public.contract_payments where id = pay_1m;
+  -- 7b. Once a statement exists, any deposit receipt delete, update or insert is rejected.
+  failed := false;
+  begin
+    delete from public.contract_payments where id = pay_1m;
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED' then
+    raise exception 'CHECK 7b FAILED: delete failed=% message=%', failed, msg;
+  end if;
+  failed := false;
+  begin
+    update public.contract_payments set amount = amount + 1 where id = pay_1m;
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED' then
+    raise exception 'CHECK 7c FAILED: update failed=% message=%', failed, msg;
+  end if;
+  failed := false;
+  begin
+    insert into public.contract_payments(contract_id, payment_type, amount, paid_at)
+      values (c1, 'deposit', 1000, '2026-07-01');
+  exception when others then
+    msg := sqlerrm;
+    failed := true;
+  end;
+  if not failed or msg is distinct from 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED' then
+    raise exception 'CHECK 7d FAILED: insert failed=% message=%', failed, msg;
+  end if;
   if not exists (select 1 from public.contract_payments where id = pay_3m)
-     or exists (select 1 from public.contract_payments where id = pay_1m) then
-    raise exception 'CHECK 7b FAILED: wrong receipts remain';
+     or not exists (select 1 from public.contract_payments where id = pay_1m) then
+    raise exception 'CHECK 7e FAILED: receipts changed';
   end if;
   raise notice 'CHECK 7 ok';
 
-  -- 8. Renewal moves the zero-held deposit source and the successor receipt funds it.
+  -- 8. Renewal moves the deposit source; held = least(agreed, predecessor + successor receipts).
+  insert into public.contract_payments(contract_id, payment_type, amount, paid_at)
+    values (c2, 'deposit', 1000000, '2026-01-02');
   perform public.renew_contract_atomic(c2, 'new_contract', '2027-12-31', 3500000,
     'P05-4 fixture', actor, gen_random_uuid(), gen_random_uuid());
   select id into succ from public.contracts where previous_contract_id = c2;
@@ -151,9 +184,9 @@ begin
     raise exception 'CHECK 8 FAILED: deposit source did not move to successor';
   end if;
   insert into public.contract_payments(contract_id, payment_type, amount, paid_at)
-    values (succ, 'deposit', 3000000, '2027-01-01');
+    values (succ, 'deposit', 1500000, '2027-01-01');
   v := public.contract_checkout_source_balance(src2);
-  if v <> 3000000 then raise exception 'CHECK 8 FAILED: expected 3000000 got %', v; end if;
+  if v <> least(3000000, 1000000 + 1500000) then raise exception 'CHECK 8 FAILED: expected 2500000 got %', v; end if;
   raise notice 'CHECK 8 ok';
 
   -- 9. Nothing outside the fixture contracts changed.

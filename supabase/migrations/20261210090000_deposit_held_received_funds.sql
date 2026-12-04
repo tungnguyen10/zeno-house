@@ -50,7 +50,14 @@ CREATE OR REPLACE FUNCTION public.contract_checkout_payment_guard()
 AS $function$
 declare source public.contract_checkout_sources%rowtype;
 begin
- if tg_op='INSERT' then return new; end if;
+ if tg_op='INSERT' then
+ if new.payment_type = 'deposit' and exists(select 1 from public.contract_checkout_statements s join public.contract_checkouts h on h.id=s.checkout_id where h.contract_id = new.contract_id) then raise exception 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED'; end if;
+ return new;
+ end if;
+ if (old.payment_type = 'deposit' and exists(select 1 from public.contract_checkout_statements s join public.contract_checkouts h on h.id=s.checkout_id where h.contract_id = old.contract_id))
+    or (tg_op = 'UPDATE' and new.payment_type = 'deposit' and exists(select 1 from public.contract_checkout_statements s join public.contract_checkouts h on h.id=s.checkout_id where h.contract_id = new.contract_id)) then
+ raise exception 'CHECKOUT_DEPOSIT_RECEIPT_ALLOCATED';
+ end if;
  select * into source from public.contract_checkout_sources where payment_id=old.id for update;
  if source.id is not null then
  if exists(select 1 from public.invoice_payments where checkout_source_id=source.id) or exists(select 1 from public.contract_checkout_refunds where source_id=source.id) or exists(select 1 from public.contract_checkout_statements s join public.contract_checkouts h on h.id=s.checkout_id where h.contract_id = source.contract_id) then raise exception 'CHECKOUT_RECEIPT_ALLOCATED'; end if;

@@ -152,6 +152,15 @@ describe('ContractCheckoutSection deposit reconciliation', () => {
     expect(norm(wrapper.text())).toContain(calloutText)
     expect(wrapper.text()).toContain('Xác nhận số cọc thực nhận')
   })
+  it('hides the callout in standard mode, where the shortfall does not block', () => {
+    const standard = returnedBundle({ checkout: { ...bundle.checkout!, financialMode: 'standard' } })
+    expect(render({ bundle: standard }).find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(false)
+  })
+  it('offers the acknowledgement by the refund permission, not the settle permission', () => {
+    const labels = (w: ReturnType<typeof render>) => w.findAll('button').map(b => b.text())
+    expect(labels(render({ bundle: returnedBundle(), canSettle: true, canRefund: false }))).not.toContain('Xác nhận số cọc thực nhận')
+    expect(labels(render({ bundle: returnedBundle(), canSettle: false, canRefund: true }))).toContain('Xác nhận số cọc thực nhận')
+  })
   it('shows the callout again when the acknowledgement is stale', () => {
     const wrapper = render({ bundle: returnedBundle({ depositShortfallAck: { amount: 500000, reason: 'cũ', acknowledgedBy: 'u', createdAt: 'now' } }) })
     expect(wrapper.find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(true)

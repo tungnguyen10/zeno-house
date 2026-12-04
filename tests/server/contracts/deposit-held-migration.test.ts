@@ -50,6 +50,18 @@ describe('deposit held received funds migration', () => {
     expect(fn).toContain('checkout_source_receipt_protected')
   })
 
+  it('freezes deposit receipt insert, update and delete once a checkout statement exists', () => {
+    const fn = body('contract_checkout_payment_guard')
+    const insertBranch = fn.slice(fn.indexOf("if tg_op='insert' then"), fn.indexOf("select * into source"))
+    expect(insertBranch).toContain("new.payment_type = 'deposit'")
+    expect(insertBranch).toContain('public.contract_checkout_statements')
+    expect(insertBranch).toContain('h.contract_id = new.contract_id')
+    expect(insertBranch.indexOf('checkout_deposit_receipt_allocated')).toBeLessThan(insertBranch.indexOf('return new;'))
+    expect(insertBranch).toContain("old.payment_type = 'deposit'")
+    expect(insertBranch).toContain('h.contract_id = old.contract_id')
+    expect(insertBranch).toContain("tg_op = 'update' and new.payment_type = 'deposit'")
+  })
+
   it('lets renewal move a zero-held deposit source', () => {
     expect(body('renew_contract_atomic')).toContain(
       "public.contract_checkout_source_balance(s.id) > 0 or (s.source_type = 'deposit' and s.payment_id is null)",

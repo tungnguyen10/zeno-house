@@ -98,7 +98,18 @@ async function publishAmendment(amendmentId: string, expectedUpdatedAt: string) 
 const activeOccupantCount = computed(
   () => occupants.value.filter(o => !o.moveOutDate && o.role === 'roommate').length + 1,
 )
-const depositHeld = computed(() => checkoutBundle.value?.enabled ? checkoutBundle.value.depositHeld : (contract.value?.deposit ?? 0))
+// Held deposit is unknown until the checkout bundle loads; contract.deposit is only the agreed amount.
+const depositHeld = computed(() => {
+  const bundle = checkoutBundle.value
+  if (!bundle) return undefined
+  return bundle.enabled ? bundle.depositHeld : (contract.value?.deposit ?? 0)
+})
+const depositReceiptKeys = computed(() => {
+  const bundle = checkoutBundle.value
+  return !checkoutLoading.value && !checkoutError.value && bundle?.enabled
+    ? { agreed: bundle.depositAgreed, received: bundle.depositReceived }
+    : { agreed: undefined, received: undefined }
+})
 watch(payments, () => { if (checkoutBundle.value?.enabled) checkout.refresh() })
 
 const showRenewalForm = ref(false)
@@ -249,7 +260,9 @@ function sectionLinkClass(sectionId: string) {
 
       <ContractDetailHero
         :contract="contract"
-        :deposit-held="depositHeld"
+        :deposit-held="checkoutLoading || checkoutError ? undefined : depositHeld"
+        :deposit-agreed="depositReceiptKeys.agreed"
+        :deposit-received="depositReceiptKeys.received"
         :can-manage="authStore.can('contracts.update')"
         @edit="navigateTo(`${contractPath(contract)}/edit`)"
         @renew="showRenewalForm = !showRenewalForm"
@@ -398,6 +411,8 @@ function sectionLinkClass(sectionId: string) {
             :occupant-count="occupantsLoading || occupantsError ? undefined : activeOccupantCount"
             :service-count="servicesLoading || servicesError ? undefined : contractServices.length"
             :deposit-held="checkoutLoading || checkoutError ? undefined : depositHeld"
+            :deposit-agreed="depositReceiptKeys.agreed"
+            :deposit-received="depositReceiptKeys.received"
             :loading="isRenewing"
             :api-error="renewalApiError"
             @submit="handleRenew"

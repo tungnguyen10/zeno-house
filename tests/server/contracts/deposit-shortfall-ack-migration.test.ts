@@ -39,7 +39,13 @@ describe('deposit shortfall acknowledgement migration', () => {
       expect(ddl).toContain(column)
     }
     expect(raw).toContain('alter table public.contract_deposit_shortfall_acks enable row level security;')
-    expect(raw).toContain('revoke all on table public.contract_deposit_shortfall_acks from anon, authenticated;')
+    expect(raw).toContain(
+      'revoke all on table public.contract_deposit_shortfall_acks from public, anon, authenticated;',
+    )
+    expect(raw).toContain('grant select, insert on table public.contract_deposit_shortfall_acks to service_role;')
+    expect(raw).toContain(
+      'revoke all on function public.contract_deposit_shortfall_ack_immutable() from public, anon, authenticated;',
+    )
     expect(raw).toContain('before update or delete on public.contract_deposit_shortfall_acks')
     expect(body('contract_deposit_shortfall_ack_immutable')).toContain("raise exception 'checkout_deposit_ack_immutable'")
   })
@@ -86,6 +92,7 @@ describe('deposit shortfall acknowledgement migration', () => {
   it('adds the reconciliation blocker and deposit keys to preview, keeping existing keys', () => {
     const fn = body('contract_checkout_preview')
     expect(fn).toContain('checkout_deposit_reconciliation_required')
+    expect(fn).toContain("if h.financial_mode='settlement' and dep_shortfall>0")
     for (const key of [...newKeys, "'depositheld'", "'refunddue'", "'snapshothash'"]) expect(fn).toContain(key)
   })
 
