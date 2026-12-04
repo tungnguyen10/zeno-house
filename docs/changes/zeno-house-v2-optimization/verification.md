@@ -48,3 +48,16 @@ These are outside Phase 00's implementation scope and remain real safety/release
 ## Acceptance boundary
 
 Documentation delivery can be reviewable while Phase 00 acceptance is pending. Phase 00 exits only after synchronized docs, successful current CI, maintainer review and explicitly authorized merge to develop. Phase 01 business work and risky QA do not auto-start. Open P0 controls and backup evidence must be resolved/confirmed before affected live experiments. This task does not merge or authorize release.
+
+## Safety track evidence
+
+### S1 — atomic billing unissue (R-001), 2026-12-04
+
+- Source: commit `1f12f8a3` (service, repository, validator, composable, tests). CI [47257976931](https://github.com/tungnguyen10/zeno-house/actions/runs/47257976931) passed at that exact head: lint, typecheck, knowledge and the full test suite.
+- Local: 390 billing/composable tests passed, including new service delegation, operation-id reuse and SQL structure tests.
+- Pre-approval check: the migration body and `supabase/tests/s1-billing-unissue-atomic.sql` ran together in one `BEGIN…ROLLBACK` on the shared database. 9/9 checks passed; invoice, period, audit, contract and payment counts were identical before and after; the function did not persist.
+- Applied with owner approval 2026-12-04 via Management API, one file: `20261209090000_billing_unissue_atomic.sql`. Preflight: function absent, no long transactions.
+- Post-migration: security invoker, `search_path=""`, execute denied to `anon` and `authenticated`, granted to `service_role`. The fixture reran 9/9 passed, with invoice, period, audit and payment counts unchanged (440 / 37 / 1059 / 415).
+- Not covered: a two-session concurrent payment/unissue race (the lock order mirrors `record_bulk_payments`, but no second session was run), browser QA of the unissue dialog, and deployment of the new app code.
+- Migration history: not recorded yet; include `20261209090000` in the owner-run `supabase migration repair` (D-02).
+- Recovery: `drop function public.unissue_billing_period_atomic(uuid, uuid, text, uuid)`; no data was changed.

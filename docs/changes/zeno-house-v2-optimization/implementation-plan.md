@@ -72,7 +72,7 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 
 ### S — Safety track (P0, before Phase 02)
 
-- [ ] S1 impl/add: Atomic billing unissue (R-001). One RPC voids invoices, updates the period and writes the audit under a lock that rechecks payments; paid invoices are preserved. Fixture covers an injected failure plus a payment race in `BEGIN…ROLLBACK`. File: `server/services/billing/periods.ts:416-490`.
+- [x] S1 impl/add (source + migration applied 2026-12-04; app deploy and two-session race pending): Atomic billing unissue (R-001). One RPC voids invoices, updates the period and writes the audit under a lock that rechecks payments; paid invoices are preserved. Fixture covers an injected failure plus a payment race in `BEGIN…ROLLBACK`. File: `server/services/billing/periods.ts:416-490`.
 - [ ] S2 impl/add: Payment idempotency (R-002). Stable operation ID from client through API to DB for single and bulk payments; same ID returns the original result, a changed payload is rejected. Files: `server/services/billing/payments.ts:101-205`, `record_bulk_payments`.
 - [ ] S3 ver/ro: Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
 - [x] S4 ver/ro: Recovery state recorded (R-013): Free plan, zero backups, PITR off. Owner accepted the risk on 2026-12-04; no backup is built now.
