@@ -209,6 +209,18 @@ begin
 
   select * into c from public.contracts where id = p_contract_id for update;
   if not found then raise exception 'CHECKOUT_CONTRACT_NOT_FOUND'; end if;
+
+  -- Re-check for a concurrent first-time caller that committed its insert while we
+  -- were waiting on the contract lock above (READ COMMITTED sees the committed row now).
+  select * into existing from public.contract_deposit_shortfall_acks where operation_id = p_operation_id;
+  if existing.id is not null then
+    if existing.contract_id = p_contract_id and existing.amount = p_amount
+       and existing.reason = btrim(coalesce(p_reason, '')) then
+      return public.contract_checkout_get(p_contract_id);
+    end if;
+    raise exception 'CHECKOUT_DEPOSIT_ACK_CONFLICT';
+  end if;
+
   select * into src from public.contract_checkout_sources
    where contract_id = c.id and source_type = 'deposit' and payment_id is null for update;
 

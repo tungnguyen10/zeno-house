@@ -64,6 +64,17 @@ describe('deposit shortfall acknowledgement migration', () => {
     expect(fn).toContain('public.contract_deposit_received(')
     expect(fn).toContain('public.contract_checkout_audit(')
     expect(fn).toContain("'contract.checkout.deposit_shortfall_acknowledged'")
+
+    // The replay/conflict lookup by operation_id must be re-checked after the
+    // contract `for update` lock, so a concurrent first-time caller that committed
+    // while we waited on the lock is replayed/rejected instead of hitting a raw
+    // 23505 unique-violation on operation_id.
+    const lookupPattern = /where operation_id = p_operation_id/g
+    const lookupMatches = [...fn.matchAll(lookupPattern)]
+    expect(lookupMatches.length).toBeGreaterThanOrEqual(2)
+    const lockIndex = fn.indexOf('for update;')
+    expect(lockIndex).toBeGreaterThan(-1)
+    expect(lookupMatches[1]!.index).toBeGreaterThan(lockIndex)
     expect(raw).toContain(
       'revoke all on function public.contract_checkout_ack_deposit_shortfall(uuid, uuid, uuid, numeric, text) from public, anon, authenticated;',
     )
