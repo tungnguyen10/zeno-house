@@ -12,7 +12,6 @@ import type {
 } from '~/types/dashboard'
 import { REVENUE_CATEGORY_ORDER } from '~/utils/constants/revenue-categories'
 import { DATA_SCOPES, DATA_SCOPE_LABELS } from '~/utils/constants/data-scope'
-import type { DataScope } from '~/utils/constants/data-scope'
 
 definePageMeta({
   title: 'Dashboard',
