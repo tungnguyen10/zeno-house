@@ -21,7 +21,7 @@ const state = {
 }
 
 const stubs = {
-  UiModal: { props: ['open'], emits: ['close'], template: '<div v-if="open" role="dialog"><slot /></div>' },
+  UiModal: { props: ['open', 'title'], emits: ['close'], template: '<div v-if="open" role="dialog"><h2>{{ title }}</h2><slot /></div>' },
   UiButton: { emits: ['click'], template: '<button type="button" @click="$emit(\'click\')"><slot /></button>' },
   NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
   IconSearch: true, IconBuilding: true, IconDoor: true, IconUser: true, IconDocumentText: true, IconReceipt: true,
@@ -76,6 +76,19 @@ describe('AppGlobalSearch', () => {
     await wrapper.get('[data-test="global-search-trigger"]').trigger('click')
     expect(wrapper.text()).toContain(copy)
     if (status !== 'ready') expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('gives the dialog a real title and ignores keys during IME composition', async () => {
+    const wrapper = mountSearch()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, isComposing: true }))
+    await nextTick()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    await wrapper.get('[data-test="global-search-trigger"]').trigger('click')
+    expect(wrapper.get('h2').text()).toBe('Tìm kiếm')
+    const input = wrapper.get('input[role="combobox"]')
+    await input.trigger('keydown', { key: 'ArrowDown', isComposing: true })
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
     wrapper.unmount()
   })
 })

@@ -11,6 +11,8 @@ export function useGlobalSearch(options: { debounceMs?: number } = {}) {
   const guard = createLatestGuard()
 
   async function run(value: string) {
+    // A debounced call outlives reset() or a shortened term, so re-check the current term.
+    if (value !== term.value.trim()) return
     const isCurrent = guard()
     try {
       const res = await apiFetch<ApiSuccess<GlobalSearchResponse>>('/api/search', { query: { q: value } })

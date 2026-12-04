@@ -31,6 +31,7 @@ watch(activeIndex, (index) => {
 })
 
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+  if (event.isComposing) return
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     open.value = true
@@ -44,6 +45,7 @@ function close() {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
   const count = flatItems.value.length
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
@@ -77,7 +79,7 @@ function onKeydown(event: KeyboardEvent) {
     <IconSearch class="h-5 w-5" aria-hidden="true" />
   </UiButton>
 
-  <UiModal :open="open" aria-label="Tìm kiếm" size="lg" mobile-fullscreen @close="close">
+  <UiModal :open="open" title="Tìm kiếm" size="lg" mobile-fullscreen @close="close">
     <div class="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-5">
       <div class="relative">
         <IconSearch

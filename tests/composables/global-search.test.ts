@@ -60,4 +60,25 @@ describe('useGlobalSearch', () => {
     expect(search.status.value).toBe('error')
     expect(search.result.value).toBeNull()
   })
+
+  it('ignores a pending debounced search after reset or a shortened term', async () => {
+    fetchMock.mockResolvedValue({ data: group('ab') })
+    const { useGlobalSearch } = await import('../../app/composables/useGlobalSearch')
+    const search = useGlobalSearch({ debounceMs: 250 })
+    search.term.value = 'ab'
+    await nextTick()
+    search.reset()
+    await vi.runAllTimersAsync()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(search.result.value).toBeNull()
+    expect(search.status.value).toBe('idle')
+
+    search.term.value = 'abc'
+    await nextTick()
+    search.term.value = 'a'
+    await vi.runAllTimersAsync()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(search.result.value).toBeNull()
+    expect(search.status.value).toBe('idle')
+  })
 })
