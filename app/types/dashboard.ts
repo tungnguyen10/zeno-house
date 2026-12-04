@@ -1,3 +1,4 @@
+import type { DataScope } from '~/utils/constants/data-scope'
 import type { ApiSuccess } from './api'
 
 export interface BuildingRoomStats {
@@ -52,6 +53,7 @@ export interface BuildingBreakdownEntry {
   slug: string
   name: string
   rooms: BuildingRoomStats
+  isQa: boolean
 }
 
 export interface DashboardSummary {
@@ -77,6 +79,8 @@ export interface DashboardSummary {
 
 export interface DashboardSummaryMeta extends Record<string, unknown> {
   generatedAt: string
+  dataScope: DataScope
+  qaBuildingsAvailable: boolean
 }
 
 export type DashboardSummaryResponse = ApiSuccess<DashboardSummary, DashboardSummaryMeta>

@@ -51,7 +51,7 @@ describe('dashboard summary shape', () => {
   })
 
   it('DashboardSummaryResponse carries meta.generatedAt', () => {
-    const meta: DashboardSummaryMeta = { generatedAt: '2026-06-25T10:00:00.000Z' }
+    const meta: DashboardSummaryMeta = { generatedAt: '2026-06-25T10:00:00.000Z', dataScope: 'real', qaBuildingsAvailable: false }
     const response: DashboardSummaryResponse = {
       data: {
         buildings: { total: 0 },

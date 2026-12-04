@@ -1,6 +1,8 @@
 import { DashboardService } from '../../services/dashboard'
+import { dashboardSummaryQuerySchema } from '~/utils/validators/data-scope'
 
 export default defineEventHandler(async (event) => {
   const user = await requireAuth(event)
-  return DashboardService.getSummary(event, user)
+  const query = parseQuery(event, dashboardSummaryQuerySchema, 'Tham số không hợp lệ')
+  return DashboardService.getSummary(event, user, query)
 })
