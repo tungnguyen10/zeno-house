@@ -36,6 +36,7 @@ const checkoutBlockers: Record<string, string> = {
   CHECKOUT_DISCOUNT_REQUIRES_CORRECTION: 'Tiền phòng đã lập hóa đơn nhưng khoản giảm giá chưa có. Dùng luồng điều chỉnh hóa đơn để đối soát.',
   CHECKOUT_TIERED_UNSUPPORTED: 'Giá điện bậc thang cần đối soát thủ công trước khi phát hành tiền tháng cuối.',
   CHECKOUT_CHARGE_MODE_INVALID: 'Cách tính một khoản chưa hợp lệ.',
+  CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED: 'Cần đối soát tiền cọc thực nhận',
 }
 
 export function checkoutBlockerMessage(code: string): string {
