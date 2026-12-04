@@ -75,11 +75,11 @@ Each task gets a detailed TDD step plan when it starts; it is not pre-written he
 Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wave-1-plan.md). Status stays in this checklist.
 
 - [x] S1 impl/add (source + migration applied 2026-12-04; app deploy and two-session race pending): Atomic billing unissue (R-001). One RPC voids invoices, updates the period and writes the audit under a lock that rechecks payments; paid invoices are preserved. Fixture covers an injected failure plus a payment race in `BEGIN…ROLLBACK`. File: `server/services/billing/periods.ts:416-490`.
-- [ ] S2 impl/add: Payment idempotency (R-002). Stable operation ID from client through API to DB for single and bulk payments; same ID returns the original result, a changed payload is rejected. Files: `server/services/billing/payments.ts:101-205`, `record_bulk_payments`.
-- [ ] S3 ver/ro: Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
+- [ ] S2 impl/add (source done and migration `20261209100000` rollback-checked 2026-12-04; migration NOT applied — apply on owner approval, then deploy the app): Payment idempotency (R-002). Stable operation ID from client through API to DB for single and bulk payments; same ID returns the original result, a changed payload is rejected. Files: `server/services/billing/payments.ts:101-205`, `record_bulk_payments`.
+- [x] S3 ver/ro (query run read-only 2026-12-04, 7 checks, 0 issues): Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
 - [x] S4 ver/ro: Recovery state recorded (R-013): Free plan, zero backups, PITR off. Owner accepted the risk on 2026-12-04; no backup is built now.
 - [ ] S6 deferred: Automated off-Supabase backup (D-01) — deferred by owner decision; P10-3 restore drill is blocked until it is revisited.
-- [ ] S7: QA/real parity. Existing `is_hidden` already removes a building from lists and cross-building aggregates through `getVisibleBuildingIds` (`server/utils/scope.ts`: dashboard, billing, contracts, tenants, export, AI); operations reports are per building. Interim procedure: keep the QA building visible only while testing, then hide it. Remaining work: default QA exclusion without hiding (R-009, P06-1), and remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices` (separate approval).
+- [ ] S7: QA/real parity (stale-cron migration `20261209110000` prepared and rollback-checked, NOT applied). Existing `is_hidden` already removes a building from lists and cross-building aggregates through `getVisibleBuildingIds` (`server/utils/scope.ts`: dashboard, billing, contracts, tenants, export, AI); operations reports are per building. Interim procedure: keep the QA building visible only while testing, then hide it. Remaining work: default QA exclusion without hiding (R-009, P06-1), and remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices` (separate approval).
 - [x] S5 ver/ro (history repaired 2026-12-04; rollout of the two remaining migrations still undecided): Reconcile migration history: record the five manually applied versions with the agreed mechanism (D-02), and decide rollout of `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention`.
 
 - [ ] S8 deferred: QA building teardown. Never runs automatically or as part of another task. Only when the owner explicitly requests it for a named QA building: prepare a script locked to `is_qa = true` and that `building_id`, run it first in `BEGIN…ROLLBACK` with per-table preflight counts, show the counts and real-building totals, and execute only after the owner confirms that exact run. Until then QA buildings are hidden, not deleted.
@@ -93,15 +93,15 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 
 ### Phase 03 — Contract & Move-in
 
-- [ ] P03-1 impl: Contract create idempotency survives reload/lost response: persist `request_id` with the draft so a retry replays instead of conflicting (`useContractForm.ts:208-215`).
-- [ ] P03-2 impl: Visible autosave status; surface draft save errors instead of swallowing them (`useContractCreateDraft.ts:27-38`); confirm and test 30-day draft expiry on the server.
+- [x] P03-1 impl (source; CI and browser/two-tab check pending): Contract create idempotency survives reload/lost response: persist `request_id` with the draft so a retry replays instead of conflicting (`useContractForm.ts:208-215`).
+- [x] P03-2 impl (source; not visually verified; CI pending): Visible autosave status; surface draft save errors instead of swallowing them (`useContractCreateDraft.ts:27-38`); confirm and test 30-day draft expiry on the server.
 - [ ] P03-3 impl: Action-oriented Done screen from server state (D-05).
 - [ ] P03-4 impl: Record none/partial/full deposit receipt during create, separate from agreed deposit (D-06); held follows D-11 once P05-4 is accepted.
 - [ ] P03-5 ver: Amendments rollout status and appendix scope (not implemented today); record decision rather than build.
 
 ### Phase 04 — Billing & Collection (after S1–S2)
 
-- [ ] P04-1 impl/ver: Fixture for 2–3 sequential contracts in one room per month (1200→1280→1400 → 80 + 120), including `legacy` checkout mode and a utility override. Overrides are keyed room+meter (`drafts.ts:251-252`); scope them per contract if the fixture fails.
+- [x] P04-1 impl/ver (successor side pinned; departing-tenancy segment is SQL and moves to P05-3): Fixture for 2–3 sequential contracts in one room per month (1200→1280→1400 → 80 + 120), including `legacy` checkout mode and a utility override. Overrides are keyed room+meter (`drafts.ts:251-252`); scope them per contract if the fixture fails.
 - [ ] P04-2 ver: Close/reopen against concurrent payment and two concurrent closes (R-006) in `BEGIN…ROLLBACK` fixtures.
 - [ ] P04-3 impl: Exception review links each blocker/warning to the exact row to fix (P04-D), reusing the existing draft codes.
 
