@@ -63,6 +63,17 @@ describe('TenantService.searchScope', () => {
   })
 })
 
+describe('TenantService.searchScope capability', () => {
+  it('rejects callers without tenants.read before any read', async () => {
+    const { can } = await import('../../../server/utils/permissions')
+    vi.stubGlobal('can', can)
+    const service = await load()
+    const manager = { id: 'x-1', app_metadata: { role: 'tenant' } } as AuthUser
+    await expect(service.searchScope(event, manager)).rejects.toMatchObject({ statusCode: 403 })
+    expect(m.visible).not.toHaveBeenCalled()
+  })
+})
+
 describe('TenantService.list scope (unchanged by the refactor)', () => {
   it('passes the same scope arguments for an owner', async () => {
     m.visible.mockResolvedValue(['b-1'])

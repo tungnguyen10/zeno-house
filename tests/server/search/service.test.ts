@@ -82,7 +82,14 @@ describe('GlobalSearchService', () => {
     expect(m.rpc).not.toHaveBeenCalled()
   })
 
-  it('returns nothing without a building or for a term that is too short', async () => {
+  it('returns nothing for a term that is too short', async () => {
+    const service = await load()
+    expect((await service.search(event, owner, { q: ' a ', limit: 5 })).groups).toEqual([])
+    expect(m.visible).not.toHaveBeenCalled()
+    expect(m.rpc).not.toHaveBeenCalled()
+  })
+
+  it('returns nothing without a building', async () => {
     m.visible.mockResolvedValue([])
     const service = await load()
     expect((await service.search(event, owner, { q: 'toa', limit: 5 })).groups).toEqual([])

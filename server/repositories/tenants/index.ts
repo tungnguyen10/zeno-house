@@ -244,6 +244,8 @@ async function collectAccessFactRows<T>(
   }
 }
 
+const ACTIVE_ID_PAGE_SIZE = 1000
+
 export async function resolveScopedTenantIds(
   event: H3Event,
   scope: { buildingIds: string[], includeIds?: string[], activeScopeOnly?: boolean },
@@ -497,9 +499,16 @@ export const TenantRepository = {
 
   async findAllActiveIds(event: H3Event): Promise<string[]> {
     const client = await serverSupabaseClient(event)
-    const { data, error } = await client.from('tenants').select('id').neq('status', 'archived')
-    if (error) throwDbError(error, 'tenants.findAllActiveIds')
-    return (data ?? []).map((row: { id: string }) => row.id)
+    const ids: string[] = []
+    // Advance by the returned size and stop on an empty page: the Data API row cap may be below the page size.
+    while (true) {
+      const { data, error } = await client.from('tenants').select('id')
+        .neq('status', 'archived').order('id', { ascending: true })
+        .range(ids.length, ids.length + ACTIVE_ID_PAGE_SIZE - 1)
+      if (error) throwDbError(error, 'tenants.findAllActiveIds')
+      if (!data || data.length === 0) return ids
+      ids.push(...data.map((row: { id: string }) => row.id))
+    }
   },
 
   async findUnassignedTenantIds(event: H3Event): Promise<string[]> {
