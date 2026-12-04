@@ -111,6 +111,34 @@ export const OperationsReportExportService = {
     ))
 
     sheet.addRow([])
+    addSectionTitle(sheet, 'Thu tiền, dòng tiền và tiền cọc')
+    if (report.finance) {
+      const f = report.finance
+      const notReceipt = 'Không phải khoản thu mới'
+      const financeRows: Array<[string, number, string]> = [
+        ['Thu tiền hóa đơn của kỳ', f.collection.cash, 'Tiền khách trả cho hóa đơn kỳ này'],
+        ['Cấn trừ từ tiền cọc', f.collection.depositOffset, notReceipt],
+        ['Cấn trừ tiền có sẵn khác', f.collection.creditOffset, notReceipt],
+        ['Còn nợ', f.collection.outstanding, ''],
+        ['Thu hóa đơn trong tháng', f.cashFlow.invoiceCash, 'Theo ngày thu, mọi kỳ hóa đơn'],
+        ['Thu tiền cọc trong tháng', f.cashFlow.depositReceipts, ''],
+        ['Thu khác theo hợp đồng', f.cashFlow.otherContractReceipts, 'Trả trước, khoản khác'],
+        ['Thu khác của tòa nhà', f.cashFlow.otherIncome, 'Gồm khoản vào quỹ dự phòng'],
+        ['Đã hoàn tiền', f.cashFlow.refunds, ''],
+        ['Dòng tiền ròng', f.cashFlow.net, 'Tổng thu trừ hoàn tiền; chưa trừ chi phí'],
+        ['Cọc nhận trong tháng', f.deposit.received, ''],
+        ['Cọc cấn trừ vào hóa đơn', f.deposit.appliedToCharges, ''],
+        ['Cọc đã hoàn', f.deposit.refunded, ''],
+        ['Cọc đang giữ', f.deposit.heldNow, `Tại thời điểm xuất ${viExportDate()}`],
+      ]
+      financeRows.forEach(([label, amount, note]) => addMoneyRow(sheet, label, amount, note))
+    }
+    else {
+      const row = sheet.addRow(['', 'Chưa có số liệu dòng tiền (cơ sở dữ liệu chưa cập nhật)', '', '', ''])
+      styleTableRow(row, false, COL_COUNT)
+    }
+
+    sheet.addRow([])
     addSectionTitle(sheet, 'Doanh thu theo loại')
     report.revenueByType.forEach(row => addMoneyRow(sheet, row.label, row.amount))
 

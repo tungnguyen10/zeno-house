@@ -25,6 +25,7 @@ import { OperationsReportPeriodRepository } from '../../repositories/operations-
 import { OperationsReportRepository } from '../../repositories/operations-report/report'
 import { calculateAccrualAmount, computeAccrualFormula, fixedCostApplies } from '../../utils/billing/accrual-formula'
 import { computeAccrualInputs } from './accrual'
+import { buildFinanceMetrics } from './finance-metrics'
 import { ReserveFundService } from './reserve-funds'
 import { assertBuildingScope } from '../../utils/scope'
 import { getReportingDataVersion } from '../../utils/reporting-data-version'
@@ -171,9 +172,14 @@ export const OperationsReportService = {
     const cached = getCachedOperationsReport(cacheKey)
     if (cached) return cached
 
-    const snapshot = await OperationsReportRepository.fetchSnapshot(
-      event, query.building_id, query.period_year, query.period_month,
-    )
+    const [snapshot, financeRaw] = await Promise.all([
+      OperationsReportRepository.fetchSnapshot(
+        event, query.building_id, query.period_year, query.period_month,
+      ),
+      OperationsReportRepository.fetchFinanceSnapshot(
+        event, query.building_id, query.period_year, query.period_month,
+      ),
+    ])
     const { billing, fixedCosts: allFixedCosts, expenses, prepaidItems, closure } = snapshot
 
     // --- Revenue ---------------------------------------------------------
@@ -305,6 +311,9 @@ export const OperationsReportService = {
       },
       reserveFund,
       isQaBuilding,
+      finance: financeRaw
+        ? buildFinanceMetrics({ issuedRevenue, otherIncomeProfitTotal, collectedCash, debt }, financeRaw)
+        : null,
       fixedCosts: applicableFixedCosts,
       expenses,
       prepaidItems,

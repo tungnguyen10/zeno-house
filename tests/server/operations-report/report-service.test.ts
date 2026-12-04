@@ -12,6 +12,7 @@ vi.mock('../../../server/utils/reporting-data-version', () => ({
 
 const findBuildingById = vi.fn()
 const fetchSnapshot = vi.fn()
+const fetchFinanceSnapshot = vi.fn()
 const listFixedCosts = vi.fn()
 const listExpenses = vi.fn()
 const listActiveAllocations = vi.fn()
@@ -31,7 +32,7 @@ vi.mock('../../../server/repositories/buildings', () => ({
 }))
 
 vi.mock('../../../server/repositories/operations-report/report', () => ({
-  OperationsReportRepository: { fetchSnapshot },
+  OperationsReportRepository: { fetchSnapshot, fetchFinanceSnapshot },
 }))
 
 vi.mock('../../../server/repositories/operations-report/periods', () => ({
@@ -248,6 +249,7 @@ describe('OperationsReportService.getReport', () => {
         },
       ],
     })
+    fetchFinanceSnapshot.mockResolvedValue(null)
     fetchSnapshot.mockImplementation(async () => {
       const fund = await getReserveFund()
       const rate = await findEffectiveRate()
@@ -275,6 +277,28 @@ describe('OperationsReportService.getReport', () => {
       data_scope: 'real' as const,
     })
   }
+
+  it('adds the finance block and keeps legacy metrics unchanged', async () => {
+    fetchFinanceSnapshot.mockResolvedValue({
+      periodDepositOffset: 0, periodCreditOffset: 0,
+      cashInvoicePayments: 4_000_000, cashDepositOffsets: 0,
+      depositReceipts: 5_000_000, otherContractReceipts: 0, otherIncomeReceived: 500_000,
+      refundsTotal: 0, depositRefunds: 0, depositHeldNow: 1_500_000,
+      asOf: '2099-02-01T00:00:00.000Z',
+    })
+    const report = await run()
+    expect(report.finance?.collection.cash).toBe(report.metrics.collectedCash)
+    expect(report.finance?.revenue.total).toBe(report.metrics.totalOperatingRevenue)
+    expect(report.finance!.collection.depositOffset + report.finance!.collection.creditOffset)
+      .toBe(report.metrics.settlementAllocationTotal)
+    expect(report.finance?.collection.reconciles).toBe(true)
+  })
+
+  it('returns finance null when the RPC is not deployed', async () => {
+    const report = await run()
+    expect(report.finance).toBeNull()
+    expect(report.metrics.issuedRevenue).toBeGreaterThan(0)
+  })
 
   it('aggregates revenue, expenses, fixed costs and profit metrics', async () => {
     const report = await run()
