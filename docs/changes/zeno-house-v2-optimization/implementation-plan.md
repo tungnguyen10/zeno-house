@@ -114,8 +114,8 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 
 ### Phase 06 — Finance & Operations
 
-- [x] P06-1 impl: Real/QA/All scope for report snapshot, dashboard and export; Real is the default (R-009). Files: `server/repositories/operations-report/report.ts:76-105`, dashboard repository/cache. (source; migration `20261211090000` applied 2026-12-04; browser check: pre-migration done, post-migration pending; CI pending)
-- [x] P06-2 impl: Separate revenue / collection / cash flow / deposit / offset / refund metrics with formulas (D-07). (source; migration `20261211090000` applied 2026-12-04; browser check: pre-migration done, post-migration pending; CI pending)
+- [x] P06-1 impl: Real/QA/All scope for report snapshot, dashboard and export; Real is the default (R-009). Files: `server/repositories/operations-report/report.ts:76-105`, dashboard repository/cache. (source; migration `20261211090000` applied 2026-12-04; browser check: done (export file pending); CI pending)
+- [x] P06-2 impl: Separate revenue / collection / cash flow / deposit / offset / refund metrics with formulas (D-07). (source; migration `20261211090000` applied 2026-12-04; browser check: done (export file pending); CI pending)
 - [ ] P06-3 impl/add: Multi-owner effective-dated ratios, distributable profit and recorded actual distribution (D-08); no automatic payout.
 
 ### Phase 07 — Tenant Portal & Communication (mostly Keep; gaps are device/runtime)
@@ -125,7 +125,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 
 ### Phase 08 — Management Experience
 
-- [x] P08-1 impl: Dashboard cache key includes a data version/invalidation and is proven scope-safe; QA exclusion shares P06-1. (source; migration `20261211090000` applied 2026-12-04; browser check: pre-migration done, post-migration pending; CI pending)
+- [x] P08-1 impl: Dashboard cache key includes a data version/invalidation and is proven scope-safe; QA exclusion shares P06-1. (source; migration `20261211090000` applied 2026-12-04; browser check: done (export file pending); CI pending)
 - [ ] P08-2 impl: Deep links preserve building/period/filter consistently; one shared route helper.
 - [ ] P08-3 impl: Scoped search for core entities reusing existing APIs/PostgreSQL (D-10).
 - [ ] P08-4 ver: Keyboard/focus/accessibility and mobile pass on representative management flows, with before/after step counts.

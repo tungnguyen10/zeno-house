@@ -246,7 +246,7 @@ The report and its export SHALL accept `data_scope` (default `real`). A building
 | | `cashFlow.refunds` | Σ checkout refunds (deposit and credit sources) | `paid_at` |
 | | `cashFlow.net` | `cashIn − refunds`; operating expenses are not included (R6) | |
 | Deposit | `deposit.received` | = `cashFlow.depositReceipts` | `paid_at` |
-| | `deposit.appliedToCharges` | Σ active deposit-funded payments of B | `paid_at` |
+| | `deposit.appliedToCharges` | Σ active deposit-funded payments of B, by `paid_at` in M, any invoice period (unlike `collection.depositOffset`, which is by invoice period) | `paid_at` |
 | | `deposit.refunded` | refunds whose source is a deposit | `paid_at` |
 | | `deposit.heldNow` | Σ `greatest(contract_checkout_source_balance, 0)` over deposit sources of B (D-11), as of `heldAsOf` (now, R7) | now |
 

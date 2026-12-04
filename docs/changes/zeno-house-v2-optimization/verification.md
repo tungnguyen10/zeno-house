@@ -184,10 +184,11 @@ Plan: [wave-3-plan.md](./wave-3-plan.md). Covers P06-1, P08-1 and P06-2. Commits
   - `deposit_receipts` = Σ deposit `contract_payments` by `paid_at`: matches.
   - `period_deposit_offset + period_credit_offset` = Σ non-cash invoice payments of the period: matches.
   - Total held across buildings is 123,850,000, equal to total deposit receipts. Nothing was repaired.
-- **Local checks:** `npx vitest run` 665 files / 4910 tests pass; `npx vue-tsc -b --noEmit` 0 errors. `npm run knowledge:check` and `git diff --check` pass on the docs commit.
+- **Local checks:** `npx vitest run` 665 files / 4910 tests pass; `npx vue-tsc -b --noEmit` 0 errors. `npm run knowledge:check` (392 concepts, 40 index files) and `git diff --check` pass on the docs commit.
 - **Browser (https://localhost:3000, view-only, before the migration was applied):** the report renders the fallback "Chỉ số dòng tiền đang được cập nhật." and the new captions; the dashboard is unchanged and shows no scope selector (production has no QA building).
+- **Browser (https://localhost:3000, view-only, admin, 2026-12-04, after the migration):** the operations report for building Nguyen Thanh Tung, 12/2026 renders the finance section with all three blocks (Thu theo kỳ hóa đơn / Dòng tiền trong tháng / Tiền cọc). "Cọc đang giữ" = 18.700.000 ₫ with "Tính đến 18:29 04/12", equal to the read-only parity value for that building; captions present.
 - **Not verified:**
-  - The finance section browser check and the Excel finance section after migration.
+  - The Excel export file with the finance section was not opened in the browser.
   - QA scope behavior (`real` excludes, `qa` / `all` include, `qa-` filename) with a real QA clone.
   - CI: pending until the owner pushes.
   - A pre-existing hydration mismatch on the operations-report header description was observed; it was not introduced by Wave 3.
