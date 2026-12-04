@@ -50,7 +50,7 @@ function event() {
 /**
  * Tests for `InvoicePaymentService.recordBatch` after the RPC hardening
  * (`billing-transaction-hardening`). The whole write is delegated to the
- * `public.record_bulk_payments` PL/pgSQL function so we mock the rpc client
+ * `public.record_bulk_payments_idempotent` PL/pgSQL function so we mock the rpc client
  * and assert: payload shape, payment row mapping, and CONFLICT-envelope
  * mapping for structured exceptions.
  */
@@ -87,10 +87,11 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     rpcMock.mockResolvedValueOnce({ data: [rowFromPayment(buildInvoicePayment({ amount: 500_000 }))], error: null })
     const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
     const result = await InvoicePaymentService.record({ context: {}, node: { req: { headers: {} } } } as never, user(), before.id, {
-      amount: 500_000, paid_at: '2026-06-02', payment_method: 'cash',
+      amount: 500_000, paid_at: '2026-06-02', payment_method: 'cash', operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
     })
-    expect(rpcMock).toHaveBeenCalledWith('record_bulk_payments', expect.objectContaining({
+    expect(rpcMock).toHaveBeenCalledWith('record_bulk_payments_idempotent', expect.objectContaining({
       p_payments: [expect.objectContaining({ invoice_id: before.id, amount: 500_000 })],
+      p_operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
     }))
     expect(result.invoice.paidAmount).toBe(1_000_000)
   })
@@ -117,7 +118,7 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
 
     expect(rpcMock).toHaveBeenCalledTimes(1)
     const [fnName, args] = rpcMock.mock.calls[0]!
-    expect(fnName).toBe('record_bulk_payments')
+    expect(fnName).toBe('record_bulk_payments_idempotent')
     expect(args).toMatchObject({
       p_actor_id: 'user-1',
       p_payments: [
@@ -244,5 +245,41 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     expect(rpcMock).toHaveBeenCalledTimes(1)
     expect(result.invoiceIds).toEqual(['invoice-A', 'invoice-B'])
     expect(result.totalAmount).toBe(1_200_000)
+  })
+
+  it('passes the caller operation id so a retry replays', async () => {
+    rpcMock.mockResolvedValueOnce({ data: [], error: null })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await InvoicePaymentService.recordBatch(event(), user(), {
+      operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })
+    expect(rpcMock.mock.calls[0]![1]).toMatchObject({ p_operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f' })
+  })
+
+  it('generates an operation id when the caller does not send one', async () => {
+    rpcMock.mockResolvedValueOnce({ data: [], error: null })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })
+    expect(rpcMock.mock.calls[0]![1].p_operation_id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('maps an operation conflict to 409', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'PAYMENT_OPERATION_CONFLICT', code: '23505' } })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await expect(InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })).rejects.toMatchObject({ statusCode: 409 })
+  })
+
+  it('returns 503 instead of a non-idempotent fallback when the rpc is missing', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'Could not find the function', code: 'PGRST202' } })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await expect(InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })).rejects.toMatchObject({ statusCode: 503 })
+    expect(rpcMock).toHaveBeenCalledTimes(1)
   })
 })

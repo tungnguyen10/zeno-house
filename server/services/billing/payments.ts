@@ -125,6 +125,7 @@ export const InvoicePaymentService = {
     if (period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
 
     const result = await this.recordBatch(event, user, {
+      operation_id: input.operation_id,
       payments: [{
         invoice_id: invoice.id,
         amount: input.amount,
@@ -146,10 +147,14 @@ export const InvoicePaymentService = {
    * Delegates the whole write — payment inserts, invoice total recompute,
    * affected-period transitions (`issued -> collecting`), and the single
    * `payments.bulk_recorded` audit event — to the
-   * `public.record_bulk_payments` PL/pgSQL function. The function raises
-   * P0001 on the first failing row with `{ failed_index, failed_reason }` in
-   * the exception DETAIL; we map that back into the existing CONFLICT
-   * envelope so the API contract is unchanged.
+   * `public.record_bulk_payments_idempotent` PL/pgSQL function. The caller
+   * may supply `operation_id` so a retried request (e.g. after a dropped
+   * response) replays the same write instead of recording it twice; when
+   * omitted we mint one so a first attempt is still idempotent if it is
+   * retried at a lower layer. The function raises `PAYMENT_OPERATION_CONFLICT`
+   * when the same operation id is replayed with different payment data,
+   * which we map to 409. A missing function (not yet migrated) returns 503
+   * rather than silently falling back to the old, non-atomic `record_bulk_payments`.
    */
   async recordBatch(
     event: H3Event,
@@ -198,13 +203,23 @@ export const InvoicePaymentService = {
     }))
 
     const client = await serverSupabaseClient(event)
-    const { data, error } = await client.rpc('record_bulk_payments', {
+    const { data, error } = await client.rpc('record_bulk_payments_idempotent' as never, {
       p_actor_id: user.id ?? null,
       p_payments: payload,
-      p_correlation_id: newCorrelationId(),
-    })
+      p_operation_id: body.operation_id ?? newCorrelationId(),
+    } as never)
 
     if (error) {
+      const code = (error as { code?: string }).code
+      if (code === '42883' || code === 'PGRST202') {
+        throw createError({
+          statusCode: 503,
+          data: { error: { code: 'BILLING_PAYMENT_NOT_READY', message: 'Chức năng ghi nhận thanh toán đang chờ cập nhật cơ sở dữ liệu. Vui lòng thử lại sau.' } },
+        })
+      }
+      if (error.message?.includes('PAYMENT_OPERATION_CONFLICT')) {
+        throwConflict('Mã thao tác thanh toán đã được dùng cho dữ liệu khác. Vui lòng tải lại và thử lại.')
+      }
       const details = parseBulkPaymentRpcDetails((error as { details?: unknown }).details)
       const failedIndex = typeof details.failed_index === 'number' ? details.failed_index : 0
       const failedReason = details.failed_reason ?? error.message ?? 'Lỗi ghi thanh toán'
