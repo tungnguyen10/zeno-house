@@ -183,3 +183,14 @@ The pending operations list on `/dashboard` SHALL build navigation links on the 
 #### Scenario: No href field is consumed
 - **WHEN** the page renders `pendingOperations`
 - **THEN** no rendering code reads a `href` property from the items
+
+### Requirement: Dashboard data scope selector
+The dashboard header SHALL show a "Dữ liệu thật / Dữ liệu QA / Tất cả" selector only to a caller holding `reporting.qa-scope` when a QA building is in scope (`meta.qaBuildingsAvailable`) or a non-default scope is selected. Non-real scopes show a warning badge ("Chỉ dữ liệu QA" or "Gồm dữ liệu QA"). Non-admin users never see the selector and always request `real`.
+
+#### Scenario: No QA building
+- **WHEN** the system has no QA building
+- **THEN** the dashboard is unchanged and renders no selector
+
+#### Scenario: Admin picks QA scope
+- **WHEN** an admin selects "Dữ liệu QA"
+- **THEN** the summary reloads for that scope and the badge "Chỉ dữ liệu QA" is shown

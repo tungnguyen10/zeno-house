@@ -167,3 +167,27 @@ Plan: [wave-2b-plan.md](./wave-2b-plan.md). Executed with subagent-driven develo
   - The reconciliation screen lists the 10 contracts with correct agreed/received amounts and the footer "Đã chọn 10 hợp đồng · Tổng 54.350.000 ₫". The stacked-card layout below `xl` has no clipping, after one layout fix found in this check.
   - The create form hides "Đã thu cọc" while the deposit is empty and shows "Thu đủ / Một phần / Chưa thu" (default "Thu đủ") once a deposit is typed. The test value was cleared.
   - Not verified: the ≥1280px table layout, because the agent browser viewport is about 1000px. The owner performs the actual "Xác nhận đã thu", since it records real data.
+
+### Wave 3 — reporting data scope, scope-safe cache and finance metrics, 2026-12-04
+
+Plan: [wave-3-plan.md](./wave-3-plan.md). Covers P06-1, P08-1 and P06-2. Commits `7fbb4d70` (plan), `928867cd`, `7982424b`, `a541f88a`, `00d6f45a`, `8795b800`, `160ac76e`, `e24cfdfe`, `288b01fe`, `3c56c913`, `2d8d8772`, `262cd571` (final-review fix wave), `0b57b8de` (admin-only scope).
+
+- **Behavior:**
+  - `data_scope` defaults to `real` for the dashboard, report and export. `qa` / `all` are admin-only (D-12); hidden buildings stay excluded in every scope.
+  - Dashboard and report caches are scope-keyed and invalidated by a reporting data version. Closed reports use the normal key with a 5 min TTL; failed mutations do not bump the version.
+  - A building outside the scope returns 409 `REPORT_DATA_SCOPE_MISMATCH`. The new finance block comes from `operations_report_finance_snapshot`; a failing or missing RPC degrades to `finance: null` with `console.error`.
+  - Final-review fixes (`262cd571`): empty-scope empty state, and the migration uses `create function`.
+- **Rollback rehearsal on production** (migration body plus `supabase/tests/p06-2-finance-metrics.sql` in one `BEGIN…ROLLBACK`): CHECK 1–8 ok, PASSED. Negative control (fixture without the migration): 42883 function does not exist. Row counts invoices / invoice_payments / contract_payments / contracts / buildings = 440 / 415 / 45 / 46 / 4, unchanged. `service_role` executed the function on all 4 real buildings (2026-11); `authenticated` got 42501. The `service_role` variant of the fixture itself could not run because `service_role` has no INSERT on `building_other_incomes` (by design).
+- **Applied with owner approval 2026-12-04:** `20261211090000_operations_report_finance_snapshot.sql`, Management API, single file, never `db push`. The history row was inserted directly into `supabase_migrations.schema_migrations` (same mechanism as earlier waves; the CLI cannot reach the pooler from the sandbox): 146 rows. Grants: `anon` = false, `authenticated` = false, `service_role` = true; security invoker. The fixture re-run in `BEGIN…ROLLBACK` passed with counts unchanged.
+- **Read-only parity (2026-12, 4/4 buildings):**
+  - `deposit_held_now` = Σ `greatest(contract_checkout_source_balance, 0)`: matches.
+  - `deposit_receipts` = Σ deposit `contract_payments` by `paid_at`: matches.
+  - `period_deposit_offset + period_credit_offset` = Σ non-cash invoice payments of the period: matches.
+  - Total held across buildings is 123,850,000, equal to total deposit receipts. Nothing was repaired.
+- **Local checks:** `npx vitest run` 665 files / 4910 tests pass; `npx vue-tsc -b --noEmit` 0 errors. `npm run knowledge:check` and `git diff --check` pass on the docs commit.
+- **Browser (https://localhost:3000, view-only, before the migration was applied):** the report renders the fallback "Chỉ số dòng tiền đang được cập nhật." and the new captions; the dashboard is unchanged and shows no scope selector (production has no QA building).
+- **Not verified:**
+  - The finance section browser check and the Excel finance section after migration.
+  - QA scope behavior (`real` excludes, `qa` / `all` include, `qa-` filename) with a real QA clone.
+  - CI: pending until the owner pushes.
+  - A pre-existing hydration mismatch on the operations-report header description was observed; it was not introduced by Wave 3.

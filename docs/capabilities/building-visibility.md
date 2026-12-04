@@ -73,3 +73,13 @@ A successful visibility change SHALL append an audit event with the building id,
 #### Scenario: Records inside a hidden building stay reachable
 - **WHEN** a user opens a room, contract, or invoice that belongs to a hidden building by its identifier
 - **THEN** the record resolves normally
+
+### Requirement: Hidden buildings stay excluded in every data scope
+
+#### Scenario: Reporting data scopes
+- **WHEN** hidden-building exclusion is evaluated for reporting
+- **THEN** the rules below apply
+
+#### Scenario: Hidden buildings stay excluded in every data scope
+- **WHEN** a dashboard or operations report reads with `data_scope` `real`, `qa` or `all`
+- **THEN** hidden buildings contribute to no total in any of them, and the data scope never widens the visible scope

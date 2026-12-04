@@ -199,8 +199,8 @@ The operations report API SHALL derive billing, expense, prepaid, closure, and r
 - **THEN** the report uses a short-lived scope-safe cache and reflects invalidation after relevant mutations
 
 #### Scenario: Load a closed report
-- **WHEN** an authorized user requests a closed period report whose version has not changed
-- **THEN** the server may reuse the versioned cached snapshot without recomputing it
+- **WHEN** an authorized user requests a closed period report and no write has bumped the reporting data version
+- **THEN** the server may reuse the cached report for up to 5 minutes (closed collection figures can still change through payments); a bump or expiry recomputes it
 
 ### Requirement: Non-cash settlement visibility
 Reports SHALL distinguish fresh invoice cash receipts from deposit/credit allocations and actual refunds without treating deposit refunds as operating expense.
@@ -224,3 +224,46 @@ An operator can record an independent receipt in an open report month. The recei
 #### Scenario: Correct a receipt
 - **WHEN** an authorized operator changes allocation, edits the amount, or voids the receipt in an open report
 - **THEN** the report, linked deposit and audit are consistent, including after retries. A stale edit is rejected.
+
+### Requirement: Operations report data scope and finance metrics
+The report and its export SHALL accept `data_scope` (default `real`). A building outside the requested scope is never shown silently: a QA building under `real`, or a real building under `qa`, returns 409 `REPORT_DATA_SCOPE_MISMATCH` with an actionable message and no snapshot read. `qa` and `all` are admin-only (`reporting.qa-scope`). The report carries `isQaBuilding` and a `finance` block (D-07) computed from one additive read-only RPC `operations_report_finance_snapshot` (security invoker, service role only). Amounts are for building B and month M; "active payment" means `deleted_at is null` on a non-void invoice of B.
+
+| Block | Field | Formula | Time basis |
+|---|---|---|---|
+| Revenue | `revenue.issued` | Σ `total_amount` of period invoices (= `metrics.issuedRevenue`) | invoice period |
+| | `revenue.otherIncomeProfit` | Σ active other incomes of the period allocated to profit | report period |
+| | `revenue.total` | `issued + otherIncomeProfit` | |
+| Collection | `collection.cash` | Σ active cash payments on period invoices | invoice period |
+| | `collection.depositOffset` | Σ active `deposit` funded payments on period invoices | invoice period |
+| | `collection.creditOffset` | Σ active `credit` funded payments on period invoices | invoice period |
+| | `collection.outstanding` | Σ `balance_amount` of period invoices | invoice period |
+| | `collection.reconciles` | `cash + depositOffset + creditOffset + outstanding = issued` | |
+| Cash flow | `cashFlow.invoiceCash` | Σ active cash payments with `paid_at` in M, any invoice period | `paid_at` |
+| | `cashFlow.depositReceipts` | Σ deposit `contract_payments` of B | `paid_at` |
+| | `cashFlow.otherContractReceipts` | Σ prepaid_rent, rent, other `contract_payments` of B | `paid_at` |
+| | `cashFlow.otherIncome` | Σ non-void building other incomes, both allocation targets | `received_date` |
+| | `cashFlow.cashIn` | sum of the four above | |
+| | `cashFlow.refunds` | Σ checkout refunds (deposit and credit sources) | `paid_at` |
+| | `cashFlow.net` | `cashIn − refunds`; operating expenses are not included (R6) | |
+| Deposit | `deposit.received` | = `cashFlow.depositReceipts` | `paid_at` |
+| | `deposit.appliedToCharges` | Σ active deposit-funded payments of B | `paid_at` |
+| | `deposit.refunded` | refunds whose source is a deposit | `paid_at` |
+| | `deposit.heldNow` | Σ `greatest(contract_checkout_source_balance, 0)` over deposit sources of B (D-11), as of `heldAsOf` (now, R7) | now |
+
+Each amount counts exactly once: a deposit receipt is cash-in once; applying it to an invoice is non-cash and appears only in `collection.depositOffset` / `deposit.appliedToCharges`; a refund is cash-out once; reserve-allocated other income is cash-in once and stays out of both profit metrics. Payments on void invoices are excluded (R9). Existing `metrics.*` fields keep their formulas and labels; `settlementAllocationTotal` equals `collection.depositOffset + collection.creditOffset`. `totalCollectedCash` is kept as "invoice-period cash + period other income" (R11, D-07 conflict note); the transaction-date view is `cashFlow`.
+
+#### Scenario: Month with deposit, offset, refund, other income and reserve
+- **WHEN** a fixture month contains a deposit receipt, a deposit offset, a refund, other income and a reserve allocation
+- **THEN** every amount appears in exactly one place per the table and `collection.reconciles` is true
+
+#### Scenario: Payment of an earlier invoice
+- **WHEN** cash for a previous month's invoice is received in M
+- **THEN** it counts in M's `cashFlow.invoiceCash` but not in M's period `collection.cash`
+
+#### Scenario: Out-of-scope building
+- **WHEN** a QA building's report is requested under the default `real` scope
+- **THEN** the response is 409 `REPORT_DATA_SCOPE_MISMATCH`
+
+#### Scenario: Finance RPC unavailable
+- **WHEN** the finance RPC is missing or fails
+- **THEN** the report still renders with `finance: null`, the failure is logged with `console.error`, and the UI shows "Chỉ số dòng tiền đang được cập nhật." instead of a 5xx
