@@ -9,8 +9,58 @@ import type { DepositReconciliationSubmitInput } from '~/utils/validators/deposi
 const RECONCILE_RPC = 'contract_deposit_reconcile'
 const SHORTFALL_STATUSES = ['active', 'expired', 'terminated']
 const CHAIN_WALK_LIMIT = 50
+/** PostgREST caps `.in()` URLs/headers well under this; keep every id-list request small. */
+const ID_CHUNK_SIZE = 100
+/** PostgREST's `max_rows` (commonly 1000) silently truncates an unpaged select; page past it. */
+const PAGE_SIZE = 1000
 
 type DbClient = SupabaseClient<Database>
+
+/** Splits `items` into fixed-size chunks, e.g. for `.in()` filters with large id lists. */
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = []
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size))
+  return chunks
+}
+
+/**
+ * Runs `fetchPage` once per `ID_CHUNK_SIZE`-sized slice of `ids` and merges the results, so a
+ * single `.in()` filter never carries more ids than PostgREST's URL/header limits allow.
+ */
+async function fetchInChunks<T>(
+  ids: string[],
+  fetchPage: (idsChunk: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  errorContext: string,
+): Promise<T[]> {
+  const results: T[] = []
+  for (const idsChunk of chunk(ids, ID_CHUNK_SIZE)) {
+    const { data, error } = await fetchPage(idsChunk)
+    if (error) throwDbError(error, errorContext)
+    results.push(...(data ?? []))
+  }
+  return results
+}
+
+/**
+ * Pages a base (non-`.in()`) query with `.range()` until a short page confirms the end, so
+ * PostgREST's `max_rows` (default 1000) never silently truncates the result set.
+ */
+async function fetchAllPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  errorContext: string,
+): Promise<T[]> {
+  const results: T[] = []
+  let from = 0
+  while (true) {
+    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1)
+    if (error) throwDbError(error, errorContext)
+    const page = data ?? []
+    results.push(...page)
+    if (page.length < PAGE_SIZE) break
+    from += PAGE_SIZE
+  }
+  return results
+}
 
 function reconcileError(error: { message?: string; code?: string }): never {
   const message = error.message ?? ''
@@ -49,20 +99,19 @@ function reconcileError(error: { message?: string; code?: string }): never {
  */
 async function findSettledContractIds(client: DbClient, contractIds: string[]): Promise<Set<string>> {
   if (contractIds.length === 0) return new Set()
-  const { data: checkouts, error: checkoutError } = await client
-    .from('contract_checkouts')
-    .select('id, contract_id')
-    .in('contract_id', contractIds)
-  if (checkoutError) throwDbError(checkoutError, 'depositReconciliation.checkouts')
-  const checkoutRows = checkouts ?? []
+  const checkoutRows = await fetchInChunks<{ id: string; contract_id: string }>(
+    contractIds,
+    idsChunk => client.from('contract_checkouts').select('id, contract_id').in('contract_id', idsChunk),
+    'depositReconciliation.checkouts',
+  )
   if (checkoutRows.length === 0) return new Set()
 
-  const { data: statements, error: statementError } = await client
-    .from('contract_checkout_statements')
-    .select('checkout_id')
-    .in('checkout_id', checkoutRows.map(row => row.id))
-  if (statementError) throwDbError(statementError, 'depositReconciliation.statements')
-  const statementedCheckoutIds = new Set((statements ?? []).map(row => row.checkout_id))
+  const statements = await fetchInChunks<{ checkout_id: string }>(
+    checkoutRows.map(row => row.id),
+    idsChunk => client.from('contract_checkout_statements').select('checkout_id').in('checkout_id', idsChunk),
+    'depositReconciliation.statements',
+  )
+  const statementedCheckoutIds = new Set(statements.map(row => row.checkout_id))
 
   return new Set(checkoutRows.filter(row => statementedCheckoutIds.has(row.id)).map(row => row.contract_id))
 }
@@ -74,14 +123,17 @@ async function findSettledContractIds(client: DbClient, contractIds: string[]): 
 async function findAgreedDeposits(client: DbClient, contractIds: string[]): Promise<Map<string, number>> {
   const map = new Map<string, number>()
   if (contractIds.length === 0) return map
-  const { data, error } = await client
-    .from('contract_checkout_sources')
-    .select('contract_id, approved_amount')
-    .in('contract_id', contractIds)
-    .eq('source_type', 'deposit')
-    .is('payment_id', null)
-  if (error) throwDbError(error, 'depositReconciliation.agreedDeposits')
-  for (const row of data ?? []) {
+  const rows = await fetchInChunks<{ contract_id: string; approved_amount: number }>(
+    contractIds,
+    idsChunk => client
+      .from('contract_checkout_sources')
+      .select('contract_id, approved_amount')
+      .in('contract_id', idsChunk)
+      .eq('source_type', 'deposit')
+      .is('payment_id', null),
+    'depositReconciliation.agreedDeposits',
+  )
+  for (const row of rows) {
     map.set(row.contract_id, (map.get(row.contract_id) ?? 0) + row.approved_amount)
   }
   return map
@@ -106,12 +158,12 @@ async function buildDepositChains(client: DbClient, rows: ContractBrowseRow[]): 
     guard += 1
     const unresolved = [...new Set(frontier.map(entry => entry.previousId))].filter(id => !known.has(id))
     if (unresolved.length > 0) {
-      const { data, error } = await client
-        .from('contracts')
-        .select('id, previous_contract_id')
-        .in('id', unresolved)
-      if (error) throwDbError(error, 'depositReconciliation.chain')
-      for (const row of data ?? []) known.set(row.id, row.previous_contract_id)
+      const rows = await fetchInChunks<{ id: string; previous_contract_id: string | null }>(
+        unresolved,
+        idsChunk => client.from('contracts').select('id, previous_contract_id').in('id', idsChunk),
+        'depositReconciliation.chain',
+      )
+      for (const row of rows) known.set(row.id, row.previous_contract_id)
     }
 
     for (const entry of frontier) {
@@ -133,13 +185,16 @@ async function sumDepositReceipts(client: DbClient, chains: Map<string, string[]
   const byContract = new Map<string, number>()
   if (allIds.length === 0) return byContract
 
-  const { data, error } = await client
-    .from('contract_payments')
-    .select('contract_id, amount')
-    .in('contract_id', allIds)
-    .eq('payment_type', 'deposit')
-  if (error) throwDbError(error, 'depositReconciliation.receipts')
-  for (const row of data ?? []) {
+  const rows = await fetchInChunks<{ contract_id: string; amount: number }>(
+    allIds,
+    idsChunk => client
+      .from('contract_payments')
+      .select('contract_id, amount')
+      .in('contract_id', idsChunk)
+      .eq('payment_type', 'deposit'),
+    'depositReconciliation.receipts',
+  )
+  for (const row of rows) {
     byContract.set(row.contract_id, (byContract.get(row.contract_id) ?? 0) + row.amount)
   }
 
@@ -165,9 +220,10 @@ export const DepositReconciliationRepository = {
     if (buildingId) query = query.eq('building_id', buildingId)
     else if (buildingIds) query = query.in('building_id', buildingIds)
 
-    const { data, error } = await query
-    if (error) throwDbError(error, 'depositReconciliation.listShortfalls')
-    const rows = (data ?? []) as unknown as ContractBrowseRow[]
+    const rows = (await fetchAllPages(
+      (from, to) => query.range(from, to),
+      'depositReconciliation.listShortfalls',
+    )) as unknown as ContractBrowseRow[]
     if (rows.length === 0) return []
 
     const settledIds = await findSettledContractIds(client, rows.map(row => row.id))
@@ -202,6 +258,24 @@ export const DepositReconciliationRepository = {
     }
 
     result.sort((a, b) => a.buildingName.localeCompare(b.buildingName, 'vi') || a.contractCode.localeCompare(b.contractCode, 'vi'))
+    return result
+  },
+
+  /**
+   * Batched lookup for the submit path: one chunked `.in('id', ...)` query (instead of a
+   * sequential `findById` per item) returning just the fields `submit` needs to scope-check
+   * each distinct building before the RPC.
+   */
+  async findContractsByIds(event: H3Event, ids: string[]): Promise<Map<string, { buildingId: string; status: string }>> {
+    const result = new Map<string, { buildingId: string; status: string }>()
+    if (ids.length === 0) return result
+    const client = await serverSupabaseClient(event)
+    const rows = await fetchInChunks<{ id: string; building_id: string; status: string }>(
+      ids,
+      idsChunk => client.from('contracts').select('id, building_id, status').in('id', idsChunk),
+      'depositReconciliation.findContractsByIds',
+    )
+    for (const row of rows) result.set(row.id, { buildingId: row.building_id, status: row.status })
     return result
   },
 

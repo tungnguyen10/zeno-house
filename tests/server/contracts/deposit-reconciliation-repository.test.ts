@@ -5,6 +5,7 @@ interface TableQueryStub {
   in: (column: string, values: unknown[]) => TableQueryStub
   eq: (column: string, value: unknown) => TableQueryStub
   is: (column: string, value: unknown) => TableQueryStub
+  range: (from: number, to: number) => TableQueryStub
   then: (resolve: (value: { data: unknown; error: unknown }) => unknown) => Promise<unknown>
 }
 
@@ -14,6 +15,9 @@ function thenable(result: { data: unknown; error: unknown }): TableQueryStub {
     in: () => stub,
     eq: () => stub,
     is: () => stub,
+    // Single-page default: a plain `.range()` call just resolves the same full result, which
+    // matches every existing fixture (well under the 1000-row page size).
+    range: () => stub,
     then: resolve => Promise.resolve(resolve(result)),
   }
   return stub
@@ -149,6 +153,101 @@ describe('DepositReconciliationRepository.listShortfalls', () => {
     const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
     const rows = await DepositReconciliationRepository.listShortfalls(event, [])
     expect(rows).toEqual([])
+    expect(fromImpl).not.toHaveBeenCalled()
+  })
+
+  it('pages the base query with .range() past PostgREST max_rows (1000 + n rows -> 2 pages)', async () => {
+    const totalRows = 1030
+    const allRows = Array.from({ length: totalRows }, (_, i) => browseRow({ id: `contract-${i}`, contract_code: `HD-${i}` }))
+    const rangeCalls: Array<[number, number]> = []
+    const browseStub: TableQueryStub = {
+      select: () => browseStub,
+      in: () => browseStub,
+      eq: () => browseStub,
+      is: () => browseStub,
+      range: (from, to) => {
+        rangeCalls.push([from, to])
+        return thenable({ data: allRows.slice(from, to + 1), error: null })
+      },
+      then: resolve => Promise.resolve(resolve({ data: allRows, error: null })),
+    }
+    fromImpl.mockImplementation((table: string) => (table === 'contract_browse_rows' ? browseStub : thenable({ data: [], error: null })))
+
+    const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
+    const rows = await DepositReconciliationRepository.listShortfalls(event, null)
+
+    // One full 1000-row page, then a short 30-row page that confirms the end.
+    expect(rangeCalls).toEqual([[0, 999], [1000, 1999]])
+    expect(rows).toHaveLength(totalRows)
+  })
+
+  it('chunks every subsequent .in() id-list query (250 ids -> 3 calls of 100/100/50)', async () => {
+    const total = 250
+    const rows = Array.from({ length: total }, (_, i) => browseRow({ id: `contract-${i}`, contract_code: `HD-${i}` }))
+    const inCalls: unknown[][] = []
+    const sourcesStub: TableQueryStub = {
+      select: () => sourcesStub,
+      in: (_column, values) => {
+        inCalls.push(values)
+        return sourcesStub
+      },
+      eq: () => sourcesStub,
+      is: () => sourcesStub,
+      range: () => sourcesStub,
+      then: resolve => Promise.resolve(resolve({ data: [], error: null })),
+    }
+    fromImpl.mockImplementation((table: string) => {
+      if (table === 'contract_browse_rows') return thenable({ data: rows, error: null })
+      if (table === 'contract_checkout_sources') return sourcesStub
+      return thenable({ data: [], error: null })
+    })
+
+    const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
+    await DepositReconciliationRepository.listShortfalls(event, null)
+
+    expect(inCalls).toHaveLength(3)
+    expect(inCalls[0]).toHaveLength(100)
+    expect(inCalls[1]).toHaveLength(100)
+    expect(inCalls[2]).toHaveLength(50)
+  })
+})
+
+describe('DepositReconciliationRepository.findContractsByIds', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('chunks a large id list across multiple .in() calls and merges the results', async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `contract-${i}`)
+    const inCalls: unknown[][] = []
+    const contractsStub: TableQueryStub = {
+      select: () => contractsStub,
+      in: (_column, values) => {
+        inCalls.push(values)
+        return thenable({
+          data: values.map(id => ({ id, building_id: 'building-1', status: 'active' })),
+          error: null,
+        })
+      },
+      eq: () => contractsStub,
+      is: () => contractsStub,
+      range: () => contractsStub,
+      then: resolve => Promise.resolve(resolve({ data: [], error: null })),
+    }
+    fromImpl.mockImplementation(() => contractsStub)
+    const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
+    const result = await DepositReconciliationRepository.findContractsByIds(event, ids)
+
+    expect(inCalls).toHaveLength(3)
+    expect(inCalls[0]).toHaveLength(100)
+    expect(inCalls[1]).toHaveLength(100)
+    expect(inCalls[2]).toHaveLength(50)
+    expect(result.size).toBe(250)
+    expect(result.get('contract-0')).toEqual({ buildingId: 'building-1', status: 'active' })
+  })
+
+  it('returns an empty map without querying when given no ids', async () => {
+    const { DepositReconciliationRepository } = await import('../../../server/repositories/contracts/deposit-reconciliation')
+    const result = await DepositReconciliationRepository.findContractsByIds(event, [])
+    expect(result.size).toBe(0)
     expect(fromImpl).not.toHaveBeenCalled()
   })
 })

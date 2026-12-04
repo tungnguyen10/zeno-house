@@ -3,7 +3,6 @@ import type { AuthUser } from '~/types/auth'
 import type { DepositReconciliationRow, DepositReconciliationSubmitResult } from '~/types/deposit-reconciliation'
 import type { DepositReconciliationSubmitInput } from '~/utils/validators/deposit-reconciliation'
 import { DepositReconciliationRepository } from '../../repositories/contracts/deposit-reconciliation'
-import { ContractRepository } from '../../repositories/contracts'
 import { assertBuildingScope, getVisibleBuildingIds } from '../../utils/scope'
 
 export const DepositReconciliationService = {
@@ -17,12 +16,15 @@ export const DepositReconciliationService = {
   async submit(event: H3Event, user: AuthUser, input: DepositReconciliationSubmitInput): Promise<DepositReconciliationSubmitResult> {
     if (!can(user, 'contracts.update')) throwForbidden('Không có quyền đối soát cọc')
 
-    // Load every contract and scope-check each distinct building before calling the RPC: a
-    // manager without write scope on one contract's building must be rejected up front, not
-    // after the RPC has already locked and partially processed the batch.
+    // One batched lookup (instead of a sequential findById per item) for every contract in the
+    // batch, then scope-check each distinct building for write before calling the RPC: a manager
+    // without write scope on one contract's building must be rejected up front, not after the
+    // RPC has already locked and partially processed the batch.
+    const contractsById = await DepositReconciliationRepository.findContractsByIds(event, input.items.map(item => item.contract_id))
+
     const scopedBuildingIds = new Set<string>()
     for (const item of input.items) {
-      const contract = await ContractRepository.findById(event, item.contract_id)
+      const contract = contractsById.get(item.contract_id)
       if (!contract) throwNotFound('Không tìm thấy hợp đồng.')
       if (!scopedBuildingIds.has(contract.buildingId)) {
         await assertBuildingScope(event, user, contract.buildingId, 'write')

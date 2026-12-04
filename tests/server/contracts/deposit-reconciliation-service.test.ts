@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  findById: vi.fn(),
+  findContractsByIds: vi.fn(),
   scope: vi.fn(),
   listShortfalls: vi.fn(),
   reconcile: vi.fn(),
 }))
-vi.mock('../../../server/repositories/contracts', () => ({ ContractRepository: { findById: mocks.findById } }))
 vi.mock('../../../server/repositories/contracts/deposit-reconciliation', () => ({
-  DepositReconciliationRepository: { listShortfalls: mocks.listShortfalls, reconcile: mocks.reconcile },
+  DepositReconciliationRepository: {
+    listShortfalls: mocks.listShortfalls,
+    reconcile: mocks.reconcile,
+    findContractsByIds: mocks.findContractsByIds,
+  },
 }))
 vi.mock('../../../server/utils/scope', () => ({
   assertBuildingScope: mocks.scope,
@@ -55,7 +58,7 @@ describe('DepositReconciliationService.list', () => {
 describe('DepositReconciliationService.submit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.findById.mockResolvedValue({ id: 'contract-1', buildingId: 'building-1' })
+    mocks.findContractsByIds.mockResolvedValue(new Map([['contract-1', { buildingId: 'building-1', status: 'active' }]]))
     mocks.reconcile.mockResolvedValue({ replayed: false, created: [] })
   })
 
@@ -66,12 +69,12 @@ describe('DepositReconciliationService.submit', () => {
     const { DepositReconciliationService } = await import('../../../server/services/contracts/deposit-reconciliation')
     await expect(DepositReconciliationService.submit(event, manager, { operation_id: 'op-1', items: [item] }))
       .rejects.toMatchObject({ statusCode: 403 })
-    expect(mocks.findById).not.toHaveBeenCalled()
+    expect(mocks.findContractsByIds).not.toHaveBeenCalled()
     expect(mocks.reconcile).not.toHaveBeenCalled()
   })
 
   it('throws not found when a contract in the batch does not exist', async () => {
-    mocks.findById.mockResolvedValueOnce(null)
+    mocks.findContractsByIds.mockResolvedValueOnce(new Map())
     const { DepositReconciliationService } = await import('../../../server/services/contracts/deposit-reconciliation')
     await expect(DepositReconciliationService.submit(event, owner, { operation_id: 'op-1', items: [item] }))
       .rejects.toMatchObject({ statusCode: 404 })
@@ -86,11 +89,28 @@ describe('DepositReconciliationService.submit', () => {
     expect(mocks.reconcile).not.toHaveBeenCalled()
   })
 
+  it('loads every contract in a single batched lookup (not one call per item)', async () => {
+    const items = [
+      { contract_id: 'contract-1', amount: 1_000_000, paid_at: '2026-01-15' },
+      { contract_id: 'contract-2', amount: 2_000_000, paid_at: '2026-01-15' },
+      { contract_id: 'contract-3', amount: 3_000_000, paid_at: '2026-01-15' },
+    ]
+    mocks.findContractsByIds.mockResolvedValueOnce(new Map([
+      ['contract-1', { buildingId: 'building-1', status: 'active' }],
+      ['contract-2', { buildingId: 'building-2', status: 'active' }],
+      ['contract-3', { buildingId: 'building-1', status: 'active' }],
+    ]))
+    const { DepositReconciliationService } = await import('../../../server/services/contracts/deposit-reconciliation')
+    await DepositReconciliationService.submit(event, owner, { operation_id: 'op-1', items })
+    expect(mocks.findContractsByIds).toHaveBeenCalledExactlyOnceWith(event, ['contract-1', 'contract-2', 'contract-3'])
+  })
+
   it('scopes every distinct building exactly once before calling the RPC', async () => {
-    mocks.findById
-      .mockResolvedValueOnce({ id: 'contract-1', buildingId: 'building-1' })
-      .mockResolvedValueOnce({ id: 'contract-2', buildingId: 'building-2' })
-      .mockResolvedValueOnce({ id: 'contract-3', buildingId: 'building-1' })
+    mocks.findContractsByIds.mockResolvedValueOnce(new Map([
+      ['contract-1', { buildingId: 'building-1', status: 'active' }],
+      ['contract-2', { buildingId: 'building-2', status: 'active' }],
+      ['contract-3', { buildingId: 'building-1', status: 'active' }],
+    ]))
     const items = [
       { contract_id: 'contract-1', amount: 1_000_000, paid_at: '2026-01-15' },
       { contract_id: 'contract-2', amount: 2_000_000, paid_at: '2026-01-15' },
