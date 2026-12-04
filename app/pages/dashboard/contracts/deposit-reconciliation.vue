@@ -171,8 +171,8 @@ const columns = [
           </template>
           <template #cell-amount="{ row }">
             <UiInput
-              class="min-w-36"
               v-model="amounts[(row as DepositReconciliationRow).contractId]"
+              class="min-w-36"
               type="number"
               number-mode="currency"
               density="compact"
@@ -183,8 +183,8 @@ const columns = [
           </template>
           <template #cell-paidAt="{ row }">
             <UiDatePicker
-              class="min-w-36"
               v-model="paidAt[(row as DepositReconciliationRow).contractId]"
+              class="min-w-36"
               density="compact"
               :disabled="isSubmitting"
               :error="selected[(row as DepositReconciliationRow).contractId] ? dateError(row as DepositReconciliationRow) : undefined"
