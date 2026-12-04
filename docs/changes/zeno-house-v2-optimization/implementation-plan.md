@@ -151,7 +151,7 @@ Wave 1 is done ([wave-1-plan.md](./wave-1-plan.md)). The remaining work is group
 |---|---|---|---|
 | 2 | Received-funds held deposit | P05-4, P05-3 | [wave-2-plan.md](./wave-2-plan.md). Two migrations. 13 active contracts have no deposit receipt and will require reconciliation before checkout. |
 | 3 | Reporting scope and finance metrics | P06-1 (+S7 remainder), P08-1, P06-2 | [wave-3-plan.md](./wave-3-plan.md). Real/QA/All scope with Real as the default; separate metric formulas (D-07). One additive read-only migration (`20261211090000`). |
-| 4 | Move-in and contract | P03-4, P03-3, P02-3, P02-2, P04-3 | Deposit receipt at create (D-06), Done screen (D-05), DOCX required fields (D-03). |
+| 4 | Move-in and contract | P03-4, P03-3, P02-3, P02-2, P04-3 | [wave-4-plan.md](./wave-4-plan.md). No migration: tenant identity indexes already exist; the tenant-code race is fixed in the repository. P03-4 (deposit receipt at create, D-06) was done in Wave 2b. Done screen (D-05), per-template DOCX required fields (D-03), billing exception review (P04-D). |
 | 5 | Management experience and profit sharing | P08-2, P08-3, P06-3 | Deep links, scoped search (D-10), multi-owner ratios (D-08; new tables). |
 | 6 | Field verification and release | P02-1, P04-2, P05-1, P05-2, P07-1/2, P08-4, P09-1–4, P10-1–3, P02-4, P03-5 | Needs the QA building, real devices and owner decisions (P09-1, P10-1); S6/P10-3 stay blocked while backups are deferred. |
 
