@@ -33,6 +33,7 @@ const saveDraft = vi.fn()
 const restoreDraft = vi.fn()
 const clearDraft = vi.fn()
 const submitCreate = vi.fn()
+const useRequestIdMock = vi.fn()
 const fetchRooms = vi.fn()
 const auth = reactive({ user: { sub: 'user-a' }, can: () => false })
 let query: Record<string, string>
@@ -46,6 +47,7 @@ beforeEach(() => {
   saveDraft.mockReset()
   clearDraft.mockReset().mockResolvedValue(undefined)
   submitCreate.mockReset().mockResolvedValue(null)
+  useRequestIdMock.mockReset()
   fetchRooms.mockReset().mockReturnValue({ data: ref({ data: [A, B, C] }), status: ref('success') })
   fetchApi.mockReset().mockImplementation((url: string, options?: { query?: { room_id?: string } }) => {
     if (url.endsWith('/contract-profile')) return Promise.resolve({ data: { defaultTermMonths: 6, defaultDepositMonths: 2 } })
@@ -60,7 +62,10 @@ beforeEach(() => {
   vi.stubGlobal('useAuthStore', () => auth)
   vi.stubGlobal('apiFetch', fetchApi)
   vi.stubGlobal('useLazyFetch', fetchRooms)
-  vi.stubGlobal('useContractForm', () => ({ errors: ref({}), apiError: ref(null), isLoading: ref(false), submitCreate }))
+  vi.stubGlobal('useContractForm', () => ({
+    errors: ref({}), apiError: ref(null), isLoading: ref(false), submitCreate,
+    requestId: ref('11111111-1111-4111-8111-111111111111'), useRequestId: useRequestIdMock,
+  }))
   vi.stubGlobal('useContractCreateDraft', () => ({ restore: restoreDraft, schedule: saveDraft, clear: clearDraft }))
 })
 
@@ -239,6 +244,24 @@ describe('Create contract room handoff', () => {
       room_id: A.id, handover_electricity_reading: '9', handover_reading_date: '2026-06-01', inventory: [],
       services: [expect.objectContaining(draftService)],
     }))
+    wrapper.unmount()
+  })
+
+  it('reuses the request id saved in the draft after a reload', async () => {
+    restoreDraft.mockResolvedValue({ request_id: '22222222-2222-4222-8222-222222222222' })
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(useRequestIdMock).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222')
+    wrapper.unmount()
+  })
+
+  it('autosaves the current request id with the draft', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await pick(wrapper, A.id)
+    await flushPromises()
+    await input(wrapper, 'Giá thuê (đ)').setValue('1900')
+    expect(saveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ request_id: '11111111-1111-4111-8111-111111111111' }))
     wrapper.unmount()
   })
 

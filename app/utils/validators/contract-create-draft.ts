@@ -20,6 +20,7 @@ const draftServiceSchema = z.object({
 }).strict()
 
 export const contractCreateDraftSchema = z.object({
+  request_id: z.string().uuid().optional(),
   room_id: z.string().optional(),
   tenant_id: z.string().optional(),
   tenant_name: z.string().max(100).optional(),

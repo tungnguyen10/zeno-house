@@ -80,7 +80,7 @@ const openBlocks = ref<Record<ContractCreateBlock, boolean>>({
 })
 function toggleBlock(key: ContractCreateBlock) { openBlocks.value[key] = !openBlocks.value[key] }
 
-const { errors, apiError, isLoading, submitCreate } = useContractForm()
+const { errors, apiError, isLoading, submitCreate, requestId, useRequestId } = useContractForm()
 const draft = useContractCreateDraft(() => accountId.value)
 const createdContract = ref<ContractWithDetails | null>(null)
 
@@ -447,6 +447,8 @@ async function restoreForAccount() {
     ])
     if (!isCurrent()) return
 
+    if (restored?.request_id) useRequestId(restored.request_id)
+
     if (restored && (!hasRoomLink || linkedRoom === restored.room_id)) {
       let room: Room | null = null
       if (restored.room_id) {
@@ -503,6 +505,7 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
   if (!draftReady.value || savedDraftPreserved.value) return
   const roomId = form.value.room_id || undefined
   draft.schedule({
+    request_id: requestId.value,
     room_id: roomId,
     tenant_id: form.value.tenant_id || undefined,
     start_date: form.value.start_date || undefined,
