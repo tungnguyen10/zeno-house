@@ -3,7 +3,7 @@
 -- transaction wrappers); this file ends with ROLLBACK. Fictional building, period 2099, operation ids generated here.
 -- Reads auth.users to pick one admin, one owner and one tenant-role user; the owner's assignment is created inside the transaction.
 -- Negative control: run this file once with ONLY the schema body. It must fail at CHECK 1 with
--- `function public.save_profit_share_plan(uuid, jsonb) does not exist`. CHECKs 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14 and 15
+-- `function public.save_profit_share_plan(uuid, jsonb) does not exist`. CHECKs 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15 and 16
 -- contain inline expected-failure assertions.
 begin;
 set local statement_timeout = '30s';
@@ -281,6 +281,26 @@ begin
     if sqlerrm <> 'PROFIT_SHARE_REPORT_CHANGED' then raise exception 'CHECK 14 FAILED: %', sqlerrm; end if;
   end;
   raise notice 'CHECK 14 ok';
+
+  -- CHECK 16 (negative, then positive): a refreshed reserve accrual under an unchanged close time makes the locked
+  -- allocation stale, so recording is rejected until the figures match again.
+  update public.operations_report_periods
+    set closed_at = closed
+    where building_id = b and period_year = 2099 and period_month = 1;
+  update public.reserve_fund_transactions set amount = 90000
+    where fund_id = fund and source = 'monthly_accrual' and period_year = 2099 and period_month = 1;
+  begin
+    perform public.mutate_profit_distribution('create', null,
+      dist_payload || jsonb_build_object('operation_id', gen_random_uuid(), 'amount', 1), owner_id);
+    raise exception 'CHECK 16 FAILED: recorded against a changed reserve accrual';
+  exception when raise_exception then
+    if sqlerrm <> 'PROFIT_SHARE_REPORT_CHANGED' then raise exception 'CHECK 16 FAILED: %', sqlerrm; end if;
+  end;
+  update public.reserve_fund_transactions set amount = 100000
+    where fund_id = fund and source = 'monthly_accrual' and period_year = 2099 and period_month = 1;
+  perform public.mutate_profit_distribution('create', null,
+    dist_payload || jsonb_build_object('operation_id', gen_random_uuid(), 'amount', 1), owner_id);
+  raise notice 'CHECK 16 ok';
 
   -- CHECK 15 (negative): a lock without expected_closed_at is malformed, not a stale report.
   begin

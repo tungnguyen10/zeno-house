@@ -2,7 +2,7 @@
 -- 20261212080000_global_search_unaccent.sql (without its transaction statements); this file ends with ROLLBACK.
 -- All rows are fictional and created here; no existing row is read or modified.
 -- Negative control: run this file once WITHOUT the migration body. It must fail at CHECK 1 with
--- `function public.search_fold(text) does not exist`. CHECKs 3, 4, 5 and 6 contain inline
+-- `function public.search_fold(text) does not exist`. CHECKs 3, 4, 5, 6 and 7 contain inline
 -- expected-empty assertions that would fail if scope or access gating were widened.
 begin;
 set local statement_timeout = '30s';
@@ -13,6 +13,7 @@ declare
   b uuid := gen_random_uuid();
   b2 uuid := gen_random_uuid();
   r uuid := gen_random_uuid();
+  r2 uuid := gen_random_uuid();
   t uuid := gen_random_uuid();
   t2 uuid := gen_random_uuid();
   all_types text[] := array['building', 'room', 'tenant', 'contract', 'invoice'];
@@ -28,6 +29,7 @@ begin
     (b, 'Tòa Ánh Dương P083', 'Số 1 Đường Giả Lập', 'p083-' || b::text, 'p083-' || b::text),
     (b2, 'Tòa Ánh Dương P083 khác', 'Fixture', 'p083-' || b2::text, 'p083-' || b2::text);
   insert into public.rooms(id, building_id, room_number, code, slug) values (r, b, 'P083-101', 'p083-' || r::text, 'p083-' || r::text);
+  insert into public.rooms(id, building_id, room_number, code, slug) values (r2, b2, 'P083-102', 'p083-' || r2::text, 'p083-' || r2::text);
   insert into public.tenants(id, full_name, phone, code, email, id_number) values
     (t, 'Nguyễn Thị Hằng P083', '0999083001', 'p083-' || t::text, 'hang.p083@example.test', 'P083ID0001'),
     (t2, 'Nguyễn Thị Hằng P083 khác', '0999083002', 'p083-' || t2::text, null, null);
@@ -74,5 +76,12 @@ begin
   j := public.search_core_entities('anh duong p083', all_types, array[b, b2], array[]::uuid[], array[]::uuid[], 1);
   if jsonb_array_length(j->'building') <> 1 then raise exception 'CHECK 6 FAILED: limit ignored'; end if;
   raise notice 'CHECK 6 ok';
+
+  -- CHECK 7: rooms are found only inside the passed building ids, in both directions.
+  j := public.search_core_entities('p083-10', all_types, array[b], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'room') <> 1 or j->'room'->0->>'id' <> r::text then raise exception 'CHECK 7 FAILED: in-scope room: %', j->'room'; end if;
+  j := public.search_core_entities('p083-10', all_types, array[b2], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'room') <> 1 or j->'room'->0->>'id' <> r2::text then raise exception 'CHECK 7 FAILED: foreign room returned: %', j->'room'; end if;
+  raise notice 'CHECK 7 ok';
 end $$;
 rollback;

@@ -279,6 +279,8 @@ declare
   v_amount numeric;
   v_allocated numeric;
   v_alloc_closed timestamptz;
+  v_alloc_reserve numeric;
+  v_live_reserve numeric;
   v_paid numeric;
   v_period public.operations_report_periods%rowtype;
   v_audit public.audit_events%rowtype;
@@ -336,7 +338,7 @@ begin
       return v_audit.after_data;
     end if;
 
-    select l.amount, a.report_closed_at into v_allocated, v_alloc_closed
+    select l.amount, a.report_closed_at, a.reserve_accrual into v_allocated, v_alloc_closed, v_alloc_reserve
     from public.building_profit_allocations a
     join public.building_profit_allocation_lines l on l.allocation_id = a.id
     where a.building_id = v_building and a.period_year = v_year and a.period_month = v_month
@@ -353,6 +355,14 @@ begin
     where building_id = v_building and period_year = v_year and period_month = v_month;
     if not found or v_period.status <> 'closed' then raise exception 'PROFIT_SHARE_REPORT_OPEN'; end if;
     if v_period.closed_at is distinct from v_alloc_closed then raise exception 'PROFIT_SHARE_REPORT_CHANGED'; end if;
+
+    -- Refreshing the reserve accrual changes the figures without reopening the report.
+    select coalesce(sum(t.amount), 0) into v_live_reserve
+    from public.reserve_fund_transactions t
+    join public.reserve_funds f on f.id = t.fund_id
+    where f.building_id = v_building and t.source = 'monthly_accrual' and t.voided_at is null
+      and t.period_year = v_year and t.period_month = v_month;
+    if v_live_reserve is distinct from v_alloc_reserve then raise exception 'PROFIT_SHARE_REPORT_CHANGED'; end if;
 
     select coalesce(sum(amount), 0) into v_paid from public.building_profit_distributions
     where building_id = v_building and period_year = v_year and period_month = v_month
