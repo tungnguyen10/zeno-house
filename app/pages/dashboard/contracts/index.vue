@@ -48,8 +48,12 @@ const {
 const toast = useToast()
 
 const { count: unreconciledDepositCount, refresh: refreshDepositNotice } = useDepositReconciliationNotice(buildingFilter)
-onMounted(refreshDepositNotice)
-watch(buildingFilter, refreshDepositNotice)
+const canReconcileDeposit = computed(() => authStore.can('contracts.update'))
+function refreshDepositNoticeIfAllowed() {
+  if (canReconcileDeposit.value) refreshDepositNotice()
+}
+onMounted(refreshDepositNoticeIfAllowed)
+watch(buildingFilter, refreshDepositNoticeIfAllowed)
 const depositReconciliationLink = computed(() => ({
   path: '/dashboard/contracts/deposit-reconciliation',
   query: buildingFilter.value ? { building_id: buildingFilter.value } : {},

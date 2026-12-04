@@ -64,6 +64,14 @@ function toggleRow(row: DepositReconciliationRow, value: boolean) {
   selected.value[row.contractId] = value
 }
 
+const submitErrorEl = ref<HTMLElement | null>(null)
+watch(submitError, async (value) => {
+  if (!value) return
+  await nextTick()
+  submitErrorEl.value?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  submitErrorEl.value?.focus({ preventScroll: true })
+})
+
 const columns = [
   { key: 'select', label: '', width: 'w-10' },
   { key: 'contract', label: 'Hợp đồng' },
@@ -72,8 +80,8 @@ const columns = [
   { key: 'startDate', label: 'Bắt đầu' },
   { key: 'agreed', label: 'Theo hợp đồng', numeric: true },
   { key: 'received', label: 'Đã nhận', numeric: true },
-  { key: 'amount', label: 'Thu bổ sung', width: 'w-48' },
-  { key: 'paidAt', label: 'Ngày thu', width: 'w-44' },
+  { key: 'amount', label: 'Thu bổ sung', width: 'w-44 min-w-44' },
+  { key: 'paidAt', label: 'Ngày thu', width: 'w-40 min-w-40' },
 ]
 </script>
 
@@ -113,10 +121,12 @@ const columns = [
     />
 
     <template v-else>
-      <UiAlert v-if="submitError" severity="danger" class="mb-4" data-test="submit-error">{{ submitError }}</UiAlert>
+      <div v-if="submitError" ref="submitErrorEl" tabindex="-1" class="mb-4 outline-none" data-test="submit-error">
+        <UiAlert severity="danger">{{ submitError }}</UiAlert>
+      </div>
 
       <!-- Desktop table -->
-      <div class="hidden md:block">
+      <div class="hidden xl:block">
         <UiTable :rows="rows" :columns="columns" row-key="contractId" caption="Hợp đồng cần đối soát tiền cọc">
           <template #header-select>
             <UiCheckbox
@@ -136,20 +146,32 @@ const columns = [
           <template #cell-contract="{ row }">
             <NuxtLink
               :to="contractPath({ id: (row as DepositReconciliationRow).contractId, contractCode: (row as DepositReconciliationRow).contractCode })"
-              class="font-mono text-xs text-ui-accent hover:underline"
+              class="whitespace-nowrap font-mono text-xs tabular-nums text-ui-accent hover:underline"
             >
               {{ (row as DepositReconciliationRow).contractCode }}
             </NuxtLink>
           </template>
           <template #cell-location="{ row }">
-            {{ (row as DepositReconciliationRow).buildingName }} / {{ (row as DepositReconciliationRow).roomLabel }}
+            <div class="max-w-40 min-w-0" :title="`${(row as DepositReconciliationRow).buildingName} / ${(row as DepositReconciliationRow).roomLabel}`">
+              <p class="truncate text-ui-primary">{{ (row as DepositReconciliationRow).buildingName }}</p>
+              <p class="truncate text-xs text-ui-muted">{{ (row as DepositReconciliationRow).roomLabel }}</p>
+            </div>
           </template>
-          <template #cell-tenant="{ row }">{{ (row as DepositReconciliationRow).tenantName }}</template>
-          <template #cell-startDate="{ row }">{{ formatDateOnlyVi((row as DepositReconciliationRow).startDate) }}</template>
-          <template #cell-agreed="{ row }">{{ formatCurrency((row as DepositReconciliationRow).agreed) }}</template>
-          <template #cell-received="{ row }">{{ formatCurrency((row as DepositReconciliationRow).received) }}</template>
+          <template #cell-tenant="{ row }">
+            <span class="block max-w-36 truncate" :title="(row as DepositReconciliationRow).tenantName">{{ (row as DepositReconciliationRow).tenantName }}</span>
+          </template>
+          <template #cell-startDate="{ row }">
+            <span class="whitespace-nowrap">{{ formatDateOnlyVi((row as DepositReconciliationRow).startDate) }}</span>
+          </template>
+          <template #cell-agreed="{ row }">
+            <span class="whitespace-nowrap">{{ formatCurrency((row as DepositReconciliationRow).agreed) }}</span>
+          </template>
+          <template #cell-received="{ row }">
+            <span class="whitespace-nowrap">{{ formatCurrency((row as DepositReconciliationRow).received) }}</span>
+          </template>
           <template #cell-amount="{ row }">
             <UiInput
+              class="min-w-36"
               v-model="amounts[(row as DepositReconciliationRow).contractId]"
               type="number"
               number-mode="currency"
@@ -161,6 +183,7 @@ const columns = [
           </template>
           <template #cell-paidAt="{ row }">
             <UiDatePicker
+              class="min-w-36"
               v-model="paidAt[(row as DepositReconciliationRow).contractId]"
               density="compact"
               :disabled="isSubmitting"
@@ -172,7 +195,7 @@ const columns = [
       </div>
 
       <!-- Mobile cards -->
-      <div class="space-y-3 md:hidden">
+      <div class="space-y-3 xl:hidden">
         <UiCheckbox
           :model-value="allSelected"
           :indeterminate="someSelected"
