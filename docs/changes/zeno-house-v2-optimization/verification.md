@@ -192,3 +192,27 @@ Plan: [wave-3-plan.md](./wave-3-plan.md). Covers P06-1, P08-1 and P06-2. Commits
   - QA scope behavior (`real` excludes, `qa` / `all` include, `qa-` filename) with a real QA clone.
   - CI: pending until the owner pushes.
   - A pre-existing hydration mismatch on the operations-report header description was observed; it was not introduced by Wave 3.
+
+### Wave 4 — move-in and contract, 2026-12-04
+
+Plan: [wave-4-plan.md](./wave-4-plan.md). Covers P02-2, P02-3, P03-3 and P04-3 (P03-4 was done in Wave 2b). **No migration.** Commits `b46a4897` (plan), `27690446`, `0e0e7d01`, `ad62e7e5`, `59e94cea`, `6a557d07`, `8eee50b6`, `12d0c083`, `6aafd4b7`, `5cd98aac`, `83822387` (final-review fixes).
+
+- **Behavior:**
+  - Tenant codes: a `tenants_code_uq` collision is retried up to 3 attempts with a recomputed code, so a same-name, same-identity race ends as `TENANT_DUPLICATE` / `TENANT_IDENTITY_CONFLICT`; exhaustion returns retryable 409 `TENANT_CODE_CONFLICT`.
+  - DOCX: each template declares `requiredFields`; check, preview, issue and readiness evaluate the same rules. 422 `CONTRACT_DOCUMENT_INCOMPLETE` lists `missing` and `template`. New codes: `building.address`, `room.number`, `invoice_profile.bank_name`, `invoice_profile.account_holder`, `invoice_profile.account_number`. The appendix template requires only lessor and tenant identity. Contract creation is never blocked.
+  - Done screen: `GET /api/contracts/:id/move-in-status` (`contracts.read` + building read scope) feeds a checklist of deposit, DOCX, portal account and handover; `unavailable` is neutral; loading and error show nothing as done. Portal state needs `tenant.account.provision` and full tenant access. The detail page scrolls once to its `#hash`.
+  - Billing: meter-scoped draft codes carry `meta.meter_type`; the exception review lists blockers then warnings with human labels, one action per code, widens the filter when the row is hidden, and focuses the mobile card input.
+  - Final-review fixes (`83822387`): contract-detail hash scroll made a one-shot composable (`useInitialSectionScroll`, hydration TDZ); handover with nothing metered is `not_required` ("Không cần ghi số bàn giao"); checklist skeleton while status is not loaded; pending DOCX reads "Đang tạo file DOCX"; an empty building id rate link falls back to the row detail.
+- **Rulings R1–R12** (wave-4-plan.md, applied as recommended): R1 primary tenant only; R2 deposit done when received ≥ agreed (agreed 0 → `not_required`); R3 handover from metered utilities; R4 DOCX done at `issued` or `signed`; R5 missing permission → `unavailable`; R6 three code attempts then 409; R7 no new unique index; R8 appendix rules identity only; R9 new contract-template rules; R10 exception review rows = rows needing a draft decision; R11 rate blockers link to building settings `#basics`; R12 no per-field DOCX fix links (Wave 5, P08-2).
+- **R3 owner answer:** not given; the owner allowed the run to continue. Applied with a refinement (nothing metered → `not_required`) and recorded as **D-13**, "applied, owner may revisit".
+- **Local checks:** `npx vitest run` 676 files / 4982 tests pass; `npx vue-tsc -b --noEmit` 0 errors. Per-task targeted vitest runs were recorded in the task reports under `.superpowers/sdd/wave-4-plan/`. `npm run knowledge:check` and `git diff --check` are run on the docs commit. ESLint could not run in the sandbox. **CI pending** (the owner pushes).
+- **Controller SQL evidence (production, read-only plus one rollback fixture):**
+  - Rechecks: `tenants_code_uq`, `tenants_id_number_uq`, `tenants_phone_uq` unchanged; `contract_deposit_received` exists; 0 duplicate phones or ID numbers among 64 tenants; all 4 buildings have complete invoice bank details and room numbers, so the new DOCX rules block nothing; 0 QA buildings.
+  - `supabase/tests/p02-2-tenant-identity-index-order.sql` in one `BEGIN…ROLLBACK`: PASSED (CHECK 1 `tenants_code_uq` reports first, CHECK 2, CHECK 3). Negative control (CHECK 1 expecting `tenants_phone_uq`) failed with "CHECK 1 FAILED: reported by tenants_code_uq". Tenants 64 before and after; 0 tenants with code `zz-2099-%`.
+- **Browser (https://localhost:3000, view-only, admin):** contract detail `hd-nttt-2026-0001#payments`, reloaded, scrolls to "Thanh toán hợp đồng" — done.
+- **Not verified (pending, needs writes or a QA building; no QA building exists):**
+  - Done screen after create (partial deposit, DOCX, portal, handover), DOCX issue and download, `?provision=` / `?q=` on tenant accounts, `#documents` / `#meter-readings` scroll.
+  - Billing exception review panel (no draft period exists), including 375 px.
+  - Two-tab quick-create with the same phone (R-008 stays open).
+  - CI.
+- **Deferred:** setup readiness vs DOCX invoice fields (Wave 5); bulk import identity conflicts still report `unexpected_error` (pre-existing).

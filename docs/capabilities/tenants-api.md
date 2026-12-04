@@ -387,6 +387,10 @@ A duplicate visible with `full` access SHALL return 409 `TENANT_DUPLICATE`, `det
 - **WHEN** an identity unique index rejects a tenant insert or update
 - **THEN** the service returns a scoped 409 without exposing PostgreSQL/index details
 
+#### Scenario: Same-name concurrent creation
+- **WHEN** two requests create tenants with the same name and the same phone or ID at the same time, so the generated tenant code collides first
+- **THEN** the repository retries a `tenants_code_uq` collision up to 3 attempts with a recomputed code, so the identity index conflict surfaces as the scoped `TENANT_DUPLICATE` / `TENANT_IDENTITY_CONFLICT` 409; non-code errors are not retried, and when attempts are exhausted the response is a retryable 409 `TENANT_CODE_CONFLICT` (`details.retryable = true`), never 500
+
 ### Requirement: Persistent identity conflict budget
 Identity checks SHALL peek at a per-user database budget before duplicate lookup. All database duplicate conflict responses, including full-access duplicates, SHALL count toward the default 10-conflict budget per 900-second fixed window. Import SHALL count conflicting rows; duplicates inside the same file SHALL not count. Requests starting after budget exhaustion SHALL return 429 `RATE_LIMITED` with `Retry-After` and `details.retryAfterSeconds`, without a duplicate lookup. Peek and record are separate operations: requests already admitted concurrently may exceed the budget; this is not a strict concurrent admission quota.
 

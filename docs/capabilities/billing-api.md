@@ -151,7 +151,7 @@ The API SHALL provide summary data for the monthly operations workspace.
 - **THEN** the API returns period status, contract count, reading completion, draft total, issued total, paid total, and outstanding balance
 
 ### Requirement: Draft charges API
-The API SHALL provide server-authoritative draft invoice previews before issue and SHALL make the same scoped calculation available to the AI read tool with a deterministic derived explanation.
+The API SHALL provide server-authoritative draft invoice previews before issue and SHALL make the same scoped calculation available to the AI read tool with a deterministic derived explanation. Meter-scoped blockers and warnings (`missing_current_reading`, `missing_previous_reading`, `negative_consumption`, `missing_billing_reference`, `usage_override_applied`, `handover_fallback_previous`) SHALL carry `meta.meter_type` (`electricity` or `water`); their codes and messages are unchanged.
 
 #### Scenario: Draft charges requested
 - **WHEN** the workspace or AI tool requests draft charges for an accessible period

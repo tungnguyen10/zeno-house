@@ -147,6 +147,20 @@ TBD - created by archiving change contracts-overhaul. Update Purpose after archi
 
 ---
 
+### Requirement: Contract create Done screen shows remaining move-in work from server state
+After a contract is created, the Done screen SHALL show a checklist of deposit, contract DOCX, portal account and room handover built from `GET /api/contracts/:id/move-in-status`, never from client memory. No item is a mandatory step. While loading, a skeleton shows and no item is done; on error a retry action is shown and no item is done. `unavailable` is neutral with a one-line reason and no link. Only pending items carry an action:
+
+- Deposit: "Ghi nhận cọc" → `#payments`, with agreed / received / outstanding.
+- DOCX: "Mở tài liệu" → `#documents` with the missing labels (first three, then "và N mục khác"), "Đang tạo file DOCX" while pending, "Tạo lại file DOCX" after a failure; done offers "Tải DOCX".
+- Portal: "Cấp tài khoản" → `/dashboard/settings/tenant-accounts?provision=<tenantCode>`, or "Quản lý tài khoản" → `?q=<tenantCode>` when an account exists but is not active.
+- Handover (ruling R3, D-13): done when every meter billed by reading has a contract-linked `handover_in` reading; "Ghi số bàn giao" → `#meter-readings` lists the missing meters; "Không cần ghi số bàn giao" when no meter is read.
+
+The contract detail page scrolls once to the `#hash` section after load.
+
+#### Scenario: DOCX done only from server state
+- **WHEN** the user issues the DOCX from the create flow
+- **THEN** the DOCX item is done only after the status is refetched and reports `issued` or `signed`
+
 ### Requirement: Contracts edit form sectioned cards with numbered headings
 `app/components/contracts/ContractForm.vue` (in edit mode) SHALL render its field groups as visually distinct cards. Each section SHALL have a numbered badge (1–4), a section title, and a one-line description. Sections SHALL be separated by `border-t border-dark-border` and consistent spacing. The four sections are:
 1. **Quan hệ** — `room`, `tenant` (readonly when `status='active'`).
