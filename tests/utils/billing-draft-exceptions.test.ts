@@ -55,6 +55,11 @@ describe('buildDraftExceptions', () => {
     expect(item!.target).toEqual({ kind: 'detail' })
   })
 
+  it('falls back to the drawer for rate blockers when the building id is unknown', () => {
+    const [item] = buildDraftExceptions([row({ blockers: [{ code: 'missing_electricity_rate', message: 'Chưa cấu hình giá điện mặc định', meta: { meter_type: 'electricity' } }] })], { buildingId: '' })
+    expect(item!.target).toEqual({ kind: 'detail' })
+  })
+
   it('reads the meter from the message for drafts without meta', () => {
     const [item] = buildDraftExceptions([row({ blockers: [{ code: 'missing_previous_reading', message: 'Thiếu chỉ số điện kỳ trước (và không có handover_in)' }] })], ctx)
     expect(item!.target).toEqual({ kind: 'override', meterType: 'electricity' })

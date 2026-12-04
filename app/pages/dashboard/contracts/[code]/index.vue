@@ -7,7 +7,6 @@ import clsx from 'clsx'
 import { contractPath } from '~/utils/routes/operational'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
 import { isUuid } from '~/utils/format/slug'
-import { sectionFromHash } from '~/utils/contracts/section-hash'
 
 definePageMeta({ title: 'Chi tiết hợp đồng' })
 
@@ -208,14 +207,7 @@ const sectionIds = ['overview', 'documents', 'amendments', 'occupants', 'payment
 const activeSection = ref(sectionIds[0])
 
 // Deep links such as #payments land on the section once, after the contract has rendered.
-const stopInitialScroll = watch(contract, async (value) => {
-  if (!value) return
-  stopInitialScroll()
-  const section = sectionFromHash(route.hash, sectionIds)
-  if (!section) return
-  await nextTick()
-  document.getElementById(section)?.scrollIntoView({ block: 'start' })
-}, { immediate: true })
+useInitialSectionScroll(contract, () => route.hash, sectionIds)
 const SCROLLSPY_OFFSET = 140
 let scrollContainer: HTMLElement | null = null
 

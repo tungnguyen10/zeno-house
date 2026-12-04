@@ -34,7 +34,7 @@ const badgeByState = {
 
 <template>
   <UiSurfacePanel density="compact">
-    <div v-if="loading" class="space-y-2" aria-busy="true">
+    <div v-if="loading || (!status && !error)" class="space-y-2" aria-busy="true">
       <UiSkeleton v-for="n in 4" :key="n" class="h-12 w-full" />
     </div>
 

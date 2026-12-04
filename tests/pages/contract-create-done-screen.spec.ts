@@ -36,6 +36,6 @@ describe('Done screen destinations', () => {
     expect(accountsPage).toContain('route.query.q')
   })
   it('contract detail scrolls to a known section hash after load', () => {
-    expect(detailPage).toContain('sectionFromHash(route.hash, sectionIds)')
+    expect(detailPage).toContain('useInitialSectionScroll(contract, () => route.hash, sectionIds)')
   })
 })

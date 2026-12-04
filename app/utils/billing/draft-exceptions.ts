@@ -104,7 +104,9 @@ function targetFor(
     case 'missing_electricity_rate':
     case 'missing_water_rate':
     case 'tiered_electricity_unsupported':
-      return { kind: 'link', href: `${buildingSettingsPath({ id: ctx.buildingId })}#basics` }
+      return ctx.buildingId
+        ? { kind: 'link', href: `${buildingSettingsPath({ id: ctx.buildingId })}#basics` }
+        : { kind: 'detail' }
     case 'checkout_required':
       return { kind: 'link', href: row.checkoutHref || `${contractHref()}#checkout` }
     case 'duplicate_invoice': {

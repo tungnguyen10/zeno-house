@@ -140,7 +140,7 @@ describe('move-in derivations', () => {
     expect(requiredHandoverMeters({ electricityPricingType: 'per_kwh', waterPricingType: 'per_m3' })).toEqual(['electricity', 'water'])
     expect(requiredHandoverMeters({ electricityPricingType: 'tiered', waterPricingType: 'per_person' })).toEqual(['electricity'])
     expect(requiredHandoverMeters({ electricityPricingType: 'fixed', waterPricingType: 'fixed_per_room' })).toEqual([])
-    expect(handoverStatus([], [], 0)).toEqual({ state: 'done', missingMeters: [], inventoryCount: 0 })
+    expect(handoverStatus([], [], 0)).toEqual({ state: 'not_required', missingMeters: [], inventoryCount: 0 })
     expect(handoverStatus(['electricity', 'water'], ['water'], 0)).toEqual({ state: 'pending', missingMeters: ['electricity'], inventoryCount: 0 })
   })
 })

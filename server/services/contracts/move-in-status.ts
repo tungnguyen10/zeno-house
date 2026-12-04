@@ -28,6 +28,7 @@ export function requiredHandoverMeters(building: Pick<Building, 'electricityPric
 }
 
 export function handoverStatus(required: MoveInMeter[], recorded: MoveInMeter[], inventoryCount: number): Status['handover'] {
+  if (required.length === 0) return { state: 'not_required', missingMeters: [], inventoryCount }
   const missingMeters = required.filter(meter => !recorded.includes(meter))
   return { state: missingMeters.length === 0 ? 'done' : 'pending', missingMeters, inventoryCount }
 }

@@ -34,6 +34,12 @@ describe('ContractMoveInChecklist', () => {
     expect(wrapper.emitted('download')?.[0]).toEqual(['d-1'])
   })
 
+  it('shows the skeleton while neither a status nor an error exists yet', () => {
+    const wrapper = mountWith({ status: null, loading: false, error: null })
+    expect(wrapper.findAll('[data-test="skeleton"]').length).toBeGreaterThan(0)
+    expect(wrapper.find('[data-test="move-in-item"]').exists()).toBe(false)
+  })
+
   it('shows no item as done while loading', () => {
     const wrapper = mountWith({ status: null, loading: true, error: null })
     expect(wrapper.findAll('[data-test="skeleton"]').length).toBeGreaterThan(0)

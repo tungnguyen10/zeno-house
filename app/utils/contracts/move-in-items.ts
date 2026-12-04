@@ -64,7 +64,7 @@ export function buildMoveInItems(status: ContractMoveInStatus): MoveInItem[] {
   else if (document.state === 'pending') {
     documentItem = document.status === 'not_issued'
       ? item('document', 'pending', 'Xuất hợp đồng DOCX', document.missing.length ? listMissing(document.missing.map(m => m.label)) : 'Đủ thông tin để xuất', `${contract}#documents`, 'Mở tài liệu')
-      : item('document', 'pending', 'Tạo lại file DOCX', null, `${contract}#documents`, 'Mở tài liệu')
+      : item('document', 'pending', document.status === 'pending' ? 'Đang tạo file DOCX' : 'Tạo lại file DOCX', null, `${contract}#documents`, 'Mở tài liệu')
   }
   else {
     documentItem = item('document', document.state, 'Bạn không có quyền xem tài liệu hợp đồng')
@@ -82,7 +82,16 @@ export function buildMoveInItems(status: ContractMoveInStatus): MoveInItem[] {
   const inventory = handover.inventoryCount > 0 ? `${handover.inventoryCount} món nội thất bàn giao` : 'Không có nội thất bàn giao'
   const handoverItem = handover.state === 'done'
     ? item('handover', 'done', 'Đã ghi số bàn giao', inventory)
-    : item('handover', handover.state, 'Ghi số bàn giao', `Thiếu: ${handover.missingMeters.map(m => METER_LABELS[m]).join(', ')}`, `${contract}#meter-readings`, 'Ghi số bàn giao')
+    : handover.state === 'not_required'
+      ? item('handover', 'not_required', 'Không cần ghi số bàn giao', inventory)
+      : item(
+          'handover',
+          handover.state,
+          'Ghi số bàn giao',
+          handover.missingMeters.length ? `Thiếu: ${handover.missingMeters.map(m => METER_LABELS[m]).join(', ')}` : null,
+          `${contract}#meter-readings`,
+          'Ghi số bàn giao',
+        )
 
   return [depositItem, documentItem, portalItem, handoverItem]
 }

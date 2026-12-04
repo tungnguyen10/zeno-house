@@ -46,6 +46,19 @@ describe('buildMoveInItems', () => {
     expect(pendingCount(items)).toBe(0)
   })
 
+  it('shows handover as not required without a link or empty missing list', () => {
+    const [, , , handover] = buildMoveInItems(status({ handover: { state: 'not_required', missingMeters: [], inventoryCount: 0 } }))
+    expect(handover).toMatchObject({ state: 'not_required', title: 'Không cần ghi số bàn giao', href: null, actionLabel: null })
+    const [, , , pending] = buildMoveInItems(status({ handover: { state: 'pending', missingMeters: [], inventoryCount: 0 } }))
+    expect(pending.detail).toBeNull()
+  })
+
+  it('titles an in-progress DOCX differently from a failed one', () => {
+    const doc = (s: 'pending' | 'failed') => buildMoveInItems(status({ document: { state: 'pending', status: s, documentId: 'd-1', missing: [] } }))[1]!
+    expect(doc('pending').title).toBe('Đang tạo file DOCX')
+    expect(doc('failed').title).toBe('Tạo lại file DOCX')
+  })
+
   it('sends a disabled account to the account list instead of provisioning', () => {
     const [, , portal] = buildMoveInItems(status({ portalAccount: { state: 'pending', accountStatus: 'disabled', hasAccount: true } }))
     expect(portal).toMatchObject({ detail: 'Tài khoản đang bị khóa', href: '/dashboard/settings/tenant-accounts?q=nva-2026-0001', actionLabel: 'Quản lý tài khoản' })
