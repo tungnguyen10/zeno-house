@@ -215,6 +215,7 @@ export interface UtilityMargin {
 
 /** Aggregated building/month operations report. */
 export interface OperationsReport {
+  isQaBuilding: boolean
   buildingId: string
   periodYear: number
   periodMonth: number

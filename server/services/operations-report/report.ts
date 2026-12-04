@@ -10,7 +10,7 @@ import type {
 } from '~/types/operations-report'
 import type {
   OperationsReportCloseInput,
-  OperationsReportQuery,
+  OperationsReportViewQuery,
   OperationsReportReopenInput,
 } from '~/utils/validators/operations-report'
 import {
@@ -27,6 +27,8 @@ import { calculateAccrualAmount, computeAccrualFormula, fixedCostApplies } from 
 import { computeAccrualInputs } from './accrual'
 import { ReserveFundService } from './reserve-funds'
 import { assertBuildingScope } from '../../utils/scope'
+import { getReportingDataVersion } from '../../utils/reporting-data-version'
+import { matchesDataScope } from '~/utils/data-scope'
 import {
   cacheOperationsReport,
   getCachedOperationsReport,
@@ -102,6 +104,17 @@ async function assertBuildingReadable(
   const building = await BuildingRepository.findById(event, buildingId)
   if (!building) throwNotFound('Không tìm thấy tòa nhà')
   await assertBuildingScope(event, user, buildingId, mode)
+  return building
+}
+
+function assertDataScope(isQa: boolean, dataScope: OperationsReportViewQuery['data_scope']) {
+  if (matchesDataScope(isQa, dataScope)) return
+  throwConflict(
+    isQa
+      ? 'Tòa nhà này là tòa QA. Chọn phạm vi “Dữ liệu QA” hoặc “Tất cả” để xem báo cáo.'
+      : 'Tòa nhà này chứa dữ liệu thật. Chọn phạm vi “Dữ liệu thật” hoặc “Tất cả” để xem báo cáo.',
+    { reason: 'REPORT_DATA_SCOPE_MISMATCH' },
+  )
 }
 
 async function closeReportPeriod(
@@ -137,18 +150,23 @@ export const OperationsReportService = {
   async getReport(
     event: H3Event,
     user: AuthUser,
-    query: OperationsReportQuery,
+    query: OperationsReportViewQuery,
   ): Promise<OperationsReport> {
     if (!can(user, 'operations-report.read')) throwForbidden('Không có quyền xem báo cáo vận hành')
 
-    await assertBuildingReadable(event, user, query.building_id, 'read')
+    const building = await assertBuildingReadable(event, user, query.building_id, 'read')
+    const isQaBuilding = building.isQa === true
+    assertDataScope(isQaBuilding, query.data_scope)
 
+    // Captured before any read so a concurrent write cannot be cached under the new version.
+    const version = getReportingDataVersion()
     const includeReserveFund = can(user, 'reserve-fund.read')
     const cacheKey = operationsReportCacheKey(
       query.building_id,
       query.period_year,
       query.period_month,
       includeReserveFund,
+      version,
     )
     const cached = getCachedOperationsReport(cacheKey)
     if (cached) return cached
@@ -286,6 +304,7 @@ export const OperationsReportService = {
         margin: waterCollected - waterInput,
       },
       reserveFund,
+      isQaBuilding,
       fixedCosts: applicableFixedCosts,
       expenses,
       prepaidItems,

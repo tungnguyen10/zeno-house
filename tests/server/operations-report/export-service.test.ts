@@ -24,6 +24,7 @@ const admin = { id: 'admin-1', app_metadata: { role: 'admin' } } as AuthUser
 const manager = { id: 'manager-1', app_metadata: { role: 'manager' } } as AuthUser
 
 const report: OperationsReport = {
+  isQaBuilding: false,
   buildingId: 'building-1',
   periodYear: 2026,
   periodMonth: 6,
@@ -124,6 +125,7 @@ describe('OperationsReportExportService', () => {
         building_id: 'building-1',
         period_year: 2026,
         period_month: 6,
+        data_scope: 'real',
       }),
     ).rejects.toMatchObject({ statusCode: 403 })
 
@@ -140,6 +142,7 @@ describe('OperationsReportExportService', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real',
     })
 
     expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), admin, 'building-1', 'read')
@@ -162,5 +165,30 @@ describe('OperationsReportExportService', () => {
     expect(sheet?.getCell('A4').fill).toMatchObject({ fgColor: { argb: 'FFEEF3F7' } })
     expect(sheet?.getCell('C5').numFmt).toBe('#,##0')
     expect(sheet?.getCell('C5').border?.bottom?.style).toBe('thin')
+  })
+
+  it('passes the data scope through and keeps real-building naming', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Tòa A', isQa: false })
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const query = { building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'real' as const }
+    const { fileName, buffer } = await OperationsReportExportService.buildWorkbook({} as never, admin, query)
+    expect(getReport).toHaveBeenCalledWith(expect.anything(), admin, query)
+    expect(fileName).toBe('bao-cao-van-hanh-toa-a-2026-06.xlsx')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(buffer)
+    expect(String(wb.worksheets[0]!.getCell('A1').value)).toBe('BÁO CÁO VẬN HÀNH 06/2026')
+  })
+
+  it('marks a QA building export in the title and filename', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Tòa A QA', isQa: true })
+    getReport.mockResolvedValue({ ...report, isQaBuilding: true })
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const { fileName, buffer } = await OperationsReportExportService.buildWorkbook({} as never, admin, {
+      building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'qa',
+    })
+    expect(fileName).toBe('bao-cao-van-hanh-qa-toa-a-qa-2026-06.xlsx')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(buffer)
+    expect(String(wb.worksheets[0]!.getCell('A1').value)).toBe('BÁO CÁO VẬN HÀNH 06/2026 — DỮ LIỆU QA')
   })
 })

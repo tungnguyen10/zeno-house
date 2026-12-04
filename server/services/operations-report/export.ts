@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import ExcelJS from 'exceljs'
 import type { AuthUser } from '~/types/auth'
-import type { OperationsReportQuery } from '~/utils/validators/operations-report'
+import type { OperationsReportViewQuery } from '~/utils/validators/operations-report'
 import {
   EXPENSE_CATEGORY_LABELS,
   FIXED_COST_CATEGORY_LABELS,
@@ -23,11 +23,11 @@ import { assertBuildingScope } from '../../utils/scope'
 
 const COL_COUNT = 5
 
-function periodSlug(query: OperationsReportQuery): string {
+function periodSlug(query: OperationsReportViewQuery): string {
   return `${query.period_year}-${String(query.period_month).padStart(2, '0')}`
 }
 
-function periodTitle(query: OperationsReportQuery): string {
+function periodTitle(query: OperationsReportViewQuery): string {
   return `${String(query.period_month).padStart(2, '0')}/${query.period_year}`
 }
 
@@ -48,7 +48,7 @@ export const OperationsReportExportService = {
   async buildWorkbook(
     event: H3Event,
     user: AuthUser,
-    query: OperationsReportQuery,
+    query: OperationsReportViewQuery,
   ): Promise<{ buffer: Buffer, fileName: string }> {
     if (!can(user, 'operations-report.export')) throwForbidden('Không có quyền xuất báo cáo vận hành')
 
@@ -72,7 +72,8 @@ export const OperationsReportExportService = {
     ]
 
     sheet.mergeCells('A1:E1')
-    sheet.getCell('A1').value = `BÁO CÁO VẬN HÀNH ${periodTitle(query)}`
+    const qaSuffix = report.isQaBuilding ? ' — DỮ LIỆU QA' : ''
+    sheet.getCell('A1').value = `BÁO CÁO VẬN HÀNH ${periodTitle(query)}${qaSuffix}`
     styleTitleRow(sheet.getRow(1), 18)
     sheet.getRow(1).height = 34
 
@@ -195,7 +196,7 @@ export const OperationsReportExportService = {
 
     const arrayBuffer = await wb.xlsx.writeBuffer()
     const buffer = Buffer.from(arrayBuffer as ArrayBuffer)
-    const fileName = `bao-cao-van-hanh-${slugifyName(building.name) || 'building'}-${periodSlug(query)}.xlsx`
+    const fileName = `bao-cao-van-hanh-${report.isQaBuilding ? 'qa-' : ''}${slugifyName(building.name) || 'building'}-${periodSlug(query)}.xlsx`
 
     return { buffer, fileName }
   },
