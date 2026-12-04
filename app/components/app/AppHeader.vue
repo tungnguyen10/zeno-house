@@ -6,6 +6,8 @@ const themeActionLabel = computed(() => (
     : 'Chuyển sang giao diện tối'
 ))
 
+const canSearch = computed(() => useAuthStore().can('dashboard.read'))
+
 const headerBack = useAppHeaderBack()
 const headerTitle = useAppHeaderTitle()
 function onBack() {
@@ -56,6 +58,7 @@ function onBack() {
     </div>
 
     <div data-global-actions class="pointer-events-auto flex items-center gap-1 lg:gap-2">
+      <AppGlobalSearch v-if="canSearch" />
       <slot name="status" />
       <UiButton
         variant="ghost"
