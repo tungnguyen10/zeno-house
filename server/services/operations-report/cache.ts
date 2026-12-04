@@ -1,4 +1,5 @@
 import type { OperationsReport } from '~/types/operations-report'
+import { bumpReportingDataVersion } from '../../utils/reporting-data-version'
 import { TtlCache } from '../../utils/ttl-cache'
 
 const reportCache = new TtlCache<OperationsReport>(500)
@@ -34,6 +35,7 @@ export function invalidateOperationsReport(buildingId: string): void {
   for (const key of closedVersionByBaseKey.keys()) {
     if (key.startsWith(`${buildingId}:`)) closedVersionByBaseKey.delete(key)
   }
+  bumpReportingDataVersion()
 }
 
 export function clearOperationsReportCache(): void {
