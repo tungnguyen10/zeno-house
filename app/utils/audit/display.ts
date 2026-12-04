@@ -40,6 +40,9 @@ export const AUDIT_ENTITY_CATALOG: Record<AuditEntityType, AuditEntityCatalogEnt
   reserve_fund: { label: 'Quỹ dự phòng', group: 'Vận hành', snapshotKeys: ['name', 'note'], icon: 'IconShield', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   reserve_fund_rate: { label: 'Tỷ lệ quỹ dự phòng', group: 'Vận hành', snapshotKeys: ['reserveRatePercent', 'reserve_rate_percent'], icon: 'IconShield', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   operations_report_period: { label: 'Kỳ báo cáo vận hành', group: 'Vận hành', snapshotKeys: ['periodLabel', 'period_label'], icon: 'IconCalendar', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
+  building_profit_share_plan: { label: 'Tỷ lệ chia lợi nhuận', group: 'Vận hành', snapshotKeys: ['note'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
+  building_profit_allocation: { label: 'Chốt số chia lợi nhuận', group: 'Vận hành', snapshotKeys: ['periodLabel', 'period_label'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
+  building_profit_distribution: { label: 'Khoản chi lợi nhuận', group: 'Vận hành', snapshotKeys: ['reference', 'note'], icon: 'IconReceipt', ring: 'ring-emerald-500/30', bg: 'bg-emerald-500/15', fg: 'text-emerald-300' },
   tenant_document: { label: 'Tài liệu khách thuê', group: 'Tenant portal', snapshotKeys: ['name'], icon: 'IconDocumentText', ring: 'ring-blue-500/30', bg: 'bg-blue-500/15', fg: 'text-blue-300' },
 }
 
@@ -193,6 +196,10 @@ const ACTION_LABELS: Record<string, string> = {
   'operations_report_period.auto_closed': 'Tự động chốt',
   'operations_report_period.reopened': 'Mở lại báo cáo',
   'reserve_fund.accrual_refreshed': 'Cập nhật quỹ dự phòng',
+  'building_profit_share_plan.saved': 'Lưu tỷ lệ chia lợi nhuận',
+  'building_profit_allocation.locked': 'Chốt số chia lợi nhuận',
+  'building_profit_distribution.recorded': 'Ghi nhận khoản chi lợi nhuận',
+  'building_profit_distribution.voided': 'Hủy khoản chi lợi nhuận',
   'tenant.profile_updated': 'Cập nhật hồ sơ',
   'contract_amendment.published': 'Ban hành phụ lục',
   'contract_amendment.applied': 'Áp dụng phụ lục',

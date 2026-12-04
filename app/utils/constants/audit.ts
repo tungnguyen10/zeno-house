@@ -124,6 +124,12 @@ export const AUDIT_ACTIONS = {
   PREPAID_EXPENSE_UPDATED: 'prepaid_expense.updated',
   PREPAID_EXPENSE_DELETED: 'prepaid_expense.deleted',
 
+  // Profit sharing
+  BUILDING_PROFIT_SHARE_PLAN_SAVED: 'building_profit_share_plan.saved',
+  BUILDING_PROFIT_ALLOCATION_LOCKED: 'building_profit_allocation.locked',
+  BUILDING_PROFIT_DISTRIBUTION_RECORDED: 'building_profit_distribution.recorded',
+  BUILDING_PROFIT_DISTRIBUTION_VOIDED: 'building_profit_distribution.voided',
+
   // User / role management
   USER_CREATED: 'user.created',
   USER_UPDATED: 'user.updated',
@@ -172,6 +178,9 @@ export const AUDIT_ENTITY_TYPES = [
   'reserve_fund_rate',
   'operations_report_period',
   'tenant_document',
+  'building_profit_share_plan',
+  'building_profit_allocation',
+  'building_profit_distribution',
 ] as const
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]
