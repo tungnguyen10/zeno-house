@@ -116,3 +116,29 @@ Plan: [wave-2-plan.md](./wave-2-plan.md). Executed with subagent-driven developm
   - Capability promotion (`contract-payments.md`, `contract-checkout-settlement.md`, `contract-renewal.md`).
   - A browser check of the checkout section.
   - A two-session concurrency test (needs committed QA data, P05-2).
+
+### Wave 2 — migrations applied with owner approval, 2026-12-04
+
+- **Before applying:**
+  - The current definitions of `contract_checkout_source_balance`, `contract_checkout_payment_guard`, `renew_contract_atomic`, `contract_checkout_preview` and `contract_checkout_get` were saved for rollback, outside the repository.
+  - Preflight: no long transactions; the new functions and table were absent; counts were 46 contracts / 31 contract payments / 45 checkout sources / 2 checkouts / 142 migration rows.
+- **`20261210090000_deposit_held_received_funds.sql`** was applied alone through the Management API.
+  - All four functions are security invoker with `search_path=""`; execute is denied to `anon` and `authenticated` and granted to `service_role`.
+  - The renewal transfer condition is present.
+  - Active-contract deposit sources: 43, agreed total 113,150,000, held total 40,900,000, and 13 sources hold 0. This matches the reconciliation.
+  - Counts were unchanged.
+- **`20261210100000_deposit_shortfall_ack.sql`** was applied next.
+  - `contract_deposit_shortfall_acks` has RLS on and no policies; `anon` and `authenticated` have no access; `service_role` can select and insert. `service_role` also keeps Supabase's default update privilege, but the immutable trigger blocks update and delete.
+  - The table has 0 rows.
+  - The acknowledgement RPC is execute-only for `service_role`; preview carries the blocker and the new keys, and get carries the keys.
+  - Counts were unchanged.
+- **After applying:** all three fixtures passed again on the applied schema (rollback-only); the acknowledgement fixture also passed as `service_role`, and counts were unchanged afterwards.
+- **Migration history:** two rows were inserted directly, the same way as in Wave 1, bringing the total to 144. `20261206090000` and `20261208090000` remain intentionally unapplied.
+- **Capabilities updated:**
+  - [contract-payments.md](../../capabilities/contract-payments.md): received-funds held deposit and its scenarios.
+  - [contract-checkout-settlement.md](../../capabilities/contract-checkout-settlement.md): the shortfall reconciliation scenario.
+  - [contract-renewal.md](../../capabilities/contract-renewal.md): the deposit source always moves.
+- **Still open:**
+  - The owner regenerates types; then prettier-format them and drop the `as never` cast on the acknowledgement RPC call if it becomes typed.
+  - Push and deploy the app.
+  - Browser check of the contract detail and checkout section on one contract without a receipt and one with a full receipt, without settling anything.
