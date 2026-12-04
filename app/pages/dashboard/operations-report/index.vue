@@ -24,10 +24,12 @@ import {
   useOperationsReport,
 } from '~/composables/operations-report/useOperationsReport'
 import { useToast } from '~/composables/useToast'
+import { readRouteContext } from '~/utils/routes/context'
 
 definePageMeta({ title: 'Báo cáo vận hành' })
 
 const auth = useAuthStore()
+const route = useRoute()
 const toast = useToast()
 
 const {
@@ -44,7 +46,8 @@ const {
   forbidden,
   reload,
   exportXlsx,
-} = useOperationsReport()
+} = useOperationsReport(readRouteContext(route.query))
+useRouteContextSync({ buildingId, periodYear, periodMonth, dataScope })
 
 const {
   createExpense,

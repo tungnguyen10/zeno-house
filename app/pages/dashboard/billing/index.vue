@@ -8,6 +8,7 @@ import { formatCurrency } from '~/utils/format/currency'
 import { billingWorkspacePath } from '~/utils/routes/operational'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { formatPeriodString, parsePeriodString } from '~/utils/format/period'
+import { readRouteContext } from '~/utils/routes/context'
 
 definePageMeta({ title: 'Vận hành tháng' })
 
@@ -35,15 +36,19 @@ const router = useRouter()
 const now = new Date()
 const initialYear = now.getFullYear()
 
-const initialBuilding = typeof route.query.building === 'string' ? route.query.building : undefined
-const initialYearParam = typeof route.query.year === 'string' ? Number(route.query.year) : initialYear
+const initialContext = readRouteContext(route.query)
 const initialStatus = typeof route.query.status === 'string' ? route.query.status : undefined
 
 const { buildings, isLoading: buildingsLoading } = useBuildingList()
 const { filters, periods, isLoading, refresh, openPeriod } = useBillingPeriodList({
-  building_id: initialBuilding,
-  period_year: initialYearParam,
+  building_id: initialContext.buildingId ?? undefined,
+  period_year: initialContext.periodYear ?? initialYear,
   status: initialStatus as BillingPeriodStatus | undefined,
+})
+useRouteContextSync({
+  buildingId: toRef(filters, 'building_id'),
+  periodYear: toRef(filters, 'period_year'),
+  extra: () => ({ status: filters.status ?? undefined }),
 })
 
 const buildingFilter = computed<string | number | null>({

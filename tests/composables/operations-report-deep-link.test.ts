@@ -1,0 +1,47 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { hasCapability } from '../../app/utils/constants/permissions'
+
+const buildingsData = ref<{ data: unknown[] } | null>(null)
+const role = ref<'admin' | 'owner'>('owner')
+
+beforeEach(() => {
+  vi.resetModules()
+  role.value = 'owner'
+  buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }, { id: 'b-2', name: 'B', isQa: false }] }
+})
+
+async function setup(initial: Record<string, unknown>) {
+  const vue = await import('vue')
+  vi.stubGlobal('ref', vue.ref)
+  vi.stubGlobal('computed', vue.computed)
+  vi.stubGlobal('watch', vue.watch)
+  vi.stubGlobal('useAuthStore', () => ({ can: (capability: string) => hasCapability(role.value, capability) }))
+  vi.stubGlobal('useFetch', (url: string) => url === '/api/buildings'
+    ? { data: buildingsData }
+    : { data: ref(null), status: ref('idle'), error: ref(null), refresh: vi.fn() })
+  const { useOperationsReport } = await import('../../app/composables/operations-report/useOperationsReport')
+  return useOperationsReport(initial)
+}
+
+describe('useOperationsReport deep link', () => {
+  it('opens the linked building and period', async () => {
+    const state = await setup({ buildingId: 'b-2', periodYear: 2026, periodMonth: 3 })
+    expect(state.buildingId.value).toBe('b-2')
+    expect(state.periodYear.value).toBe(2026)
+    expect(state.periodMonth.value).toBe(3)
+  })
+
+  it('falls back when the linked building is out of scope', async () => {
+    const state = await setup({ buildingId: 'not-mine' })
+    expect(state.buildingId.value).toBe('b-1')
+  })
+
+  it('ignores data_scope without reporting.qa-scope', async () => {
+    const state = await setup({ dataScope: 'qa' })
+    expect(state.dataScope.value).toBe('real')
+    role.value = 'admin'
+    const admin = await setup({ dataScope: 'all' })
+    expect(admin.dataScope.value).toBe('all')
+  })
+})

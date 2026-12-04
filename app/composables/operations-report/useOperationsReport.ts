@@ -11,6 +11,7 @@ import type {
   ReserveFundTransaction,
 } from '~/types/operations-report'
 import type { ApiErrorLike } from '~/utils/api-error'
+import type { RouteContext } from '~/utils/routes/context'
 
 const GENERIC_ERROR = 'Không tải được báo cáo vận hành. Vui lòng thử lại.'
 
@@ -19,14 +20,16 @@ function extractError(raw: unknown): { code: string | null, message: string | nu
   return { code: body?.error?.code ?? null, message: body?.error?.message ?? null }
 }
 
-export function useOperationsReport() {
+export function useOperationsReport(initial: RouteContext = {}) {
+  const authStore = useAuthStore()
   // Pinned to Vietnam time: `getFullYear()`/`getMonth()` are local, so the server (UTC)
   // and the browser (UTC+7) picked different default periods and mismatched on hydration.
   const now = parsePeriodString(currentVietnamPeriod())!
-  const buildingId = ref<string | null>(null)
-  const periodYear = ref(now.year)
-  const periodMonth = ref(now.month)
-  const dataScope = ref<DataScope>('real')
+  const buildingId = ref<string | null>(initial.buildingId ?? null)
+  const periodYear = ref(initial.periodYear ?? now.year)
+  const periodMonth = ref(initial.periodYear && initial.periodMonth ? initial.periodMonth : now.month)
+  // A shared admin link must not make a non-admin request a scope the server rejects (D-12).
+  const dataScope = ref<DataScope>(authStore.can('reporting.qa-scope') ? (initial.dataScope ?? 'real') : 'real')
 
   // --- Buildings (scoped by server) -------------------------------------
   const { data: buildingsData } = useFetch<ApiSuccess<Building[]>>('/api/buildings', {
@@ -35,7 +38,6 @@ export function useOperationsReport() {
   const buildings = computed(() => buildingsData.value?.data ?? [])
 
   const scopedBuildings = computed(() => filterByDataScope(buildings.value, dataScope.value))
-  const authStore = useAuthStore()
   const hasQaBuildings = computed(() => authStore.can('reporting.qa-scope') && buildings.value.some(b => b.isQa))
 
   // Keep the current building while it is in scope, otherwise fall back to the first one.
