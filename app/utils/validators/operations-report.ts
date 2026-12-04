@@ -5,6 +5,7 @@ import {
   PREPAID_EXPENSE_STATUSES,
   RECURRING_EXPENSE_FREQUENCIES,
 } from '~/utils/constants/operations-report'
+import { dataScopeSchema } from '~/utils/validators/data-scope'
 
 const periodYear = z.coerce.number().int().min(2000).max(2100)
 const periodMonth = z.coerce.number().int().min(1).max(12)
@@ -20,6 +21,12 @@ export const operationsReportQuerySchema = z.object({
 })
 
 export type OperationsReportQuery = z.infer<typeof operationsReportQuerySchema>
+
+/** Report read/export query. Close/reopen stay on `operationsReportQuerySchema` (no data scope). */
+export const operationsReportViewQuerySchema = operationsReportQuerySchema.extend({
+  data_scope: dataScopeSchema,
+})
+export type OperationsReportViewQuery = z.infer<typeof operationsReportViewQuerySchema>
 
 export const operationsReportCloseSchema = operationsReportQuerySchema
 export type OperationsReportCloseInput = z.infer<typeof operationsReportCloseSchema>
