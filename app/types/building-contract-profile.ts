@@ -31,6 +31,7 @@ export type ReadinessCode =
   | 'terms.notice_days' | 'terms.deposit_refund_days' | 'terms.renewal_months'
   | 'terms.extra_occupant_fee' | 'terms.drilling_fee' | 'terms.fingerprint_reset_fee'
   | 'billing.schedule' | 'billing.electricity_rate' | 'billing.water_rate' | 'invoice_profile'
+  | 'building.address' | 'invoice_profile.bank_name' | 'invoice_profile.account_holder' | 'invoice_profile.account_number'
 
 export interface ReadinessStatus { ready: boolean; missing: ReadinessCode[] }
 export interface BuildingReadiness { contract: ReadinessStatus; billing: ReadinessStatus }

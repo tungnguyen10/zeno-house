@@ -70,7 +70,7 @@ function listMissing(codes: ReadinessCode[]): string {
 export function stepForCode(code: ReadinessCode): SetupStepId {
   if (code.startsWith('lessor.')) return 'lessor-profile'
   if (code.startsWith('contract.') || code.startsWith('terms.')) return 'contract-terms'
-  if (code === 'invoice_profile') return 'invoice-profile'
+  if (code === 'invoice_profile' || code.startsWith('invoice_profile.')) return 'invoice-profile'
   return 'basics'
 }
 

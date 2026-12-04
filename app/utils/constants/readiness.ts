@@ -20,4 +20,8 @@ export const READINESS_LABELS: Record<ReadinessCode, { label: string; anchor: st
   'billing.electricity_rate': { label: 'Đơn giá điện', anchor: 'basics' },
   'billing.water_rate': { label: 'Đơn giá nước', anchor: 'basics' },
   invoice_profile: { label: 'Hồ sơ thanh toán trên hóa đơn', anchor: 'invoice-profile' },
+  'building.address': { label: 'Địa chỉ tòa nhà', anchor: 'basics' },
+  'invoice_profile.bank_name': { label: 'Tên ngân hàng trên hồ sơ thanh toán', anchor: 'invoice-profile' },
+  'invoice_profile.account_holder': { label: 'Chủ tài khoản trên hồ sơ thanh toán', anchor: 'invoice-profile' },
+  'invoice_profile.account_number': { label: 'Số tài khoản trên hồ sơ thanh toán', anchor: 'invoice-profile' },
 }

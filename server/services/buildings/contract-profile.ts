@@ -124,7 +124,10 @@ export const BuildingContractProfileService = {
       BuildingContractProfileRepository.findByBuildingId(event, building.id),
       BuildingInvoiceProfileRepository.findByBuildingId(event, building.id),
     ])
-    return computeBuildingReadiness(building, row ? mapBuildingContractProfile(row) : null, Boolean(invoiceProfile))
+    const invoice = invoiceProfile
+      ? { bankName: invoiceProfile.bank_name, accountHolder: invoiceProfile.account_holder, accountNumber: invoiceProfile.account_number }
+      : null
+    return computeBuildingReadiness(building, row ? mapBuildingContractProfile(row) : null, invoice)
   },
 
   async getUnmaskedForServer(event: H3Event, buildingId: string): Promise<BuildingContractProfile | null> {
