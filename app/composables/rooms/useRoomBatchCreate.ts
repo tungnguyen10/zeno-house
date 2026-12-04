@@ -2,6 +2,7 @@ import type { ApiSuccess } from '~/types/api'
 import type { Room } from '~/types/rooms'
 import type { QuickRoomInput } from '~/utils/validators/buildings'
 import { roomBatchCreateSchema } from '~/utils/validators/inventory'
+import { roomsListPath } from '~/utils/routes/context'
 import { getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
 import { sortSetupRooms, unknownSetupOutcome, useSetupOperation } from '~/composables/operations/useSetupOperation'
 
@@ -49,7 +50,7 @@ export function useRoomBatchCreate(buildingIdentifier: MaybeRef<string>) {
       }
       request.complete()
       clearNuxtData()
-      await navigateTo(`/dashboard/rooms?building_id=${id}`)
+      await navigateTo(roomsListPath({ buildingId: id }))
       return true
     }
     finally {

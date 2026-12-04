@@ -8,6 +8,7 @@ import type { MeterReading } from '~/types/meter-readings'
 import type { Room } from '~/types/rooms'
 import type { ContractServiceUpdateInput } from '~/utils/validators/contract-services'
 import { formatCurrency } from '~/utils/format/currency'
+import { contractCreatePath } from '~/utils/routes/context'
 import { buildingPath, contractPath, roomEditPath, roomPath } from '~/utils/routes/operational'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage, type ApiErrorLike } from '~/utils/api-error'
 import { isUuid } from '~/utils/format/slug'
@@ -355,7 +356,7 @@ if (error.value?.statusCode === 404) {
             <UiButton
               v-if="canCheckIn"
               size="sm"
-              @click="navigateTo(`/dashboard/contracts/create?room_id=${room.code}`)"
+              @click="navigateTo(contractCreatePath({ roomId: room.code }))"
             >
               Giao phòng
             </UiButton>

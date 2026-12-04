@@ -3,6 +3,7 @@ import type { ApiSuccess } from '~/types/api'
 import type { BuildingReadiness } from '~/types/building-contract-profile'
 import type { InventoryItem } from '~/types/inventory'
 import { countActiveFinanceRules, deriveAdvancedSteps, deriveSetupSteps, resolveStepHash } from '~/utils/building-setup-steps'
+import { contractCreatePath } from '~/utils/routes/context'
 import { buildingPath } from '~/utils/routes/operational'
 
 const route = useRoute()
@@ -121,8 +122,7 @@ const setupMode = useBuildingSetupMode({
 const createContractPath = computed(() => {
   if (!building.value) return '/dashboard/contracts/create'
   const vacant = settings.value?.vacantRoomIds ?? []
-  const base = `/dashboard/contracts/create?building_id=${encodeURIComponent(building.value.id)}`
-  return vacant.length === 1 ? `${base}&room_id=${encodeURIComponent(vacant[0]!)}` : base
+  return contractCreatePath({ buildingId: building.value.id, roomId: vacant.length === 1 ? vacant[0] : null })
 })
 
 const canAddRooms = computed(() => building.value?.totalRooms === 0 && authStore.can('rooms.create'))

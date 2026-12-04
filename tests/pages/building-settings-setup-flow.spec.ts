@@ -24,7 +24,7 @@ describe('building settings setup flow page', () => {
     expect(page).toContain('useBuildingSetupMode(')
     expect(page).toContain(':submit-label="setupMode.submitLabel.value"')
     expect(page).toContain('setupMode.skip(')
-    expect(page).toContain('/dashboard/contracts/create?building_id=')
+    expect(page).toContain('contractCreatePath({ buildingId: building.value.id')
     expect(page).toContain('Thiết lập tòa nhà')
   })
 

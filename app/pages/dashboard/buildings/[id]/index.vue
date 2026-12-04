@@ -1,6 +1,7 @@
 <script setup lang="ts">
 
 import { buildingSettingsPath, buildingSetupPath } from '~/utils/routes/operational'
+import { contractCreatePath, contractsListPath, roomsListPath } from '~/utils/routes/context'
 import { getApiErrorCode, getApiErrorDetails, type ApiErrorLike } from '~/utils/api-error'
 import type { ApiSuccess } from '~/types/api'
 import type { BuildingContractProfile, BuildingReadiness } from '~/types/building-contract-profile'
@@ -202,7 +203,7 @@ const waterLabel = computed(() => {
         class="mt-4"
         :readiness="readinessData.data"
         :setup-path="buildingSetupPath(building)"
-        :create-contract-path="`/dashboard/contracts/create?building_id=${building.id}`"
+        :create-contract-path="contractCreatePath({ buildingId: building.id })"
         :can-add-rooms="building.totalRooms === 0 && authStore.can('rooms.create')"
         :add-rooms-path="`/dashboard/buildings/${building.slug}/rooms/batch`"
       />
@@ -290,7 +291,7 @@ const waterLabel = computed(() => {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4 border-t border-ui-border">
           <NuxtLink
-            :to="`/dashboard/rooms?building=${building.slug}`"
+            :to="roomsListPath({ buildingId: building.id })"
             class="rounded-lg border border-ui-border bg-ui-deep/40 px-4 py-3 text-sm text-ui-primary hover:border-ui-accent/40 transition-colors"
           >
             <div class="flex items-center gap-2">
@@ -300,7 +301,7 @@ const waterLabel = computed(() => {
             <p class="mt-1 text-xs text-ui-muted">Quản lý phòng trong tòa</p>
           </NuxtLink>
           <NuxtLink
-            :to="`/dashboard/contracts?building=${building.slug}`"
+            :to="contractsListPath({ buildingId: building.id })"
             class="rounded-lg border border-ui-border bg-ui-deep/40 px-4 py-3 text-sm text-ui-primary hover:border-ui-accent/40 transition-colors"
           >
             <div class="flex items-center gap-2">

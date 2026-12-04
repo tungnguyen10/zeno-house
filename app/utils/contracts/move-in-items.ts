@@ -1,5 +1,6 @@
 import type { ContractMoveInStatus, MoveInItemState, MoveInMeter } from '~/types/contract-move-in'
 import { formatCurrency } from '~/utils/format/currency'
+import { tenantAccountsPath } from '~/utils/routes/context'
 import { contractPath } from '~/utils/routes/operational'
 
 export interface MoveInItem {
@@ -70,13 +71,12 @@ export function buildMoveInItems(status: ContractMoveInStatus): MoveInItem[] {
     documentItem = item('document', document.state, 'Bạn không có quyền xem tài liệu hợp đồng')
   }
 
-  const code = encodeURIComponent(status.tenantCode)
   const portalItem = portalAccount.state === 'done'
     ? item('portal', 'done', 'Khách đã có tài khoản cổng khách thuê')
     : portalAccount.state === 'pending'
       ? portalAccount.hasAccount
-        ? item('portal', 'pending', 'Kiểm tra tài khoản cổng khách thuê', portalAccount.accountStatus === 'disabled' ? 'Tài khoản đang bị khóa' : null, `/dashboard/settings/tenant-accounts?q=${code}`, 'Quản lý tài khoản')
-        : item('portal', 'pending', 'Cấp tài khoản cổng khách thuê', null, `/dashboard/settings/tenant-accounts?provision=${code}`, 'Cấp tài khoản')
+        ? item('portal', 'pending', 'Kiểm tra tài khoản cổng khách thuê', portalAccount.accountStatus === 'disabled' ? 'Tài khoản đang bị khóa' : null, tenantAccountsPath({ q: status.tenantCode }), 'Quản lý tài khoản')
+        : item('portal', 'pending', 'Cấp tài khoản cổng khách thuê', null, tenantAccountsPath({ provision: status.tenantCode }), 'Cấp tài khoản')
       : item('portal', portalAccount.state, 'Chủ nhà hoặc quản trị viên cấp tài khoản cổng khách thuê')
 
   const inventory = handover.inventoryCount > 0 ? `${handover.inventoryCount} món nội thất bàn giao` : 'Không có nội thất bàn giao'

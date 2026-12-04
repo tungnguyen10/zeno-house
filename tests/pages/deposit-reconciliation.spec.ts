@@ -69,6 +69,6 @@ describe('entry points', () => {
     const list = read('app/pages/dashboard/contracts/index.vue')
     expect(list).toContain('v-if="unreconciledDepositCount > 0')
     expect(list).toContain('hợp đồng chưa đối soát tiền cọc')
-    expect(read('app/components/contracts/ContractDetailHero.vue')).toContain('/dashboard/contracts/deposit-reconciliation?building_id=${contract.buildingId}')
+    expect(read('app/components/contracts/ContractDetailHero.vue')).toContain('depositReconciliationPath({ buildingId: contract.buildingId })')
   })
 })
