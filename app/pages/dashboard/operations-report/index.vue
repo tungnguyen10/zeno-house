@@ -572,6 +572,13 @@ function signedClass(value: number): string {
 
       <OperationsFinanceSection :finance="report.finance" />
 
+      <OperationsProfitSharePanel
+        v-if="buildingId"
+        :building-id="buildingId"
+        :period-year="periodYear"
+        :period-month="periodMonth"
+      />
+
       <UiSection title="Cơ cấu doanh thu và chi phí" class="mt-6">
         <div class="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)] md:items-start">
           <UiListPanel
