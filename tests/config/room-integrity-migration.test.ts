@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const migrationPath = 'supabase/migrations/20261207100000_phase01_room_integrity.sql'
+const migrationPath = 'supabase/migrations/20261208095000_phase01_room_integrity.sql'
 const readMigration = () => readFileSync(migrationPath, 'utf8').toLowerCase()
 
 describe('room integrity migration wiring', () => {
@@ -13,6 +13,12 @@ describe('room integrity migration wiring', () => {
     expect(sql).toMatch(/exception when check_violation[\s\S]*?has_active_contracts/)
     expect(sql).toContain("p_entity = 'tenant'")
     expect(sql).toContain("p_entity = 'contract'")
+  })
+
+  it('bounds lock waits before trigger DDL on rooms and contracts', () => {
+    const sql = readMigration()
+    expect(sql.indexOf("set local lock_timeout = '5s'")).toBeGreaterThan(sql.indexOf('begin;'))
+    expect(sql.indexOf("set local lock_timeout = '5s'")).toBeLessThan(sql.indexOf('drop trigger'))
   })
 
   it('uses the room row lock for contract lifecycle writes', () => {

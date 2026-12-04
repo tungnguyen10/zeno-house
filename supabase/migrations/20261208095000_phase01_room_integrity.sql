@@ -1,6 +1,7 @@
 -- Serialize room administration with contract occupancy transitions.
 -- Review and apply through the Supabase SQL Editor. No historical data is rewritten.
 begin;
+set local lock_timeout = '5s';
 
 -- UPDATE already locks the target room. The contract trigger below takes the
 -- same lock before making a contract visible or removing active occupancy.

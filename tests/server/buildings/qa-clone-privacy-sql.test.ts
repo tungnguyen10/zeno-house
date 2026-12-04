@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const path = resolve('supabase/migrations/20261207090000_phase01_qa_clone_privacy.sql')
+const path = resolve('supabase/migrations/20261208120000_phase01_qa_clone_privacy.sql')
 const sql = existsSync(path) ? readFileSync(path, 'utf8') : ''
 const body = sql.replace(/--[^\n]*/g, '')
 

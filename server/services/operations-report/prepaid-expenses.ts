@@ -179,6 +179,10 @@ export const PrepaidExpenseService = {
     await assertBuildingScope(event, user, existing.buildingId, 'write')
     await assertPhase01WriteAllowed(event, existing.buildingId)
     assertPrepaidActive(existing, vietnamDateISO())
+    // Allocation follows start/end dates; stop it through delete, never a silent status flag.
+    if (input.status !== undefined && input.status !== 'active') {
+      throwConflict('Dùng thao tác xóa để ngừng phân bổ khoản trả trước')
+    }
 
     const totalAmount = input.total_amount ?? existing.totalAmount
     const totalMonths = input.total_months ?? existing.totalMonths

@@ -70,6 +70,8 @@ const serviceRetry = ref(0)
 const initialLoad = createLatestGuard()
 const draftReady = ref(false)
 const draftRestoreFailed = ref(false)
+// A saved draft that does not fit this room context stays untouched until the form is submitted.
+const savedDraftPreserved = ref(false)
 let restoreWithRoute = true
 
 const openBlocks = ref<Record<ContractCreateBlock, boolean>>({
@@ -256,6 +258,7 @@ watch(accountId, (_owner, previousOwner) => {
   initialLoad()
   draftReady.value = false
   draftRestoreFailed.value = false
+  savedDraftPreserved.value = false
   clearRoomContext()
   form.value = emptyForm()
   tenantLinkToken.value = null
@@ -396,6 +399,7 @@ async function create(exportDocx: boolean) {
     return
   }
   draftReady.value = false
+  savedDraftPreserved.value = false
   createdContract.value = result.contract
   void draft.clear()
   if (sourceBuilding) {
@@ -428,6 +432,7 @@ async function restoreForAccount() {
   const isLatest = initialLoad()
   const isCurrent = () => isLatest() && owner === accountId.value
   draftRestoreFailed.value = false
+  savedDraftPreserved.value = false
   if (!owner) return
 
   const roomQuery = restoreWithRoute ? route.query.room_id : undefined
@@ -456,7 +461,9 @@ async function restoreForAccount() {
         pickedRoom.value = room
         applyDraft(restored)
       }
+      else savedDraftPreserved.value = true
     }
+    else if (restored) savedDraftPreserved.value = true
     if (linkedRoom && !form.value.room_id) form.value.room_id = linkedRoom
     await nextTick()
     if (isCurrent()) draftReady.value = true
@@ -493,7 +500,7 @@ function applyDraft(restored: ContractCreateDraftInput) {
 
 // Save edits with their room. Suggestions are fetched again when the draft opens.
 watch([form, occupants, vehicles, services, inventory, touched, restoredServices], () => {
-  if (!draftReady.value) return
+  if (!draftReady.value || savedDraftPreserved.value) return
   const roomId = form.value.room_id || undefined
   draft.schedule({
     room_id: roomId,

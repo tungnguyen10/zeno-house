@@ -1,7 +1,7 @@
 -- A hard delete and its domain audit event commit in the same transaction.
 begin;
 
-create function public.delete_room_with_audit(
+create or replace function public.delete_room_with_audit(
   p_room_id uuid,
   p_building_id uuid,
   p_actor_id uuid,

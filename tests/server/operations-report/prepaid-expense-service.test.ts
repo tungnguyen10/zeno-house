@@ -171,6 +171,21 @@ describe('PrepaidExpenseService math', () => {
     expect(appendAudit).not.toHaveBeenCalled()
   })
 
+  it.each(['expired', 'cancelled'] as const)(
+    'rejects a manual status change to %s because allocation is date-driven',
+    async (status) => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-02-10T00:00:00Z'))
+      const { PrepaidExpenseService } = await import('../../../server/services/operations-report/prepaid-expenses')
+
+      await expect(
+        PrepaidExpenseService.update({} as never, owner, 'prepaid-1', { status }),
+      ).rejects.toMatchObject({ statusCode: 409 })
+      expect(updateById).not.toHaveBeenCalled()
+      expect(appendAudit).not.toHaveBeenCalled()
+    },
+  )
+
   it.each([
     ['date-expired', prepaid({ endDate: '2026-04-15' })],
     ['stored expired', prepaid({ status: 'expired', endDate: '2026-05-01' })],

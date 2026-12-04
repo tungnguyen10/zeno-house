@@ -253,6 +253,17 @@ describe('Create contract room handoff', () => {
     wrapper.unmount()
   })
 
+  it('keeps a skipped draft on the server instead of overwriting it with edits', async () => {
+    query.room_id = B.id
+    restoreDraft.mockResolvedValue({ room_id: A.id, monthly_rent: 1700, handover_electricity_reading: 80, inventory: draftInventory })
+    const wrapper = mountPage()
+    await flushPromises()
+    await input(wrapper, 'Giá thuê (đ)').setValue('2100')
+    await flushPromises()
+    expect(saveDraft).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('restores the new account before autosave and rejects the old account response', async () => {
     const waiting = deferred<{ room_id: string; monthly_rent: number }>()
     const otherAccount = deferred<{ room_id: string; monthly_rent: number }>()
