@@ -142,3 +142,7 @@ Plan: [wave-2-plan.md](./wave-2-plan.md). Executed with subagent-driven developm
   - The owner regenerates types; then prettier-format them and drop the `as never` cast on the acknowledgement RPC call if it becomes typed.
   - Push and deploy the app.
   - Browser check of the contract detail and checkout section on one contract without a receipt and one with a full receipt, without settling anything.
+- **Browser check (local dev server `https://localhost:3000` on HEAD, production database after the apply, 2026-12-04 14:50, view-only):**
+  - `hd-zhpn-2026-0001` (agreed 6,950,000, no receipt): hero shows "Cọc đang giữ 0 ₫" with "Đã nhận 0 ₫ / 6.950.000 ₫ theo hợp đồng". "—" shows while loading.
+  - `hd-nttt-2026-0001` (agreed 1,800,000, receipt 1,800,000): hero shows "Cọc đang giữ 1.800.000 ₫" with no hint.
+  - The checkout section of the pilot building opens at the handover step. The agreed / received / held rows, the shortfall callout and the acknowledgement appear only after a return is recorded, which would write to a real contract, so they were not exercised in the browser. The database side is covered by the rollback fixtures.
