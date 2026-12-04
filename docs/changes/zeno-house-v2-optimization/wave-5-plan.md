@@ -11,14 +11,14 @@ tags: [v2, routing, search, operations-report, profit-sharing, building-setup, s
 
 **Goal:** An operator lands on the right building and month from any link, finds any core record in two keystrokes without seeing anything outside their scope, and the owners of a building can see — and record — how a closed month's profit is split between them.
 - **P08-2:** one shared route helper owns every dashboard query string. Links that carry a building, period or data scope use the same canonical keys, the operations report and the billing period list restore those keys from the URL, and the broken `?building=<slug>` links on the building page are fixed.
-- **P08-3 (D-10):** a header search (`Ctrl/⌘ K`) finds buildings, rooms, tenants, contracts and invoices by reusing the existing list services and their PostgreSQL `ilike` filters. Results only come from the caller's visible building scope and never show more tenant data than the caller's access level allows. No new search engine.
+- **P08-3 (D-10):** a header search (`Ctrl/⌘ K`) finds buildings, rooms, tenants, contracts and invoices accent-insensitively (`nguyen` finds `Nguyễn`, owner ruling R5) through one read-only PostgreSQL function built on the installed `unaccent` extension. The service resolves the caller's capabilities, visible building ids and tenant access level first and passes them explicitly, so results never leave the caller's scope or show more tenant data than their access level allows. No new search engine.
 - **P06-3 (D-08):** per building, effective-dated owner ratios (basis points, total exactly 100.00 %), a locked distributable amount per closed month, and recorded actual distributions with void history. Nothing moves money automatically.
 - **Deferred from Wave 4:** building setup readiness also checks the building-level fields that the contract DOCX template declares (`building.address`, non-blank invoice bank fields), so "ready to create a contract" and "ready to issue the DOCX" stop disagreeing.
 
 **Architecture:**
 - **Route context (client only).** `app/utils/routes/context.ts` defines the canonical query keys (`building_id`, `period_year`, `period_month`, `data_scope`), reads them (with the legacy aliases `building` and `year` as read-only fallbacks), merges them into an existing query and builds every query-bearing dashboard path. `useRouteContextSync` mirrors page state into the URL with `router.replace`. A guard test fails when a raw `'/dashboard/…?'` literal appears outside `app/utils/routes/**`.
-- **Search (read-only fan-out).** `GET /api/search` → `GlobalSearchService.search` calls the existing `BuildingService.list`, `RoomService.list`, `TenantService.list`, `ContractService.list` and a new `InvoiceQueryService.searchByCode` in parallel, only for entity types whose capability the caller has. Every one of those already applies `getVisibleBuildingIds` (assignment minus hidden) and, for tenants, `TenantAuthorizationService` access levels. A pure mapper turns DTOs into `{ type, id, title, subtitle, href }`; tenant results carry name and code only. No migration.
-- **Profit sharing (additive schema + audited RPCs).** Two migrations: `20261212090000_profit_sharing_schema.sql` (six tables, RLS on, service-role read only, audit entity types) and `20261212100000_profit_sharing_rpcs.sql` (`profit_share_split`, `save_profit_share_plan`, `lock_profit_allocation`, `mutate_profit_distribution`). All writes run inside `SECURITY DEFINER` RPCs that re-check the actor's role and assignment, serialize on advisory locks shared with report close/reopen, replay idempotently by `operation_id`, and append the audit row in the same transaction. The profit basis is the existing operations report (`OperationsReportService.getReport`, which already composes `operations_report_snapshot` and the Wave 3 `operations_report_finance_snapshot`); the RPC reads the applied reserve accrual itself and stores the basis snapshot.
+- **Search (one scoped RPC).** `GET /api/search` → `GlobalSearchService.search` keeps only entity types whose capability the caller has, resolves `getVisibleBuildingIds` (the admin's unscoped `null` becomes the explicit visible id list) and, for tenants, `TenantService.searchScope` (the same tenant set and access levels `TenantService.list` uses), then calls `public.search_core_entities` (migration `20261212080000_global_search_unaccent.sql`, `security invoker`, service-role execute only). The function folds both sides with `public.unaccent('public.unaccent'::regdictionary, …)`, matches with `position` (no LIKE wildcards), returns at most `limit + 1` rows per type and treats a null/empty id array as "nothing", so it can only narrow scope. Email and ID number are matched only for full-access tenant ids; tenant results carry name and code only. A pure mapper turns rows into `{ type, id, title, subtitle, href }`.
+- **Profit sharing (additive schema + audited RPCs).** Two of the wave's three migrations: `20261212090000_profit_sharing_schema.sql` (six tables, RLS on, service-role read only, audit entity types) and `20261212100000_profit_sharing_rpcs.sql` (`profit_share_split`, `save_profit_share_plan`, `lock_profit_allocation`, `mutate_profit_distribution`). All writes run inside `SECURITY DEFINER` RPCs that re-check the actor's role and assignment, serialize on advisory locks shared with report close/reopen, replay idempotently by `operation_id`, and append the audit row in the same transaction. The profit basis is the existing operations report (`OperationsReportService.getReport`, which already composes `operations_report_snapshot` and the Wave 3 `operations_report_finance_snapshot`); the RPC reads the applied reserve accrual itself and stores the basis snapshot.
 - **Readiness.** `computeBuildingReadiness` takes the invoice profile object instead of a boolean and evaluates the building-scoped rules declared by `CONTRACT_TEMPLATES['hop-dong-thue-phong'].requiredFields`. A coverage test keeps the two in sync.
 
 **Tech Stack:** Nuxt 4 + Nitro, Vue 3, TypeScript, Zod, Vitest (happy-dom, `@vue/test-utils`), Supabase Postgres 17 (PL/pgSQL), Supabase Management API for read-only and rollback-only checks.
@@ -89,13 +89,13 @@ Worked example used by both the unit test and the SQL fixture: distributable **1
   - Zod validators in `app/utils/validators/**` (shared by client and server); row → DTO mappers in `app/utils/mappers/**`; DTOs in `app/types/**`; constants in `app/utils/constants/**`; pure helpers in `app/utils/**`.
   - Never hand-edit `app/types/database.types.ts`. New tables and RPCs are called through a typed local `SupabaseClient<…Database>` (pattern: `server/repositories/operations-report/other-incomes.ts`) or the existing `as never` cast.
 - **Scope is security:**
-  - Every service call checks the capability first, then `assertBuildingScope` / `getVisibleBuildingIds`, before any other read. Search only fans out to services that already apply the visible scope; it never queries a table directly.
-  - Search never returns tenant phone, email or ID number, and never logs the search term.
-  - Profit sharing: read = admin + owner (assigned); plans and allocation locks = admin only; recording/voiding distributions = admin + owner (assigned). Managers have no access. The RPCs re-check role and assignment.
+  - Every service call checks the capability first, then `assertBuildingScope` / `getVisibleBuildingIds`, before any other read. Search computes capabilities, explicit visible building ids and the tenant scope/access level in the service and passes them to the read-only RPC; the RPC returns nothing for a null or empty id array and never widens what it receives.
+  - Search never returns tenant phone, email or ID number (phone may still match), never matches email/ID for basic-access tenants, and never logs the search term.
+  - Profit sharing (owner ruling R9): read, save plans/ratios, record and void distributions = admin + owner (assigned buildings only); lock / re-lock a month's allocation = **admin only**. Managers and tenants have no access. The RPCs re-check role and assignment.
 - **Production database access:**
   - One shared production Supabase database (Free plan, **no backups**, R-013). Subagents never connect to it.
   - The controller runs read-only queries and `BEGIN … ROLLBACK` fixtures only, through the Management API read-only endpoint or the rollback-only procedure.
-  - The two migrations in this wave are applied **only by the controller, only after the owner approves that specific file, one file at a time**, in order `20261212090000` then `20261212100000`.
+  - The three migrations in this wave are applied **only by the controller, only after the owner approves that specific file, one file at a time**, in this order: `20261212080000_global_search_unaccent.sql` (Task 3), `20261212090000_profit_sharing_schema.sql` (Task 6), `20261212100000_profit_sharing_rpcs.sql` (Task 7). The search migration is independent of the other two.
   - Never run `supabase db push`, backfills, data repair, destructive SQL, or a `create or replace` of an existing function.
 - **SQL conventions:**
   - Migrations start with `begin;` and `set local lock_timeout = '5s';` and end with `commit;`.
@@ -104,7 +104,7 @@ Worked example used by both the unit test and the SQL fixture: distributable **1
   - Each migration ships a rollback-only fixture in `supabase/tests/` that ends with `rollback;`, uses only fictional rows created inside the transaction, contains inline expected-failure assertions, and documents a negative-control run (pattern: `supabase/tests/p06-2-finance-metrics.sql`).
 - **Behavior compatibility:**
   - Existing paths from `app/utils/routes/operational.ts` keep their exact output; `tests/utils/operational-routes.test.ts` and `tests/utils/contract-move-in-items.test.ts` stay green unchanged.
-  - List APIs keep their current query contracts. The invoice list API is unchanged; invoice-code search is a new repository filter used only by search.
+  - List APIs keep their current query contracts. List APIs, list services and their `ilike` filters are unchanged; search uses its own RPC. `TenantService.list` is refactored only to share `resolveTenantScope` with search — its repository calls stay identical (pinned in Task 3a).
   - The operations report DTO, export, close/reopen and reserve accrual are unchanged.
   - Existing readiness codes keep their strings and labels; new codes are additive.
 - **UI and copy:**
@@ -122,11 +122,11 @@ Worked example used by both the unit test and the SQL fixture: distributable **1
 
 ## Review Focus
 
-1. **Search leaking outside scope or above access level.** A manager or owner must never receive a building, room, contract or invoice of an unassigned or hidden building, and a basic-access tenant match must not reveal phone/email/ID or match on email/ID text. A capability the caller lacks must skip that group without a request. Pinned in Task 3 (`skips groups without the capability`, `tenant items carry name and code only`, `passes the caller to every list service`, `invoice search uses the visible scope`) and the controller's two-account browser check.
+1. **Search leaking outside scope or above access level.** A manager or owner must never receive a building, room, contract or invoice of an unassigned or hidden building, and a basic-access tenant match must not reveal phone/email/ID or match on email/ID text. A capability the caller lacks must skip that type, and an unscoped admin must still pass an explicit id list (never `null`). Accent folding must not turn `%`/`_` into wildcards. Pinned in Task 3 fixture CHECKs 3–6 (foreign ids, null scope, basic-access email/ID, unrequested types, wildcards), Task 3a (`passes the resolved scope …`, `turns the unscoped admin null …`, `skips types without the capability …`, `drops any tenant row outside the resolved tenant scope`, the `search-scope` tests) and the controller's two-account browser check.
 2. **Deep link restoring state the viewer may not see.** A stale `?building_id=<other building>` or `?data_scope=qa` link from an admin, opened by an owner, must fall back to an in-scope building and `real` — never request or show the foreign building. Pinned in Task 2 (`falls back when the linked building is out of scope`, `ignores data_scope without reporting.qa-scope`).
 3. **Profit split not summing to the distributable amount, or drifting between TypeScript and SQL.** Every split must total exactly `distributable`, the remainder must go to one recipient, and the TS preview must equal the SQL result for the same input. Pinned in Task 8 (`splitDistributable` property test over many amounts) and Task 7 fixture CHECK 5 (same worked example).
 4. **Locking or paying against figures that changed.** A report reopened (or reopened and re-closed) between the server read and the RPC must be rejected (`PROFIT_SHARE_REPORT_CHANGED`/`…_REPORT_OPEN`); a plan change after an allocation must be rejected; superseding an allocation with active distributions must be rejected; a retried request must not double-record. Pinned in Task 7 fixture CHECKs 4, 6, 7, 9, 10 and Task 9 service tests.
-5. **Over-distribution and double submit.** Two quick "Ghi nhận đã chi" clicks or a lost response must create one distribution (same `operation_id`), and a total above the allocated share must be refused. Pinned in Task 7 fixture CHECK 8, Task 9 (`lets owners record but not lock or change ratios` asserts identical retry calls) and Task 11 (`keeps one operation id per open modal across retries`, panel `locks with one operation id …`).
+5. **Over-distribution and double submit.** Two quick "Ghi nhận đã chi" clicks or a lost response must create one distribution (same `operation_id`), and a total above the allocated share must be refused. Pinned in Task 7 fixture CHECK 8, Task 9 (`lets owners save plans and record, but not lock (R9)` asserts identical retry calls) and Task 11 (`keeps one operation id per open modal across retries`, panel `locks with one operation id …`).
 
 ## Open decisions / rulings (docs are silent; recommended defaults applied in this plan)
 
@@ -136,12 +136,12 @@ Worked example used by both the unit test and the SQL fixture: distributable **1
 | R2 | URL sync style | `router.replace`, keep hash; never `push` per filter change. | `push` so Back steps through filters. |
 | R3 | New cross-links | Only fix and centralize existing links; no new link surfaces in this wave. Wave 4 R12 (per-field DOCX fix links) stays deferred to Wave 6 P08-4. | Add DOCX fix links now (needs tenant/occupant identifiers in the check response). |
 | R4 | Searchable entities | Buildings, rooms, tenants, contracts, invoices (by invoice code only). Hidden buildings excluded; QA buildings included with the existing `· QA` label (same as lists, Wave 3 R5). | Add meter readings, support requests. |
-| R5 **(owner confirms)** | Accent sensitivity | Reuse the existing `ilike` filters (accent-sensitive: `nguyen` does not find `Nguyễn`). The empty state says "Thử gõ có dấu". | Additive read-only RPC using the installed `unaccent` extension (one more migration). |
+| R5 **(owner-confirmed 2026-12-04)** | Accent sensitivity | **Accent-insensitive** via the installed `unaccent` extension: one additive read-only RPC (`20261212080000`), so `nguyen` finds `Nguyễn` and `dong` finds `Đông`. Scope is resolved in the service and passed explicitly. | (Original recommendation, superseded: reuse the accent-sensitive `ilike` filters.) |
 | R6 | Search UI entry | Icon button in the header global actions + `Ctrl/⌘ K`, opening a modal combobox grouped by type; min 2 characters, 250 ms debounce, 5 results per group, "Xem tất cả" link to the filtered list. | Dedicated search page; sidebar field. |
 | R7 | Tenant result fields | Name + tenant code only, even for full-access callers. Phone matches still find the tenant. | Show masked phone. |
 | R8 | Readiness coverage | Add `building.address` and the three invoice bank fields to the **contract** readiness group only; billing readiness unchanged. | Also block billing readiness on blank bank fields. |
-| R9 **(owner confirms)** | Who manages profit sharing | Read: admin + owner. Plans and allocation lock: admin only (same as report close). Record/void distributions: admin + owner. Managers: none. | Owners may also edit ratios. |
-| R10 **(owner confirms)** | Profit basis | Accrual: `metrics.profitByRevenue` minus the applied reserve accrual; cash net (`finance.cashFlow.net`) shown as context with a warning when it is lower than the distributable amount. | Cash basis `profitByCash`. |
+| R9 **(owner-confirmed 2026-12-04)** | Who manages profit sharing | Read, save plans/ratios, record/void distributions: admin + owner (assigned). Lock / re-lock a month: admin only (same as report close). Managers: none. Capabilities: `profit-sharing.read`, `.manage` (plans), `.record` for owners and admins; `profit-sharing.lock` admin only. | (Original recommendation, superseded: plans admin-only.) |
+| R10 **(owner-confirmed 2026-12-04)** | Profit basis | Accrual: `metrics.profitByRevenue` minus the applied reserve accrual; cash net (`finance.cashFlow.net`) shown as context with a warning when it is lower than the distributable amount. | Cash basis `profitByCash`. |
 | R11 | Losses | `distributable = max(…, 0)`; a loss month allocates 0 and is not carried forward. | Carry losses into the next months. |
 | R12 | Rounding remainder | Floor every share; the whole remainder goes to the plan's remainder recipient (UI default: largest ratio, ties → first line). | Largest-remainder method. |
 | R13 | When can a month be allocated | Only when its operations report is closed; superseding needs a reason and no active distributions. | Allow on open reports as an estimate. |
@@ -149,7 +149,7 @@ Worked example used by both the unit test and the SQL fixture: distributable **1
 | R15 | Shareholder identity | Named parties per building, optional user link (not exposed in the UI this wave). | Only owner user accounts. |
 | R16 | QA buildings | Profit sharing works on QA buildings for admins (report read with `data_scope = 'qa'`); owners cannot read QA reporting (D-12), so they get 403. | Hide the section on QA buildings. |
 
-**R5, R9 and R10 need the owner's answer before Task 11 ships.** Everything else is implementable as ruled; the controller records R1–R16 in the verification record.
+**R5, R9 and R10 were confirmed by the owner on 2026-12-04** (R5 and R9 changed from the original recommendation; R10 as recommended). Everything else is implementable as ruled; the controller records R1–R16 in the verification record.
 
 ---
 
@@ -646,22 +646,280 @@ useRouteContextSync({
 
 ---
 
-### Task 3: Scoped search API that reuses the list services (P08-3, D-10)
+### Task 3: Database — accent-insensitive scoped search RPC (P08-3, D-10, R5; migration 1 of 3)
 
 **Files:**
-- Create: `app/utils/constants/search.ts`, `app/utils/validators/search.ts`, `app/types/search.ts`, `app/utils/mappers/search.ts`, `server/services/search/index.ts`, `server/api/search/index.get.ts`
-- Modify: `app/utils/routes/context.ts` (add `searchMorePath`), `server/repositories/invoices.ts:15-17,190-195` (`invoice_code_search` filter), `server/services/billing/invoice-query.ts` (add `searchByCode`)
-- Test: `tests/server/search/service.test.ts` (new), `tests/utils/search-mappers.test.ts` (new), `tests/server/invoices/search-by-code.test.ts` (new)
+- Create: `supabase/migrations/20261212080000_global_search_unaccent.sql`
+- Create: `supabase/tests/p08-3-global-search.sql`
+- Create: `tests/server/search/search-migration.test.ts`
 
 **Interfaces:**
-- Consumes: `BuildingService.list`, `RoomService.list`, `TenantService.list`, `ContractService.list` (unchanged; each applies the capability and `getVisibleBuildingIds`), `BuildingRepository.findManyByIds`, `CrossPeriodInvoiceRepository.listCrossPeriod`, route builders from Task 1 and `operational.ts`.
+- Consumes: the `unaccent` extension (installed in schema `public`, verified 2026-12-04), `public.buildings`, `public.rooms`, `public.tenants`, and the existing `security_invoker` views `public.contract_browse_rows` and `public.invoice_browse_rows` (the same sources the contract and invoice lists read).
+- Produces (both `language sql stable security invoker set search_path = ''`; `revoke all … from public, anon, authenticated`; `grant execute … to service_role`):
+  - `public.search_fold(p_value text) returns text` — `lower(public.unaccent('public.unaccent'::regdictionary, coalesce(p_value, '')))`. The two-argument form names the dictionary; the one-argument form looks it up through `search_path`, which is empty here and would fail.
+  - `public.search_core_entities(p_term text, p_types text[], p_building_ids uuid[], p_tenant_ids uuid[], p_full_tenant_ids uuid[], p_limit integer) returns jsonb` — keys `building`, `room`, `tenant`, `contract`, `invoice`, each an array (possibly empty) of at most `p_limit` (clamped 1–11) rows:
+    - `building`: `id, slug, name, address, is_qa` — `id = any(p_building_ids)`; matches name, address, code.
+    - `room`: `id, code, room_number, floor, building_id, building_name` — `building_id = any(p_building_ids)`, `status <> 'archived'`; matches room number, code.
+    - `tenant`: `id, code, full_name` only — `id = any(p_tenant_ids)`, `status <> 'archived'`; matches name, code, phone; email and ID number **only** when `id = any(p_full_tenant_ids)`.
+    - `contract`: `id, contract_code, tenant_name, room_number, building_name` from `contract_browse_rows` — `building_id = any(p_building_ids)`; matches contract code, tenant name, room number.
+    - `invoice`: `id, invoice_code, period_year, period_month, room_number, tenant_name` from `invoice_browse_rows` — `building_id = any(p_building_ids)`; matches invoice code only.
+  - Scope rules: a type not in `p_types`, a `null` or empty id array, or a folded term shorter than 2 characters yields `[]` for that key. Matching uses `position(term in public.search_fold(column)) > 0`, so `%`, `_` and `\` in the term are literal. The function never widens: it can only narrow the ids the service passes.
+
+**Step 1: Write the failing structure test** `tests/server/search/search-migration.test.ts`:
+
+```ts
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const raw = readFileSync(resolve(__dirname, '../../../supabase/migrations/20261212080000_global_search_unaccent.sql'), 'utf8').toLowerCase()
+const fixture = readFileSync(resolve(__dirname, '../../../supabase/tests/p08-3-global-search.sql'), 'utf8').toLowerCase()
+
+describe('global search migration', () => {
+  it('is one transaction with a lock timeout', () => {
+    expect(raw).toContain('\nbegin;')
+    expect(raw).toContain("set local lock_timeout = '5s';")
+    expect(raw.trimEnd().endsWith('commit;')).toBe(true)
+  })
+
+  it('adds two read-only, hardened, service-role-only functions', () => {
+    expect(raw.match(/create function public\./g)).toHaveLength(2)
+    expect(raw).not.toContain('create or replace')
+    expect(raw.match(/language sql stable security invoker set search_path = ''/g)).toHaveLength(2)
+    for (const signature of ['public.search_fold(text)', 'public.search_core_entities(text, text[], uuid[], uuid[], uuid[], integer)']) {
+      expect(raw).toContain(`revoke all on function ${signature} from public, anon, authenticated;`)
+      expect(raw).toContain(`grant execute on function ${signature} to service_role;`)
+    }
+  })
+
+  it('folds with the schema-qualified dictionary and never uses like patterns', () => {
+    expect(raw).toContain("public.unaccent('public.unaccent'::regdictionary, coalesce(p_value, ''))")
+    expect(raw).not.toMatch(/\bi?like\b/)
+  })
+
+  it('scopes every entity by the ids it receives and gates email/id by full access', () => {
+    expect(raw).toContain('b.id = any(p_building_ids)')
+    expect(raw.match(/building_id = any\(p_building_ids\)/g)?.length).toBeGreaterThanOrEqual(3)
+    expect(raw).toContain('t.id = any(p_tenant_ids)')
+    expect(raw).toContain('t.id = any(p_full_tenant_ids)')
+    expect(raw).toContain('public.contract_browse_rows')
+    expect(raw).toContain('public.invoice_browse_rows')
+  })
+
+  it('changes no data or existing object', () => {
+    for (const forbidden of ['insert into', 'update public.', 'delete from', 'truncate', 'drop ', 'alter table', 'create extension']) {
+      expect(raw).not.toContain(forbidden)
+    }
+  })
+
+  it('ships a rollback-only fixture with a negative control', () => {
+    expect(fixture).toContain('negative control')
+    expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
+    expect(fixture).not.toContain('commit')
+  })
+})
+```
+
+**Step 2:** Run `npx vitest run tests/server/search/search-migration.test.ts`. Expected: FAIL.
+
+**Step 3: Write the migration** `supabase/migrations/20261212080000_global_search_unaccent.sql`:
+
+```sql
+-- P08-3 (D-10, owner ruling R5): accent-insensitive scoped search for the header search box.
+-- Additive: two new read-only functions; no table, index, policy, extension or data change.
+-- The service resolves capability, visible building scope and tenant access level first and passes
+-- explicit id arrays. A null or empty array returns nothing for that entity, so scope can only narrow.
+begin;
+set local lock_timeout = '5s';
+
+create function public.search_fold(p_value text) returns text
+language sql stable security invoker set search_path = ''
+as $$
+  -- Two-argument form: the one-argument form resolves the dictionary through search_path (empty here).
+  select lower(public.unaccent('public.unaccent'::regdictionary, coalesce(p_value, '')))
+$$;
+
+create function public.search_core_entities(
+  p_term text,
+  p_types text[],
+  p_building_ids uuid[],
+  p_tenant_ids uuid[],
+  p_full_tenant_ids uuid[],
+  p_limit integer
+) returns jsonb
+language sql stable security invoker set search_path = ''
+as $$
+  with q as (
+    select public.search_fold(btrim(p_term)) as term, least(greatest(coalesce(p_limit, 6), 1), 11) as lim
+  ),
+  ok as (select term, lim from q where length(term) >= 2)
+  select jsonb_build_object(
+    'building', (select coalesce(jsonb_agg(to_jsonb(r) order by r.name), '[]'::jsonb) from (
+      select b.id, b.slug, b.name, b.address, b.is_qa
+      from public.buildings b, ok
+      where 'building' = any(p_types) and b.id = any(p_building_ids)
+        and (position(ok.term in public.search_fold(b.name)) > 0
+          or position(ok.term in public.search_fold(b.address)) > 0
+          or position(ok.term in public.search_fold(b.code)) > 0)
+      order by b.name
+      limit (select lim from ok)) r),
+    'room', (select coalesce(jsonb_agg(to_jsonb(r) order by r.building_name, r.room_number), '[]'::jsonb) from (
+      select rm.id, rm.code, rm.room_number, rm.floor, rm.building_id, b.name as building_name
+      from public.rooms rm
+      join public.buildings b on b.id = rm.building_id, ok
+      where 'room' = any(p_types) and rm.building_id = any(p_building_ids) and rm.status <> 'archived'
+        and (position(ok.term in public.search_fold(rm.room_number)) > 0
+          or position(ok.term in public.search_fold(rm.code)) > 0)
+      order by b.name, rm.room_number
+      limit (select lim from ok)) r),
+    'tenant', (select coalesce(jsonb_agg(to_jsonb(r) order by r.full_name), '[]'::jsonb) from (
+      select t.id, t.code, t.full_name
+      from public.tenants t, ok
+      where 'tenant' = any(p_types) and t.id = any(p_tenant_ids) and t.status <> 'archived'
+        and (position(ok.term in public.search_fold(t.full_name)) > 0
+          or position(ok.term in public.search_fold(t.code)) > 0
+          or position(ok.term in public.search_fold(t.phone)) > 0
+          or (t.id = any(p_full_tenant_ids)
+            and (position(ok.term in public.search_fold(t.email)) > 0
+              or position(ok.term in public.search_fold(t.id_number)) > 0)))
+      order by t.full_name
+      limit (select lim from ok)) r),
+    'contract', (select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc), '[]'::jsonb) from (
+      select c.id, c.contract_code, c.tenant_name, c.room_number, c.building_name, c.created_at
+      from public.contract_browse_rows c, ok
+      where 'contract' = any(p_types) and c.building_id = any(p_building_ids)
+        and (position(ok.term in public.search_fold(c.contract_code)) > 0
+          or position(ok.term in public.search_fold(c.tenant_name)) > 0
+          or position(ok.term in public.search_fold(c.room_number)) > 0)
+      order by c.created_at desc
+      limit (select lim from ok)) r),
+    'invoice', (select coalesce(jsonb_agg(to_jsonb(r) order by r.period_year desc, r.period_month desc, r.invoice_code), '[]'::jsonb) from (
+      select i.id, i.invoice_code, i.period_year, i.period_month, i.room_number, i.tenant_name
+      from public.invoice_browse_rows i, ok
+      where 'invoice' = any(p_types) and i.building_id = any(p_building_ids)
+        and position(ok.term in public.search_fold(i.invoice_code)) > 0
+      order by i.period_year desc, i.period_month desc, i.invoice_code
+      limit (select lim from ok)) r)
+  )
+$$;
+
+revoke all on function public.search_fold(text) from public, anon, authenticated;
+grant execute on function public.search_fold(text) to service_role;
+revoke all on function public.search_core_entities(text, text[], uuid[], uuid[], uuid[], integer) from public, anon, authenticated;
+grant execute on function public.search_core_entities(text, text[], uuid[], uuid[], uuid[], integer) to service_role;
+
+commit;
+```
+
+Performance (ZS-08): sequential scans over 4 buildings, 43 rooms, 64 tenants, 46 contracts and 440 invoices; no index in this wave. The controller records `explain analyze` timing for one query in the verification record; an expression index is a follow-up only if P95 exceeds 500 ms.
+
+**Step 4: Write the fixture** `supabase/tests/p08-3-global-search.sql`:
+
+```sql
+-- P08-3 search fixture (D-10, R5). Run in ONE transaction after the body of
+-- 20261212080000_global_search_unaccent.sql (without its begin/commit); this file ends with ROLLBACK.
+-- All rows are fictional and created here; no existing row is read or modified.
+-- Negative control: run this file once WITHOUT the migration body. It must fail at CHECK 1 with
+-- `function public.search_fold(text) does not exist`. CHECKs 3, 4, 5 and 6 contain inline
+-- expected-empty assertions that would fail if scope or access gating were widened.
+begin;
+set local statement_timeout = '30s';
+set local lock_timeout = '5s';
+
+do $$
+declare
+  b uuid := gen_random_uuid();
+  b2 uuid := gen_random_uuid();
+  r uuid := gen_random_uuid();
+  t uuid := gen_random_uuid();
+  t2 uuid := gen_random_uuid();
+  all_types text[] := array['building', 'room', 'tenant', 'contract', 'invoice'];
+  j jsonb;
+begin
+  -- CHECK 1: folding removes Vietnamese diacritics, including đ/Đ, and lowercases.
+  if public.search_fold('Nguyễn Văn Đông') <> 'nguyen van dong' then
+    raise exception 'CHECK 1 FAILED: %', public.search_fold('Nguyễn Văn Đông');
+  end if;
+  raise notice 'CHECK 1 ok';
+
+  insert into public.buildings(id, name, address, code, slug) values
+    (b, 'Tòa Ánh Dương P083', 'Số 1 Đường Giả Lập', 'p083-' || b::text, 'p083-' || b::text),
+    (b2, 'Tòa Ánh Dương P083 khác', 'Fixture', 'p083-' || b2::text, 'p083-' || b2::text);
+  insert into public.rooms(id, building_id, room_number, code, slug) values (r, b, 'P083-101', 'p083-' || r::text, 'p083-' || r::text);
+  insert into public.tenants(id, full_name, phone, code, email, id_number) values
+    (t, 'Nguyễn Thị Hằng P083', '0999083001', 'p083-' || t::text, 'hang.p083@example.test', 'P083ID0001'),
+    (t2, 'Nguyễn Thị Hằng P083 khác', '0999083002', 'p083-' || t2::text, null, null);
+
+  -- CHECK 2: accent-less input finds accented rows in scope.
+  j := public.search_core_entities('anh duong p083', all_types, array[b], array[t], array[]::uuid[], 6);
+  if jsonb_array_length(j->'building') <> 1 or j->'building'->0->>'id' <> b::text then raise exception 'CHECK 2 FAILED: %', j->'building'; end if;
+  j := public.search_core_entities('nguyen thi hang p083', all_types, array[b], array[t], array[]::uuid[], 6);
+  if jsonb_array_length(j->'tenant') <> 1 or (j->'tenant'->0) ?| array['phone', 'email', 'id_number'] then
+    raise exception 'CHECK 2 FAILED: %', j->'tenant';
+  end if;
+  raise notice 'CHECK 2 ok';
+
+  -- CHECK 3 (negative): rows outside the passed ids never appear; null/empty arrays return nothing.
+  j := public.search_core_entities('anh duong p083', all_types, array[b], array[t], array[]::uuid[], 6);
+  if j->'building' @> jsonb_build_array(jsonb_build_object('id', b2)) then raise exception 'CHECK 3 FAILED: foreign building returned'; end if;
+  j := public.search_core_entities('nguyen thi hang p083', all_types, array[b], array[t], array[]::uuid[], 6);
+  if j->'tenant' @> jsonb_build_array(jsonb_build_object('id', t2)) then raise exception 'CHECK 3 FAILED: foreign tenant returned'; end if;
+  j := public.search_core_entities('p083', all_types, null, null, null, 6);
+  if j <> jsonb_build_object('building', '[]'::jsonb, 'room', '[]'::jsonb, 'tenant', '[]'::jsonb, 'contract', '[]'::jsonb, 'invoice', '[]'::jsonb) then
+    raise exception 'CHECK 3 FAILED: null scope returned rows: %', j;
+  end if;
+  raise notice 'CHECK 3 ok';
+
+  -- CHECK 4 (negative): email and ID number match only for full-access tenants; phone always matches.
+  j := public.search_core_entities('hang.p083@example', all_types, array[b], array[t], array[]::uuid[], 6);
+  if jsonb_array_length(j->'tenant') <> 0 then raise exception 'CHECK 4 FAILED: email matched for basic access'; end if;
+  j := public.search_core_entities('p083id0001', all_types, array[b], array[t], array[t], 6);
+  if jsonb_array_length(j->'tenant') <> 1 then raise exception 'CHECK 4 FAILED: ID number not matched for full access'; end if;
+  j := public.search_core_entities('0999083001', all_types, array[b], array[t], array[]::uuid[], 6);
+  if jsonb_array_length(j->'tenant') <> 1 then raise exception 'CHECK 4 FAILED: phone not matched'; end if;
+  raise notice 'CHECK 4 ok';
+
+  -- CHECK 5 (negative): a type not requested stays empty even when it would match.
+  j := public.search_core_entities('p083-101', array['building'], array[b], array[t], array[]::uuid[], 6);
+  if jsonb_array_length(j->'room') <> 0 then raise exception 'CHECK 5 FAILED: unrequested rooms returned'; end if;
+  raise notice 'CHECK 5 ok';
+
+  -- CHECK 6 (negative): wildcards are literal, short terms return nothing, the limit is clamped to 11.
+  j := public.search_core_entities('%%', all_types, array[b, b2], array[t, t2], array[t, t2], 6);
+  if jsonb_array_length(j->'building') + jsonb_array_length(j->'tenant') <> 0 then raise exception 'CHECK 6 FAILED: wildcard matched'; end if;
+  j := public.search_core_entities('ồ', all_types, array[b, b2], array[t, t2], array[]::uuid[], 6);
+  if jsonb_array_length(j->'building') <> 0 then raise exception 'CHECK 6 FAILED: one-character term matched'; end if;
+  j := public.search_core_entities('anh duong p083', all_types, array[b, b2], array[]::uuid[], array[]::uuid[], 1);
+  if jsonb_array_length(j->'building') <> 1 then raise exception 'CHECK 6 FAILED: limit ignored'; end if;
+  raise notice 'CHECK 6 ok';
+end $$;
+rollback;
+```
+
+If an insert needs another non-null column, add a fictional value; never change a CHECK expectation.
+
+**Step 5:** Run `npx vitest run tests/server/search/search-migration.test.ts`. Expected: PASS.
+
+**Step 6:** Commit `feat(db): accent-insensitive scoped search RPC and rollback fixture (P08-3)` with the trailer. **Do not apply** — the controller applies it after owner approval (Controller-only steps).
+
+---
+
+### Task 3a: Scoped search API over the search RPC (P08-3, D-10)
+
+**Files:**
+- Create: `app/utils/constants/search.ts`, `app/utils/validators/search.ts`, `app/types/search.ts`, `app/utils/mappers/search.ts`, `server/repositories/search.ts`, `server/services/search/index.ts`, `server/api/search/index.get.ts`
+- Modify: `app/utils/routes/context.ts` (add `searchMorePath` — **only after Task 1 has landed**; append, do not touch Task 1's exports), `server/repositories/tenants/index.ts` (extract `resolveScopedTenantIds` from `findAll` lines 372-387 and add `findAllActiveIds`), `server/services/tenants/index.ts` (extract the list scope into `resolveTenantScope`, used by `list` and the new `searchScope`)
+- Test: `tests/server/search/service.test.ts`, `tests/server/search/repository.test.ts`, `tests/server/tenants/search-scope.test.ts`, `tests/utils/search-mappers.test.ts`; unchanged and green: `tests/server/tenants/**`, `tests/server/tenants.api.test.ts`
+
+**Interfaces:**
+- Consumes: Task 3 RPC; `getVisibleBuildingIds`, `BuildingVisibilityRepository.findVisibleIds` (`server/repositories/buildings/visibility.ts`, already used by `server/utils/scope.ts` for the unscoped-admin case), `TenantAuthorizationService.resolveAccessMany`, route builders from Task 1 and `operational.ts`.
 - Produces:
-  - `SEARCH_ENTITY_TYPES = ['building', 'room', 'tenant', 'contract', 'invoice'] as const`, `type SearchEntityType`, `SEARCH_GROUP_LABELS: Record<SearchEntityType, string>`, `SEARCH_CAPABILITY: Record<SearchEntityType, string>`, `SEARCH_MIN_LENGTH = 2`.
-  - `globalSearchQuerySchema` (`q` trimmed 2–100 chars, `limit` 1–10, default 5), `type GlobalSearchQuery`.
-  - `interface GlobalSearchItem { type: SearchEntityType, id: string, title: string, subtitle: string | null, href: string }`, `interface GlobalSearchGroup { type, label, items: GlobalSearchItem[], hasMore: boolean, moreHref: string | null }`, `interface GlobalSearchResponse { query: string, groups: GlobalSearchGroup[], partial: boolean }`.
-  - `GET /api/search?q=&limit=` → `{ data: GlobalSearchResponse }`; 403 without `dashboard.read`; 422 for a short query.
-  - `InvoiceQueryService.searchByCode(event, user, term: string, limit: number): Promise<InvoiceListItem[]>`.
-  - `normalizeSearchTerm(raw: string): string` (exported from the service; strips `% _ , ( ) * \`).
+  - Constants/validator/types exactly as before: `SEARCH_ENTITY_TYPES`, `SearchEntityType`, `SEARCH_GROUP_LABELS`, `SEARCH_CAPABILITY`, `SEARCH_MIN_LENGTH = 2`, `globalSearchQuerySchema` (`q` 2–100, `limit` 1–10 default 5), `GlobalSearchItem`, `GlobalSearchGroup` (`type, label, items, hasMore, moreHref`), `GlobalSearchResponse` (`query, groups, partial`).
+  - Row types `SearchBuildingRow`, `SearchRoomRow`, `SearchTenantRow`, `SearchContractRow`, `SearchInvoiceRow`, `SearchRpcResult` (in `app/utils/mappers/search.ts`) and mappers `buildingSearchItem`, `roomSearchItem`, `tenantSearchItem`, `contractSearchItem`, `invoiceSearchItem` taking those rows.
+  - `SearchRepository.searchCoreEntities(event, args: { term: string, types: SearchEntityType[], buildingIds: string[], tenantIds: string[], fullTenantIds: string[], limit: number }): Promise<SearchRpcResult>` — calls `search_core_entities` through a typed local client; DB errors → `throwDbError`.
+  - `TenantService.searchScope(event, user): Promise<{ tenantIds: string[], fullTenantIds: string[] }>` — the exact tenant set `TenantService.list` would show without a building filter (same include rules, same owner `active_scope_only`), minus `level === 'none'`; `fullTenantIds` = ids whose access level is `full` (admin: all).
+  - `GlobalSearchService.search(event, user, input): Promise<GlobalSearchResponse>`, `normalizeSearchTerm(raw)` (collapses whitespace, trims; wildcards no longer need stripping because the RPC uses `position`, but `,()` stay stripped for log-safety), `GET /api/search`.
+  - `searchMorePath(type, term): string | null` in `app/utils/routes/context.ts`.
 
 **Step 1: Write the failing tests.**
 
@@ -672,175 +930,123 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser } from '~/types/auth'
 import { can } from '../../../server/utils/permissions'
 
-const m = vi.hoisted(() => ({
-  buildings: vi.fn(), rooms: vi.fn(), tenants: vi.fn(), contracts: vi.fn(), invoices: vi.fn(), findManyByIds: vi.fn(),
-}))
-vi.mock('../../../server/services/buildings', () => ({ BuildingService: { list: m.buildings } }))
-vi.mock('../../../server/services/rooms', () => ({ RoomService: { list: m.rooms } }))
-vi.mock('../../../server/services/tenants', () => ({ TenantService: { list: m.tenants } }))
-vi.mock('../../../server/services/contracts', () => ({ ContractService: { list: m.contracts } }))
-vi.mock('../../../server/services/billing/invoice-query', () => ({ InvoiceQueryService: { searchByCode: m.invoices } }))
-vi.mock('../../../server/repositories/buildings', () => ({ BuildingRepository: { findManyByIds: m.findManyByIds } }))
+const m = vi.hoisted(() => ({ visible: vi.fn(), allVisible: vi.fn(), tenantScope: vi.fn(), rpc: vi.fn() }))
+vi.mock('../../../server/utils/scope', () => ({ getVisibleBuildingIds: m.visible }))
+vi.mock('../../../server/repositories/buildings/visibility', () => ({ BuildingVisibilityRepository: { findVisibleIds: m.allVisible } }))
+vi.mock('../../../server/services/tenants', () => ({ TenantService: { searchScope: m.tenantScope } }))
+vi.mock('../../../server/repositories/search', () => ({ SearchRepository: { searchCoreEntities: m.rpc } }))
 
 const event = { context: {} } as never
+const admin = { id: 'a-1', app_metadata: { role: 'admin' } } as AuthUser
 const owner = { id: 'o-1', app_metadata: { role: 'owner' } } as AuthUser
-const manager = { id: 'm-1', app_metadata: { role: 'manager' } } as AuthUser
 const tenantUser = { id: 't-1', app_metadata: { role: 'tenant' } } as AuthUser
-const fullTenant = {
-  id: 'tn-1', code: 'nva-2026-0001', fullName: 'Nguyễn Văn A', phone: '0999000001',
-  email: 'a@example.test', idNumber: '001099000001', accessLevel: 'full', status: 'active',
-}
+const empty = { building: [], room: [], tenant: [], contract: [], invoice: [] }
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubGlobal('can', can)
-  m.buildings.mockResolvedValue({ items: [{ id: 'b-1', slug: 'toa-a', name: 'Tòa A', address: '1 Đường A', isQa: false }], total: 1 })
-  m.rooms.mockResolvedValue({ items: [{ id: 'r-1', code: 'toa-a101', roomNumber: '101', floor: 1, buildingId: 'b-1' }], total: 1 })
-  m.findManyByIds.mockResolvedValue([{ id: 'b-1', name: 'Tòa A' }])
-  m.tenants.mockResolvedValue({ items: [fullTenant], total: 1 })
-  m.contracts.mockResolvedValue({ items: [], total: 0 })
-  m.invoices.mockResolvedValue([])
+  m.visible.mockResolvedValue(['b-1'])
+  m.allVisible.mockResolvedValue(['b-1', 'b-2'])
+  m.tenantScope.mockResolvedValue({ tenantIds: ['tn-1'], fullTenantIds: [] })
+  m.rpc.mockResolvedValue({
+    ...empty,
+    room: [{ id: 'r-1', code: 'toa-a101', room_number: '101', floor: 1, building_id: 'b-1', building_name: 'Tòa A' }],
+    tenant: [{ id: 'tn-1', code: 'nva-2026-0001', full_name: 'Nguyễn Văn A' }],
+  })
 })
 
 const load = async () => (await import('../../../server/services/search')).GlobalSearchService
 
 describe('GlobalSearchService', () => {
-  it('passes the caller and the normalized term to every list service', async () => {
+  it('passes the resolved scope, the capability-filtered types and limit + 1 to the RPC', async () => {
     const service = await load()
-    await service.search(event, owner, { q: ' 10%1_ ', limit: 5 })
-    for (const fn of [m.buildings, m.rooms, m.tenants, m.contracts]) {
-      expect(fn).toHaveBeenCalledWith(event, owner, expect.objectContaining({ q: '10 1', page: 1, limit: 6 }))
-    }
-    expect(m.invoices).toHaveBeenCalledWith(event, owner, '10 1', 6)
-  })
-
-  it('returns only non-empty groups in a fixed order with hrefs', async () => {
-    const service = await load()
-    const result = await service.search(event, owner, { q: 'toa', limit: 5 })
-    expect(result.groups.map(g => g.type)).toEqual(['building', 'room', 'tenant'])
-    expect(result.groups[1]!.items[0]).toEqual({
-      type: 'room', id: 'r-1', title: 'Phòng 101', subtitle: 'Tòa A · Tầng 1', href: '/dashboard/rooms/toa-a101',
+    await service.search(event, owner, { q: '  nguyen  van ', limit: 5 })
+    expect(m.rpc).toHaveBeenCalledWith(event, {
+      term: 'nguyen van', types: ['building', 'room', 'tenant', 'contract', 'invoice'],
+      buildingIds: ['b-1'], tenantIds: ['tn-1'], fullTenantIds: [], limit: 6,
     })
-    expect(result.partial).toBe(false)
   })
 
-  it('tenant items carry name and code only', async () => {
+  it('turns the unscoped admin null into the explicit visible id list, never null', async () => {
+    m.visible.mockResolvedValue(null)
     const service = await load()
-    const tenant = (await service.search(event, owner, { q: '0999', limit: 5 })).groups.find(g => g.type === 'tenant')!
-    expect(tenant.items).toEqual([{ type: 'tenant', id: 'tn-1', title: 'Nguyễn Văn A', subtitle: 'nva-2026-0001', href: '/dashboard/tenants/nva-2026-0001' }])
-    expect(JSON.stringify(tenant)).not.toMatch(/0999000001|example\.test|001099000001/)
+    await service.search(event, admin, { q: 'toa', limit: 5 })
+    expect(m.rpc.mock.calls[0]![1].buildingIds).toEqual(['b-1', 'b-2'])
   })
 
-  it('skips groups without the capability and never calls their service', async () => {
-    vi.stubGlobal('can', (user: AuthUser, capability: string) => capability !== 'billing.read' && can(user, capability))
+  it('skips types without the capability and never resolves the tenant scope for them', async () => {
+    vi.stubGlobal('can', (user: AuthUser, capability: string) => capability !== 'tenants.read' && can(user, capability))
     const service = await load()
-    await service.search(event, manager, { q: 'hd', limit: 5 })
-    expect(m.invoices).not.toHaveBeenCalled()
+    await service.search(event, owner, { q: 'toa', limit: 5 })
+    expect(m.tenantScope).not.toHaveBeenCalled()
+    expect(m.rpc.mock.calls[0]![1]).toMatchObject({ types: ['building', 'room', 'contract', 'invoice'], tenantIds: [], fullTenantIds: [] })
   })
 
-  it('reports hasMore from the extra row and trims to the limit', async () => {
-    m.tenants.mockResolvedValue({ items: Array.from({ length: 3 }, (_, i) => ({ ...fullTenant, id: `tn-${i}`, code: `c-${i}` })), total: 9 })
+  it('maps groups in a fixed order, tenant items carry name and code only', async () => {
     const service = await load()
-    const tenant = (await service.search(event, owner, { q: 'ng', limit: 2 })).groups.find(g => g.type === 'tenant')!
-    expect(tenant.items).toHaveLength(2)
-    expect(tenant.hasMore).toBe(true)
-    expect(tenant.moreHref).toBe('/dashboard/tenants?q=ng')
+    const result = await service.search(event, owner, { q: 'nguyen', limit: 5 })
+    expect(result.groups.map(g => g.type)).toEqual(['room', 'tenant'])
+    expect(result.groups[1]!.items).toEqual([{ type: 'tenant', id: 'tn-1', title: 'Nguyễn Văn A', subtitle: 'nva-2026-0001', href: '/dashboard/tenants/nva-2026-0001' }])
   })
 
-  it('keeps other groups when one service fails, and marks the response partial', async () => {
-    m.rooms.mockRejectedValue(new Error('boom'))
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  it('drops any tenant row outside the resolved tenant scope (defense in depth)', async () => {
+    m.rpc.mockResolvedValue({ ...empty, tenant: [{ id: 'tn-9', code: 'x', full_name: 'Ngoài phạm vi' }] })
     const service = await load()
-    const result = await service.search(event, owner, { q: 'toa', limit: 5 })
-    expect(result.groups.map(g => g.type)).toEqual(['building', 'tenant'])
-    expect(result.partial).toBe(true)
-    expect(warn.mock.calls.flat().join(' ')).not.toContain('toa')
-    warn.mockRestore()
+    expect((await service.search(event, owner, { q: 'ngoai', limit: 5 })).groups).toEqual([])
+  })
+
+  it('reports hasMore from the extra row and links to the filtered list', async () => {
+    m.rpc.mockResolvedValue({ ...empty, room: Array.from({ length: 3 }, (_, i) => ({ id: `r-${i}`, code: `c-${i}`, room_number: `10${i}`, floor: 1, building_id: 'b-1', building_name: 'Tòa A' })) })
+    const service = await load()
+    const room = (await service.search(event, owner, { q: '10', limit: 2 })).groups[0]!
+    expect(room.items).toHaveLength(2)
+    expect(room).toMatchObject({ hasMore: true, moreHref: '/dashboard/rooms?q=10' })
   })
 
   it('rejects callers without dashboard access before any read', async () => {
     const service = await load()
     await expect(service.search(event, tenantUser, { q: 'toa', limit: 5 })).rejects.toMatchObject({ statusCode: 403 })
-    expect(m.buildings).not.toHaveBeenCalled()
+    expect(m.visible).not.toHaveBeenCalled()
+    expect(m.rpc).not.toHaveBeenCalled()
   })
 
-  it('returns no groups when the term is too short after normalization', async () => {
-    const service = await load()
-    expect(await service.search(event, owner, { q: '%%', limit: 5 })).toEqual({ query: '', groups: [], partial: false })
-    expect(m.buildings).not.toHaveBeenCalled()
-  })
-})
-```
-
-`tests/server/invoices/search-by-code.test.ts`:
-
-```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AuthUser } from '~/types/auth'
-import { can } from '../../../server/utils/permissions'
-
-const m = vi.hoisted(() => ({ list: vi.fn(), visible: vi.fn() }))
-vi.mock('../../../server/repositories/invoices', () => ({ CrossPeriodInvoiceRepository: { listCrossPeriod: m.list } }))
-vi.mock('../../../server/utils/scope', () => ({ getVisibleBuildingIds: m.visible }))
-vi.mock('../../../server/repositories/buildings', () => ({ BuildingRepository: {} }))
-
-const owner = { id: 'o-1', app_metadata: { role: 'owner' } } as AuthUser
-
-beforeEach(() => {
-  vi.clearAllMocks()
-  vi.stubGlobal('can', can)
-  m.list.mockResolvedValue({ items: [], total: 0 })
-})
-
-describe('InvoiceQueryService.searchByCode', () => {
-  it('invoice search uses the visible scope and the code filter only', async () => {
-    m.visible.mockResolvedValue(['b-1'])
-    const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
-    await InvoiceQueryService.searchByCode({} as never, owner, 'hd-zh', 6)
-    expect(m.list).toHaveBeenCalledWith(
-      {},
-      expect.objectContaining({ invoice_code_search: 'hd-zh', page: 1, page_size: 6, status: [] }),
-      { buildingIds: ['b-1'] },
-      { exactCount: false },
-    )
-    expect(m.list.mock.calls[0]![1]).not.toHaveProperty('tenant_search')
-  })
-
-  it('returns nothing for a scoped user without buildings', async () => {
+  it('returns nothing without a building or for a term that is too short', async () => {
     m.visible.mockResolvedValue([])
-    const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
-    expect(await InvoiceQueryService.searchByCode({} as never, owner, 'hd', 6)).toEqual([])
-    expect(m.list).not.toHaveBeenCalled()
+    const service = await load()
+    expect((await service.search(event, owner, { q: 'toa', limit: 5 })).groups).toEqual([])
+    expect(m.rpc).not.toHaveBeenCalled()
   })
 })
 ```
+
+`tests/server/search/repository.test.ts` — mock `../../../server/utils/db` with `rpc`; assert `searchCoreEntities` calls `rpc('search_core_entities', { p_term, p_types, p_building_ids, p_tenant_ids, p_full_tenant_ids, p_limit })` with the exact args, returns `data`, and maps `{ error }` to a 500 without echoing the error text.
+
+`tests/server/tenants/search-scope.test.ts` — with the tenant repository and `TenantAuthorizationService.resolveAccessMany` mocked:
+- owner: `tenantIds` equals the ids `TenantService.list` would pass to the repository (building tenants ∪ created-never-contracted, filtered by active scope) minus `level: 'none'`; `fullTenantIds` only the `full` ones;
+- admin with `getVisibleBuildingIds` → `null`: `tenantIds` = `TenantRepository.findAllActiveIds` and `fullTenantIds` the same list;
+- a scoped user with no buildings: both empty, and `resolveAccessMany` is not called;
+- `TenantService.list` still calls the repository with the same `building_id`, `buildingIds`, `include_ids`, `sensitive_search_ids` and `active_scope_only` as before the refactor (pin one owner and one admin case).
 
 `tests/utils/search-mappers.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { buildingSearchItem, contractSearchItem, invoiceSearchItem } from '../../app/utils/mappers/search'
+import { buildingSearchItem, contractSearchItem, invoiceSearchItem, roomSearchItem } from '../../app/utils/mappers/search'
 import { searchMorePath } from '../../app/utils/routes/context'
 
 describe('search mappers', () => {
   it('labels QA buildings and links by slug', () => {
-    expect(buildingSearchItem({ id: 'b-1', slug: 'toa-qa', name: 'Tòa B', address: '', isQa: true } as never))
+    expect(buildingSearchItem({ id: 'b-1', slug: 'toa-qa', name: 'Tòa B', address: '', is_qa: true }))
       .toEqual({ type: 'building', id: 'b-1', title: 'Tòa B · QA', subtitle: null, href: '/dashboard/buildings/toa-qa' })
   })
 
-  it('describes contracts and invoices without tenant phone', () => {
-    const contract = contractSearchItem({
-      id: 'c-1', contractCode: 'hd-zh-2026-0001',
-      room: { roomNumber: '101', buildingName: 'Tòa A' }, tenant: { fullName: 'Khách Giả Lập', phone: '0999000001' },
-    } as never)
-    expect(contract).toEqual({
-      type: 'contract', id: 'c-1', title: 'hd-zh-2026-0001', subtitle: 'Khách Giả Lập · Phòng 101 · Tòa A', href: '/dashboard/contracts/hd-zh-2026-0001',
-    })
-    expect(invoiceSearchItem({
-      id: 'i-1', invoice_code: 'hd-zh-2026-11-0001', period_year: 2026, period_month: 11, room_number: '101', tenant_name: 'Khách Giả Lập', tenant_phone: '0999000001',
-    } as never)).toEqual({
-      type: 'invoice', id: 'i-1', title: 'hd-zh-2026-11-0001', subtitle: 'Tháng 11/2026 · Phòng 101 · Khách Giả Lập', href: '/dashboard/billing/invoices/hd-zh-2026-11-0001',
-    })
+  it('describes rooms, contracts and invoices', () => {
+    expect(roomSearchItem({ id: 'r-1', code: 'toa-a101', room_number: '101', floor: 1, building_id: 'b-1', building_name: 'Tòa A' }))
+      .toEqual({ type: 'room', id: 'r-1', title: 'Phòng 101', subtitle: 'Tòa A · Tầng 1', href: '/dashboard/rooms/toa-a101' })
+    expect(contractSearchItem({ id: 'c-1', contract_code: 'hd-zh-2026-0001', tenant_name: 'Khách Giả Lập', room_number: '101', building_name: 'Tòa A' }))
+      .toEqual({ type: 'contract', id: 'c-1', title: 'hd-zh-2026-0001', subtitle: 'Khách Giả Lập · Phòng 101 · Tòa A', href: '/dashboard/contracts/hd-zh-2026-0001' })
+    expect(invoiceSearchItem({ id: 'i-1', invoice_code: 'hd-zh-2026-11-0001', period_year: 2026, period_month: 11, room_number: '101', tenant_name: 'Khách Giả Lập' }))
+      .toEqual({ type: 'invoice', id: 'i-1', title: 'hd-zh-2026-11-0001', subtitle: 'Tháng 11/2026 · Phòng 101 · Khách Giả Lập', href: '/dashboard/billing/invoices/hd-zh-2026-11-0001' })
   })
 
   it('links "see all" to the filtered list, except invoices', () => {
@@ -850,230 +1056,81 @@ describe('search mappers', () => {
 })
 ```
 
-**Step 2:** Run `npx vitest run tests/server/search tests/server/invoices/search-by-code.test.ts tests/utils/search-mappers.test.ts`. Expected: FAIL (modules missing).
+**Step 2:** Run `npx vitest run tests/server/search tests/server/tenants/search-scope.test.ts tests/utils/search-mappers.test.ts`. Expected: FAIL (the migration test from Task 3 passes).
 
 **Step 3: Implement.**
 
-`app/utils/constants/search.ts`:
+- `app/utils/constants/search.ts`, `app/utils/validators/search.ts`, `app/types/search.ts`: as listed in **Interfaces** (labels: "Tòa nhà", "Phòng", "Khách thuê", "Hợp đồng", "Hóa đơn"; capabilities `buildings.read`, `rooms.read`, `tenants.read`, `contracts.read`, `billing.read`; messages "Nhập ít nhất 2 ký tự", "Từ khóa tối đa 100 ký tự").
+- `app/utils/mappers/search.ts`: row interfaces mirroring the Task 3 keys; mappers as in the test (`buildingOptionLabel({ name, isQa: is_qa })`, `buildingPath({ id, slug })`, `roomPath({ id, code })`, `tenantPath({ code })`, `contractPath({ id, contractCode })`, `invoicePath({ id, invoiceCode })`; subtitles joined with ` · `, empty → `null`). Tenant mapper takes `{ id, code, full_name }` only — the type itself has no phone/email/ID fields.
+- `searchMorePath` (append to `context.ts` after Task 1 lands): building `/dashboard/buildings`, room `/dashboard/rooms`, tenant `/dashboard/tenants`, contract `/dashboard/contracts`, built with `withQuery(path, { q: term })`; invoice → `null`.
+- `server/repositories/search.ts`: typed local client (`Functions: { search_core_entities: { Args: { p_term: string, p_types: string[], p_building_ids: string[], p_tenant_ids: string[], p_full_tenant_ids: string[], p_limit: number }, Returns: SearchRpcResult } }`), `if (error) throwDbError(error, 'search.coreEntities')`.
+- Tenant scope refactor: move the block at `server/repositories/tenants/index.ts:372-387` into `export async function resolveScopedTenantIds(event, { buildingIds, includeIds, activeScopeOnly }): Promise<string[]>` and call it from `findAll` (behavior identical). Add `TenantRepository.findAllActiveIds(event)` (`select('id').neq('status', 'archived')`). In `TenantService`, extract the `buildingIds` / `includeIds` / `active_scope_only` computation of `list` into `resolveTenantScope(event, user)` and use it in both `list` and:
 
 ```ts
-export const SEARCH_ENTITY_TYPES = ['building', 'room', 'tenant', 'contract', 'invoice'] as const
-export type SearchEntityType = (typeof SEARCH_ENTITY_TYPES)[number]
-export const SEARCH_MIN_LENGTH = 2
-
-export const SEARCH_GROUP_LABELS: Record<SearchEntityType, string> = {
-  building: 'Tòa nhà',
-  room: 'Phòng',
-  tenant: 'Khách thuê',
-  contract: 'Hợp đồng',
-  invoice: 'Hóa đơn',
-}
-
-export const SEARCH_CAPABILITY: Record<SearchEntityType, string> = {
-  building: 'buildings.read',
-  room: 'rooms.read',
-  tenant: 'tenants.read',
-  contract: 'contracts.read',
-  invoice: 'billing.read',
-}
-```
-
-`app/utils/validators/search.ts`:
-
-```ts
-import { z } from 'zod'
-import { SEARCH_MIN_LENGTH } from '~/utils/constants/search'
-
-export const globalSearchQuerySchema = z.object({
-  q: z.string().trim().min(SEARCH_MIN_LENGTH, `Nhập ít nhất ${SEARCH_MIN_LENGTH} ký tự`).max(100, 'Từ khóa tối đa 100 ký tự'),
-  limit: z.coerce.number().int().min(1).max(10).default(5),
-})
-
-export type GlobalSearchQuery = z.infer<typeof globalSearchQuerySchema>
-```
-
-`app/types/search.ts`: the three interfaces from **Interfaces** (`import type { SearchEntityType } from '~/utils/constants/search'`).
-
-Append to `app/utils/routes/context.ts`:
-
-```ts
-const SEARCH_LIST_PATHS: Partial<Record<SearchEntityType, string>> = {
-  building: '/dashboard/buildings',
-  room: '/dashboard/rooms',
-  tenant: '/dashboard/tenants',
-  contract: '/dashboard/contracts',
-}
-
-/** Invoices have no code filter on the list page, so they have no "see all" link. */
-export function searchMorePath(type: SearchEntityType, term: string): string | null {
-  const path = SEARCH_LIST_PATHS[type]
-  return path ? withQuery(path, { q: term }) : null
-}
-```
-
-(`import type { SearchEntityType } from '~/utils/constants/search'` at the top.)
-
-`app/utils/mappers/search.ts`:
-
-```ts
-import type { Building } from '~/types/buildings'
-import type { ContractWithDetails } from '~/types/contracts'
-import type { Room } from '~/types/rooms'
-import type { GlobalSearchItem } from '~/types/search'
-import type { Tenant } from '~/types/tenants'
-import type { InvoiceListItem } from '~/utils/validators/invoices'
-import { buildingOptionLabel } from '~/utils/building-label'
-import { buildingPath, contractPath, invoicePath, roomPath, tenantPath } from '~/utils/routes/operational'
-
-const join = (parts: Array<string | null | undefined>) => parts.filter(Boolean).join(' · ') || null
-
-export function buildingSearchItem(building: Building): GlobalSearchItem {
-  return { type: 'building', id: building.id, title: buildingOptionLabel(building), subtitle: building.address?.trim() || null, href: buildingPath(building) }
-}
-
-export function roomSearchItem(room: Room, buildingName: string | null): GlobalSearchItem {
-  return { type: 'room', id: room.id, title: `Phòng ${room.roomNumber}`, subtitle: join([buildingName, `Tầng ${room.floor}`]), href: roomPath(room) }
-}
-
-// Never phone, email or ID number: search must not widen what a basic-access caller sees.
-export function tenantSearchItem(tenant: Pick<Tenant, 'id' | 'code' | 'fullName'>): GlobalSearchItem {
-  return { type: 'tenant', id: tenant.id, title: tenant.fullName, subtitle: tenant.code, href: tenantPath(tenant) }
-}
-
-export function contractSearchItem(contract: ContractWithDetails): GlobalSearchItem {
-  return {
-    type: 'contract', id: contract.id, title: contract.contractCode,
-    subtitle: join([contract.tenant.fullName, `Phòng ${contract.room.roomNumber}`, contract.room.buildingName]),
-    href: contractPath(contract),
-  }
-}
-
-export function invoiceSearchItem(invoice: InvoiceListItem): GlobalSearchItem {
-  return {
-    type: 'invoice', id: invoice.id, title: invoice.invoice_code,
-    subtitle: join([`Tháng ${invoice.period_month}/${invoice.period_year}`, invoice.room_number ? `Phòng ${invoice.room_number}` : null, invoice.tenant_name]),
-    href: invoicePath({ id: invoice.id, invoiceCode: invoice.invoice_code }),
-  }
-}
-```
-
-`server/repositories/invoices.ts`: `export interface InvoiceListRepositoryFilter extends InvoiceListQuery { today: string, invoice_code_search?: string }`, and after the `tenant_search` block:
-
-```ts
-if (filter.invoice_code_search) {
-  const term = filter.invoice_code_search.replace(/[%_(),\\]/g, '').trim()
-  if (term) query = query.ilike('invoice_code', `%${term}%`)
-}
-```
-
-`server/services/billing/invoice-query.ts` — add to `InvoiceQueryService`:
-
-```ts
-async searchByCode(event: H3Event, user: AuthUser, term: string, limit: number): Promise<InvoiceListItem[]> {
-  if (!can(user, 'billing.read')) throwForbidden('Không có quyền xem hoá đơn')
-  const buildingIds = await getVisibleBuildingIds(event, user)
-  if (buildingIds && buildingIds.length === 0) return []
-  const today = todayInHoChiMinh()
-  const { items } = await CrossPeriodInvoiceRepository.listCrossPeriod(
-    event,
-    { status: [], page: 1, page_size: limit, invoice_code_search: term, today },
-    { buildingIds: buildingIds ?? undefined },
-    { exactCount: false },
-  )
-  return withDerivedStatus(items, today)
+async searchScope(event: H3Event, user: AuthUser): Promise<{ tenantIds: string[], fullTenantIds: string[] }> {
+  requireCapability(user, 'tenants.read', 'Không có quyền xem danh sách khách thuê')
+  const scope = await resolveTenantScope(event, user)
+  const candidates = scope.buildingIds === null
+    ? await TenantRepository.findAllActiveIds(event)
+    : await TenantRepository.resolveScopedTenantIds(event, { buildingIds: scope.buildingIds, includeIds: scope.includeIds, activeScopeOnly: scope.activeScopeOnly })
+  if (candidates.length === 0) return { tenantIds: [], fullTenantIds: [] }
+  if (user.app_metadata.role === 'admin') return { tenantIds: candidates, fullTenantIds: candidates }
+  const contexts = await TenantAuthorizationService.resolveAccessMany(event, user, candidates)
+  const visible = candidates.filter(id => (contexts.get(id)?.level ?? 'none') !== 'none')
+  return { tenantIds: visible, fullTenantIds: visible.filter(id => contexts.get(id)?.level === 'full') }
 },
 ```
 
-`server/services/search/index.ts`:
+- `server/services/search/index.ts`:
 
 ```ts
-import type { H3Event } from 'h3'
-import type { AuthUser } from '~/types/auth'
-import type { GlobalSearchGroup, GlobalSearchItem, GlobalSearchResponse } from '~/types/search'
-import type { GlobalSearchQuery } from '~/utils/validators/search'
-import { SEARCH_CAPABILITY, SEARCH_ENTITY_TYPES, SEARCH_GROUP_LABELS, SEARCH_MIN_LENGTH, type SearchEntityType } from '~/utils/constants/search'
-import { buildingSearchItem, contractSearchItem, invoiceSearchItem, roomSearchItem, tenantSearchItem } from '~/utils/mappers/search'
-import { searchMorePath } from '~/utils/routes/context'
-import { BuildingRepository } from '../../repositories/buildings'
-import { InvoiceQueryService } from '../billing/invoice-query'
-import { BuildingService } from '../buildings'
-import { ContractService } from '../contracts'
-import { RoomService } from '../rooms'
-import { TenantService } from '../tenants'
-
-/** PostgREST `or()`/`ilike` metacharacters become spaces so a term can never widen the filter. */
 export function normalizeSearchTerm(raw: string): string {
-  return raw.replace(/[%_,()*\\]/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-type Runner = (event: H3Event, user: AuthUser, q: string, take: number) => Promise<GlobalSearchItem[]>
-
-// Each list service applies its own capability, visible building scope and tenant access level.
-const RUNNERS: Record<SearchEntityType, Runner> = {
-  building: async (event, user, q, take) =>
-    (await BuildingService.list(event, user, { q, page: 1, limit: take, sort: 'name', order: 'asc' })).items.map(buildingSearchItem),
-  room: async (event, user, q, take) => {
-    const { items } = await RoomService.list(event, user, { q, page: 1, limit: take, sort: 'room_number', order: 'asc' })
-    const buildings = items.length ? await BuildingRepository.findManyByIds(event, [...new Set(items.map(room => room.buildingId))]) : []
-    const names = new Map(buildings.map(building => [building.id, building.name]))
-    return items.map(room => roomSearchItem(room, names.get(room.buildingId) ?? null))
-  },
-  tenant: async (event, user, q, take) =>
-    (await TenantService.list(event, user, { q, page: 1, limit: take, sort: 'full_name', order: 'asc' })).items.map(tenantSearchItem),
-  contract: async (event, user, q, take) =>
-    (await ContractService.list(event, user, { q, page: 1, limit: take, sort: 'created_at', order: 'desc' })).items.map(contractSearchItem),
-  invoice: async (event, user, q, take) =>
-    (await InvoiceQueryService.searchByCode(event, user, q, take)).map(invoiceSearchItem),
+  return raw.replace(/[,()]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 export const GlobalSearchService = {
   async search(event: H3Event, user: AuthUser, input: GlobalSearchQuery): Promise<GlobalSearchResponse> {
     requireCapability(user, 'dashboard.read', 'Không có quyền tìm kiếm')
     const term = normalizeSearchTerm(input.q)
-    if (term.length < SEARCH_MIN_LENGTH) return { query: term, groups: [], partial: false }
-
     const types = SEARCH_ENTITY_TYPES.filter(type => can(user, SEARCH_CAPABILITY[type]))
-    const settled = await Promise.allSettled(types.map(type => RUNNERS[type](event, user, term, input.limit + 1)))
-    const groups: GlobalSearchGroup[] = []
-    let partial = false
-    settled.forEach((result, index) => {
-      const type = types[index]!
-      if (result.status === 'rejected') {
-        partial = true
-        // Type only: the term may be a phone number or a name.
-        console.warn('[search] group failed', type)
-        return
-      }
-      if (result.value.length === 0) return
-      const hasMore = result.value.length > input.limit
-      groups.push({
-        type, label: SEARCH_GROUP_LABELS[type], items: result.value.slice(0, input.limit),
-        hasMore, moreHref: hasMore ? searchMorePath(type, term) : null,
-      })
+    if (term.length < SEARCH_MIN_LENGTH || types.length === 0) return { query: term, groups: [], partial: false }
+
+    // Explicit ids only: the RPC treats null/empty as "nothing", so the admin's unscoped null becomes the visible list.
+    const visible = await getVisibleBuildingIds(event, user)
+    const buildingIds = visible ?? await BuildingVisibilityRepository.findVisibleIds(event)
+    if (buildingIds.length === 0) return { query: term, groups: [], partial: false }
+    const tenantScope = types.includes('tenant')
+      ? await TenantService.searchScope(event, user)
+      : { tenantIds: [], fullTenantIds: [] }
+
+    const rows = await SearchRepository.searchCoreEntities(event, {
+      term, types, buildingIds, tenantIds: tenantScope.tenantIds, fullTenantIds: tenantScope.fullTenantIds, limit: input.limit + 1,
     })
-    return { query: term, groups, partial }
+    const allowedTenants = new Set(tenantScope.tenantIds)
+    const items: Record<SearchEntityType, GlobalSearchItem[]> = {
+      building: rows.building.map(buildingSearchItem),
+      room: rows.room.map(roomSearchItem),
+      tenant: rows.tenant.filter(row => allowedTenants.has(row.id)).map(tenantSearchItem),
+      contract: rows.contract.map(contractSearchItem),
+      invoice: rows.invoice.map(invoiceSearchItem),
+    }
+    const groups = types.flatMap((type): GlobalSearchGroup[] => {
+      const list = items[type]
+      if (list.length === 0) return []
+      const hasMore = list.length > input.limit
+      return [{ type, label: SEARCH_GROUP_LABELS[type], items: list.slice(0, input.limit), hasMore, moreHref: hasMore ? searchMorePath(type, term) : null }]
+    })
+    return { query: term, groups, partial: false }
   },
 }
 ```
 
-`server/api/search/index.get.ts`:
+(`partial` stays in the DTO for compatibility with Task 4; one RPC call either succeeds or throws.)
+- `server/api/search/index.get.ts`: `requireAuth` → `parseQuery(event, globalSearchQuerySchema, 'Từ khóa tìm kiếm không hợp lệ')` → `{ data: await GlobalSearchService.search(event, user, input) }`.
 
-```ts
-import { globalSearchQuerySchema } from '~/utils/validators/search'
-import { GlobalSearchService } from '../../services/search'
+**Step 4:** Run `npx vitest run tests/server/search tests/server/tenants tests/server/tenants.api.test.ts tests/utils/search-mappers.test.ts tests/utils/route-context.test.ts`. Expected: PASS. Run `npm run typecheck`.
 
-export default defineEventHandler(async (event) => {
-  const user = await requireAuth(event)
-  const input = parseQuery(event, globalSearchQuerySchema, 'Từ khóa tìm kiếm không hợp lệ')
-  return { data: await GlobalSearchService.search(event, user, input) }
-})
-```
-
-If a list service's option type rejects one of the literal sort values, use that service's existing default sort instead; do not widen its type.
-
-**Step 4:** Run `npx vitest run tests/server/search tests/server/invoices/search-by-code.test.ts tests/utils/search-mappers.test.ts tests/utils/route-context.test.ts tests/server/invoices tests/server/tenants tests/server/rooms`. Expected: PASS. Run `npm run typecheck`.
-
-**Step 5:** Commit `feat(search): scoped global search API over existing list services (P08-3)` with the trailer.
+**Step 5:** Commit `feat(search): accent-insensitive scoped search API (P08-3)` with the trailer.
 
 ---
 
@@ -1085,7 +1142,7 @@ If a list service's option type rejects one of the literal sort values, use that
 - Test: `tests/composables/global-search.test.ts` (new), `tests/components/app/AppGlobalSearch.test.ts` (new)
 
 **Interfaces:**
-- Consumes: `GET /api/search` (Task 3), `GlobalSearchResponse`, `SEARCH_MIN_LENGTH`, `createLatestGuard` (`~/utils/contracts/latest-guard`), `apiFetch`, `UiModal`, `IconSearch`, `IconBuilding`, `IconDoor`, `IconUser`, `IconDocumentText`, `IconReceipt`.
+- Consumes: `GET /api/search` (Task 3a), `GlobalSearchResponse`, `SEARCH_MIN_LENGTH`, `createLatestGuard` (`~/utils/contracts/latest-guard`), `apiFetch`, `UiModal`, `IconSearch`, `IconBuilding`, `IconDoor`, `IconUser`, `IconDocumentText`, `IconReceipt`.
 - Produces:
   - `useGlobalSearch(options?: { debounceMs?: number }) → { term: Ref<string>, result: Ref<GlobalSearchResponse | null>, status: Ref<'idle' | 'loading' | 'ready' | 'error'>, flatItems: ComputedRef<GlobalSearchItem[]>, reset(): void }` (debounce default 250 ms; a stale response never overwrites a newer one).
   - `<AppGlobalSearch />` (no props). Opens on click or `Ctrl/⌘ K`; arrow keys move the active option; Enter navigates; Escape closes (through `UiModal`).
@@ -1231,7 +1288,7 @@ describe('AppGlobalSearch', () => {
   it.each([
     ['loading', null, 'Đang tìm…'],
     ['error', null, 'Không tìm được. Thử lại sau.'],
-    ['ready', { query: 'kh', partial: false, groups: [] }, 'Không có kết quả. Thử gõ có dấu hoặc mã đầy đủ.'],
+    ['ready', { query: 'kh', partial: false, groups: [] }, 'Không có kết quả. Thử từ khóa khác hoặc mã đầy đủ.'],
     ['ready', { query: 'kh', partial: true, groups }, 'Một số nhóm chưa tải được.'],
   ] as const)('renders the %s state', async (status, result, copy) => {
     state.status.value = status
@@ -1313,7 +1370,7 @@ export function useGlobalSearch(options: { debounceMs?: number } = {}) {
 - Input: native `<input v-model="term" type="search" role="combobox" data-autofocus aria-autocomplete="list" aria-controls="global-search-listbox" :aria-expanded="String(flatItems.length > 0)" :aria-activedescendant="activeIndex >= 0 ? \`global-search-option-${activeIndex}\` : undefined" placeholder="Tìm tòa nhà, phòng, khách thuê, hợp đồng, hóa đơn" @keydown="onKeydown">` with the same classes as `UiSearchInput`'s `normal` density (`UiSearchInput` cannot carry combobox ARIA or `data-autofocus` to its input).
 - Listbox `ul#global-search-listbox role="listbox"`; one `li role="presentation"` heading per group (label + type icon) and one `NuxtLink role="option" :id="\`global-search-option-${index}\`" :aria-selected="index === activeIndex"` per item with title + subtitle (truncate, `min-h-11` touch target), and `Xem tất cả` (`NuxtLink :to="group.moreHref"`) when `hasMore`. `index` is the position in `flatItems`.
 - `onKeydown`: `ArrowDown`/`ArrowUp` wrap through `flatItems`; `Enter` with an active item → `close()` then `navigateTo(item.href)`; reset `activeIndex` to `-1` whenever `result` changes. Clicking an option also closes.
-- States: idle hint "Gõ ít nhất 2 ký tự"; loading "Đang tìm…" (`aria-live="polite"`); error; empty; partial notice (copy as in Step 1).
+- States: idle hint "Gõ ít nhất 2 ký tự, có dấu hoặc không dấu"; loading "Đang tìm…" (`aria-live="polite"`); error; empty "Không có kết quả. Thử từ khóa khác hoặc mã đầy đủ." (search is accent-insensitive, R5); partial notice (copy as in Step 1).
 - `AppHeader.vue`: `const canSearch = computed(() => useAuthStore().can('dashboard.read'))`.
 
 **Step 4:** Run `npx vitest run tests/composables/global-search.test.ts tests/components/app tests/layouts`. Expected: PASS. Run `npm run typecheck`. Then the UI polish pass (light + dark, 375 px / 768 px / 1280 px, keyboard only, reduced motion).
@@ -1457,7 +1514,7 @@ return computeBuildingReadiness(building, row ? mapBuildingContractProfile(row) 
 
 ---
 
-### Task 6: Database — profit-sharing schema (P06-3, migration 1 of 2)
+### Task 6: Database — profit-sharing schema (P06-3; wave migration 2 of 3)
 
 **Files:**
 - Create: `supabase/migrations/20261212090000_profit_sharing_schema.sql`
@@ -1829,7 +1886,7 @@ If a fixture insert needs another non-null column on `buildings` or `audit_event
 
 ---
 
-### Task 7: Database — audited profit-sharing RPCs (P06-3, migration 2 of 2)
+### Task 7: Database — audited profit-sharing RPCs (P06-3; wave migration 3 of 3)
 
 **Files:**
 - Create: `supabase/migrations/20261212100000_profit_sharing_rpcs.sql`
@@ -1840,7 +1897,7 @@ If a fixture insert needs another non-null column on `buildings` or `audit_event
 - Consumes: Task 6 tables; `public.operations_report_periods` (`status`, `closed_at`), `public.reserve_funds` / `public.reserve_fund_transactions` (`source = 'monthly_accrual'`, `voided_at`), `public.user_building_assignments`, `public.audit_events`.
 - Produces (all `revoke … from public, anon, authenticated` + `grant execute … to service_role`):
   - `public.profit_share_split(p_amount numeric, p_plan_id uuid) returns table (shareholder_id uuid, ratio_bp integer, amount numeric, is_remainder_recipient boolean)` — `stable security invoker`.
-  - `public.save_profit_share_plan(p_actor_id uuid, p_payload jsonb) returns jsonb` — payload keys `building_id, effective_year, effective_month, operation_id, note?, lines[]`, each line `{ shareholder_id | display_name, ratio_bp, is_remainder_recipient }`. Admin only. Returns the plan row plus `lines`.
+  - `public.save_profit_share_plan(p_actor_id uuid, p_payload jsonb) returns jsonb` — payload keys `building_id, effective_year, effective_month, operation_id, note?, lines[]`, each line `{ shareholder_id | display_name, ratio_bp, is_remainder_recipient }`. Admin, or owner assigned to the building (R9). Returns the plan row plus `lines`.
   - `public.lock_profit_allocation(p_actor_id uuid, p_payload jsonb) returns jsonb` — payload keys `building_id, period_year, period_month, operation_id, profit_basis, basis, expected_closed_at, supersede_reason?`. Admin only. Returns the allocation row plus `lines`.
   - `public.mutate_profit_distribution(p_action text, p_distribution_id uuid, p_payload jsonb, p_actor_id uuid) returns jsonb` — `create` (keys `building_id, period_year, period_month, shareholder_id, amount, paid_date, operation_id, method?, reference?, note?`) or `void` (key `void_reason`). Admin, or owner assigned to the building.
   - Error codes (raised as the exception message): `PROFIT_SHARE_INVALID`, `PROFIT_SHARE_FORBIDDEN`, `PROFIT_SHARE_NOT_FOUND`, `PROFIT_SHARE_OPERATION_CONFLICT`, `PROFIT_SHARE_RATIO_TOTAL`, `PROFIT_SHARE_SHAREHOLDER_NOT_FOUND`, `PROFIT_SHARE_PERIOD_ALLOCATED`, `PROFIT_SHARE_REPORT_OPEN`, `PROFIT_SHARE_REPORT_CHANGED`, `PROFIT_SHARE_NO_PLAN`, `PROFIT_SHARE_ALREADY_ALLOCATED`, `PROFIT_SHARE_HAS_DISTRIBUTIONS`, `PROFIT_SHARE_NOT_ALLOCATED`, `PROFIT_SHARE_OVER_DISTRIBUTED`, `PROFIT_SHARE_VOIDED`.
@@ -1969,7 +2026,12 @@ begin
   end if;
 
   select raw_app_meta_data->>'role' into v_role from auth.users where id = p_actor_id;
-  if v_role is distinct from 'admin' then raise exception 'PROFIT_SHARE_FORBIDDEN'; end if;
+  -- R9: admins, and owners assigned to the building, may change ratios. Locking stays admin-only.
+  if v_role is null or v_role not in ('admin', 'owner')
+    or (v_role = 'owner' and not exists (select from public.user_building_assignments
+      where user_id = p_actor_id and building_id = v_building)) then
+    raise exception 'PROFIT_SHARE_FORBIDDEN';
+  end if;
   if not exists (select from public.buildings where id = v_building) then raise exception 'PROFIT_SHARE_NOT_FOUND'; end if;
 
   perform pg_advisory_xact_lock(hashtextextended('profit-share:' || v_building::text, 0));
@@ -2305,7 +2367,7 @@ Notes for the implementer:
 -- P06-3 RPC fixture (D-08). Run in ONE transaction after BOTH migration bodies
 -- (20261212090000_profit_sharing_schema.sql, then 20261212100000_profit_sharing_rpcs.sql, without their
 -- begin/commit); this file ends with ROLLBACK. Fictional building, period 2099, operation ids generated here.
--- Reads auth.users to pick one admin and one owner; the owner's assignment is created inside the transaction.
+-- Reads auth.users to pick one admin, one owner and one tenant-role user; the owner's assignment is created inside the transaction.
 -- Negative control: run this file once with ONLY the schema body. It must fail at CHECK 1 with
 -- `function public.save_profit_share_plan(uuid, jsonb) does not exist`. CHECKs 2, 3, 4, 6, 7, 8, 9 and 10
 -- contain inline expected-failure assertions.
@@ -2316,8 +2378,10 @@ set local lock_timeout = '5s';
 do $$
 declare
   b uuid := gen_random_uuid();
+  b_other uuid := gen_random_uuid();
   admin_id uuid;
   owner_id uuid;
+  tenant_user_id uuid;
   fund uuid;
   a_id uuid;
   closed timestamptz := '2099-02-01T00:00:00Z';
@@ -2332,10 +2396,14 @@ declare
 begin
   select id into admin_id from auth.users where raw_app_meta_data->>'role' = 'admin' order by created_at limit 1;
   select id into owner_id from auth.users where raw_app_meta_data->>'role' = 'owner' order by created_at limit 1;
-  if admin_id is null or owner_id is null then raise exception 'Fixture requires an admin and an owner auth user'; end if;
+  select id into tenant_user_id from auth.users where raw_app_meta_data->>'role' = 'tenant' order by created_at limit 1;
+  if admin_id is null or owner_id is null or tenant_user_id is null then
+    raise exception 'Fixture requires an admin, an owner and a tenant auth user';
+  end if;
 
-  insert into public.buildings(id, name, address, code, slug)
-    values (b, 'P06-3 RPC fixture', 'Fixture', 'p063r-' || b::text, 'p063r-' || b::text);
+  insert into public.buildings(id, name, address, code, slug) values
+    (b, 'P06-3 RPC fixture', 'Fixture', 'p063r-' || b::text, 'p063r-' || b::text),
+    (b_other, 'P06-3 RPC fixture khác', 'Fixture', 'p063r-' || b_other::text, 'p063r-' || b_other::text);
   insert into public.user_building_assignments(user_id, building_id) values (owner_id, b);
 
   -- CHECK 1: an admin saves a 33.34 / 33.33 / 33.33 plan; three shareholders are created; a replay is a no-op.
@@ -2367,16 +2435,38 @@ begin
     raise notice 'CHECK 2 ok';
   end;
 
-  -- CHECK 3 (negative): an owner cannot change ratios (R9).
+  -- CHECK 3 (R9): a tenant-role user and an owner of an unassigned building cannot change ratios or lock;
+  -- the assigned owner can save a plan (positive), but still cannot lock a month.
   begin
-    perform public.save_profit_share_plan(owner_id, jsonb_build_object(
+    perform public.save_profit_share_plan(tenant_user_id, jsonb_build_object(
       'building_id', b, 'effective_year', 2099, 'effective_month', 2, 'operation_id', gen_random_uuid(),
       'lines', jsonb_build_array(jsonb_build_object('shareholder_id', a_id, 'ratio_bp', 10000, 'is_remainder_recipient', true))));
-    raise exception 'CHECK 3 FAILED: owner saved a plan';
+    raise exception 'CHECK 3a FAILED: tenant-role user saved a plan';
   exception when raise_exception then
-    if sqlerrm <> 'PROFIT_SHARE_FORBIDDEN' then raise exception 'CHECK 3 FAILED: %', sqlerrm; end if;
-    raise notice 'CHECK 3 ok';
+    if sqlerrm <> 'PROFIT_SHARE_FORBIDDEN' then raise exception 'CHECK 3a FAILED: %', sqlerrm; end if;
   end;
+  begin
+    perform public.save_profit_share_plan(owner_id, jsonb_build_object(
+      'building_id', b_other, 'effective_year', 2099, 'effective_month', 2, 'operation_id', gen_random_uuid(),
+      'lines', jsonb_build_array(jsonb_build_object('display_name', 'Cổ đông X', 'ratio_bp', 10000, 'is_remainder_recipient', true))));
+    raise exception 'CHECK 3b FAILED: owner saved a plan for an unassigned building';
+  exception when raise_exception then
+    if sqlerrm <> 'PROFIT_SHARE_FORBIDDEN' then raise exception 'CHECK 3b FAILED: %', sqlerrm; end if;
+  end;
+  if (public.save_profit_share_plan(owner_id, jsonb_build_object(
+      'building_id', b, 'effective_year', 2099, 'effective_month', 3, 'operation_id', gen_random_uuid(),
+      'lines', jsonb_build_array(jsonb_build_object('shareholder_id', a_id, 'ratio_bp', 10000, 'is_remainder_recipient', true))))->>'id') is null then
+    raise exception 'CHECK 3c FAILED: assigned owner could not save a plan';
+  end if;
+  begin
+    perform public.lock_profit_allocation(owner_id, jsonb_build_object(
+      'building_id', b, 'period_year', 2099, 'period_month', 1, 'operation_id', gen_random_uuid(),
+      'profit_basis', 0, 'basis', '{}'::jsonb, 'expected_closed_at', closed));
+    raise exception 'CHECK 3d FAILED: owner locked a month';
+  exception when raise_exception then
+    if sqlerrm <> 'PROFIT_SHARE_FORBIDDEN' then raise exception 'CHECK 3d FAILED: %', sqlerrm; end if;
+  end;
+  raise notice 'CHECK 3 ok';
 
   -- CHECK 4 (negative): an open report cannot be allocated.
   lock_payload := jsonb_build_object(
@@ -2483,7 +2573,7 @@ begin
   end;
 
   -- CHECK 11: every successful write left exactly one audit row; failed attempts left none.
-  if (select count(*) from public.audit_events where building_id = b and action = 'building_profit_share_plan.saved') <> 1
+  if (select count(*) from public.audit_events where building_id = b and action = 'building_profit_share_plan.saved') <> 2
     or (select count(*) from public.audit_events where building_id = b and action = 'building_profit_allocation.locked') <> 2
     or (select count(*) from public.audit_events where building_id = b and action = 'building_profit_distribution.recorded') <> 1
     or (select count(*) from public.audit_events where building_id = b and action = 'building_profit_distribution.voided') <> 1 then
@@ -2511,7 +2601,7 @@ rollback;
 
 **Interfaces:**
 - Produces:
-  - Capabilities: `'profit-sharing.read'`, `'profit-sharing.record'` (owner, so admin too), `'profit-sharing.manage'` (admin only). Managers get none.
+  - Capabilities (R9): `'profit-sharing.read'`, `'profit-sharing.manage'` (save plans/ratios), `'profit-sharing.record'` in `OWNER_CAPABILITIES` (so admin too); `'profit-sharing.lock'` in `ADMIN_ONLY_CAPABILITIES`. Managers get none.
   - Audit: `BUILDING_PROFIT_SHARE_PLAN_SAVED: 'building_profit_share_plan.saved'`, `BUILDING_PROFIT_ALLOCATION_LOCKED: 'building_profit_allocation.locked'`, `BUILDING_PROFIT_DISTRIBUTION_RECORDED: 'building_profit_distribution.recorded'`, `BUILDING_PROFIT_DISTRIBUTION_VOIDED: 'building_profit_distribution.voided'`; entity types `'building_profit_share_plan' | 'building_profit_allocation' | 'building_profit_distribution'` added to the list at `audit.ts:162` (and to any label map there, Vietnamese: "Tỷ lệ chia lợi nhuận", "Chốt số chia lợi nhuận", "Khoản chi lợi nhuận").
   - `RATIO_TOTAL_BP = 10000`; `splitDistributable(amount: number, lines: readonly SplitLine[]): SplitResult[]`; `defaultRemainderIndex(lines: readonly { ratioBp: number }[]): number`; `percentToBp(input: string): number | null`; `formatBpPercent(bp: number): string`.
   - Validators: `profitShareQuerySchema`, `profitSharePlanSaveSchema` (+ `ProfitSharePlanSaveInput`), `profitAllocationLockSchema` (+ `ProfitAllocationLockInput`), `profitDistributionCreateSchema` (+ `ProfitDistributionCreateInput`), `profitDistributionVoidSchema`.
@@ -2648,10 +2738,12 @@ describe('profit sharing validators', () => {
 })
 
 describe('profit sharing capabilities and mappers', () => {
-  it('grants read and record to owners, manage to admins only, nothing to managers', () => {
-    expect(['profit-sharing.read', 'profit-sharing.record', 'profit-sharing.manage'].map(c => hasCapability('admin', c))).toEqual([true, true, true])
-    expect(['profit-sharing.read', 'profit-sharing.record', 'profit-sharing.manage'].map(c => hasCapability('owner', c))).toEqual([true, true, false])
-    expect(['profit-sharing.read', 'profit-sharing.record', 'profit-sharing.manage'].map(c => hasCapability('manager', c))).toEqual([false, false, false])
+  it('grants read, plan editing and recording to owners, locking to admins only, nothing to managers', () => {
+    const caps = ['profit-sharing.read', 'profit-sharing.manage', 'profit-sharing.record', 'profit-sharing.lock']
+    expect(caps.map(c => hasCapability('admin', c))).toEqual([true, true, true, true])
+    expect(caps.map(c => hasCapability('owner', c))).toEqual([true, true, true, false])
+    expect(caps.map(c => hasCapability('manager', c))).toEqual([false, false, false, false])
+    expect(caps.map(c => hasCapability('tenant', c))).toEqual([false, false, false, false])
   })
 
   it('maps numeric strings and shareholder names', () => {
@@ -2768,7 +2860,7 @@ export type ProfitDistributionVoidInput = z.infer<typeof profitDistributionVoidS
 
 `app/utils/mappers/profit-sharing.ts`: row interfaces mirror the Task 6 columns (numeric columns typed `number | string`); every mapper converts with `Number(…)`, maps snake_case to the DTOs above, and resolves `displayName` through the `names` map (fallback `'Người nhận đã xóa'`). Plan lines are sorted by `position`; allocation lines by `amount` desc then `displayName`.
 
-Permissions: append `'profit-sharing.read', 'profit-sharing.record'` to `OWNER_CAPABILITIES` (comment: "Profit sharing (D-08): owners read and record payouts; ratios and locks are admin-only.") and `'profit-sharing.manage'` to `ADMIN_ONLY_CAPABILITIES`.
+Permissions: append `'profit-sharing.read', 'profit-sharing.manage', 'profit-sharing.record'` to `OWNER_CAPABILITIES` (comment: "Profit sharing (D-08, R9): owners read, edit ratios and record payouts for assigned buildings; locking a month is admin-only.") and `'profit-sharing.lock'` to `ADMIN_ONLY_CAPABILITIES`.
 
 **Step 4:** Run `npx vitest run tests/utils/profit-sharing.test.ts tests/server/utils/building-visibility-scope.test.ts tests/server/operations-report/permissions.test.ts tests/utils/audit-display.test.ts`. Expected: PASS. Run `npm run typecheck`.
 
@@ -2949,10 +3041,15 @@ describe('ProfitSharingService', () => {
     expect(m.repo.lockAllocation).not.toHaveBeenCalled()
   })
 
-  it('lets owners record but not lock or change ratios', async () => {
+  it('lets owners save plans and record, but not lock (R9)', async () => {
     const service = await load()
     await expect(service.lockAllocation(event, owner, { ...query, operation_id: OP })).rejects.toMatchObject({ statusCode: 403 })
-    await expect(service.savePlan(event, owner, { building_id: B, effective_year: 2026, effective_month: 11, operation_id: OP, lines: [] } as never)).rejects.toMatchObject({ statusCode: 403 })
+    expect(m.repo.lockAllocation).not.toHaveBeenCalled()
+    const plan = { building_id: B, effective_year: 2026, effective_month: 11, operation_id: OP, lines: [] } as never
+    await service.savePlan(event, owner, plan)
+    expect(m.assertBuildingScope).toHaveBeenCalledWith(event, owner, B, 'write')
+    expect(m.repo.savePlan).toHaveBeenCalledWith(event, owner.id, plan)
+    await expect(service.savePlan(event, manager, plan)).rejects.toMatchObject({ statusCode: 403 })
     const input = { ...query, shareholder_id: OP, operation_id: OP, amount: 1000, paid_date: '2026-12-05' }
     await service.recordDistribution(event, owner, input)
     await service.recordDistribution(event, owner, input)
@@ -3081,13 +3178,13 @@ export const ProfitSharingService = {
   },
 
   async savePlan(event: H3Event, user: AuthUser, input: ProfitSharePlanSaveInput): Promise<ProfitSharePlan> {
-    requireCapability(user, 'profit-sharing.manage', 'Chỉ quản trị viên được đổi tỷ lệ chia lợi nhuận')
+    requireCapability(user, 'profit-sharing.manage', 'Không có quyền đổi tỷ lệ chia lợi nhuận')
     await requireBuilding(event, user, input.building_id, 'write')
     return ProfitSharingRepository.savePlan(event, user.id, input)
   },
 
   async lockAllocation(event: H3Event, user: AuthUser, input: ProfitAllocationLockInput): Promise<ProfitAllocation> {
-    requireCapability(user, 'profit-sharing.manage', 'Chỉ quản trị viên được chốt số chia lợi nhuận')
+    requireCapability(user, 'profit-sharing.lock', 'Chỉ quản trị viên được chốt số chia lợi nhuận')
     const building = await requireBuilding(event, user, input.building_id, 'write')
     const report = await reportFor(event, user, building, input)
     if (report.closure.status !== 'closed' || !report.closure.closedAt) {
@@ -3159,8 +3256,8 @@ export default defineEventHandler(async (event) => {
 **Interfaces:**
 - Consumes: Task 9 routes, Task 8 DTOs/inputs, `formatCurrency` (`~/utils/format/currency`), `formatBpPercent`, `getApiErrorMessage` (`~/utils/api-error`).
 - Produces:
-  - `useProfitSharing(context: Ref<{ buildingId: string | null, periodYear: number, periodMonth: number }>) → { canRead, canManage, canRecord, view, isLoading, errorMessage, busy, refresh, savePlan(input), lockAllocation(input), recordDistribution(input), voidDistribution(id, input) }`. Never fetches without `profit-sharing.read` or a building; every mutation refreshes the view and keeps `busy` true until it settles; errors propagate to the caller (the modals show them).
-  - `<OperationsProfitShareSection :view :loading :error :can-manage :can-record :busy @edit-plan @lock @relock @record="shareholderId" @void="distributionId" @retry />` — presentational, no fetching.
+  - `useProfitSharing(context: Ref<{ buildingId: string | null, periodYear: number, periodMonth: number }>) → { canRead, canManage, canLock, canRecord, view, isLoading, errorMessage, busy, refresh, savePlan(input), lockAllocation(input), recordDistribution(input), voidDistribution(id, input) }`. Never fetches without `profit-sharing.read` or a building; every mutation refreshes the view and keeps `busy` true until it settles; errors propagate to the caller (the modals show them).
+  - `<OperationsProfitShareSection :view :loading :error :can-manage :can-lock :can-record :busy @edit-plan @lock @relock @record="shareholderId" @void="distributionId" @retry />` — presentational, no fetching.
 
 **Step 1: Write the failing tests.**
 
@@ -3194,7 +3291,8 @@ describe('useProfitSharing', () => {
   it('loads for owners and reloads when the period changes', async () => {
     const state = await load()
     expect(state.canRecord.value).toBe(true)
-    expect(state.canManage.value).toBe(false)
+    expect(state.canManage.value).toBe(true)
+    expect(state.canLock.value).toBe(false)
     expect(refresh).toHaveBeenCalledTimes(1)
     context.value = { ...context.value, periodMonth: 10 }
     await nextTick()
@@ -3266,7 +3364,7 @@ const allocated = {
   ],
 }
 const mountWith = (props: Record<string, unknown>) => mount(OperationsProfitShareSection, {
-  props: { view: base, loading: false, error: null, canManage: false, canRecord: true, busy: false, ...props },
+  props: { view: base, loading: false, error: null, canManage: false, canLock: false, canRecord: true, busy: false, ...props },
   global: { stubs },
 })
 
@@ -3279,21 +3377,22 @@ describe('OperationsProfitShareSection', () => {
     expect(failed.emitted('retry')).toHaveLength(1)
   })
 
-  it('offers plan setup to admins only when no plan applies', () => {
+  it('offers plan setup only to plan editors when no plan applies', () => {
     expect(mountWith({ view: { ...base, plan: null, preview: null }, canManage: true }).find('[data-test="profit-edit-plan"]').exists()).toBe(true)
     const owner = mountWith({ view: { ...base, plan: null, preview: null } })
     expect(owner.text()).toContain('Chưa có tỷ lệ chia cho tháng này')
     expect(owner.find('[data-test="profit-edit-plan"]').exists()).toBe(false)
   })
 
-  it('labels an unlocked month as provisional and lets admins lock a closed report', async () => {
-    const wrapper = mountWith({ canManage: true })
+  it('labels an unlocked month as provisional and lets lockers lock a closed report', async () => {
+    expect(mountWith({ canManage: true }).find('[data-test="profit-lock"]').exists()).toBe(false)
+    const wrapper = mountWith({ canManage: true, canLock: true })
     expect(wrapper.text()).toContain('Tạm tính')
     expect(wrapper.text()).toContain(formatCurrency(5_400_001))
     expect(wrapper.find('[data-test="profit-record"]').exists()).toBe(false)
     await wrapper.get('[data-test="profit-lock"]').trigger('click')
     expect(wrapper.emitted('lock')).toHaveLength(1)
-    const open = mountWith({ canManage: true, view: { ...base, report: { ...base.report, status: 'open', closedAt: null } } })
+    const open = mountWith({ canManage: true, canLock: true, view: { ...base, report: { ...base.report, status: 'open', closedAt: null } } })
     expect(open.find('[data-test="profit-lock"]').exists()).toBe(false)
     expect(open.text()).toContain('Chốt báo cáo tháng trước khi chốt số chia.')
   })
@@ -3350,6 +3449,7 @@ export function useProfitSharing(context: Ref<ProfitSharingContext>) {
   const auth = useAuthStore()
   const canRead = computed(() => auth.can('profit-sharing.read'))
   const canManage = computed(() => auth.can('profit-sharing.manage'))
+  const canLock = computed(() => auth.can('profit-sharing.lock'))
   const canRecord = computed(() => auth.can('profit-sharing.record'))
 
   const query = computed(() => ({
@@ -3386,7 +3486,7 @@ export function useProfitSharing(context: Ref<ProfitSharingContext>) {
   }
 
   return {
-    canRead, canManage, canRecord, view, isLoading, errorMessage, busy, refresh,
+    canRead, canManage, canLock, canRecord, view, isLoading, errorMessage, busy, refresh,
     savePlan: (input: ProfitSharePlanSaveInput) =>
       run<ProfitSharePlan>(() => apiFetch('/api/profit-sharing/plans', { method: 'POST', body: input })),
     lockAllocation: (input: ProfitAllocationLockInput) =>
@@ -3405,7 +3505,7 @@ export function useProfitSharing(context: Ref<ProfitSharingContext>) {
 3. No plan → `UiEmptyState title="Chưa có tỷ lệ chia cho tháng này"` with `UiButton data-test="profit-edit-plan"` "Thiết lập tỷ lệ" when `canManage`.
 4. Figures (from `allocation` when locked, else `preview`): "Lợi nhuận theo doanh thu", "Trích quỹ dự phòng" (+ "Ước tính" badge when `reserveAccrualIsEstimated`), "Lợi nhuận được chia". When `cashNet !== null && cashNet < distributable`: `UiAlert severity="warning"` "Tiền thu thực tế trong tháng thấp hơn số được chia." When `reopenedAfterAllocation`: `UiAlert severity="warning"` "Báo cáo đã thay đổi sau khi chốt số chia. Kiểm tra lại và chốt lại nếu cần."
 5. Shareholder table: Người nhận (remainder recipient marked "nhận phần lẻ"), Tỷ lệ (`formatBpPercent`), Được chia, Đã chi, Còn lại; per row `UiButton data-test="profit-record"` "Ghi nhận đã chi" only when `canRecord && allocation && remaining > 0`. Mobile (< 640 px): one card per shareholder instead of the table.
-6. Actions: not locked + report closed + `canManage` → `UiButton data-test="profit-lock"` "Chốt số chia"; not locked + report open → muted hint "Chốt báo cáo tháng trước khi chốt số chia."; locked + `canManage` → secondary `UiButton data-test="profit-relock"` "Chốt lại" (emits `relock`) and `data-test="profit-edit-plan"` "Đổi tỷ lệ".
+6. Actions (R9): not locked + report closed + `canLock` → `UiButton data-test="profit-lock"` "Chốt số chia"; not locked + report open → muted hint "Chốt báo cáo tháng trước khi chốt số chia."; locked + `canLock` → secondary `UiButton data-test="profit-relock"` "Chốt lại" (emits `relock`); `canManage` (admins and assigned owners) → `data-test="profit-edit-plan"` "Đổi tỷ lệ" whenever a plan exists. An owner with a closed, unlocked month sees the hint "Quản trị viên sẽ chốt số chia cho tháng này." instead of the lock button.
 7. Distributions list (newest first): date, người nhận, amount, method/reference; `UiButton data-test="profit-void"` "Hủy" for non-voided rows when `canRecord`; voided rows dimmed with line-through and "Đã hủy: {reason}".
 8. History: `<details>` "Lần chốt trước ({n})" listing superseded allocations (`supersededAt`, reason, distributable).
 
@@ -3429,7 +3529,7 @@ All amounts via `formatCurrency`; no inline `<svg>`.
 - Produces:
   - `<OperationsProfitSharePlanModal :open :building-id :period-year :period-month :plan :shareholders :busy :error @save="ProfitSharePlanSaveInput" @close />`
   - `<OperationsProfitDistributionModal :open :building-id :period-year :period-month :balance="ProfitShareholderBalance | null" :busy :error @submit="ProfitDistributionCreateInput" @close />`
-  - `<OperationsProfitSharePanel :building-id :period-year :period-month />` — owns `useProfitSharing`, the section, both modals, the lock / relock confirm and the void confirm. Renders nothing when `!canRead`.
+  - `<OperationsProfitSharePanel :building-id :period-year :period-month />` — owns `useProfitSharing`, the section, both modals, the lock / relock confirm and the void confirm. Renders nothing when `!canRead`. Passes `canManage` (plan editor), `canLock` (lock/relock confirms) and `canRecord` (payout/void) from the composable; the lock and relock confirms are never opened without `canLock`.
   - Each modal creates `operationId = crypto.randomUUID()` when it opens and reuses it for every submit until it closes (a retry after a lost response replays instead of duplicating). The lock and relock confirms do the same.
 
 **Step 1: Write the failing tests.**
@@ -3567,7 +3667,7 @@ const B = '8a1efdab-74cc-4c82-b3cb-c56e37382ed3'
 const balance = { shareholderId: 'b', displayName: 'Cổ đông B', allocated: 3_600_000, distributed: 0, remaining: 3_600_000 }
 const view = ref({ preview: { distributable: 9_000_001, lines: [] }, balances: [balance], allocation: { id: 'al-1' } })
 const api = {
-  canRead: ref(true), canManage: ref(true), canRecord: ref(true), view, isLoading: ref(false), errorMessage: ref(null), busy: ref(false),
+  canRead: ref(true), canManage: ref(true), canLock: ref(true), canRecord: ref(true), view, isLoading: ref(false), errorMessage: ref(null), busy: ref(false),
   refresh: vi.fn(), savePlan: vi.fn(), lockAllocation: vi.fn(), recordDistribution: vi.fn(), voidDistribution: vi.fn(),
 }
 const toast = { success: vi.fn(), info: vi.fn(), error: vi.fn() }
@@ -3696,23 +3796,24 @@ Page: after `<OperationsFinanceSection :finance="report.finance" />` add
 **Steps:**
 1. **Capabilities.** Write requirements and scenarios only for behavior that is implemented and verified:
    - **Deep links:** the route context contract table; legacy aliases read-only; `replace` sync; `data_scope` ignored without `reporting.qa-scope`; out-of-scope buildings fall back.
-   - **Search:** entity types, capability per group, visible-scope only, tenant fields (name + code), min length, debounce, `partial`, "see all" links, accent sensitivity per the owner's R5 answer.
-   - **Profit sharing:** the D-08 model table from this plan (with the owner's answers to R9 and R10), the error codes users can see, "no automatic payout".
+   - **Search:** entity types, capability per group, visible-scope only (explicit ids into `search_core_entities`), tenant fields (name + code), email/ID only for full access, accent-insensitive matching via `unaccent` (R5), min length, debounce, "see all" links.
+   - **Profit sharing:** the D-08 model table from this plan (R9 role matrix: owners edit ratios and record; admins lock; R10 accrual basis), the error codes users can see, "no automatic payout".
    - **Readiness:** the four new codes and the template coverage rule.
-2. **Verification.** Record per task the exact vitest commands and pass counts, the full `npx vitest run` count, `npm run typecheck`, `npm run knowledge:check`; the controller SQL evidence below (both fixtures with their negative controls, post-migration checks); the browser checks; rulings R1–R16 with the owner's answers to R5, R9 and R10; "CI pending" until remote CI runs.
-3. **Checklist.** In `implementation-plan.md`, tick P08-2, P08-3 and P06-3 only after the controller steps pass, annotated "(source; migrations `20261212090000`, `20261212100000` applied <date> | no migration; browser check: <done/partial/pending>; CI pending)". Record R9/R10 answers in the Decision Register under D-08 and the R5 answer under D-10. Update the Wave roadmap row 5 with a link to this plan.
+2. **Verification.** Record per task the exact vitest commands and pass counts, the full `npx vitest run` count, `npm run typecheck`, `npm run knowledge:check`; the controller SQL evidence below (all three fixtures with their negative controls, post-migration checks, one `explain analyze` of `search_core_entities`); the browser checks; rulings R1–R16 with the owner-confirmed R5, R9 and R10; "CI pending" until remote CI runs.
+3. **Checklist.** In `implementation-plan.md`, tick P08-2, P08-3 and P06-3 only after the controller steps pass, annotated "(source; P08-2 no migration; P08-3 migration `20261212080000` applied <date>; P06-3 migrations `20261212090000`, `20261212100000` applied <date>; browser check: <done/partial/pending>; CI pending)". Record R9 (owner-edited ratios, admin-only lock) and R10 (accrual basis) in the Decision Register under D-08 and R5 (accent-insensitive via `unaccent`) under D-10. Update the Wave roadmap row 5 with a link to this plan.
 4. Run `npm run knowledge:check` and `git diff --check`.
 5. Commit `docs(v2): record wave 5 deep links, search and profit sharing` with the trailer.
 
 ### Controller-only steps (not for subagents)
 
-1. **Read-only preflight** (Management API read-only endpoint): no `building_profit_%` table or `profit_share%` / `%profit_distribution` function exists; `audit_events_entity_type_check` definition captured verbatim (for the record); `idx_audit_events_operation` is still unique; `close_operations_report_with_audit` still locks `operations-report:%s:%s:%s`; latest applied migration is still `20261211090000`.
-2. **Fixtures before apply.** Run `p06-3-profit-sharing-schema.sql` with the schema body inlined, in one `BEGIN … ROLLBACK`: expect `CHECK 1 ok` … `CHECK 8 ok`. Run its negative control (no body) and confirm it fails at CHECK 1. Then run `p06-3-profit-sharing-rpcs.sql` with both bodies inlined: expect `CHECK 1 ok` … `CHECK 11 ok`; negative control (schema body only) fails at CHECK 1. Afterwards confirm no `p063-%` building exists.
-3. **Owner approval, file 1.** Present `20261212090000_profit_sharing_schema.sql`: objects, grants/RLS, the audit allowlist change, lock impact (brief `ACCESS EXCLUSIVE` on `audit_events`), recovery (drop the six empty tables and restore the captured constraint text). Apply only after the owner approves this file. Post-check: six tables with RLS on and only `service_role` select; allowlist contains the three new types plus every previous one; history row recorded.
-4. **Owner approval, file 2.** Same for `20261212100000_profit_sharing_rpcs.sql` (recovery: drop the four functions). Post-check: four functions, `prosecdef` as designed, `proconfig` has `search_path=""`, execute only for `service_role`; history row recorded. Regenerate `app/types/database.types.ts` only through the documented generator, never by hand; the local typed client stays until then.
-5. **Browser check on `https://localhost:3000`** (fictional data only; profit-sharing writes only on a QA building — if none exists, record writes as pending and check read-only views):
+1. **Read-only preflight** (Management API read-only endpoint): `unaccent` is still installed in `public` and `select public.unaccent('public.unaccent'::regdictionary, 'Nguyễn Đông')` returns `Nguyen Dong`; no `search_fold` / `search_core_entities` function exists; no `building_profit_%` table or `profit_share%` / `%profit_distribution` function exists; `audit_events_entity_type_check` definition captured verbatim (for the record); `idx_audit_events_operation` is still unique; `close_operations_report_with_audit` still locks `operations-report:%s:%s:%s`; latest applied migration is still `20261211090000`.
+2. **Fixtures before apply.** Run `p08-3-global-search.sql` with the search body inlined, in one `BEGIN … ROLLBACK`: expect `CHECK 1 ok` … `CHECK 6 ok`; its negative control (no body) fails at CHECK 1; afterwards no `p083-%` building exists. Run `p06-3-profit-sharing-schema.sql` with the schema body inlined, in one `BEGIN … ROLLBACK`: expect `CHECK 1 ok` … `CHECK 8 ok`. Run its negative control (no body) and confirm it fails at CHECK 1. Then run `p06-3-profit-sharing-rpcs.sql` with both bodies inlined: expect `CHECK 1 ok` … `CHECK 11 ok`; negative control (schema body only) fails at CHECK 1. Afterwards confirm no `p063-%` building exists.
+3. **Owner approval, file 1 — `20261212080000_global_search_unaccent.sql`.** Present the two functions, grants, no lock beyond catalog, recovery (drop both functions). Apply after approval of this file. Post-check: both functions exist, `security invoker`, `search_path=""`, execute only for `service_role`; `explain analyze` of one search under 500 ms; history row recorded.
+4. **Owner approval, file 2.** Present `20261212090000_profit_sharing_schema.sql`: objects, grants/RLS, the audit allowlist change, lock impact (brief `ACCESS EXCLUSIVE` on `audit_events`), recovery (drop the six empty tables and restore the captured constraint text). Apply only after the owner approves this file. Post-check: six tables with RLS on and only `service_role` select; allowlist contains the three new types plus every previous one; history row recorded.
+5. **Owner approval, file 3.** Same for `20261212100000_profit_sharing_rpcs.sql` (recovery: drop the four functions). Post-check: four functions, `prosecdef` as designed, `proconfig` has `search_path=""`, execute only for `service_role`; history row recorded. Regenerate `app/types/database.types.ts` only through the documented generator, never by hand; the local typed client stays until then.
+6. **Browser check on `https://localhost:3000`** (fictional data only; profit-sharing writes only on a QA building — if none exists, record writes as pending and check read-only views):
    - Building page: "Xem phòng" / "Xem hợp đồng" open the lists filtered to that building. Operations report: change building/month, reload, Back and a copied link restore them; an owner opening an admin's `?data_scope=qa` link sees `real`.
-   - Search as admin and as an owner of one building: `Ctrl/⌘ K`, a room number, a tenant name with diacritics, a contract code, an invoice code; the owner never sees another building's rows; arrow keys + Enter; 375 px.
+   - Search as admin and as an owner of one building: `Ctrl/⌘ K`, a room number, a tenant name typed without diacritics (`nguyen`, `dong`) and with them, a contract code, an invoice code; the owner never sees another building's rows; arrow keys + Enter; 375 px.
    - Setup readiness on a building with complete data stays ready.
-   - Profit sharing (QA building, admin): set 60/40, close the report, lock, record a partial payout as owner, try an over-payout (409 copy), void with reason, relock with reason.
-6. Ask the owner for **R5, R9, R10**; record the answers.
+   - Profit sharing (QA building): as an assigned owner set 60/40 (allowed, R9) and confirm no lock button; as admin close the report and lock; as owner record a partial payout, try an over-payout (409 copy), void with reason; as admin relock with reason.
+7. R5, R9 and R10 are owner-confirmed (2026-12-04); record them with the evidence.
