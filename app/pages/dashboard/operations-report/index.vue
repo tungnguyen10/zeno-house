@@ -16,6 +16,8 @@ import {
   EXPENSE_CATEGORY_LABELS,
   type ExpenseCategory,
 } from '~/utils/constants/operations-report'
+import { DATA_SCOPE_LABELS, DATA_SCOPES } from '~/utils/constants/data-scope'
+import { nextBuildingForScope } from '~/utils/data-scope'
 import { formatCurrency } from '~/utils/format/currency'
 import {
   useOperationsMutations,
@@ -33,6 +35,9 @@ const {
   buildingId,
   periodYear,
   periodMonth,
+  dataScope,
+  scopedBuildings,
+  hasQaBuildings,
   report,
   isLoading,
   errorMessage,
@@ -148,8 +153,15 @@ async function refreshCurrentReserveAccrual() {
 }
 
 // --- Filter options -----------------------------------------------------
+const scopeOptions = DATA_SCOPES.map(value => ({ value, label: DATA_SCOPE_LABELS[value] }))
+const scopeModel = computed<string | number | null>({
+  get: () => dataScope.value,
+  set: (value: string | number | null) => {
+    dataScope.value = DATA_SCOPES.find(scope => scope === value) ?? 'real'
+  },
+})
 const buildingOptions = computed(() =>
-  buildings.value.map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
+  scopedBuildings.value.map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
 )
 const selectedBuilding = computed(() =>
   buildings.value.find(b => b.id === buildingId.value) ?? null,
@@ -210,7 +222,7 @@ const expenseCategoryModel = computed<string | number | null>({
   },
 })
 
-const defaultBuildingId = computed(() => buildings.value[0]?.id ?? null)
+const defaultBuildingId = computed(() => nextBuildingForScope(null, scopedBuildings.value))
 // Pinned to Vietnam time: `new Date().getMonth()` is local, so the server (UTC) and the
 // browser (UTC+7) disagreed on the current period and mismatched on hydration.
 const currentPeriod = parsePeriodString(currentVietnamPeriod())!
@@ -224,10 +236,12 @@ const activeFilterCount = computed(() => {
     && buildingId.value !== defaultBuildingId.value) n++
   if (periodYear.value !== currentPeriod.year || periodMonth.value !== currentPeriod.month) n++
   if (expenseCategory.value !== '') n++
+  if (dataScope.value !== 'real') n++
   return n
 })
 
 function resetFilters() {
+  dataScope.value = 'real'
   buildingId.value = defaultBuildingId.value
   periodYear.value = currentPeriod.year
   periodMonth.value = currentPeriod.month
@@ -424,12 +438,14 @@ function signedClass(value: number): string {
         >
           {{ isReportClosed ? 'Đã chốt' : 'Đang mở' }}
         </UiBadge>
+        <UiBadge v-if="report?.isQaBuilding" variant="warning">Dữ liệu QA</UiBadge>
       </p>
       <template #actions>
         <span v-if="report" class="hidden sm:inline-flex">
           <UiBadge :variant="isReportClosed ? 'success' : 'warning'">
             {{ isReportClosed ? 'Đã chốt báo cáo' : 'Đang mở' }}
           </UiBadge>
+          <UiBadge v-if="report.isQaBuilding" class="ml-2" variant="warning">Dữ liệu QA</UiBadge>
         </span>
         <UiButton
           v-if="canCloseReport && report && !isReportClosed"
@@ -480,6 +496,9 @@ function signedClass(value: number): string {
     </UiPageHeader>
 
     <OperationsReportFilterBar
+      :scope-value="scopeModel"
+      :scope-options="scopeOptions"
+      :show-scope="hasQaBuildings"
       :building-value="buildingModel"
       :year-value="yearModel"
       :month-value="monthModel"
@@ -489,6 +508,7 @@ function signedClass(value: number): string {
       :month-options="monthOptions"
       :expense-category-options="expenseCategoryOptions"
       :active-filter-count="activeFilterCount"
+      @update:scope-value="scopeModel = $event"
       @update:building-value="buildingModel = $event"
       @update:year-value="yearModel = $event"
       @update:month-value="monthModel = $event"
@@ -535,10 +555,7 @@ function signedClass(value: number): string {
         />
       </UiMetricGrid>
 
-      <UiMetricGrid v-if="metrics.settlementAllocationTotal || metrics.refundTotal" :cols="2" class="mt-2">
-        <UiMetric label="Cấn trừ tiền có sẵn" :value="formatCurrency(metrics.settlementAllocationTotal)" caption="Đã áp dụng vào hóa đơn, không phải khoản thu mới" />
-        <UiMetric label="Đã hoàn tiền" :value="formatCurrency(metrics.refundTotal)" caption="Hoàn tiền khách, không tính vào chi phí vận hành" />
-      </UiMetricGrid>
+      <OperationsFinanceSection :finance="report.finance" />
 
       <UiSection title="Cơ cấu doanh thu và chi phí" class="mt-6">
         <div class="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)] md:items-start">

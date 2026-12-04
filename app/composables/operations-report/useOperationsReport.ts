@@ -1,5 +1,7 @@
 import type { ApiSuccess } from '~/types/api'
 import type { Building } from '~/types/buildings'
+import type { DataScope } from '~/utils/constants/data-scope'
+import { filterByDataScope, nextBuildingForScope } from '~/utils/data-scope'
 import { currentVietnamPeriod, parsePeriodString } from '~/utils/format/period'
 import type {
   BuildingExpense,
@@ -24,6 +26,7 @@ export function useOperationsReport() {
   const buildingId = ref<string | null>(null)
   const periodYear = ref(now.year)
   const periodMonth = ref(now.month)
+  const dataScope = ref<DataScope>('real')
 
   // --- Buildings (scoped by server) -------------------------------------
   const { data: buildingsData } = useFetch<ApiSuccess<Building[]>>('/api/buildings', {
@@ -31,12 +34,13 @@ export function useOperationsReport() {
   })
   const buildings = computed(() => buildingsData.value?.data ?? [])
 
-  // Default to first assigned building once loaded.
+  const scopedBuildings = computed(() => filterByDataScope(buildings.value, dataScope.value))
+  const hasQaBuildings = computed(() => buildings.value.some(b => b.isQa))
+
+  // Keep the current building while it is in scope, otherwise fall back to the first one.
   watch(
-    buildings,
-    (list) => {
-      if (!buildingId.value && list.length > 0) buildingId.value = list[0]!.id
-    },
+    scopedBuildings,
+    (list) => { buildingId.value = nextBuildingForScope(buildingId.value, list) },
     { immediate: true },
   )
 
@@ -45,6 +49,7 @@ export function useOperationsReport() {
     building_id: buildingId.value ?? '',
     period_year: periodYear.value,
     period_month: periodMonth.value,
+    data_scope: dataScope.value,
   }))
 
   const { data, status, error, refresh } = useFetch<ApiSuccess<OperationsReport>>(
@@ -78,6 +83,7 @@ export function useOperationsReport() {
       building_id: buildingId.value,
       period_year: String(periodYear.value),
       period_month: String(periodMonth.value),
+      data_scope: dataScope.value,
     })
     return useExportDownload().downloadBlob(
       `/api/operations-report/export?${params.toString()}`,
@@ -93,6 +99,9 @@ export function useOperationsReport() {
     buildingId,
     periodYear,
     periodMonth,
+    dataScope,
+    scopedBuildings,
+    hasQaBuildings,
     report,
     isLoading,
     errorMessage,

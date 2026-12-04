@@ -2,6 +2,9 @@
 import type { SelectOption } from '~/components/ui/UiSelect.vue'
 
 const props = defineProps<{
+  scopeValue?: string | number | null
+  scopeOptions?: SelectOption[]
+  showScope?: boolean
   buildingValue: string | number | null
   yearValue: string | number | null
   monthValue: string | number | null
@@ -14,6 +17,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  'update:scopeValue': [value: string | number | null]
   'update:buildingValue': [value: string | number | null]
   'update:yearValue': [value: string | number | null]
   'update:monthValue': [value: string | number | null]
@@ -32,6 +36,17 @@ const emit = defineEmits<{
   >
     <template #filters>
       <div class="flex flex-col gap-3">
+        <label v-if="showScope" class="flex flex-col gap-1.5 text-xs text-ui-muted">
+          <span>Phạm vi dữ liệu</span>
+          <UiSelect
+            :model-value="scopeValue ?? null"
+            :options="scopeOptions ?? []"
+            density="compact"
+            aria-label="Phạm vi dữ liệu"
+            @update:model-value="emit('update:scopeValue', $event)"
+          />
+        </label>
+
         <label class="flex flex-col gap-1.5 text-xs text-ui-muted">
           <span>Tòa nhà</span>
           <UiSelect
