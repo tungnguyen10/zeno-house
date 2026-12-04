@@ -60,8 +60,7 @@ allocated_by_source as (
     ip.checkout_source_id as source_id,
     sum(ip.amount) as allocated
   from public.invoice_payments ip
-  where ip.deleted_at is null
-    and ip.checkout_source_id is not null
+  where ip.checkout_source_id is not null
   group by ip.checkout_source_id
 ),
 
