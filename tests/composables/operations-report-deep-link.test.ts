@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { hasCapability } from '../../app/utils/constants/permissions'
 
 const buildingsData = ref<{ data: unknown[] } | null>(null)
@@ -37,11 +37,29 @@ describe('useOperationsReport deep link', () => {
     expect(state.buildingId.value).toBe('b-1')
   })
 
+  it('keeps the linked building while the buildings list is still loading', async () => {
+    buildingsData.value = null
+    const state = await setup({ buildingId: 'b-2' })
+    expect(state.buildingId.value).toBe('b-2')
+    buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }, { id: 'b-2', name: 'B', isQa: false }] }
+    await nextTick()
+    expect(state.buildingId.value).toBe('b-2')
+  })
+
+  it('falls back once a late list does not contain the linked building', async () => {
+    buildingsData.value = null
+    const state = await setup({ buildingId: 'not-mine' })
+    buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }] }
+    await nextTick()
+    expect(state.buildingId.value).toBe('b-1')
+  })
+
   it('ignores data_scope without reporting.qa-scope', async () => {
     const state = await setup({ dataScope: 'qa' })
     expect(state.dataScope.value).toBe('real')
     role.value = 'admin'
     const admin = await setup({ dataScope: 'all' })
     expect(admin.dataScope.value).toBe('all')
+    expect((await setup({ dataScope: 'qa' })).dataScope.value).toBe('qa')
   })
 })

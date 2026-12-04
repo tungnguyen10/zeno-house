@@ -37,13 +37,16 @@ const now = new Date()
 const initialYear = now.getFullYear()
 
 const initialContext = readRouteContext(route.query)
-const initialStatus = typeof route.query.status === 'string' ? route.query.status : undefined
+const initialStatus = BILLING_PERIOD_STATUSES.find(status => status === route.query.status)
 
 const { buildings, isLoading: buildingsLoading } = useBuildingList()
 const { filters, periods, isLoading, refresh, openPeriod } = useBillingPeriodList({
   building_id: initialContext.buildingId ?? undefined,
   period_year: initialContext.periodYear ?? initialYear,
-  status: initialStatus as BillingPeriodStatus | undefined,
+  status: initialStatus,
+}, {
+  buildingIds: computed(() => buildings.value.map(building => building.id)),
+  ready: computed(() => !buildingsLoading.value),
 })
 useRouteContextSync({
   buildingId: toRef(filters, 'building_id'),

@@ -43,7 +43,11 @@ export function useOperationsReport(initial: RouteContext = {}) {
   // Keep the current building while it is in scope, otherwise fall back to the first one.
   watch(
     scopedBuildings,
-    (list) => { buildingId.value = nextBuildingForScope(buildingId.value, list) },
+    (list) => {
+      // Keep a linked building until the list has loaded; an empty pending list would drop it.
+      if (!buildingsData.value) return
+      buildingId.value = nextBuildingForScope(buildingId.value, list)
+    },
     { immediate: true },
   )
 
