@@ -1,5 +1,6 @@
 import type { LocationQuery } from 'vue-router'
 import type { DataScope } from '~/utils/constants/data-scope'
+import type { SearchEntityType } from '~/utils/constants/search'
 import { parseDataScope } from '~/utils/data-scope'
 
 export const ROUTE_CONTEXT_KEYS = {
@@ -128,4 +129,17 @@ export function depositReconciliationPath(filters: { buildingId?: string | null 
 
 export function tenantAccountsPath(input: { provision: string } | { q: string }): string {
   return withQuery('/dashboard/settings/tenant-accounts', input)
+}
+
+const SEARCH_MORE_PATHS: Partial<Record<SearchEntityType, string>> = {
+  building: '/dashboard/buildings',
+  room: '/dashboard/rooms',
+  tenant: '/dashboard/tenants',
+  contract: '/dashboard/contracts',
+}
+
+/** "See all" target for a search group; invoices have no text-filtered list. */
+export function searchMorePath(type: SearchEntityType, term: string): string | null {
+  const path = SEARCH_MORE_PATHS[type]
+  return path ? withQuery(path, { q: term }) : null
 }

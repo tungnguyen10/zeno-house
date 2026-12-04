@@ -112,6 +112,36 @@ function normalizeBulkReason(reason: string | null | undefined): string {
   return ['not_found', 'forbidden', 'conflict', 'has_active_contracts', 'has_active_occupancies'].includes(reason ?? '') ? reason! : 'unexpected_error'
 }
 
+interface TenantListScope {
+  buildingId: string | undefined
+  buildingIds: string[] | null
+  includeIds: string[] | undefined
+  activeScopeOnly: boolean
+}
+
+/** The building/include rules behind the tenant list; null when the requested building is out of scope. */
+async function resolveTenantScope(event: H3Event, user: AuthUser, requestedBuilding?: string): Promise<TenantListScope | null> {
+  let buildingId = requestedBuilding
+  const buildingIds = await getVisibleBuildingIds(event, user)
+  if (buildingId) {
+    const building = await BuildingRepository.findByIdentifier(event, buildingId)
+    if (!building) throwNotFound('Không tìm thấy tòa nhà')
+    if (buildingIds && !buildingIds.includes(building.id)) return null
+    buildingId = building.id
+  }
+
+  let includeIds: string[] | undefined
+  if (user.app_metadata.role === 'owner' && buildingIds && !buildingId) {
+    const createdIds = await TenantRepository.findCreatedTenantIdsByActor(event, user.id)
+    const facts = await TenantRepository.findAccessFacts(event, createdIds)
+    includeIds = createdIds.filter(id => facts.get(id)?.everContracted === false)
+  }
+  else if (user.app_metadata.role === 'admin' && buildingIds !== null && !buildingId) {
+    includeIds = await TenantRepository.findUnassignedTenantIds(event)
+  }
+  return { buildingId, buildingIds, includeIds, activeScopeOnly: user.app_metadata.role === 'owner' && !buildingId }
+}
+
 export const TenantService = {
   async list(
     event: H3Event,
@@ -119,26 +149,9 @@ export const TenantService = {
     filters: TenantFilters,
   ): Promise<{ items: Tenant[]; total: number }> {
     requireCapability(user, 'tenants.read', 'Không có quyền xem danh sách khách thuê')
-    let buildingId = filters.building_id
-    const buildingIds = await getVisibleBuildingIds(event, user)
-    if (buildingId) {
-      const building = await BuildingRepository.findByIdentifier(event, buildingId)
-      if (!building) throwNotFound('Không tìm thấy tòa nhà')
-      if (buildingIds && !buildingIds.includes(building.id)) {
-        return { items: [], total: 0 }
-      }
-      buildingId = building.id
-    }
-
-    let includeIds: string[] | undefined
-    if (user.app_metadata.role === 'owner' && buildingIds && !buildingId) {
-      const createdIds = await TenantRepository.findCreatedTenantIdsByActor(event, user.id)
-      const facts = await TenantRepository.findAccessFacts(event, createdIds)
-      includeIds = createdIds.filter(id => facts.get(id)?.everContracted === false)
-    }
-    else if (user.app_metadata.role === 'admin' && buildingIds !== null && !buildingId) {
-      includeIds = await TenantRepository.findUnassignedTenantIds(event)
-    }
+    const scope = await resolveTenantScope(event, user, filters.building_id)
+    if (!scope) return { items: [], total: 0 }
+    const { buildingId, buildingIds, includeIds } = scope
 
     let sensitiveSearchIds: string[] | undefined
     if (filters.q && user.app_metadata.role !== 'admin') {
@@ -153,7 +166,7 @@ export const TenantService = {
       buildingIds,
       include_ids: includeIds,
       sensitive_search_ids: sensitiveSearchIds,
-      active_scope_only: user.app_metadata.role === 'owner' && !buildingId && !filters.available,
+      active_scope_only: scope.activeScopeOnly && !filters.available,
     })
     const contexts = await TenantAuthorizationService.resolveTenants(event, user, result.items)
     const items = result.items.flatMap((tenant) => {
@@ -162,6 +175,20 @@ export const TenantService = {
       return [context.level === 'basic' ? basicTenant(tenant) : { ...tenant, accessLevel: 'full' as const }]
     })
     return { items, total: result.total }
+  },
+
+  async searchScope(event: H3Event, user: AuthUser): Promise<{ tenantIds: string[], fullTenantIds: string[] }> {
+    requireCapability(user, 'tenants.read', 'Không có quyền xem danh sách khách thuê')
+    const scope = await resolveTenantScope(event, user)
+    if (!scope) return { tenantIds: [], fullTenantIds: [] }
+    const candidates = scope.buildingIds === null
+      ? await TenantRepository.findAllActiveIds(event)
+      : await TenantRepository.resolveScopedTenantIds(event, { buildingIds: scope.buildingIds, includeIds: scope.includeIds, activeScopeOnly: scope.activeScopeOnly })
+    if (candidates.length === 0) return { tenantIds: [], fullTenantIds: [] }
+    if (user.app_metadata.role === 'admin') return { tenantIds: candidates, fullTenantIds: candidates }
+    const contexts = await TenantAuthorizationService.resolveAccessMany(event, user, candidates)
+    const visible = candidates.filter(id => (contexts.get(id)?.level ?? 'none') !== 'none')
+    return { tenantIds: visible, fullTenantIds: visible.filter(id => contexts.get(id)?.level === 'full') }
   },
 
   async get(event: H3Event, user: AuthUser, id: string): Promise<Tenant> {

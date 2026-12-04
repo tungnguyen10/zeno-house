@@ -244,6 +244,18 @@ async function collectAccessFactRows<T>(
   }
 }
 
+export async function resolveScopedTenantIds(
+  event: H3Event,
+  scope: { buildingIds: string[], includeIds?: string[], activeScopeOnly?: boolean },
+): Promise<string[]> {
+  let tenantIds = await findTenantIdsForBuildings(event, scope.buildingIds)
+  if (scope.activeScopeOnly) {
+    const facts = await TenantRepository.findAccessFacts(event, tenantIds)
+    tenantIds = tenantIds.filter(id => facts.get(id)?.activeBuildingIds.some(buildingId => scope.buildingIds.includes(buildingId)))
+  }
+  return [...new Set([...tenantIds, ...scope.includeIds ?? []])]
+}
+
 export const TenantRepository = {
   async findAccessFacts(event: H3Event, tenantIds: string[]): Promise<Map<string, TenantAccessFacts>> {
     const ids = [...new Set(tenantIds)]
@@ -374,13 +386,12 @@ export const TenantRepository = {
       : filters.buildingIds
 
     if (effectiveBuildingIds) {
-      let tenantIds = await findTenantIdsForBuildings(event, effectiveBuildingIds)
-      if (filters.active_scope_only) {
-        const facts = await TenantRepository.findAccessFacts(event, tenantIds)
-        tenantIds = tenantIds.filter(id => facts.get(id)?.activeBuildingIds.some(buildingId => effectiveBuildingIds.includes(buildingId)))
-      }
       const includeIds = !filters.building_id ? (filters.include_ids ?? []) : []
-      const scopedTenantIds = [...new Set([...tenantIds, ...includeIds])]
+      const scopedTenantIds = await resolveScopedTenantIds(event, {
+        buildingIds: effectiveBuildingIds,
+        includeIds,
+        activeScopeOnly: filters.active_scope_only,
+      })
       if (scopedTenantIds.length === 0) {
         return { items: [], total: 0 }
       }
@@ -480,6 +491,15 @@ export const TenantRepository = {
   /** Public wrapper over the building→tenant resolver for scope filtering. */
   async findTenantIdsForBuildings(event: H3Event, buildingIds: string[]): Promise<string[]> {
     return findTenantIdsForBuildings(event, buildingIds)
+  },
+
+  resolveScopedTenantIds,
+
+  async findAllActiveIds(event: H3Event): Promise<string[]> {
+    const client = await serverSupabaseClient(event)
+    const { data, error } = await client.from('tenants').select('id').neq('status', 'archived')
+    if (error) throwDbError(error, 'tenants.findAllActiveIds')
+    return (data ?? []).map((row: { id: string }) => row.id)
   },
 
   async findUnassignedTenantIds(event: H3Event): Promise<string[]> {
