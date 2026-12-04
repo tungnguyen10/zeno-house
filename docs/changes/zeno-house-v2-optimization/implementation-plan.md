@@ -143,6 +143,18 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 - [ ] P10-2 ver/qa: Full lifecycle scenario in a sanitized QA building (RG-01–25 applicable rows).
 - [ ] P10-3 ver: Isolated restore drill (needs S4), release sign-off and production smoke.
 
+### Wave roadmap (2026-12-04)
+
+Wave 1 is done ([wave-1-plan.md](./wave-1-plan.md)). The remaining work is grouped into five waves. Each wave has its own plan file written just before it starts, and every migration still needs per-file owner approval.
+
+| Wave | Theme | Tasks | Notes |
+|---|---|---|---|
+| 2 | Received-funds held deposit | P05-4, P05-3 | [wave-2-plan.md](./wave-2-plan.md). Two migrations. 13 active contracts have no deposit receipt and will require reconciliation before checkout. |
+| 3 | Reporting scope and finance metrics | P06-1 (+S7 remainder), P08-1, P06-2 | Real/QA/All scope with Real as the default; separate metric formulas (D-07). |
+| 4 | Move-in and contract | P03-4, P03-3, P02-3, P02-2, P04-3 | Deposit receipt at create (D-06), Done screen (D-05), DOCX required fields (D-03). |
+| 5 | Management experience and profit sharing | P08-2, P08-3, P06-3 | Deep links, scoped search (D-10), multi-owner ratios (D-08; new tables). |
+| 6 | Field verification and release | P02-1, P04-2, P05-1, P05-2, P07-1/2, P08-4, P09-1–4, P10-1–3, P02-4, P03-5 | Needs the QA building, real devices and owner decisions (P09-1, P10-1); S6/P10-3 stay blocked while backups are deferred. |
+
 ### Decision register (owner decisions 2026-12-04)
 
 Decisions are design direction. Each is reconciled with accepted capabilities and current source before behavior changes; conflicts are reported, not silently resolved.
