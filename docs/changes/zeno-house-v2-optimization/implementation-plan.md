@@ -96,7 +96,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 - [x] P03-1 impl (source; CI and browser/two-tab check pending): Contract create idempotency survives reload/lost response: persist `request_id` with the draft so a retry replays instead of conflicting (`useContractForm.ts:208-215`).
 - [x] P03-2 impl (source; not visually verified; CI pending): Visible autosave status; surface draft save errors instead of swallowing them (`useContractCreateDraft.ts:27-38`); confirm and test 30-day draft expiry on the server.
 - [ ] P03-3 impl: Action-oriented Done screen from server state (D-05).
-- [ ] P03-4 impl: Record none/partial/full deposit receipt during create, separate from agreed deposit (D-06); held follows D-11 once P05-4 is accepted.
+- [x] P03-4 impl: Record none/partial/full deposit receipt during create, separate from agreed deposit (D-06); held follows D-11 once P05-4 is accepted. Done in Wave 2b ([wave-2b-plan.md](./wave-2b-plan.md)) together with the bulk deposit reconciliation screen; migration `20261210110000` applied 2026-12-04.
 - [ ] P03-5 ver: Amendments rollout status and appendix scope (not implemented today); record decision rather than build.
 
 ### Phase 04 — Billing & Collection (after S1–S2)

@@ -86,6 +86,10 @@ Contract mutations SHALL preserve entity-level history for derived room occupanc
 - **WHEN** a valid create request includes required handover readings
 - **THEN** the contract and both readings commit together or all roll back on failure
 
+#### Scenario: Deposit received at create
+- **WHEN** a create request includes `deposit_received` (an integer from 0 to `deposit`; the form offers "Thu đủ" by default, "Một phần" and "Chưa thu")
+- **THEN** a positive value creates exactly one `deposit` receipt dated the contract start date in the same transaction as the contract, a `request_id` replay creates no second receipt, a value above the deposit is rejected with `CONTRACT_DEPOSIT_RECEIVED_INVALID`, and omitting the field creates no receipt so the contract appears for deposit reconciliation
+
 ### Requirement: Renewal does not collect handover readings
 `POST /api/contracts/:id/renew` SHALL NOT accept handover reading fields and SHALL NOT create `meter_readings` rows. Renewals continue an existing meter line.
 

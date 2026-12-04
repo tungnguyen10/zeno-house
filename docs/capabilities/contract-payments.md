@@ -67,3 +67,18 @@ Held deposit SHALL equal deposit money actually received and not yet used (decis
 #### Scenario: Prepaid rent is not deposit
 - **WHEN** a contract has both a deposit amount and prepaid-rent receipts
 - **THEN** the displayed held deposit counts only `deposit` receipts (capped by the agreed deposit) less allocations and refunds, and prepaid funds require explicit source approval before settlement use
+
+### Requirement: Bulk deposit reconciliation
+The system SHALL let a user with contract update permission and write scope on every affected building confirm actually received deposits for many contracts in one action (`/dashboard/contracts/deposit-reconciliation`, `POST /api/contracts/deposit-reconciliation`). The list SHALL show contracts that are not renewed and have no settlement statement, where agreed (the deposit source amount, or 0 without a source) exceeds received. Each confirmed item SHALL create one `deposit` receipt no larger than the current shortfall. The whole batch SHALL commit atomically, replay by operation id without duplicates, reject a reused operation id with a different payload, and audit each receipt. Nothing SHALL be recorded without the user's explicit confirmation.
+
+#### Scenario: Confirm several historical deposits
+- **WHEN** the owner selects contracts on the reconciliation screen and confirms
+- **THEN** one receipt per selected contract is created with the chosen amount and date, held deposit updates accordingly, and the contracts leave the list
+
+#### Scenario: Amount above shortfall
+- **WHEN** any selected amount exceeds the current shortfall, for example because someone recorded a receipt meanwhile
+- **THEN** the whole batch is rejected with `DEPOSIT_RECONCILE_EXCEEDS_SHORTFALL` and nothing is written
+
+#### Scenario: Retried confirmation
+- **WHEN** the same confirmation is resent with the same operation id after a lost response
+- **THEN** the original result is returned and no receipt is duplicated

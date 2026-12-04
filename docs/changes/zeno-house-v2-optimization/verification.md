@@ -146,3 +146,24 @@ Plan: [wave-2-plan.md](./wave-2-plan.md). Executed with subagent-driven developm
   - `hd-zhpn-2026-0001` (agreed 6,950,000, no receipt): hero shows "Cọc đang giữ 0 ₫" with "Đã nhận 0 ₫ / 6.950.000 ₫ theo hợp đồng". "—" shows while loading.
   - `hd-nttt-2026-0001` (agreed 1,800,000, receipt 1,800,000): hero shows "Cọc đang giữ 1.800.000 ₫" with no hint.
   - The checkout section of the pilot building opens at the handover step. The agreed / received / held rows, the shortfall callout and the acknowledgement appear only after a return is recorded, which would write to a real contract, so they were not exercised in the browser. The database side is covered by the rollback fixtures.
+
+### Wave 2b — deposit reconciliation screen and deposit received at create (P03-4), 2026-12-04
+
+Plan: [wave-2b-plan.md](./wave-2b-plan.md). Executed with subagent-driven development (per-task review, final whole-branch review on the most capable model, one fix wave, scoped re-review: all addressed). Commits `aae94815..4aff90d2`.
+
+- **Rollback dry-runs on production** of migration `20261210110000` with `supabase/tests/p03-4-deposit-reconcile.sql`. The first three runs failed and each found a real defect, fixed before review:
+  - a schema-qualified `greatest`;
+  - a `tenant_id` column that `contract_payments` no longer has;
+  - per-contract audits colliding on the unique `audit_events.operation_id` index (now `correlation_id`).
+- **Final runs:** passed as postgres and as `service_role`. The negative control fails, and counts and the `create_contract_full` definition were unchanged.
+- **Read-only accounting:** the screen lists 10 contracts / 54,350,000 instead of the 14 / 77,550,000 at planning time, because the owner manually recorded 4 deposit receipts earlier the same day (`hd-zhpth-2026-0001/2/3/5`, 23,200,000). No contract with a deposit lacks a deposit source.
+- **Local checks:** `npx vitest run` 655 files / 4822 tests pass; `npx vue-tsc -b --noEmit` 0 errors.
+- **Applied with owner approval:** `20261210110000_deposit_reconcile_and_create_receipt.sql`.
+  - Preflight: no long transactions; the live `create_contract_full` matched the base used. The old definition was saved outside the repository for rollback.
+  - Post-checks: both functions are security invoker with `search_path=""` and execute only for `service_role`; counts unchanged; the fixture passes on the applied schema.
+  - Migration history now has 145 rows.
+- **Rollout order:** migration first (done), then the app. An app deployed before the migration would silently skip the create-time receipt.
+- **Browser (local dev on HEAD, production DB, view-only):**
+  - The reconciliation screen lists the 10 contracts with correct agreed/received amounts and the footer "Đã chọn 10 hợp đồng · Tổng 54.350.000 ₫". The stacked-card layout below `xl` has no clipping, after one layout fix found in this check.
+  - The create form hides "Đã thu cọc" while the deposit is empty and shows "Thu đủ / Một phần / Chưa thu" (default "Thu đủ") once a deposit is typed. The test value was cleared.
+  - Not verified: the ≥1280px table layout, because the agent browser viewport is about 1000px. The owner performs the actual "Xác nhận đã thu", since it records real data.
