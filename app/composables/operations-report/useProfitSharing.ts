@@ -38,17 +38,18 @@ export function useProfitSharing(context: Ref<ProfitSharingContext>) {
   const view = computed(() => data.value?.data ?? null)
   const isLoading = computed(() => status.value === 'pending')
   const errorMessage = computed(() => (error.value ? getApiErrorMessage(error.value, 'Không tải được phần chia lợi nhuận.') : null))
-  const busy = ref(false)
+  const pending = ref(0)
+  const busy = computed(() => pending.value > 0)
 
   async function run<T>(request: () => Promise<ApiSuccess<T>>): Promise<T> {
-    busy.value = true
+    pending.value += 1
     try {
       const res = await request()
       await refresh()
       return res.data
     }
     finally {
-      busy.value = false
+      pending.value -= 1
     }
   }
 

@@ -4,7 +4,9 @@ import OperationsProfitShareSection from '~/components/operations-report/Operati
 import { formatCurrency } from '~/utils/format/currency'
 
 const stubs = {
-  UiSurfacePanel: { template: '<section><slot /></section>' },
+  UiSection: { props: ['title'], template: '<section><h2>{{ title }}</h2><slot name="actions" /><slot /></section>' },
+  UiMetricGrid: { template: '<div><slot /></div>' },
+  UiMetric: { props: ['label', 'value', 'caption', 'tone'], template: '<div :data-tone="tone">{{ label }} {{ value }} {{ caption }}</div>' },
   UiAlert: { props: ['severity'], template: '<div role="alert" :data-severity="severity"><slot /></div>' },
   UiBadge: { props: ['variant'], template: '<span :data-variant="variant"><slot /></span>' },
   UiButton: { emits: ['click'], template: '<button type="button" @click="$emit(\'click\')"><slot /></button>' },
@@ -90,5 +92,30 @@ describe('OperationsProfitShareSection', () => {
     const wrapper = mountWith({ view })
     expect(wrapper.findAll('[data-test="profit-void"]')).toHaveLength(1)
     expect(wrapper.text()).toContain('Đã hủy: Nhập nhầm')
+  })
+
+  it('renders nothing without a view, loading state or error', () => {
+    expect(mountWith({ view: null }).html()).toBe('<!--v-if-->')
+  })
+
+  it('flags an estimated reserve accrual', () => {
+    const view = { ...base, preview: { ...base.preview, reserveAccrualIsEstimated: true } }
+    expect(mountWith({ view }).text()).toContain('Ước tính')
+    expect(mountWith({}).text()).not.toContain('Ước tính')
+  })
+
+  it('lists earlier locks and lets lockers re-lock a locked month', async () => {
+    const history = [{ ...allocated.allocation, id: 'al-0', supersededAt: '2026-12-02T00:00:00Z', supersedeReason: 'Sửa tỷ lệ' }]
+    const wrapper = mountWith({ view: { ...allocated, history }, canLock: true })
+    expect(wrapper.get('[data-test="profit-history"]').text()).toContain('Lần chốt trước (1)')
+    expect(wrapper.text()).toContain('Sửa tỷ lệ')
+    expect(wrapper.find('[data-test="profit-lock"]').exists()).toBe(false)
+    await wrapper.get('[data-test="profit-relock"]').trigger('click')
+    expect(wrapper.emitted('relock')).toHaveLength(1)
+    expect(mountWith({ view: allocated }).find('[data-test="profit-relock"]').exists()).toBe(false)
+  })
+
+  it('names the shareholder on repeated record buttons', () => {
+    expect(mountWith({ view: allocated }).get('[data-test="profit-record"]').attributes('aria-label')).toContain('Cổ đông B')
   })
 })
