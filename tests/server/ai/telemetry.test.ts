@@ -30,4 +30,19 @@ describe('AI telemetry', () => {
     expect(serialized).not.toContain('payload')
     warning.mockRestore()
   })
+
+  it('logs the route without its query string', () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    emitAiTelemetry({ path: '/api/ai/chat?q=Nguy%E1%BB%85n&tenant_id=t-1' } as never, {
+      event: 'ai.request',
+      requestId: 'request-2',
+      outcome: 'started',
+    })
+
+    const serialized = String(warning.mock.calls[0]?.[1])
+    expect(JSON.parse(serialized).route).toBe('/api/ai/chat')
+    expect(serialized).not.toContain('tenant_id')
+    expect(serialized).not.toContain('Nguy')
+    warning.mockRestore()
+  })
 })

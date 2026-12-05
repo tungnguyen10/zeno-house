@@ -2,6 +2,7 @@
 import type { BillingDraftGridRow, BillingDraftGridUtilityCell, BillingDraftLine, BillingIncidentalCharge, BillingPeriod } from '~/types/billing'
 import { meterCellForLine, chargeTypeUnit, formatViNumber, formatMeterReading, formatMeterRate } from '~/utils/billing/meter-display'
 import { formatPeriodLabel } from '~/utils/billing/charge-groups'
+import { BILLING_EXCEPTION_LABELS } from '~/utils/billing/draft-exceptions'
 import { formatCurrency } from '~/utils/format/currency'
 
 const props = withDefaults(defineProps<{
@@ -45,7 +46,7 @@ function unitFor(line: BillingDraftLine): string {
       v-for="blocker in row.blockers"
       :key="`b-${blocker.code}`"
       severity="danger"
-      :title="blocker.code"
+      :title="BILLING_EXCEPTION_LABELS[blocker.code] ?? blocker.code"
     >
       {{ blocker.message }}
     </UiAlert>
@@ -53,7 +54,7 @@ function unitFor(line: BillingDraftLine): string {
       v-for="warning in row.warnings"
       :key="`w-${warning.code}`"
       severity="warning"
-      :title="warning.code"
+      :title="BILLING_EXCEPTION_LABELS[warning.code] ?? warning.code"
     >
       {{ warning.message }}
     </UiAlert>

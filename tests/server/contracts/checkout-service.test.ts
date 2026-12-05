@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  find: vi.fn(), scope: vi.fn(), get: vi.fn(), save: vi.fn(), saveChargeModes: vi.fn(), returnRoom: vi.fn(), issueFinal: vi.fn(), confirm: vi.fn(), refund: vi.fn(), preview: vi.fn(),
+  find: vi.fn(), scope: vi.fn(), get: vi.fn(), save: vi.fn(), saveChargeModes: vi.fn(), returnRoom: vi.fn(), issueFinal: vi.fn(), confirm: vi.fn(), refund: vi.fn(), preview: vi.fn(), ackDepositShortfall: vi.fn(),
 }))
 vi.mock('../../../server/repositories/contracts', () => ({ ContractRepository: { findByIdentifier: mocks.find } }))
 vi.mock('../../../server/repositories/checkout', () => ({ CheckoutRepository: mocks }))
@@ -30,6 +30,7 @@ describe('checkout authorization and boundary', () => {
     mocks.issueFinal.mockResolvedValue(empty)
     mocks.returnRoom.mockResolvedValue(empty)
     mocks.confirm.mockResolvedValue(empty)
+    mocks.ackDepositShortfall.mockResolvedValue(empty)
   })
   it('blocks final checkout invoices outside production before calling invoice-creating RPCs', async () => {
     writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() }).mockImplementationOnce(() => { throw nonprodBlocked() })
@@ -105,5 +106,18 @@ describe('checkout authorization and boundary', () => {
     const { CheckoutService } = await import('../../../server/services/checkout')
     await expect(CheckoutService.save(event, owner, 'HD-1', { actual_return_date: '2025-12-01', reason: 'Trả phòng' }))
       .rejects.toMatchObject({ statusCode: 422 })
+  })
+  it('calls the repository with the contract id and actor id after the permission gate', async () => {
+    const { CheckoutService } = await import('../../../server/services/checkout')
+    const input = { operation_id: 'op-1', amount: 500_000, reason: 'Khách chuyển khoản thiếu' }
+    await CheckoutService.ackDepositShortfall(event, owner, 'HD-1', input)
+    expect(mocks.scope).toHaveBeenCalledWith(event, owner, 'building-1', 'write')
+    expect(mocks.ackDepositShortfall).toHaveBeenCalledWith(event, 'contract-1', 'owner-1', input)
+  })
+  it('rejects a viewer without write permission before calling the RPC', async () => {
+    const { CheckoutService } = await import('../../../server/services/checkout')
+    const input = { operation_id: 'op-1', amount: 500_000, reason: 'Khách chuyển khoản thiếu' }
+    await expect(CheckoutService.ackDepositShortfall(event, tenant, 'HD-1', input)).rejects.toMatchObject({ statusCode: 403 })
+    expect(mocks.ackDepositShortfall).not.toHaveBeenCalled()
   })
 })

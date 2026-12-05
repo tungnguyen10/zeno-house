@@ -32,10 +32,9 @@ describe('contract create page', () => {
     expect(page).toContain('scrollIntoView')
   })
 
-  it('never coerces blank handover readings to 0 and prefills them from the latest reading', () => {
+  it('never coerces blank handover readings to 0', () => {
     expect(page).not.toMatch(/handover_(electricity|water)_reading: Number\(/)
     expect(page).toContain("form.value.handover_electricity_reading === '' ? undefined")
-    expect(page).toContain('/api/meter-readings/latest')
   })
 
   it('docks the mobile action bar above the tab bar via form mode', () => {
@@ -57,26 +56,15 @@ describe('contract create page', () => {
   it('sends tenant link tokens with the create request but never into the server draft', () => {
     expect(page).toContain('tenant_link_token: tenantLinkToken.value || undefined')
     expect(page).toContain(':building-id="buildingId"')
-    const draftBlock = page.slice(page.indexOf('draft.schedule({'), page.indexOf('} as never)', page.indexOf('draft.schedule({')))
+    const draftBlock = page.slice(page.indexOf('draft.schedule({'), page.indexOf('  })', page.indexOf('draft.schedule({')))
     expect(draftBlock).not.toContain('link_token')
     expect(draftBlock).not.toContain('tenantLinkToken')
-  })
-
-  it('ignores stale async prefill responses after the room changes', () => {
-    for (const guard of ['readinessGuard', 'prefillGuard', 'readingsGuard', 'inventoryGuard']) {
-      expect(page).toContain(`const ${guard} = createLatestGuard()`)
-    }
-    expect(page.match(/if \(!isLatest\(\)\) return/g)?.length).toBeGreaterThanOrEqual(3)
   })
 
   it('loads building profile and services in parallel', () => {
     expect(page).toContain('Promise.all([')
     expect(page).toContain('/contract-profile')
     expect(page).toContain('/api/building-services?building_id=')
-  })
-
-  it('refreshes rent when switching rooms inside the same building', () => {
-    expect(page).toContain('selectedRoom.value?.id] as const')
   })
 
   it('searches rooms on the server instead of truncating at the list limit', () => {

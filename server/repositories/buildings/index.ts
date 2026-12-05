@@ -135,6 +135,7 @@ export interface BuildingSetupResult {
   building: Building
   rooms: Room[]
   replayed: boolean
+  audited?: boolean
 }
 
 const BUILDING_IDENTITY_CONFLICT = /buildings_(slug|code)_uq/
@@ -163,7 +164,7 @@ export function throwBuildingSetupError(error: unknown): void {
   }
   if (message === 'BUILDING_SETUP_REQUEST_CONFLICT') {
     throwConflict(
-      'Yêu cầu tạo tòa nhà bị trùng với một thao tác khác. Vui lòng tải lại trang và thử lại.',
+      'Không thể đối chiếu yêu cầu với thao tác trước. Vui lòng kiểm tra kết quả đã lưu trước khi tạo mới.',
       { reason: 'BUILDING_SETUP_REQUEST_CONFLICT' },
     )
   }
@@ -203,6 +204,7 @@ export const BuildingRepository = {
       page: number
       limit: number
       q?: string
+      match_ids?: string[] | null
       status?: ('active' | 'inactive')[]
       sort?: 'name' | 'created_at' | 'total_rooms'
       order?: 'asc' | 'desc'
@@ -210,6 +212,9 @@ export const BuildingRepository = {
     },
   ): Promise<{ items: Building[]; total: number }> {
     if (opts.buildingIds && opts.buildingIds.length === 0) {
+      return { items: [], total: 0 }
+    }
+    if (opts.match_ids && opts.match_ids.length === 0) {
       return { items: [], total: 0 }
     }
 
@@ -227,7 +232,10 @@ export const BuildingRepository = {
         .from('buildings')
         .select('*, rooms(count)', { count: 'exact' })
 
-      if (opts.q && opts.q.trim()) {
+      if (opts.match_ids) {
+        query = query.in('id', opts.match_ids)
+      }
+      else if (opts.q && opts.q.trim()) {
         const term = opts.q.trim().replace(/[,()]/g, '')
         query = query.or(
           `name.ilike.%${term}%,address.ilike.%${term}%,code.ilike.%${term}%`,
@@ -257,7 +265,10 @@ export const BuildingRepository = {
       .from('buildings')
       .select('*, rooms(count)', { count: 'exact' })
 
-    if (opts.q && opts.q.trim()) {
+    if (opts.match_ids) {
+      query = query.in('id', opts.match_ids)
+    }
+    else if (opts.q && opts.q.trim()) {
       const term = opts.q.trim().replace(/[,()]/g, '')
       query = query.or(
         `name.ilike.%${term}%,address.ilike.%${term}%,code.ilike.%${term}%`,
@@ -378,10 +389,14 @@ export const BuildingRepository = {
       const slug = await buildUniqueSlug(event, input.slug ?? input.name)
       const code = await buildUniqueCode(event, slug)
       const { data, error } = await client.rpc('create_building_with_rooms', {
-        p_building: buildInsertPayload(input, slug, code, {
-          created_by: opts.actorId,
-          owner_user_id: opts.ownerUserId,
-        }),
+        p_building: {
+          ...buildInsertPayload(input, slug, code, {
+            created_by: opts.actorId,
+            owner_user_id: opts.ownerUserId,
+          }),
+          setup_slug_seed: input.slug ?? input.name,
+          setup_atomic_audit: true,
+        },
         p_rooms: roomPayload,
         // Generated RPC args omit nullability; the function accepts null.
         p_assign_owner: opts.ownerUserId as string,
@@ -398,14 +413,19 @@ export const BuildingRepository = {
         throwDbError(error, 'buildings.createWithRooms')
       }
 
-      const result = data as unknown as { building: BuildingRow; rooms: Parameters<typeof mapRoom>[0][]; replayed: boolean } | null
+      const result = data as unknown as {
+        building: BuildingRow
+        rooms: Parameters<typeof mapRoom>[0][]
+        replayed: boolean
+        audited?: boolean
+      } | null
       if (!result?.building || !Array.isArray(result.rooms)) {
         throwInternal(new Error('create_building_with_rooms returned an unexpected shape'), 'buildings.createWithRooms.result')
       }
       const [building] = await attachServiceSummaries(event, [
         mapBuilding({ ...result.building, rooms: [{ count: result.rooms.length }] } as BuildingRow),
       ])
-      return { building: building!, rooms: result.rooms.map(mapRoom), replayed: result.replayed }
+      return { building: building!, rooms: result.rooms.map(mapRoom), replayed: result.replayed, audited: result.audited === true }
     }
     throwConflict('Không thể tạo mã tòa nhà duy nhất, vui lòng thử lại')
   },
@@ -462,14 +482,6 @@ export const BuildingRepository = {
     if (error) throwDbError(error, 'buildings.update')
     const [building] = await attachServiceSummaries(event, [mapBuilding(data as BuildingRow)])
     return building!
-  },
-
-  async remove(event: H3Event, id: string): Promise<void> {
-    // Mutations run through service-role; authorization is enforced in service
-    // layer (capability + building scope checks) to avoid RLS drift issues.
-    const client = serverSupabaseClient(event)
-    const { error } = await client.from('buildings').delete().eq('id', id)
-    if (error) throwDbError(error, 'buildings.remove')
   },
 
   async removeWithAudit(event: H3Event, id: string, actorId: string, operationId: string): Promise<void> {

@@ -17,6 +17,8 @@ export interface UiComboboxProps<TOption> {
   /** Extract the display label from an option. Used in list and selected display. */
   optionLabel: (option: TOption) => string
   label?: string
+  /** Accessible name for the trigger when the field is titled by a surrounding heading instead of `label`. */
+  ariaLabel?: string
   placeholder?: string
   searchPlaceholder?: string
   error?: string
@@ -222,6 +224,7 @@ const triggerLabelClass = computed(() =>
         :aria-expanded="isOpen"
         :aria-haspopup="'listbox'"
         :aria-controls="`${comboboxId}-listbox`"
+        :aria-label="label ? undefined : ariaLabel"
         :aria-invalid="!!error"
         :aria-describedby="error ? `${comboboxId}-error` : hint ? `${comboboxId}-hint` : undefined"
         :aria-required="required"

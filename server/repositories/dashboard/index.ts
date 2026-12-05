@@ -180,6 +180,7 @@ export const DashboardRepository = {
       slug: b.slug,
       name: b.name,
       rooms: roomsByBuilding.get(b.id) ?? emptyRoomStats(),
+      isQa: false, // set by DashboardService from the resolved scope
     }))
 
     const currentPeriodIds = new Set(

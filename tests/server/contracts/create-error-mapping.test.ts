@@ -14,6 +14,7 @@ function caught(fn: () => void): { statusCode?: number; data?: { error?: { code?
 describe('throwContractCreateError', () => {
   it.each([
     ['CONTRACT_CREATE_REQUEST_CONFLICT', 409],
+    ['ROOM_CONTRACT_UNAVAILABLE', 409],
     ['CONTRACT_OCCUPANT_LIMIT', 409],
     ['CONTRACT_OCCUPANT_BUSY', 409],
     ['CONTRACT_VEHICLE_DUPLICATE', 409],
@@ -29,6 +30,12 @@ describe('throwContractCreateError', () => {
   ])('maps %s to 422', (message) => {
     const e = caught(() => throwContractCreateError({ message }))
     expect(e?.statusCode).toBe(422)
+  })
+
+  it('maps CONTRACT_DEPOSIT_RECEIVED_INVALID to 400', () => {
+    const e = caught(() => throwContractCreateError({ message: 'CONTRACT_DEPOSIT_RECEIVED_INVALID' })) as { statusCode?: number; data?: { error?: { message?: string } } } | null
+    expect(e?.statusCode).toBe(400)
+    expect(e?.data?.error?.message).toBe('Số tiền cọc đã thu không hợp lệ.')
   })
 
   it('maps legacy P0001 to 409', () => {

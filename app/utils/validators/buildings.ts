@@ -94,6 +94,11 @@ export type QuickRoomInput = z.infer<typeof quickRoomSchema>
 export type BuildingCreateWithRoomsInput = z.infer<typeof buildingCreateWithRoomsSchema>
 
 export const buildingUpdateSchema = buildingBaseSchema.partial().extend({
+  // Sparse PATCH must not reset omitted operating configuration to create defaults.
+  status: z.enum(['active', 'inactive']).optional(),
+  electricity_pricing_type: z.enum(['per_kwh', 'fixed', 'tiered']).optional(),
+  water_pricing_type: z.enum(['per_m3', 'per_person', 'fixed_per_room']).optional(),
+  grace_period_days: z.number().int().min(0).optional(),
   code: z.string().min(1).max(20).regex(/^[a-z0-9]+$/, 'Code chỉ được chứa chữ thường và số').optional(),
 }).superRefine(validateOperationalStartPair)
 

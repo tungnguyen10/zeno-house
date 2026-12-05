@@ -97,6 +97,11 @@ The Thu tiền & công nợ tab SHALL allow selecting multiple invoices and reco
 - **WHEN** the bulk payment modal opens
 - **THEN** each row defaults `amount` to its remaining balance, and a single payment method/date/note set applies to all rows unless overridden per row
 
+#### Scenario: Choose or type a payment method
+- **WHEN** the user records a single payment or opens the bulk payment modal
+- **THEN** a shared searchable UI primitive offers Tiền mặt (`cash`), Chuyển khoản (`bank_transfer`), Thẻ (`card`), and Ví điện tử (`e_wallet`), defaults to cash, and allows selecting a typed custom method
+- **AND** custom values are trimmed, clearing the optional method submits `null`, and the control is disabled while recording
+
 ### Requirement: Inline 2-line mobile row in draft grid
 The draft grid SHALL render readable mobile rows showing primary identity and editable input on line one, and breakdown info on line two.
 

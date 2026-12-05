@@ -140,6 +140,8 @@ async function expectError(promise: Promise<unknown>): Promise<ApiError> {
 }
 
 beforeEach(() => {
+  // Exercise deployed mutation behavior with fixture IDs in this suite.
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
   vi.clearAllMocks()
   assignmentRepoMocks.insert.mockResolvedValue({ id: 'assignment-1' })
   assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['b-1'])
@@ -565,10 +567,29 @@ describe('POST /api/buildings/bulk', () => {
       data: { succeeded: string[]; failed: { id: string; reason: string }[] }
     }
     expect(res.data.succeeded).toEqual(['empty-1'])
+    expect(repoMocks.removeWithAudit).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'empty-1', 'user-admin', expect.any(String))
+    expect(repoMocks.remove).not.toHaveBeenCalled()
+    expect(bulkRepoMocks.resolveSnapshots).not.toHaveBeenCalled()
     expect(res.data.failed).toEqual(expect.arrayContaining([
       { id: 'with-rooms', reason: 'has_rooms' },
       { id: 'missing', reason: 'not_found' },
     ]))
+  })
+
+  it('reports an audited delete failure without retrying an unaudited deletion', async () => {
+    asAdmin()
+    repoMocks.findByIdentifier.mockImplementation(async (_event, id: string) => buildBuilding({ id }))
+    repoMocks.countRoomsForBuilding.mockResolvedValue(0)
+    repoMocks.countActiveContractsForBuilding.mockResolvedValue(0)
+    repoMocks.removeWithAudit.mockRejectedValueOnce(new Error('Audited delete unavailable'))
+    const { default: handler } = await import('../../server/api/buildings/bulk.post')
+
+    const res = await handler(makeEvent({ body: { action: 'delete', ids: ['failed-1', 'empty-2'] } }))
+    expect(res.data).toEqual({
+      succeeded: ['empty-2'],
+      failed: [{ id: 'failed-1', reason: 'Audited delete unavailable' }],
+    })
+    expect(repoMocks.remove).not.toHaveBeenCalled()
   })
 
   it('activate flips status to active', async () => {

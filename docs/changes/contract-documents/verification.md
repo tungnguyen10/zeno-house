@@ -54,6 +54,10 @@ tags: [change, verification, contracts, documents, docx, pii]
 - [ ] Deployed smoke (issue, download, sign, void + re-issue, blocked delete) — the same flow passed on a local dev server against the production database; repeat after deploy
 - [x] Deleting a room that has contract documents is blocked with `contractDocuments` in the 409 details
 
+## Wave 4 update (2026-12-04)
+
+Required fields are declared per template (`requiredFields` in `server/assets/contract-templates/manifest.ts`) and evaluated identically by check, preview, issue and create-page readiness; the contract template also requires building address, room number and invoice bank name, account holder and number. See [Wave 4 verification](../zeno-house-v2-optimization/verification.md). Source only; deployed smoke above remains open.
+
 ## 2026-11-16 baseline scope clarification
 
 The reviewed `server/services/contract-documents/index.ts` explicitly rejects `type !== 'contract'` via `assertContractType`. Although PR4b design described independent appendices, **appendix issuance is not implemented**; do not archive or promote that requirement as delivered. A separate scoped implementation and acceptance suite are needed. Deployed download/sign/void/reissue and failed regeneration gates above remain open. [Baseline checkpoint](../zeno-house-v2-optimization/baseline-2026-11-16.md).

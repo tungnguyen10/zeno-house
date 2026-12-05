@@ -666,3 +666,60 @@ describe('BillingDraftGridStep', () => {
     wrapper.unmount()
   })
 })
+
+describe('BillingDraftGridStep exception review (P04-3)', () => {
+  // Earlier specs attach wrappers to body without unmounting; focus lookups use document.querySelector.
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const waterMissing = () => buildRow({
+    roomId: 'room-1',
+    status: 'missing_reading',
+    blockers: [{ code: 'missing_current_reading', message: 'Thiếu chỉ số nước kỳ này', meta: { room_id: 'room-1', meter_type: 'water' } }],
+  })
+
+  it('focuses the exact water cell of the right row', async () => {
+    const wrapper = mountGrid({ response: response([buildRow({ roomId: 'room-2' }), waterMissing()]) })
+    await wrapper.get('[data-test="exception-action"]').trigger('click')
+    await new Promise(resolve => setTimeout(resolve))
+    expect(document.activeElement).toBe(wrapper.get('[data-reading-cell="room-1::water"] input').element)
+    wrapper.unmount()
+  })
+
+  it('widens the filter when the target row is hidden', async () => {
+    const wrapper = mountGrid({ response: response([waterMissing()]) })
+    const readyTab = wrapper.findAll('[role="tab"]').find(tab => tab.text() === 'Đã sẵn sàng')!
+    await readyTab.trigger('click')
+    expect(wrapper.find('[data-reading-cell="room-1::water"]').exists()).toBe(false)
+    await wrapper.get('[data-test="exception-action"]').trigger('click')
+    await new Promise(resolve => setTimeout(resolve))
+    expect(wrapper.find('[data-reading-cell="room-1::water"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('[data-reading-cell="room-1::water"] input').element)
+    wrapper.unmount()
+  })
+
+  it('targets the mobile input on narrow screens', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} })) as never
+    const wrapper = mountGrid({ response: response([waterMissing()]) })
+    await wrapper.get('[data-test="exception-action"]').trigger('click')
+    await new Promise(resolve => setTimeout(resolve))
+    expect(document.activeElement).toBe(wrapper.get('[data-mobile-reading-cell="room-1::water"] input').element)
+    wrapper.unmount()
+    window.matchMedia = original
+  })
+
+  it('opens the override modal on the right meter for a negative reading', async () => {
+    const wrapper = mountGrid({ response: response([buildRow({
+      roomId: 'room-1',
+      status: 'warning',
+      blockers: [{ code: 'negative_consumption', message: 'Chỉ số điện…', meta: { room_id: 'room-1', meter_type: 'electricity' } }],
+    })]) })
+    await wrapper.get('[data-test="exception-action"]').trigger('click')
+    const modal = wrapper.findComponent({ name: 'BillingDraftGridOverrideModal' })
+    expect(modal.props('open')).toBe(true)
+    expect(modal.props('initialType')).toBe('electricity')
+    wrapper.unmount()
+  })
+})

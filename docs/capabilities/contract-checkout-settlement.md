@@ -42,6 +42,10 @@ The system SHALL freeze rent, services, fixed/per-person utility prices, and occ
 - **WHEN** held deposit is 5000000, prior outstanding debt is 200000, prorated final rent is 646000, electricity is 240000, water is 60000, and incidental charges are 150000
 - **THEN** pilot preview and confirmation show 3704000 refundable, allocate 1296000 to oldest invoice debt first, and do not mark the refund paid until an explicit refund record exists
 
+#### Scenario: Deposit shortfall requires reconciliation
+- **WHEN** a settlement-mode checkout is previewed for a contract whose received deposit is below the agreed deposit
+- **THEN** the preview reports `depositAgreed`, `depositReceived`, `depositShortfall` and the blocker `CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED`, and confirmation is rejected until either the missing receipt is recorded or a user with refund permission acknowledges the exact current shortfall with a reason; the acknowledgement is append-only, audited, idempotent by operation id, and becomes stale (the blocker returns) when receipts change the shortfall. A standard final bill, which allocates no deposit, is not blocked.
+
 #### Scenario: Concurrent confirmation
 - **WHEN** confirmation is retried or two actors confirm the same preview
 - **THEN** money is allocated once, stale changed inputs are rejected, and domain changes and audit commit atomically

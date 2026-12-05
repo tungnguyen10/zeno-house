@@ -16,7 +16,8 @@ vi.mock('../../../server/services/operations-report/report', () => ({
   OperationsReportService: { getReport },
 }))
 
-vi.mock('../../../server/utils/scope', () => ({
+vi.mock('../../../server/utils/scope', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../server/utils/scope')>(),
   assertBuildingScope,
 }))
 
@@ -24,6 +25,8 @@ const admin = { id: 'admin-1', app_metadata: { role: 'admin' } } as AuthUser
 const manager = { id: 'manager-1', app_metadata: { role: 'manager' } } as AuthUser
 
 const report: OperationsReport = {
+  isQaBuilding: false,
+  finance: null,
   buildingId: 'building-1',
   periodYear: 2026,
   periodMonth: 6,
@@ -104,11 +107,12 @@ describe('OperationsReportExportService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('can', canMock)
-    canMock.mockImplementation((user: AuthUser, capability: string) =>
-      capability === 'operations-report.export'
+    canMock.mockImplementation((user: AuthUser, capability: string) => {
+      if (capability === 'reporting.qa-scope') return user.app_metadata.role === 'admin'
+      return capability === 'operations-report.export'
         ? user.app_metadata.role === 'admin' || user.app_metadata.role === 'owner'
-        : true,
-    )
+        : true
+    })
     findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Nhà Mẫu' })
     assertBuildingScope.mockResolvedValue(undefined)
     getReport.mockResolvedValue(report)
@@ -124,6 +128,7 @@ describe('OperationsReportExportService', () => {
         building_id: 'building-1',
         period_year: 2026,
         period_month: 6,
+        data_scope: 'real',
       }),
     ).rejects.toMatchObject({ statusCode: 403 })
 
@@ -140,6 +145,7 @@ describe('OperationsReportExportService', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real',
     })
 
     expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), admin, 'building-1', 'read')
@@ -162,5 +168,67 @@ describe('OperationsReportExportService', () => {
     expect(sheet?.getCell('A4').fill).toMatchObject({ fgColor: { argb: 'FFEEF3F7' } })
     expect(sheet?.getCell('C5').numFmt).toBe('#,##0')
     expect(sheet?.getCell('C5').border?.bottom?.style).toBe('thin')
+  })
+
+  it('rejects a non-admin export under the qa scope before any read', async () => {
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const owner = { id: 'owner-1', app_metadata: { role: 'owner' } } as AuthUser
+    await expect(OperationsReportExportService.buildWorkbook({} as never, owner, {
+      building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'qa',
+    })).rejects.toMatchObject({ statusCode: 403 })
+    expect(findBuildingById).not.toHaveBeenCalled()
+    expect(getReport).not.toHaveBeenCalled()
+  })
+
+  it('passes the data scope through and keeps real-building naming', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Tòa A', isQa: false })
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const query = { building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'real' as const }
+    const { fileName, buffer } = await OperationsReportExportService.buildWorkbook({} as never, admin, query)
+    expect(getReport).toHaveBeenCalledWith(expect.anything(), admin, query)
+    expect(fileName).toBe('bao-cao-van-hanh-toa-a-2026-06.xlsx')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(buffer)
+    expect(String(wb.worksheets[0]!.getCell('A1').value)).toBe('BÁO CÁO VẬN HÀNH 06/2026')
+  })
+
+  it('marks a QA building export in the title and filename', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Tòa A QA', isQa: true })
+    getReport.mockResolvedValue({ ...report, isQaBuilding: true })
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const { fileName, buffer } = await OperationsReportExportService.buildWorkbook({} as never, admin, {
+      building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'qa',
+    })
+    expect(fileName).toBe('bao-cao-van-hanh-qa-toa-a-qa-2026-06.xlsx')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(buffer)
+    expect(String(wb.worksheets[0]!.getCell('A1').value)).toBe('BÁO CÁO VẬN HÀNH 06/2026 — DỮ LIỆU QA')
+  })
+
+  it('renders the finance section, with a placeholder when finance is null', async () => {
+    const { OperationsReportExportService } = await import('../../../server/services/operations-report/export')
+    const query = { building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'real' as const }
+    const values = async () => {
+      const { buffer } = await OperationsReportExportService.buildWorkbook({} as never, admin, query)
+      const wb = new ExcelJS.Workbook()
+      await wb.xlsx.load(buffer)
+      return wb.worksheets[0]!.getSheetValues()
+    }
+
+    expect(await values()).toContainEqual(expect.arrayContaining(['Chưa có số liệu dòng tiền (cơ sở dữ liệu chưa cập nhật)']))
+
+    getReport.mockResolvedValue({
+      ...report,
+      finance: {
+        revenue: { issued: 0, otherIncomeProfit: 0, total: 0 },
+        collection: { cash: 0, depositOffset: 0, creditOffset: 0, outstanding: 0, reconciles: true },
+        cashFlow: { invoiceCash: 0, depositReceipts: 0, otherContractReceipts: 0, otherIncome: 0, cashIn: 0, refunds: 0, net: 5_300_000 },
+        deposit: { received: 0, appliedToCharges: 0, refunded: 0, heldNow: 1_500_000, heldAsOf: '2099-02-01T00:00:00.000Z' },
+      },
+    })
+    const rows = await values()
+    expect(rows).toContainEqual(expect.arrayContaining(['Thu tiền, dòng tiền và tiền cọc']))
+    expect(rows).toContainEqual(expect.arrayContaining(['Dòng tiền ròng', 5_300_000]))
+    expect(rows).toContainEqual(expect.arrayContaining(['Cọc đang giữ', 1_500_000]))
   })
 })

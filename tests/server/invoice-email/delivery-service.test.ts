@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   resend: vi.fn(),
   listHistory: vi.fn(),
   assertBuildingScope: vi.fn(),
+  isQaBuilding: vi.fn(),
 }))
 
 vi.mock('../../../server/repositories/billing/invoices', () => ({
@@ -37,15 +38,19 @@ vi.mock('../../../server/repositories/invoice-email-deliveries', () => ({
 vi.mock('../../../server/utils/scope', () => ({
   assertBuildingScope: mocks.assertBuildingScope,
 }))
-const writeGuard = vi.hoisted(() => vi.fn())
-vi.mock('../../../server/utils/tenant-facing-write-guard', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../server/utils/tenant-facing-write-guard')>(),
-  assertTenantFacingWriteAllowed: writeGuard,
+vi.mock('../../../server/repositories/buildings/qa', () => ({
+  BuildingQaRepository: { isQaBuilding: mocks.isQaBuilding },
 }))
-const nonprodBlocked = (message = 'blocked') => Object.assign(new Error('blocked'), {
-  statusCode: 403,
-  data: { error: { code: 'NONPROD_WRITE_BLOCKED', message } },
-})
+
+const BUILDING_ID = '0b5f0d3e-1c55-4a77-9d0f-2c3b4d5e6f70'
+
+function previewConfig(allowlisted = '') {
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    deploymentEnv: 'preview',
+    nonprodWriteBuildingIds: allowlisted,
+    public: { invoiceEmailEnabled: true },
+  }))
+}
 
 const user = { id: 'owner-1', app_metadata: { role: 'owner' } } as AuthUser
 
@@ -87,14 +92,16 @@ describe('InvoiceEmailDeliveryService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('can', () => true)
+    mocks.isQaBuilding.mockResolvedValue(false)
     vi.stubGlobal('useRuntimeConfig', () => ({
+      deploymentEnv: 'production',
       public: { invoiceEmailEnabled: true },
     }))
     mocks.findPeriods.mockResolvedValue([
-      buildPeriod({ id: 'period-1', buildingId: 'building-1' }),
+      buildPeriod({ id: 'period-1', buildingId: BUILDING_ID }),
     ])
     mocks.findPeriod.mockResolvedValue(
-      buildPeriod({ id: 'period-1', buildingId: 'building-1' }),
+      buildPeriod({ id: 'period-1', buildingId: BUILDING_ID }),
     )
     mocks.assertBuildingScope.mockResolvedValue(undefined)
     mocks.enqueue.mockResolvedValue({ row: delivery(), reused: false })
@@ -186,6 +193,7 @@ describe('InvoiceEmailDeliveryService', () => {
     )
 
     vi.stubGlobal('useRuntimeConfig', () => ({
+      deploymentEnv: 'production',
       public: { invoiceEmailEnabled: false },
     }))
     await expect(InvoiceEmailDeliveryService.enqueue(
@@ -195,6 +203,7 @@ describe('InvoiceEmailDeliveryService', () => {
     )).rejects.toMatchObject({ statusCode: 409 })
 
     vi.stubGlobal('useRuntimeConfig', () => ({
+      deploymentEnv: 'production',
       public: { invoiceEmailEnabled: true },
     }))
     mocks.assertBuildingScope.mockRejectedValueOnce({ statusCode: 403 })
@@ -207,13 +216,11 @@ describe('InvoiceEmailDeliveryService', () => {
     })
   })
 
-  it('reports the guard message per item and enqueues nothing outside production', async () => {
+  it('refuses to enqueue outside production for an allowlisted building without the QA flag', async () => {
+    previewConfig(BUILDING_ID)
     mocks.findInvoices.mockResolvedValue([buildInvoice({
       id: 'invoice-1', invoiceCode: 'INV-1', billingPeriodId: 'period-1', status: 'issued',
     })])
-    writeGuard.mockImplementationOnce(() => {
-      throw nonprodBlocked('Môi trường phát triển không được gửi email hóa đơn cho tòa nhà thật.')
-    })
     const { InvoiceEmailDeliveryService } = await import(
       '../../../server/services/invoice-email/deliveries'
     )
@@ -225,15 +232,15 @@ describe('InvoiceEmailDeliveryService', () => {
           reason: 'Môi trường phát triển không được gửi email hóa đơn cho tòa nhà thật.',
         }],
       })
-    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice_email.enqueue')
+    expect(mocks.isQaBuilding).toHaveBeenCalledWith(expect.anything(), BUILDING_ID)
     expect(mocks.enqueue).not.toHaveBeenCalled()
   })
 
-  it('blocks resend outside production before calling the resend RPC', async () => {
+  it('refuses to resend outside production for an allowlisted building without the QA flag', async () => {
+    previewConfig(BUILDING_ID)
     mocks.findInvoice.mockResolvedValue(buildInvoice({
       id: 'invoice-1', invoiceCode: 'INV-1', billingPeriodId: 'period-1', status: 'issued',
     }))
-    writeGuard.mockImplementationOnce(() => { throw nonprodBlocked() })
     const { InvoiceEmailDeliveryService } = await import(
       '../../../server/services/invoice-email/deliveries'
     )
@@ -241,8 +248,27 @@ describe('InvoiceEmailDeliveryService', () => {
     await expect(InvoiceEmailDeliveryService.resend(
       { context: {} } as never, user, 'INV-1', { confirm_duplicate: true },
     )).rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
-    expect(writeGuard).toHaveBeenCalledWith(expect.anything(), 'building-1', 'invoice_email.resend')
+    expect(mocks.isQaBuilding).toHaveBeenCalledWith(expect.anything(), BUILDING_ID)
     expect(mocks.resend).not.toHaveBeenCalled()
+  })
+
+  it('allows enqueue and resend in preview when the repository confirms the QA flag', async () => {
+    previewConfig()
+    mocks.isQaBuilding.mockResolvedValue(true)
+    const invoice = buildInvoice({
+      id: 'invoice-1', invoiceCode: 'INV-1', billingPeriodId: 'period-1', status: 'issued',
+    })
+    mocks.findInvoices.mockResolvedValue([invoice])
+    mocks.findInvoice.mockResolvedValue(invoice)
+    const { InvoiceEmailDeliveryService } = await import('../../../server/services/invoice-email/deliveries')
+
+    await expect(InvoiceEmailDeliveryService.enqueue({ context: {} } as never, user, ['INV-1']))
+      .resolves.toMatchObject({ results: [{ status: 'queued' }] })
+    await expect(InvoiceEmailDeliveryService.resend(
+      { context: {} } as never, user, 'INV-1', { confirm_duplicate: true },
+    )).resolves.toMatchObject({ status: 'queued' })
+    expect(mocks.enqueue).toHaveBeenCalledOnce()
+    expect(mocks.resend).toHaveBeenCalledOnce()
   })
 
   it('resends one scoped invoice with an explicit duplicate confirmation', async () => {
@@ -267,7 +293,7 @@ describe('InvoiceEmailDeliveryService', () => {
     expect(mocks.assertBuildingScope).toHaveBeenCalledWith(
       expect.anything(),
       user,
-      'building-1',
+      BUILDING_ID,
       'write',
     )
     expect(mocks.resend).toHaveBeenCalledWith(expect.anything(), {
@@ -306,7 +332,7 @@ describe('InvoiceEmailDeliveryService', () => {
     expect(mocks.assertBuildingScope).toHaveBeenCalledWith(
       expect.anything(),
       user,
-      'building-1',
+      BUILDING_ID,
       'read',
     )
     expect(result[0]).toMatchObject({

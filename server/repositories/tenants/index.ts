@@ -1,4 +1,4 @@
-import { throwIfTenantIdentityViolation, type TenantIdentityField } from './identity-errors'
+import { isTenantCodeViolation, throwIfTenantIdentityViolation, throwTenantCodeConflict, type TenantIdentityField } from './identity-errors'
 import { db as serverSupabaseClient } from '../../utils/db'
 import type { H3Event } from 'h3'
 import type { Tenant, TenantStatus } from '~/types/tenants'
@@ -19,6 +19,7 @@ export interface TenantAccessFacts {
 
 export interface TenantFilters {
   q?: string
+  match_ids?: string[] | null
   building_id?: string
   buildingIds?: string[] | null
   include_ids?: string[]
@@ -59,6 +60,30 @@ interface ContractAssignmentRow {
 interface TenantIdImagePathUpdate {
   id_card_front_path?: string | null
   id_card_back_path?: string | null
+}
+
+// Same-initials creates race on `tenants_code_uq`, which Postgres checks before the identity
+// indexes; retrying with a fresh code surfaces the real identity conflict (or succeeds).
+const TENANT_CODE_ATTEMPTS = 3
+
+function tenantInsertPayload(input: TenantCreateInput) {
+  return {
+    full_name: input.full_name,
+    phone: input.phone,
+    email: input.email ?? null,
+    id_number: input.id_number ?? null,
+    date_of_birth: input.date_of_birth ?? null,
+    permanent_address: input.permanent_address ?? null,
+    notes: input.notes ?? null,
+    gender: input.gender ?? null,
+    occupation: input.occupation ?? null,
+    id_issued_date: input.id_issued_date ?? null,
+    id_issued_place: input.id_issued_place ?? null,
+    id_card_front_path: null,
+    id_card_back_path: null,
+    emergency_contact_name: input.emergency_contact_name ?? null,
+    emergency_contact_phone: input.emergency_contact_phone ?? null,
+  }
 }
 
 function sequenceFromTenantCode(prefix: string, code: string): number {
@@ -220,6 +245,20 @@ async function collectAccessFactRows<T>(
   }
 }
 
+const ACTIVE_ID_PAGE_SIZE = 1000
+
+export async function resolveScopedTenantIds(
+  event: H3Event,
+  scope: { buildingIds: string[], includeIds?: string[], activeScopeOnly?: boolean },
+): Promise<string[]> {
+  let tenantIds = await findTenantIdsForBuildings(event, scope.buildingIds)
+  if (scope.activeScopeOnly) {
+    const facts = await TenantRepository.findAccessFacts(event, tenantIds)
+    tenantIds = tenantIds.filter(id => facts.get(id)?.activeBuildingIds.some(buildingId => scope.buildingIds.includes(buildingId)))
+  }
+  return [...new Set([...tenantIds, ...scope.includeIds ?? []])]
+}
+
 export const TenantRepository = {
   async findAccessFacts(event: H3Event, tenantIds: string[]): Promise<Map<string, TenantAccessFacts>> {
     const ids = [...new Set(tenantIds)]
@@ -291,51 +330,34 @@ export const TenantRepository = {
   async insertMany(event: H3Event, inputs: TenantCreateInput[]): Promise<Tenant[]> {
     if (inputs.length === 0) return []
     const client = await serverSupabaseClient(event)
-    const createdAt = new Date().toISOString()
-    const year = new Date(createdAt).getUTCFullYear()
-    const { data: existingCodes, error: codeError } = await client
-      .from('tenants')
-      .select('code')
-      .like('code', `%-${year}-%`)
-    if (codeError) throwDbError(codeError, 'tenants.insertMany.codes')
+    const year = new Date().getUTCFullYear()
+    for (let attempt = 1; ; attempt++) {
+      const { data: existingCodes, error: codeError } = await client
+        .from('tenants')
+        .select('code')
+        .like('code', `%-${year}-%`)
+      if (codeError) throwDbError(codeError, 'tenants.insertMany.codes')
 
-    const nextByPrefix = new Map<string, number>()
-    for (const row of existingCodes ?? []) {
-      if (!row.code) continue
-      const prefix = row.code.replace(/-\d+$/, '')
-      const sequence = sequenceFromTenantCode(prefix, row.code)
-      nextByPrefix.set(prefix, Math.max(nextByPrefix.get(prefix) ?? 0, sequence + 1))
-    }
-    const payloads = inputs.map((input) => {
-      const initials = nameInitialsFromFullName(input.full_name) || 'kh'
-      const prefix = `${initials}-${year}`
-      const next = nextByPrefix.get(prefix) ?? 1
-      nextByPrefix.set(prefix, next + 1)
-      return {
-        code: `${prefix}-${String(next).padStart(4, '0')}`,
-        full_name: input.full_name,
-        phone: input.phone,
-        email: input.email ?? null,
-        id_number: input.id_number ?? null,
-        date_of_birth: input.date_of_birth ?? null,
-        permanent_address: input.permanent_address ?? null,
-        notes: input.notes ?? null,
-        gender: input.gender ?? null,
-        occupation: input.occupation ?? null,
-        id_issued_date: input.id_issued_date ?? null,
-        id_issued_place: input.id_issued_place ?? null,
-        id_card_front_path: null,
-        id_card_back_path: null,
-        emergency_contact_name: input.emergency_contact_name ?? null,
-        emergency_contact_phone: input.emergency_contact_phone ?? null,
+      const nextByPrefix = new Map<string, number>()
+      for (const row of existingCodes ?? []) {
+        if (!row.code) continue
+        const prefix = row.code.replace(/-\d+$/, '')
+        const sequence = sequenceFromTenantCode(prefix, row.code)
+        nextByPrefix.set(prefix, Math.max(nextByPrefix.get(prefix) ?? 0, sequence + 1))
       }
-    })
-    const { data, error } = await client.from('tenants').insert(payloads as never).select()
-    if (error) {
+      const payloads = inputs.map((input) => {
+        const initials = nameInitialsFromFullName(input.full_name) || 'kh'
+        const prefix = `${initials}-${year}`
+        const next = nextByPrefix.get(prefix) ?? 1
+        nextByPrefix.set(prefix, next + 1)
+        return { code: `${prefix}-${String(next).padStart(4, '0')}`, ...tenantInsertPayload(input) }
+      })
+      const { data, error } = await client.from('tenants').insert(payloads as never).select()
+      if (!error) return (data ?? []).map(mapTenant)
       throwIfTenantIdentityViolation(error)
-      throwDbError(error, 'tenants.insertMany')
+      if (!isTenantCodeViolation(error)) throwDbError(error, 'tenants.insertMany')
+      if (attempt >= TENANT_CODE_ATTEMPTS) throwTenantCodeConflict()
     }
-    return (data ?? []).map(mapTenant)
   },
   async findAll(
     event: H3Event,
@@ -367,13 +389,12 @@ export const TenantRepository = {
       : filters.buildingIds
 
     if (effectiveBuildingIds) {
-      let tenantIds = await findTenantIdsForBuildings(event, effectiveBuildingIds)
-      if (filters.active_scope_only) {
-        const facts = await TenantRepository.findAccessFacts(event, tenantIds)
-        tenantIds = tenantIds.filter(id => facts.get(id)?.activeBuildingIds.some(buildingId => effectiveBuildingIds.includes(buildingId)))
-      }
       const includeIds = !filters.building_id ? (filters.include_ids ?? []) : []
-      const scopedTenantIds = [...new Set([...tenantIds, ...includeIds])]
+      const scopedTenantIds = await resolveScopedTenantIds(event, {
+        buildingIds: effectiveBuildingIds,
+        includeIds,
+        activeScopeOnly: filters.active_scope_only,
+      })
       if (scopedTenantIds.length === 0) {
         return { items: [], total: 0 }
       }
@@ -381,7 +402,11 @@ export const TenantRepository = {
       query = query.in('id', scopedTenantIds)
     }
 
-    if (filters.q) {
+    if (filters.match_ids) {
+      if (filters.match_ids.length === 0) return { items: [], total: 0 }
+      query = query.in('id', filters.match_ids)
+    }
+    else if (filters.q) {
       const term = filters.q.trim().replace(/[,()]/g, '')
       const safeSearch = `full_name.ilike.%${term}%,phone.ilike.%${term}%,code.ilike.%${term}%`
       const sensitiveSearch = `email.ilike.%${term}%,id_number.ilike.%${term}%`
@@ -475,6 +500,22 @@ export const TenantRepository = {
     return findTenantIdsForBuildings(event, buildingIds)
   },
 
+  resolveScopedTenantIds,
+
+  async findAllActiveIds(event: H3Event): Promise<string[]> {
+    const client = await serverSupabaseClient(event)
+    const ids: string[] = []
+    // Advance by the returned size and stop on an empty page: the Data API row cap may be below the page size.
+    while (true) {
+      const { data, error } = await client.from('tenants').select('id')
+        .neq('status', 'archived').order('id', { ascending: true })
+        .range(ids.length, ids.length + ACTIVE_ID_PAGE_SIZE - 1)
+      if (error) throwDbError(error, 'tenants.findAllActiveIds')
+      if (!data || data.length === 0) return ids
+      ids.push(...data.map((row: { id: string }) => row.id))
+    }
+  },
+
   async findUnassignedTenantIds(event: H3Event): Promise<string[]> {
     const client = await serverSupabaseClient(event)
     const { data: contracts, error: contractError } = await client
@@ -548,37 +589,18 @@ export const TenantRepository = {
 
   async insert(event: H3Event, input: TenantCreateInput): Promise<Tenant> {
     const client = await serverSupabaseClient(event)
-    const createdAt = new Date().toISOString()
-    const code = await buildUniqueTenantCode(event, input.full_name, createdAt)
-    const payload = {
-      code,
-      full_name: input.full_name,
-      phone: input.phone,
-      email: input.email ?? null,
-      id_number: input.id_number ?? null,
-      date_of_birth: input.date_of_birth ?? null,
-      permanent_address: input.permanent_address ?? null,
-      notes: input.notes ?? null,
-      gender: input.gender ?? null,
-      occupation: input.occupation ?? null,
-      id_issued_date: input.id_issued_date ?? null,
-      id_issued_place: input.id_issued_place ?? null,
-      id_card_front_path: null,
-      id_card_back_path: null,
-      emergency_contact_name: input.emergency_contact_name ?? null,
-      emergency_contact_phone: input.emergency_contact_phone ?? null,
-    }
-    const { data, error } = await client
-      .from('tenants')
-      .insert(payload as never)
-      .select()
-      .single()
-
-    if (error) {
+    for (let attempt = 1; ; attempt++) {
+      const code = await buildUniqueTenantCode(event, input.full_name, new Date().toISOString())
+      const { data, error } = await client
+        .from('tenants')
+        .insert({ code, ...tenantInsertPayload(input) } as never)
+        .select()
+        .single()
+      if (!error) return mapTenant(data)
       throwIfTenantIdentityViolation(error)
-      throwDbError(error, 'tenants.insert')
+      if (!isTenantCodeViolation(error)) throwDbError(error, 'tenants.insert')
+      if (attempt >= TENANT_CODE_ATTEMPTS) throwTenantCodeConflict()
     }
-    return mapTenant(data)
   },
 
   async update(event: H3Event, id: string, input: TenantUpdateInput): Promise<Tenant> {

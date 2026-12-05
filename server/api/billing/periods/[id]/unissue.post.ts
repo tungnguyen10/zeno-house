@@ -8,6 +8,6 @@ export default defineEventHandler(async (event) => {
 
   const input = await parseBody(event, billingPeriodUnissueSchema)
 
-  const result = await BillingPeriodService.unissue(event, user, id!, input.reason)
+  const result = await BillingPeriodService.unissue(event, user, id!, input.reason, input.operation_id)
   return { data: result }
 })

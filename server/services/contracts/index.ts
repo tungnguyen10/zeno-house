@@ -19,9 +19,11 @@ import { TenantRepository } from '../../repositories/tenants'
 import { TenantAuthorizationService } from '../tenants/authorization'
 import { assertBuildingScope, canDeleteMasterData, getVisibleBuildingIds } from '../../utils/scope'
 import { AuditService } from '../audit'
+import { AuditOperationRepository } from '../../repositories/audit-operations'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { ContractAmendmentRepository } from '../../repositories/contract-amendments'
 import { ContractAmendmentService } from '../contract-amendments'
+import { listMatchIds } from '../search/list-match'
 
 interface ContractDeleteConflictDetails {
   reason?: 'ACTIVE_CONTRACT'
@@ -112,8 +114,12 @@ export const ContractService = {
       tenantId = tenant.id
     }
 
+    const match_tenant_ids = await listMatchIds(event, user, 'contract_tenant', filters.q) ?? undefined
+    const match_room_ids = await listMatchIds(event, user, 'contract_room', filters.q) ?? undefined
     return ContractRepository.findAll(event, {
       ...filters,
+      match_tenant_ids,
+      match_room_ids,
       building_id: buildingId,
       buildingIds,
       room_id: roomId,
@@ -137,13 +143,23 @@ export const ContractService = {
     await assertBuildingScope(event, user, room.buildingId, 'write')
     if (room.status === 'maintenance') throwConflict(`Phòng "${room.roomNumber}" đang bảo trì, không thể tạo hợp đồng`)
 
+    if (room.status === 'archived' && (!input.status || input.status === 'active')) {
+      throwConflict('Phòng đã lưu trữ, không thể lập hợp đồng đang hiệu lực.', { reason: 'ROOM_CONTRACT_UNAVAILABLE' })
+    }
+
     const buildingId = room.buildingId
     await TenantAuthorizationService.assertLinkable(event, user, input.tenant_id, { buildingId, linkToken: input.tenant_link_token })
     for (const occupant of input.occupants ?? []) {
       await TenantAuthorizationService.assertLinkable(event, user, occupant.tenant_id, { buildingId, linkToken: occupant.link_token })
     }
 
-    if (input.status === 'active' || !input.status) {
+    // A retry whose create already committed (e.g. the response timed out) would fail the busy
+    // pre-checks against its own contract; create_contract_full replays it or rejects a foreign actor.
+    const isRetry = input.request_id
+      ? (await AuditOperationRepository.findByKey(event, `contract.create:${input.request_id}`)) !== null
+      : false
+
+    if (!isRetry && (input.status === 'active' || !input.status)) {
       const roomConflict = await ContractRepository.findActiveByRoomId(event, input.room_id)
       if (roomConflict) throwConflict('Phòng này đã có hợp đồng đang hiệu lực')
 
@@ -165,7 +181,7 @@ export const ContractService = {
 
     // Friendly roommate pre-checks for nicer messages; create_contract_full also
     // enforces these atomically (CONTRACT_OCCUPANT_BUSY / _PRIMARY / _LIMIT).
-    for (const occupant of input.occupants ?? []) {
+    for (const occupant of isRetry ? [] : input.occupants ?? []) {
       const asPrimary = await ContractRepository.findActiveByTenantId(event, occupant.tenant_id)
       if (asPrimary) throwConflict('Người ở cùng đang đứng tên hợp đồng khác')
       const asOccupant = await ContractOccupantRepository.findActiveOccupancyByTenant(event, occupant.tenant_id)
@@ -194,6 +210,7 @@ export const ContractService = {
           end_date: input.end_date,
           monthly_rent: resolvedRent,
           deposit: input.deposit ?? 0,
+          ...(input.deposit_received !== undefined && { deposit_received: input.deposit_received }),
           payment_due_day: input.payment_due_day ?? null,
           occupant_count: input.occupant_count ?? 1,
           discount_amount: input.discount_amount ?? 0,
@@ -235,6 +252,7 @@ export const ContractService = {
         entity_id: contract.id,
         correlation_id: correlationId,
         after_data: contract,
+        metadata: { deposit_received: input.deposit_received ?? null },
       })
       for (const occupant of input.occupants ?? []) {
         await AuditService.append(event, user, {
@@ -348,9 +366,9 @@ export const ContractService = {
     //   - active → active but moved to a different room
     if (wasActive && (!willBeActive || roomChanged)) {
       const oldRoom = await RoomRepository.findById(event, existing.roomId)
-      if (oldRoom && oldRoom.status !== 'maintenance') {
-        const releasedRoom = await RoomRepository.update(event, existing.roomId, { status: 'available' })
-        await AuditService.append(event, user, {
+      if (oldRoom?.status === 'occupied') {
+        const releasedRoom = await RoomRepository.reconcileContractOccupancy(event, oldRoom.id, 'available')
+        if (releasedRoom) await AuditService.append(event, user, {
           building_id: oldRoom.buildingId,
           action: AUDIT_ACTIONS.ROOM_UPDATED,
           entity_type: 'room',
@@ -367,9 +385,9 @@ export const ContractService = {
     //   - active → active but reassigned to a different room
     if (willBeActive && (!wasActive || roomChanged)) {
       const newRoom = await RoomRepository.findById(event, newRoomId)
-      if (newRoom && newRoom.status !== 'maintenance') {
-        const occupiedRoom = await RoomRepository.update(event, newRoomId, { status: 'occupied' })
-        await AuditService.append(event, user, {
+      if (newRoom?.status === 'available') {
+        const occupiedRoom = await RoomRepository.reconcileContractOccupancy(event, newRoom.id, 'occupied')
+        if (occupiedRoom) await AuditService.append(event, user, {
           building_id: newRoom.buildingId,
           action: AUDIT_ACTIONS.ROOM_UPDATED,
           entity_type: 'room',

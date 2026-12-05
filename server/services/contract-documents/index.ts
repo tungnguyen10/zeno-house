@@ -10,7 +10,7 @@ import { assertBuildingScope } from '../../utils/scope'
 import { AuditService } from '../audit'
 import { CONTRACT_TEMPLATES, type TemplateManifestEntry } from '../../assets/contract-templates/manifest'
 import { buildContractDocumentData } from './build-data'
-import { collectMissing } from './missing'
+import { collectMissing, type MissingItem } from './missing'
 import { renderDocx } from './render'
 import { gatherContractSources, gatherReadinessSources } from './sources'
 
@@ -28,8 +28,21 @@ async function readTemplateFile(file: string): Promise<Buffer> {
   return Buffer.from(raw)
 }
 
-async function loadTemplate(type: DocType) {
-  const entry = CONTRACT_TEMPLATES[TEMPLATE_KEY_BY_TYPE[type]]
+function templateFor(type: DocType): TemplateManifestEntry {
+  return CONTRACT_TEMPLATES[TEMPLATE_KEY_BY_TYPE[type]]
+}
+
+function templateRef(entry: TemplateManifestEntry) {
+  return { key: entry.key, version: entry.version }
+}
+
+function assertComplete(missing: MissingItem[], entry: TemplateManifestEntry) {
+  if (missing.length > 0) {
+    throwValidationError('Thiếu thông tin để xuất tài liệu', { reason: 'CONTRACT_DOCUMENT_INCOMPLETE', missing, template: templateRef(entry) })
+  }
+}
+
+async function loadTemplate(entry: TemplateManifestEntry) {
   const buffer = await readTemplateFile(entry.file)
   return { buffer, templateKey: entry.key, templateVersion: entry.version }
 }
@@ -74,8 +87,9 @@ export const ContractDocumentService = {
     const contract = await requireContractScope(event, user, identifier, 'read')
     assertContractType(input.type)
     const sources = await gatherContractSources(event, contract.id, new Date().toISOString().slice(0, 10))
-    const missing = collectMissing(sources)
-    return { ready: missing.length === 0, missing }
+    const template = templateFor(input.type)
+    const missing = collectMissing(sources, template)
+    return { ready: missing.length === 0, missing, template: templateRef(template) }
   },
 
   async preview(event: H3Event, user: AuthUser, identifier: string, input: { type: DocType; signed_date: string }): Promise<Buffer> {
@@ -83,11 +97,9 @@ export const ContractDocumentService = {
     const contract = await requireContractScope(event, user, identifier, 'read')
     assertContractType(input.type)
     const sources = await gatherContractSources(event, contract.id, input.signed_date)
-    const missing = collectMissing(sources)
-    if (missing.length > 0) {
-      throwValidationError('Thiếu thông tin để xuất tài liệu', { reason: 'CONTRACT_DOCUMENT_INCOMPLETE', missing })
-    }
-    const { buffer } = await loadTemplate(input.type)
+    const template = templateFor(input.type)
+    assertComplete(collectMissing(sources, template), template)
+    const { buffer } = await loadTemplate(template)
     return renderDocx(buffer, buildContractDocumentData(sources))
   },
 
@@ -110,12 +122,10 @@ export const ContractDocumentService = {
     }
 
     const sources = await gatherContractSources(event, contract.id, input.signed_date)
-    const missing = collectMissing(sources)
-    if (missing.length > 0) {
-      throwValidationError('Thiếu thông tin để xuất tài liệu', { reason: 'CONTRACT_DOCUMENT_INCOMPLETE', missing })
-    }
+    const template = templateFor(input.type)
+    assertComplete(collectMissing(sources, template), template)
 
-    const { buffer: templateBuffer, templateKey, templateVersion } = await loadTemplate(input.type)
+    const { buffer: templateBuffer, templateKey, templateVersion } = await loadTemplate(template)
     const snapshot = buildContractDocumentData(sources)
     const rendered = renderDocx(templateBuffer, snapshot)
 
@@ -225,8 +235,9 @@ export const ContractDocumentService = {
       roomId: input.room_id, tenantId: input.tenant_id, occupantTenantIds: input.occupant_tenant_ids,
     })
     await assertBuildingScope(event, user, buildingId, 'read')
-    const missing = collectMissing(sources)
-    return { ready: missing.length === 0, missing }
+    const template = templateFor('contract')
+    const missing = collectMissing(sources, template)
+    return { ready: missing.length === 0, missing, template: templateRef(template) }
   },
 
   async download(event: H3Event, user: AuthUser, documentId: string): Promise<{ url: string; expiresIn: number }> {

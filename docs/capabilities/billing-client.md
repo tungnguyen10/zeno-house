@@ -452,6 +452,13 @@ Dashboard pending-operation links and building detail billing links SHALL use bu
 - **WHEN** a pending operation item references building slug `toa-a` and period `2026-06`
 - **THEN** its workflow link targets `/billing/toa-a/2026-06`
 
+### Requirement: Exception review links to the row to fix
+The draft grid SHALL show a "Cần xử lý trước khi phát hành" review listing the open blockers (first) and warnings of rows that still need a draft decision (not vacant baseline, not issued, partial or paid), ordered by room number, with human labels instead of raw codes (`BILLING_EXCEPTION_LABELS`, meter suffix "· Điện" / "· Nước"). Each item has one action by code: `missing_current_reading` → "Nhập chỉ số" focuses the meter cell (desktop input or mobile card input); reading adjustments (`missing_previous_reading`, `negative_consumption`, `missing_billing_reference`, `usage_override_applied`) → "Điều chỉnh chỉ số" opens the override modal for that meter; rate codes → "Mở cài đặt giá" (building settings `#basics`); `checkout_required` → "Quyết toán"; `duplicate_invoice` → "Xem hóa đơn"; `occupant_fallback_to_contract` → "Xem người ở" (`#occupants`); anything else, or a non-editable row, opens the row detail drawer. When the target row is hidden by the active filter the filter widens to all rows. The meter comes from `meta.meter_type`.
+
+#### Scenario: Blocker hidden by filter
+- **WHEN** the user activates an exception whose row is not in the filtered list
+- **THEN** the filter switches to all rows and the action lands on that row
+
 ### Requirement: Draft grid optimistic reading feedback
 The billing draft grid SHALL show immediate optimistic feedback for locally edited meter readings without waiting for a full server grid reload.
 

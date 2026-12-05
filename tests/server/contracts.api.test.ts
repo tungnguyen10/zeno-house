@@ -18,6 +18,7 @@ const contractRepoMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../server/utils/checkout-feature', () => ({ checkoutEnabledForBuilding: () => false }))
+vi.mock('../../server/repositories/audit-operations', () => ({ AuditOperationRepository: { findByKey: () => Promise.resolve(null) } }))
 
 const buildingRepoMocks = vi.hoisted(() => ({
   findByIdentifier: vi.fn(),

@@ -9,6 +9,9 @@ const findManyInvoices = vi.fn()
 const findManyPeriods = vi.fn()
 const findInvoice = vi.fn()
 const findPeriod = vi.fn()
+const assertBuildingScope = vi.fn()
+
+vi.mock('../../../server/utils/scope', () => ({ assertBuildingScope }))
 
 vi.mock('#supabase/server', () => ({
   serverSupabaseClient: vi.fn(async () => ({
@@ -50,7 +53,7 @@ function event() {
 /**
  * Tests for `InvoicePaymentService.recordBatch` after the RPC hardening
  * (`billing-transaction-hardening`). The whole write is delegated to the
- * `public.record_bulk_payments` PL/pgSQL function so we mock the rpc client
+ * `public.record_bulk_payments_idempotent` PL/pgSQL function so we mock the rpc client
  * and assert: payload shape, payment row mapping, and CONFLICT-envelope
  * mapping for structured exceptions.
  */
@@ -63,6 +66,7 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     findManyPeriods.mockImplementation(async (_event, ids: string[]) =>
       ids.map(id => buildPeriod({ id, buildingId: 'building-1' })),
     )
+    assertBuildingScope.mockResolvedValue(undefined)
   })
 
   function rowFromPayment(p: ReturnType<typeof buildInvoicePayment>) {
@@ -87,10 +91,11 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     rpcMock.mockResolvedValueOnce({ data: [rowFromPayment(buildInvoicePayment({ amount: 500_000 }))], error: null })
     const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
     const result = await InvoicePaymentService.record({ context: {}, node: { req: { headers: {} } } } as never, user(), before.id, {
-      amount: 500_000, paid_at: '2026-06-02', payment_method: 'cash',
+      amount: 500_000, paid_at: '2026-06-02', payment_method: 'cash', operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
     })
-    expect(rpcMock).toHaveBeenCalledWith('record_bulk_payments', expect.objectContaining({
+    expect(rpcMock).toHaveBeenCalledWith('record_bulk_payments_idempotent', expect.objectContaining({
       p_payments: [expect.objectContaining({ invoice_id: before.id, amount: 500_000 })],
+      p_operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
     }))
     expect(result.invoice.paidAmount).toBe(1_000_000)
   })
@@ -117,7 +122,7 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
 
     expect(rpcMock).toHaveBeenCalledTimes(1)
     const [fnName, args] = rpcMock.mock.calls[0]!
-    expect(fnName).toBe('record_bulk_payments')
+    expect(fnName).toBe('record_bulk_payments_idempotent')
     expect(args).toMatchObject({
       p_actor_id: 'user-1',
       p_payments: [
@@ -244,5 +249,140 @@ describe('InvoicePaymentService.recordBatch (RPC-backed)', () => {
     expect(rpcMock).toHaveBeenCalledTimes(1)
     expect(result.invoiceIds).toEqual(['invoice-A', 'invoice-B'])
     expect(result.totalAmount).toBe(1_200_000)
+  })
+
+  it('passes the caller operation id so a retry replays', async () => {
+    rpcMock.mockResolvedValueOnce({ data: [], error: null })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await InvoicePaymentService.recordBatch(event(), user(), {
+      operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })
+    expect(rpcMock.mock.calls[0]![1]).toMatchObject({ p_operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f' })
+  })
+
+  it('generates an operation id when the caller does not send one', async () => {
+    rpcMock.mockResolvedValueOnce({ data: [], error: null })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })
+    expect(rpcMock.mock.calls[0]![1].p_operation_id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('maps an operation conflict to 409', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'PAYMENT_OPERATION_CONFLICT', code: '23505' } })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await expect(InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      data: {
+        error: {
+          message: 'Mã thao tác thanh toán đã được dùng cho dữ liệu khác. Vui lòng tải lại và thử lại.',
+        },
+      },
+    })
+    await expect(InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })).rejects.not.toMatchObject({
+      data: { error: { details: expect.anything() } },
+    })
+  })
+
+  it('returns 503 instead of a non-idempotent fallback when the rpc is missing', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'Could not find the function', code: 'PGRST202' } })
+    const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+    await expect(InvoicePaymentService.recordBatch(event(), user(), {
+      payments: [{ invoice_id: 'invoice-1', amount: 1_000, payment_date: '2026-06-02' }],
+    })).rejects.toMatchObject({ statusCode: 503 })
+    expect(rpcMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe('record() replay with operation_id past the point of commit', () => {
+    function paidEvent() {
+      return { context: {}, node: { req: { headers: {} } } } as never
+    }
+
+    it('replays a single payment through the rpc when balance is already 0 and period is closed', async () => {
+      const paidInvoice = buildInvoice({
+        id: 'invoice-1',
+        status: 'paid',
+        paidAmount: 500_000,
+        balanceAmount: 0,
+        totalAmount: 500_000,
+      })
+      findInvoice.mockResolvedValueOnce(paidInvoice).mockResolvedValueOnce(paidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: paidInvoice.billingPeriodId, status: 'closed' }))
+      const rpcPayment = buildInvoicePayment({ amount: 500_000 })
+      rpcMock.mockResolvedValueOnce({ data: [rowFromPayment(rpcPayment)], error: null })
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      const result = await InvoicePaymentService.record(paidEvent(), user(), paidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+        operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      })
+
+      expect(rpcMock).toHaveBeenCalledWith('record_bulk_payments_idempotent', expect.objectContaining({
+        p_operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      }))
+      expect(result.payment.id).toBe(rpcPayment.id)
+      expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), user(), 'building-1', 'write')
+    })
+
+    it('rejects the same balance-0 input with a 400 and never calls the rpc when operation_id is absent', async () => {
+      const paidInvoice = buildInvoice({
+        id: 'invoice-1',
+        status: 'paid',
+        paidAmount: 500_000,
+        balanceAmount: 0,
+        totalAmount: 500_000,
+      })
+      findInvoice.mockResolvedValueOnce(paidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: paidInvoice.billingPeriodId, status: 'closed' }))
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      await expect(InvoicePaymentService.record(paidEvent(), user(), paidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+      })).rejects.toMatchObject({ statusCode: 422 })
+      expect(rpcMock).not.toHaveBeenCalled()
+    })
+
+    it('reaches the rpc for a void invoice when operation_id is present', async () => {
+      const voidInvoice = buildInvoice({ id: 'invoice-1', status: 'void', balanceAmount: 0 })
+      findInvoice.mockResolvedValueOnce(voidInvoice).mockResolvedValueOnce(voidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: voidInvoice.billingPeriodId }))
+      const rpcPayment = buildInvoicePayment({ amount: 500_000 })
+      rpcMock.mockResolvedValueOnce({ data: [rowFromPayment(rpcPayment)], error: null })
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      const result = await InvoicePaymentService.record(paidEvent(), user(), voidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+        operation_id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f',
+      })
+
+      expect(rpcMock).toHaveBeenCalledTimes(1)
+      expect(result.payment.id).toBe(rpcPayment.id)
+    })
+
+    it('rejects a void invoice with a 409 and never calls the rpc when operation_id is absent', async () => {
+      const voidInvoice = buildInvoice({ id: 'invoice-1', status: 'void', balanceAmount: 0 })
+      findInvoice.mockResolvedValueOnce(voidInvoice)
+      findPeriod.mockResolvedValueOnce(buildPeriod({ id: voidInvoice.billingPeriodId }))
+
+      const { InvoicePaymentService } = await import('../../../server/services/billing/payments')
+      await expect(InvoicePaymentService.record(paidEvent(), user(), voidInvoice.id, {
+        amount: 500_000,
+        paid_at: '2026-06-02',
+        payment_method: 'cash',
+      })).rejects.toMatchObject({ statusCode: 409 })
+      expect(rpcMock).not.toHaveBeenCalled()
+    })
   })
 })

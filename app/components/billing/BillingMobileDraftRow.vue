@@ -96,6 +96,7 @@ function formatRate(cell: BillingDraftGridUtilityCell | null): string {
             v-if="meterCell(row, type)!.editable"
             type="number"
             number-mode="meter"
+            :data-mobile-reading-cell="`${row.roomId}::${type}`"
             :placeholder="meterUnit(type)"
             :model-value="readingValueOf(row, type)"
             density="compact"

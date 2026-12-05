@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countActiveFinanceRules, deriveAdvancedSteps, deriveSetupSteps, nextSetupStepId, resolveStepHash, summarizeRequiredSteps, type SetupStepsInput } from '~/utils/building-setup-steps'
+import { countActiveFinanceRules, deriveAdvancedSteps, deriveSetupSteps, nextSetupStepId, resolveStepHash, stepForCode, summarizeRequiredSteps, type SetupStepsInput } from '~/utils/building-setup-steps'
 import { READINESS_LABELS } from '~/utils/constants/readiness'
 
 const ready = { ready: true, missing: [] }
@@ -184,4 +184,9 @@ describe('countActiveFinanceRules', () => {
   it('returns 0 for empty settings', () => {
     expect(countActiveFinanceRules({ fixedCosts: [], reserveRates: [], recurringExpenses: [], prepaidExpenses: [] })).toBe(0)
   })
+})
+
+it('routes the new template codes to their settings steps', () => {
+  expect(stepForCode('building.address')).toBe('basics')
+  expect(stepForCode('invoice_profile.bank_name')).toBe('invoice-profile')
 })

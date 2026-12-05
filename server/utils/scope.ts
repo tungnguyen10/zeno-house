@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
+import type { DataScope } from '~/utils/constants/data-scope'
 import { AssignmentRepository } from '../repositories/assignments'
 import { BuildingVisibilityRepository } from '../repositories/buildings/visibility'
 import { getTenantIdForAuthUser } from '../repositories/tenant-portal/links'
@@ -78,6 +79,58 @@ export async function getVisibleBuildingIds(
   return visible
 }
 
+async function getQaBuildingIds(event: H3Event): Promise<string[]> {
+  if (event.context.__qaBuildingIds !== undefined) return event.context.__qaBuildingIds
+  const ids = await BuildingVisibilityRepository.findQaIds(event)
+  event.context.__qaBuildingIds = ids
+  return ids
+}
+
+/** QA and all scopes expose QA data, so only admins may request them. */
+export function assertReportingScopeAllowed(user: AuthUser, dataScope: DataScope): void {
+  if (dataScope === 'real') return
+  if (!can(user, 'reporting.qa-scope')) throwForbidden('Chỉ quản trị viên được xem dữ liệu QA.')
+}
+
+export interface ReportingScope {
+  /** Ids to aggregate; `null` = every building (only when no QA building must be excluded). */
+  buildingIds: string[] | null
+  dataScope: DataScope
+  /** QA buildings inside the caller's visible scope, independent of `dataScope`. */
+  qaBuildingIds: string[]
+}
+
+/**
+ * Reporting scope (R-009): visibility scope narrowed by the QA flag. Never widens
+ * `getVisibleBuildingIds`; `null` is returned only where it already meant "all".
+ */
+export async function getReportingScope(
+  event: H3Event,
+  user: AuthUser,
+  dataScope: DataScope,
+): Promise<ReportingScope> {
+  assertReportingScopeAllowed(user, dataScope)
+  const visible = await getVisibleBuildingIds(event, user)
+  const qaIds = await getQaBuildingIds(event)
+  const qaSet = new Set(qaIds)
+
+  if (visible === null) {
+    if (dataScope === 'all') return { buildingIds: null, dataScope, qaBuildingIds: qaIds }
+    if (dataScope === 'qa') return { buildingIds: qaIds, dataScope, qaBuildingIds: qaIds }
+    if (qaIds.length === 0) return { buildingIds: null, dataScope, qaBuildingIds: [] }
+    const all = await BuildingVisibilityRepository.findVisibleIds(event)
+    return { buildingIds: all.filter(id => !qaSet.has(id)), dataScope, qaBuildingIds: qaIds }
+  }
+
+  const qaInScope = visible.filter(id => qaSet.has(id))
+  const buildingIds = dataScope === 'all'
+    ? visible
+    : dataScope === 'qa'
+      ? qaInScope
+      : visible.filter(id => !qaSet.has(id))
+  return { buildingIds, dataScope, qaBuildingIds: qaInScope }
+}
+
 export async function assertBuildingScope(
   event: H3Event,
   user: AuthUser,
@@ -107,6 +160,8 @@ export async function canDeleteMasterData(
     const buildingIds = await getAssignedBuildingIds(event, user)
     return buildingIds === null || buildingIds.includes(buildingId)
   }
+
+  if (!isManager(user)) return false
 
   const assignment = await AssignmentRepository.findByUserAndBuilding(event, user.id, buildingId)
   return assignment?.can_delete_master_data === true

@@ -58,6 +58,8 @@ function recurring(overrides: Partial<RecurringExpense> = {}): RecurringExpense 
 
 describe('RecurringExpenseService', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     vi.stubGlobal('can', canMock)
     canMock.mockImplementation((user: AuthUser, capability: string) => {

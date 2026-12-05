@@ -76,6 +76,22 @@ export interface OperationsReportSnapshot {
   reserveRate: BuildingReserveFundRate | null
 }
 
+export interface OperationsReportFinanceSnapshot {
+  periodDepositOffset: number
+  periodCreditOffset: number
+  cashInvoicePayments: number
+  cashDepositOffsets: number
+  depositReceipts: number
+  otherContractReceipts: number
+  otherIncomeReceived: number
+  refundsTotal: number
+  depositRefunds: number
+  depositHeldNow: number
+  asOf: string
+}
+
+const FINANCE_RPC = 'operations_report_finance_snapshot'
+
 type InvoiceRow = {
   id: string
   total_amount: number | string
@@ -85,6 +101,43 @@ type InvoiceRow = {
 }
 
 export const OperationsReportRepository = {
+  async fetchFinanceSnapshot(
+    event: H3Event,
+    buildingId: string,
+    periodYear: number,
+    periodMonth: number,
+  ): Promise<OperationsReportFinanceSnapshot | null> {
+    const client = await serverSupabaseClient(event)
+    const { data, error } = await client.rpc(FINANCE_RPC, {
+      p_building_id: buildingId,
+      p_period_year: periodYear,
+      p_period_month: periodMonth,
+    })
+    if (error) {
+      const message = String(error.message ?? '')
+      if ((error.code === 'PGRST202' || error.code === '42883') && message.includes(FINANCE_RPC)) {
+        console.warn('[operations-report] finance snapshot RPC is not deployed yet')
+        return null
+      }
+      throwDbError(error, 'operationsReport.report.fetchFinanceSnapshot')
+    }
+    const row = (data ?? {}) as Record<string, number | string | null | undefined>
+    const n = (key: string) => Number(row[key] ?? 0)
+    return {
+      periodDepositOffset: n('period_deposit_offset'),
+      periodCreditOffset: n('period_credit_offset'),
+      cashInvoicePayments: n('cash_invoice_payments'),
+      cashDepositOffsets: n('cash_deposit_offsets'),
+      depositReceipts: n('deposit_receipts'),
+      otherContractReceipts: n('other_contract_receipts'),
+      otherIncomeReceived: n('other_income_received'),
+      refundsTotal: n('refunds_total'),
+      depositRefunds: n('deposit_refunds'),
+      depositHeldNow: n('deposit_held_now'),
+      asOf: String(row.as_of ?? new Date().toISOString()),
+    }
+  },
+
   async fetchSnapshot(
     event: H3Event,
     buildingId: string,

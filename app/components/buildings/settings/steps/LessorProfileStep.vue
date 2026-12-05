@@ -2,7 +2,7 @@
 import type { BuildingContractProfilePatch } from '~/utils/validators/building-contract-profile'
 
 withDefaults(defineProps<{ submitLabel?: string }>(), { submitLabel: 'Lưu' })
-const emit = defineEmits<{ saved: [] }>()
+const emit = defineEmits<{ saved: []; 'dirty-change': [dirty: boolean] }>()
 const source = useBuildingSettingsSource()
 const authStore = useAuthStore()
 const toast = useToast()
@@ -24,6 +24,7 @@ async function onSave(input: BuildingContractProfilePatch) {
   try {
     await patch(input)
     toast.success('Đã lưu bên cho thuê.')
+    emit('dirty-change', false)
     emit('saved')
   }
   catch {
@@ -40,5 +41,6 @@ async function onSave(input: BuildingContractProfilePatch) {
     :error="error"
     :submit-label="submitLabel"
     @save="onSave"
+    @dirty-change="emit('dirty-change', $event)"
   />
 </template>

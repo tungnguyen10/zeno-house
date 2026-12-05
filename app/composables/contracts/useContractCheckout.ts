@@ -2,6 +2,7 @@ import { getApiErrorMessage } from '~/utils/api-error'
 import type { InvoiceWithCharges } from '~/types/billing'
 import type { ApiSuccess } from '~/types/api'
 import type { CheckoutBundle, CheckoutDraftInput, CheckoutPreview } from '~/types/checkout'
+import { createRetryOperation } from '~/utils/retry-operation'
 import type { CheckoutChargeModesInput } from '~/utils/validators/checkout'
 
 export interface CheckoutRefundInput { amount: number; paid_at: string; payment_method: string; note?: string }
@@ -20,6 +21,7 @@ export interface CheckoutActions {
   approveCredit: (input: CheckoutCreditInput) => Promise<CheckoutBundle>
   saveChargeModes: (input: CheckoutChargeModesInput) => Promise<CheckoutBundle>
   issueFinal: (snapshotHash: string) => Promise<CheckoutBundle>
+  ackDepositShortfall: (reason: string) => Promise<void>
 }
 
 export function useContractCheckout(contractId: MaybeRef<string>) {
@@ -27,6 +29,7 @@ export function useContractCheckout(contractId: MaybeRef<string>) {
   const isLoading = ref(true)
   const error = ref<string | null>(null)
   const operations = new Map<string, string>()
+  const shortfallAckOperation = createRetryOperation()
   const endpoint = () => `/api/contracts/${toValue(contractId)}/checkout`
 
   async function refresh() {
@@ -76,6 +79,17 @@ export function useContractCheckout(contractId: MaybeRef<string>) {
       return response.data
     },
     issueFinal: snapshotHash => mutate('issue-final', { snapshot_hash: snapshotHash }),
+    async ackDepositShortfall(reason) {
+      const amount = bundle.value?.depositShortfall
+      if (!amount || amount <= 0) throw new Error('Không có khoản cọc thiếu để xác nhận.')
+      const trimmed = reason.trim()
+      const operationId = shortfallAckOperation.idFor(`${toValue(contractId)}:${amount}:${trimmed}`)
+      const response = await apiFetch<ApiSuccess<CheckoutBundle>>(`${endpoint()}/deposit-shortfall-ack`, {
+        method: 'POST', body: { operation_id: operationId, amount, reason: trimmed },
+      })
+      shortfallAckOperation.settle()
+      bundle.value = response.data
+    },
   }
 
   if (import.meta.client) refresh()

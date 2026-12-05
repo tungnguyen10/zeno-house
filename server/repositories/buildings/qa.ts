@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { db as serverSupabaseClient } from '../../utils/db'
 
-/** `clone_building_for_qa` RPC result; the RPC is newer than the generated database types. */
+/** Privacy-safe clone RPC result; the RPC is newer than the generated database types. */
 export interface QaCloneRpcResult {
   building_id: string
   source_building_id: string
@@ -17,6 +17,10 @@ const QA_CLONE_ERRORS: Record<string, () => never> = {
   QA_CLONE_NAME_INVALID: () => throwValidationError('Tên tòa QA phải có chữ "QA" và dài 2–100 ký tự.'),
   QA_CLONE_SOURCE_NOT_FOUND: () => throwNotFound('Không tìm thấy tòa nhà'),
   QA_CLONE_SOURCE_IS_QA: () => throwConflict('Không thể tạo bản sao QA từ một tòa QA.', { reason: 'QA_CLONE_SOURCE_IS_QA' }),
+  QA_CLONE_LEGACY_RECONCILIATION_REQUIRED: () => throwConflict(
+    'Yêu cầu này đã được xử lý bằng phiên bản sao chép cũ. Cần kiểm tra bản sao hiện có trước khi tạo lại.',
+    { reason: 'QA_CLONE_LEGACY_RECONCILIATION_REQUIRED' },
+  ),
   QA_CLONE_IDEMPOTENCY_CONFLICT: () => throwConflict(
     'Yêu cầu tạo bản sao QA bị trùng với một thao tác khác. Vui lòng tải lại trang và thử lại.',
     { reason: 'QA_CLONE_IDEMPOTENCY_CONFLICT' },
@@ -28,7 +32,7 @@ const QA_CLONE_ERRORS: Record<string, () => never> = {
 }
 
 /** Errors raised by triggers on copied tables when legacy source data violates a current invariant. */
-const SOURCE_DATA_ERROR = /^(TENANT_BUSY|CHECKOUT_[A-Z_]+|PERIOD_CLOSED_LOCKED|CONTRACT_RENEWED_RECEIPT_LOCKED|CONTRACT_INVENTORY_LOCKED|QA_CLONE_PHONE_EXHAUSTED)$/
+const SOURCE_DATA_ERROR = /^(TENANT_BUSY|CHECKOUT_[A-Z_]+|ROOM_[A-Z_]+|PERIOD_CLOSED_LOCKED|CONTRACT_RENEWED_RECEIPT_LOCKED|CONTRACT_INVENTORY_LOCKED|QA_CLONE_PHONE_EXHAUSTED)$/
 
 function throwQaCloneError(error: { message?: string }): void {
   const message = String(error.message ?? '')
@@ -69,14 +73,21 @@ export const BuildingQaRepository = {
       p_name: input.name,
       p_idempotency_key: input.idempotencyKey,
     } as never
-    const { data, error } = await client.rpc('clone_building_for_qa' as never, args)
+    // Never fall back to the legacy clone: it copies real identity/payment data.
+    const { data, error } = await client.rpc('clone_building_for_qa_sanitized' as never, args)
     if (error) {
+      if (error.code === '42883' || error.code === 'PGRST202') {
+        throw createError({
+          statusCode: 503,
+          data: { error: { code: 'QA_CLONE_NOT_READY', message: 'Chức năng sao chép QA đang chờ xác minh bảo vệ dữ liệu. Vui lòng thử lại sau.' } },
+        })
+      }
       throwQaCloneError(error)
       throwDbError(error, 'buildings.cloneForQa')
     }
     const result = data as QaCloneRpcResult | null
     if (!result?.building_id) {
-      throwInternal(new Error('clone_building_for_qa returned an unexpected shape'), 'buildings.cloneForQa.result')
+      throwInternal(new Error('Privacy-safe clone returned an unexpected shape'), 'buildings.cloneForQa.result')
     }
     return result
   },

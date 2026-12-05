@@ -3,6 +3,7 @@ import type { AuthUser } from '~/types/auth'
 
 const mocks = vi.hoisted(() => ({
   findBuilding: vi.fn(),
+  existsForBuilding: vi.fn(),
   findById: vi.fn(),
   findByBuildingAndCatalog: vi.fn(),
   upsert: vi.fn(),
@@ -21,6 +22,9 @@ vi.mock('../../../server/repositories/building-services', () => ({
     update: mocks.update,
   },
 }))
+vi.mock('../../../server/repositories/service-catalog', () => ({
+  ServiceCatalogRepository: { existsForBuilding: mocks.existsForBuilding },
+}))
 vi.mock('../../../server/services/audit', () => ({ AuditService: { append: mocks.auditAppend } }))
 
 function event() { return { context: {} } as never }
@@ -28,8 +32,11 @@ function user(): AuthUser { return { id: 'admin-1', app_metadata: { role: 'admin
 
 describe('BuildingServiceService audit', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     mocks.findBuilding.mockResolvedValue({ id: 'building-1' })
+    mocks.existsForBuilding.mockResolvedValue(true)
   })
 
   it('audits an upsert with the previous row when it exists', async () => {

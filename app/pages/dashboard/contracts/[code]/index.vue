@@ -98,7 +98,18 @@ async function publishAmendment(amendmentId: string, expectedUpdatedAt: string) 
 const activeOccupantCount = computed(
   () => occupants.value.filter(o => !o.moveOutDate && o.role === 'roommate').length + 1,
 )
-const depositHeld = computed(() => checkoutBundle.value?.enabled ? checkoutBundle.value.depositHeld : (contract.value?.deposit ?? 0))
+// Held deposit is unknown until the checkout bundle loads; contract.deposit is only the agreed amount.
+const depositHeld = computed(() => {
+  const bundle = checkoutBundle.value
+  if (!bundle) return undefined
+  return bundle.enabled ? bundle.depositHeld : (contract.value?.deposit ?? 0)
+})
+const depositReceiptKeys = computed(() => {
+  const bundle = checkoutBundle.value
+  return !checkoutLoading.value && !checkoutError.value && bundle?.enabled
+    ? { agreed: bundle.depositAgreed, received: bundle.depositReceived }
+    : { agreed: undefined, received: undefined }
+})
 watch(payments, () => { if (checkoutBundle.value?.enabled) checkout.refresh() })
 
 const showRenewalForm = ref(false)
@@ -194,6 +205,9 @@ watchEffect(() => {
 // the window entirely between two callbacks), so this walks section positions directly instead.
 const sectionIds = ['overview', 'documents', 'amendments', 'occupants', 'payments', 'services', 'meter-readings', 'handover', 'checkout', 'history']
 const activeSection = ref(sectionIds[0])
+
+// Deep links such as #payments land on the section once, after the contract has rendered.
+useInitialSectionScroll(contract, () => route.hash, sectionIds)
 const SCROLLSPY_OFFSET = 140
 let scrollContainer: HTMLElement | null = null
 
@@ -249,7 +263,9 @@ function sectionLinkClass(sectionId: string) {
 
       <ContractDetailHero
         :contract="contract"
-        :deposit-held="depositHeld"
+        :deposit-held="checkoutLoading || checkoutError ? undefined : depositHeld"
+        :deposit-agreed="depositReceiptKeys.agreed"
+        :deposit-received="depositReceiptKeys.received"
         :can-manage="authStore.can('contracts.update')"
         @edit="navigateTo(`${contractPath(contract)}/edit`)"
         @renew="showRenewalForm = !showRenewalForm"
@@ -398,6 +414,8 @@ function sectionLinkClass(sectionId: string) {
             :occupant-count="occupantsLoading || occupantsError ? undefined : activeOccupantCount"
             :service-count="servicesLoading || servicesError ? undefined : contractServices.length"
             :deposit-held="checkoutLoading || checkoutError ? undefined : depositHeld"
+            :deposit-agreed="depositReceiptKeys.agreed"
+            :deposit-received="depositReceiptKeys.received"
             :loading="isRenewing"
             :api-error="renewalApiError"
             @submit="handleRenew"

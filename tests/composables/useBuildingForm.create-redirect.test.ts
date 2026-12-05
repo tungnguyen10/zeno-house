@@ -9,11 +9,12 @@ const toastSuccess = vi.hoisted(() => vi.fn())
 vi.stubGlobal('apiFetch', apiFetch)
 vi.stubGlobal('navigateTo', navigateTo)
 vi.stubGlobal('clearNuxtData', vi.fn())
-vi.stubGlobal('useAuthStore', () => ({ get canManage() { return canManage.value } }))
+vi.stubGlobal('useAuthStore', () => ({ user: { sub: 'creator' }, get canManage() { return canManage.value } }))
 vi.stubGlobal('useToast', () => ({ success: toastSuccess, error: vi.fn() }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
   canManage.value = true
   apiFetch.mockResolvedValue({ data: { id: 'b-1', slug: 'toa-a' } })
 })

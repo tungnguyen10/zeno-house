@@ -1,3 +1,5 @@
+import type { ContractWithDetails } from '~/types/contracts'
+
 export type RoomStatus = 'available' | 'occupied' | 'maintenance' | 'archived'
 
 export interface Room {
@@ -13,4 +15,9 @@ export interface Room {
   description: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface RoomContext {
+  room: Room
+  activeContract: ContractWithDetails | null
 }

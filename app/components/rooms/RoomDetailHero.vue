@@ -2,6 +2,7 @@
 import type { Building } from '~/types/buildings'
 import type { ContractWithDetails } from '~/types/contracts'
 import type { Room } from '~/types/rooms'
+import { contractCreatePath } from '~/utils/routes/context'
 import { buildingPath } from '~/utils/routes/operational'
 
 const props = defineProps<{
@@ -56,7 +57,7 @@ const roomName = computed(() => {
           <span class="text-base font-semibold text-ui-primary">{{ activeContract ? 'Đang thuê' : 'Trống' }}</span>
           <NuxtLink
             v-if="!activeContract"
-            :to="`/dashboard/contracts/create?room_id=${room.code}`"
+            :to="contractCreatePath({ roomId: room.code })"
             class="text-xs text-ui-accent hover:underline"
           >
             Giao phòng

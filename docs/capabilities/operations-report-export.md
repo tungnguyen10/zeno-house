@@ -64,3 +64,18 @@ The system SHALL share Excel-building and download helpers between billing, oper
 ### Requirement: Independent building receipts
 
 Excel shows the same period collections, allocations, profit metrics and reserve credits as the report. The detailed section lists each active building receipt once with its date, amount and allocation.
+
+### Requirement: Export data scope and finance section
+Export SHALL honor the report data-scope gate. A real building keeps the title and the filename `bao-cao-van-hanh-<building>-<period>.xlsx`. A QA building exports only under `qa` or `all` and is marked: the title gains the suffix " — DỮ LIỆU QA" and the filename is `bao-cao-van-hanh-qa-<building>-<period>.xlsx`. The workbook includes a section "Thu tiền, dòng tiền và tiền cọc" with the finance metrics, each carrying its time-basis note. When the finance block is unavailable the section shows "Chưa có số liệu dòng tiền (cơ sở dữ liệu chưa cập nhật)".
+
+#### Scenario: Real export unchanged
+- **WHEN** a real building is exported under the default scope
+- **THEN** the filename and title are as before and the finance section is added
+
+#### Scenario: QA export is marked
+- **WHEN** an admin exports a QA building with scope `qa` or `all`
+- **THEN** the title and filename carry the QA marking
+
+#### Scenario: QA building under real scope
+- **WHEN** a QA building is exported under the default `real` scope
+- **THEN** the response is 409 `REPORT_DATA_SCOPE_MISMATCH` and no snapshot is read

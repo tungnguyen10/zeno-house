@@ -28,6 +28,7 @@ export const AUDIT_MUTATION_POLICIES: readonly AuditMutationPolicy[] = [
   { routePrefix: 'meter-readings/', actionOwner: 'MeterReadingService', durability: 'transactional' },
   { routePrefix: 'operations-report/', actionOwner: 'OperationsReportService', durability: 'transactional' },
   { routePrefix: 'prepaid-expenses/', actionOwner: 'PrepaidExpenseService', durability: 'transactional' },
+  { routePrefix: 'profit-sharing/', actionOwner: 'ProfitSharingService (audited RPCs)', durability: 'transactional' },
   { routePrefix: 'recurring-expenses/', actionOwner: 'RecurringExpenseService', durability: 'transactional' },
   { routePrefix: 'reserve-fund-rates/', actionOwner: 'ReserveFundRateService', durability: 'transactional' },
   { routePrefix: 'reserve-funds/', actionOwner: 'ReserveFundService', durability: 'transactional' },

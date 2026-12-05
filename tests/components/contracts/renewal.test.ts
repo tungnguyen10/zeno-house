@@ -143,7 +143,7 @@ describe('renewal summary page wiring', () => {
       occupantsLoading: false, occupantsError: null, activeOccupantCount: 0,
       servicesLoading: false, servicesError: null, contractServices: [],
       checkoutLoading: false, checkoutError: null, checkoutBundle: { enabled: false },
-      paymentsLoading: false, paymentsError: null, depositHeld: 0,
+      paymentsLoading: false, paymentsError: null, depositHeld: 0, depositReceiptKeys: { agreed: undefined, received: undefined },
       isRenewing: false, renewalApiError: null, handleRenew: vi.fn(), showRenewalForm: true,
       ...overrides,
     }
@@ -167,6 +167,18 @@ describe('renewal summary page wiring', () => {
   it.each([{ paymentsError: new Error('Failed') }, { paymentsLoading: true }])('uses a successful enabled checkout balance independently of unavailable receipts: %o', paymentState => {
     const form = renderSummary({ checkoutBundle: { enabled: true }, ...paymentState, depositHeld: 1250000 }).findComponent(ContractRenewalForm)
     expect(form.props('depositHeld')).toBe(1250000)
+  })
+  it('explains a held deposit below the agreed amount in the renewal summary', async () => {
+    const form = renderSummary({ checkoutBundle: { enabled: true }, depositHeld: 0, depositReceiptKeys: { agreed: 5000000, received: 0 } }).findComponent(ContractRenewalForm)
+    await newContract(form)
+    expect(form.text().replace(/\u00a0/g, ' ')).toContain('Tiền cọc đang giữ: 0 ₫ (đã nhận 0 ₫ / 5.000.000 ₫).')
+  })
+  it('keeps the legacy summary when the received-deposit keys are absent or complete', async () => {
+    for (const keys of [{ agreed: undefined, received: undefined }, { agreed: 5000000, received: 5000000 }]) {
+      const form = renderSummary({ depositHeld: 5000000, depositReceiptKeys: keys }).findComponent(ContractRenewalForm)
+      await newContract(form)
+      expect(form.text()).not.toContain('đã nhận')
+    }
   })
   it('keeps successful empty data as known zeros', () => {
     const form = renderSummary().findComponent(ContractRenewalForm)

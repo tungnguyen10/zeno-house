@@ -48,3 +48,11 @@ Billing has the deepest coverage because it carries the highest financial risk:
 - SQL/RLS guard assertions
 
 When extending billing, add tests at the rule/service layer first, then add component tests only for meaningful UI state or interaction.
+
+## Risk-based V2 verification
+
+Follow [Project Standards ZS-12 and V1–V8](../architecture/project-standards.md) and the [V2 master regression matrix](../changes/zeno-house-v2-optimization/regression-matrix.md). Run the affected scenario subset with deterministic fictional data; the matrix is a catalog, not proof of execution or a second task checklist. Record exact revision/environment, expected/actual, artifacts and blockers in the [verification record](../changes/zeno-house-v2-optimization/verification.md) or the owning domain change.
+
+Run `npm run knowledge:check` for documentation changes; its checks cover OKF structure and index links only. Review local links outside indices separately. The CI workflow runs install, knowledge, lint, typecheck and `test:coverage`; its coverage include is only `server/services/billing/**`. Configured thresholds are not whole-project measured coverage.
+
+Mocked service tests and static SQL assertions do not prove deployed RPCs, grants, RLS, workers, private Storage, browser/device behavior or backup recovery. Before shared-DB test writes verify QA scope, guard coverage, outbound test recipients and recovery prerequisites in the [risk register](../changes/zeno-house-v2-optimization/risk-register.md). Never infer cloud/restore pass from a green CI run.

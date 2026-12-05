@@ -2,12 +2,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterAll, afterEach } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import BillingPaymentsStep from '../../../app/components/billing/BillingPaymentsStep.vue'
+import UiCombobox from '../../../app/components/ui/UiCombobox.vue'
 import { buildInvoice } from '../../__fixtures__/billing/invoice'
 import { buildPeriod } from '../../__fixtures__/billing/period'
 import type { Invoice } from '../../../app/types/billing'
 
 const openPrint = vi.fn()
 const loadInvoice = vi.fn()
+const recordPayment = vi.fn()
 const stubbedGlobalNames = [
   'useToast',
   'useInvoicePrinting',
@@ -72,6 +74,7 @@ function mountPayments(invoices: Invoice[], status: 'issued' | 'closed' = 'issue
       drafts: null,
     },
     global: {
+      components: { UiCombobox },
       stubs: {
         UiSection: passthrough,
         UiToolbar: passthrough,
@@ -84,8 +87,14 @@ function mountPayments(invoices: Invoice[], status: 'issued' | 'closed' = 'issue
           template: '<button type="button" :disabled="disabled" :title="title" @click="$emit(\'click\', $event)"><slot /></button>',
         }),
         UiStatusBadge: passthrough,
+        UiFilterChips: true,
+        UiEmptyState: true,
+        UiBadge: true,
         UiSelect: passthrough,
-        UiModal: defineComponent({ template: '<div />' }),
+        UiModal: defineComponent({
+          props: ['open', 'title'],
+          template: '<div v-if="open" role="dialog" :aria-label="title"><slot /><slot name="footer" /></div>',
+        }),
         UiConfirmModal: defineComponent({ template: '<div />' }),
         UiDatePicker: passthrough,
         UiInput: passthrough,
@@ -94,6 +103,12 @@ function mountPayments(invoices: Invoice[], status: 'issued' | 'closed' = 'issue
         BillingChargeBreakdown: passthrough,
         BillingBulkPaymentModal: defineComponent({ template: '<div />' }),
         NuxtLink: passthrough,
+        IconCheckSmall: true,
+        IconChevronDown: true,
+        IconChevronRight: true,
+        IconPlus: true,
+        IconSpinner: true,
+        IconX: true,
       },
     },
   })
@@ -117,7 +132,7 @@ beforeEach(() => {
   }))
   vi.stubGlobal('useBillingInvoiceActions', () => ({
     load: loadInvoice,
-    recordPayment: vi.fn(),
+    recordPayment,
     recordBulkPayments: vi.fn(),
     voidInvoice: vi.fn(),
     listPayments: vi.fn(async () => []),
@@ -125,6 +140,23 @@ beforeEach(() => {
 })
 
 describe('BillingPaymentsStep invoice printing', () => {
+  it('records a custom method from the single-payment dropdown', async () => {
+    const wrapper = mountPayments([buildInvoice()])
+    await wrapper.findAll('[data-test="row-invoice-1"] button').find(button => button.text() === 'Đã thu')!.trigger('click')
+    const modal = wrapper.get('[role="dialog"][aria-label="Ghi nhận thanh toán"]')
+    await modal.get('[role="combobox"]').trigger('click')
+    await modal.get('input[type="text"]').setValue('  Ví riêng  ')
+    await modal.get('input[type="text"]').trigger('keydown', { key: 'Enter' })
+    await modal.findAll('button').find(button => button.text() === 'Ghi nhận')!.trigger('click')
+    await flushPromises()
+
+    expect(recordPayment).toHaveBeenCalledWith('inv-2026-05-0001', expect.objectContaining({
+      amount: 3_500_000,
+      payment_method: 'Ví riêng',
+    }))
+    wrapper.unmount()
+  })
+
   it('opens the detail drawer immediately and offers retry when loading fails', async () => {
     const invoice = buildInvoice({ id: 'invoice-issued', invoiceCode: 'INV-1', status: 'issued' })
     let rejectLoad!: (reason: Error) => void

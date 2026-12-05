@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   subject: vi.fn(),
   filename: vi.fn(),
   send: vi.fn(),
+  emailAllowed: vi.fn(),
 }))
 
 vi.mock('../../../server/repositories/invoice-email-deliveries', () => ({
@@ -40,6 +41,7 @@ vi.mock('../../../server/services/invoice-email/html', () => ({
 vi.mock('../../../server/services/invoice-email/resend', () => ({
   ResendInvoiceAdapter: { send: mocks.send },
 }))
+vi.mock('../../../server/services/qa-outbound', () => ({ QaOutboundService: { emailAllowed: mocks.emailAllowed } }))
 
 function delivery(attemptCount = 1, id = 'delivery-1'): InternalInvoiceEmailDeliveryRow {
   return {
@@ -76,6 +78,7 @@ describe('InvoiceEmailDispatcher', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('useRuntimeConfig', () => ({
+      deploymentEnv: 'production',
       resendApiKey: 're_test',
       resendFrom: 'Zeno House <billing@example.test>',
       resendReplyTo: '',
@@ -89,6 +92,15 @@ describe('InvoiceEmailDispatcher', () => {
     mocks.subject.mockReturnValue('Invoice')
     mocks.filename.mockReturnValue('hoa-don-inv-1.pdf')
     mocks.send.mockResolvedValue({ ok: true, providerEmailId: 'resend-1' })
+    mocks.emailAllowed.mockResolvedValue(true)
+  })
+
+  it.each([undefined, '', 'development', 'preview', 'Production'])('does not claim the shared production queue from %s', async (deploymentEnv) => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv, public: { invoiceEmailEnabled: true }, resendApiKey: 're_test', resendFrom: 'billing@example.test' }))
+    const { InvoiceEmailDispatcher } = await import('../../../server/services/invoice-email/dispatcher')
+    await expect(InvoiceEmailDispatcher.run({ context: {} } as never)).resolves.toMatchObject({ skipped: true, reason: 'nonproduction_dispatch_blocked', claimed: 0 })
+    expect(mocks.claim).not.toHaveBeenCalled()
+    expect(mocks.send).not.toHaveBeenCalled()
   })
 
   it('preserves queued work when the global feature is disabled', async () => {
@@ -104,6 +116,16 @@ describe('InvoiceEmailDispatcher', () => {
     await expect(InvoiceEmailDispatcher.run({ context: {} } as never))
       .resolves.toMatchObject({ skipped: true, reason: 'feature_disabled', claimed: 0 })
     expect(mocks.claim).not.toHaveBeenCalled()
+  })
+
+  it('blocks a QA recipient before rendering or sending on every claimed retry', async () => {
+    mocks.claim.mockResolvedValue([delivery(2)])
+    mocks.emailAllowed.mockResolvedValue(false)
+    const { InvoiceEmailDispatcher } = await import('../../../server/services/invoice-email/dispatcher')
+    await expect(InvoiceEmailDispatcher.run({ context: {} } as never)).resolves.toMatchObject({ accepted: 0, failed: 1 })
+    expect(mocks.build).not.toHaveBeenCalled()
+    expect(mocks.send).not.toHaveBeenCalled()
+    expect(mocks.markFailed).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ errorCode: 'qa_recipient_blocked' }))
   })
 
   it('sends with the delivery UUID as stable idempotency key and records acceptance', async () => {

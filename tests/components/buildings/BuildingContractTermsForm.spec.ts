@@ -75,6 +75,27 @@ const savedProfile = {
 }
 
 describe('BuildingContractTermsForm', () => {
+  it('locks all terms controls while saving', async () => {
+    const w = mount(BuildingContractTermsForm, {
+      props: { profile: savedProfile, building: buildingWithSchedule, canEdit: true, saving: false, error: null }, global: { stubs },
+    })
+    await inputByLabel(w, 'Thời hạn (tháng)').setValue('24')
+    await w.setProps({ saving: true })
+    expect(w.find('fieldset').attributes('disabled')).toBeDefined()
+    await w.find('[data-test="deposit-preset-2"]').trigger('click')
+    expect(inputByLabel(w, 'Số tháng cọc').element.value).toBe('1')
+  })
+
+  it('reports dirty terms and keeps them on an unrelated profile refresh', async () => {
+    const w = mount(BuildingContractTermsForm, {
+      props: { profile: savedProfile, building: buildingWithSchedule, canEdit: true, saving: false, error: null }, global: { stubs },
+    })
+    await inputByLabel(w, 'Thời hạn (tháng)').setValue('24')
+    expect(w.emitted('dirty-change')?.at(-1)).toEqual([true])
+    await w.setProps({ profile: { ...savedProfile, lessorFullName: 'Tên vừa cập nhật' } })
+    expect(inputByLabel(w, 'Thời hạn (tháng)').element.value).toBe('24')
+  })
+
   it('prefills suggested values for a null profile', () => {
     const w = mount(BuildingContractTermsForm, {
       props: { profile: null, building: buildingWithSchedule, canEdit: true, saving: false, error: null },

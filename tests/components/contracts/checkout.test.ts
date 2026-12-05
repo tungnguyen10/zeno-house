@@ -7,10 +7,11 @@ import type { WaterPricingType } from '../../../app/types/buildings'
 
 const panel = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })
 const button = defineComponent({ props: ['disabled', 'loading'], setup(p, { slots }) { return () => h('button', { disabled: p.disabled || p.loading }, slots.default?.()) } })
-const stubs = { UiSection: panel, UiSurfacePanel: panel, UiAlert: panel, UiSkeleton: panel, UiButton: button, UiInput: true, UiDatePicker: true, UiTextarea: true, UiSelect: true, UiCheckbox: true, UiConfirmModal: true, NuxtLink: panel }
+const modal = defineComponent({ props: ['open', 'loading'], emits: ['confirm', 'cancel'], setup(p, { slots, emit }) { return () => p.open ? h('div', { 'data-modal': true }, [slots.default?.(), h('button', { 'data-confirm': true, disabled: p.loading, onClick: () => emit('confirm') }, 'ok')]) : null } })
+const stubs = { UiSection: panel, UiSurfacePanel: panel, UiAlert: panel, UiSkeleton: panel, UiButton: button, UiInput: true, UiDatePicker: true, UiTextarea: true, UiSelect: true, UiCheckbox: true, UiConfirmModal: modal, NuxtLink: panel }
 const bundle: CheckoutBundle = { enabled: true, settlementEnabled: true, checkout: { id: 'x', contractId: 'c', buildingId: 'b', actualReturnDate: '2026-10-01', reason: 'Trả phòng', status: 'returned', financialMode: 'settlement', electricity: null, water: null, updatedAt: 'now' }, depositHeld: 3000000, creditHeld: 0, statement: null, refunds: [], sources: [] }
 const preview: CheckoutPreview = { snapshotHash: 'hash', depositHeld: 3000000, creditHeld: 0, existingDebt: 500000, finalChargesTotal: 100000, totalDue: 600000, refundDue: 2400000, additionalDue: 0, depositApplied: 600000, creditApplied: 0, charges: [], invoices: [], blockers: [] }
-const actions = () => ({ loadCorrectionInvoice: vi.fn(), correct: vi.fn(), addCharge: vi.fn(), save: vi.fn(), confirmReturn: vi.fn(), preview: vi.fn(async () => preview), confirm: vi.fn(), refund: vi.fn(), approveCredit: vi.fn(), saveChargeModes: vi.fn(), issueFinal: vi.fn() })
+const actions = () => ({ loadCorrectionInvoice: vi.fn(), correct: vi.fn(), addCharge: vi.fn(), save: vi.fn(), confirmReturn: vi.fn(), preview: vi.fn(async () => preview), confirm: vi.fn(), refund: vi.fn(), approveCredit: vi.fn(), saveChargeModes: vi.fn(), issueFinal: vi.fn(), ackDepositShortfall: vi.fn(async () => {}) })
 function render(overrides = {}) {
   return mount(ContractCheckoutSection, { props: { bundle, loading: false, error: null, contractCode: 'HD-1', canManage: true, canSettle: true, canIssue: true, canRefund: true, actions: actions(), ...overrides }, global: { stubs } })
 }
@@ -121,5 +122,75 @@ describe('ContractCheckoutSection closing readings', () => {
     const wrapper = render({ bundle: { ...draft, checkout: { ...draft.checkout, pricingSnapshot: null } } })
     expect(wrapper.text()).toContain('Điện cuối kỳ (kWh)')
     expect(wrapper.text()).toContain('Nước cuối kỳ (m³)')
+  })
+})
+
+describe('ContractCheckoutSection deposit reconciliation', () => {
+  const deposit = { depositAgreed: 5000000, depositReceived: 4000000, depositShortfall: 1000000, depositShortfallAck: null }
+  const returnedBundle = (extra = {}) => ({ ...bundle, ...deposit, ...extra })
+  const calloutText = 'Mới nhận 4.000.000 ₫ / 5.000.000 ₫ tiền cọc'
+  const norm = (t: string) => t.replace(/\u00a0/g, ' ')
+
+  it('shows agreed, received and held rows only when the keys are present', async () => {
+    for (const [extra, expected] of [[{ ...preview, depositAgreed: 5000000, depositReceived: 4000000 }, true], [preview, false]] as const) {
+      const wrapper = render({ actions: { ...actions(), preview: vi.fn(async () => extra) } })
+      await wrapper.findAll('button').find(b => b.text() === 'Xem bảng tính cuối')!.trigger('click')
+      await flushPromises()
+      expect(wrapper.text().includes('Cọc theo hợp đồng')).toBe(expected)
+      expect(wrapper.text().includes('Cọc đã nhận')).toBe(expected)
+      expect(wrapper.text()).toContain('Cọc đang giữ')
+    }
+  })
+  it('lists the reconciliation blocker with a readable label', async () => {
+    const wrapper = render({ actions: { ...actions(), preview: vi.fn(async () => ({ ...preview, blockers: ['CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED'] })) } })
+    await wrapper.findAll('button').find(b => b.text() === 'Xem bảng tính cuối')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Cần đối soát tiền cọc thực nhận')
+  })
+  it('shows the callout for an unacknowledged shortfall', () => {
+    const wrapper = render({ bundle: returnedBundle() })
+    expect(norm(wrapper.text())).toContain(calloutText)
+    expect(wrapper.text()).toContain('Xác nhận số cọc thực nhận')
+  })
+  it('hides the callout in standard mode, where the shortfall does not block', () => {
+    const standard = returnedBundle({ checkout: { ...bundle.checkout!, financialMode: 'standard' } })
+    expect(render({ bundle: standard }).find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(false)
+  })
+  it('offers the acknowledgement by the refund permission, not the settle permission', () => {
+    const labels = (w: ReturnType<typeof render>) => w.findAll('button').map(b => b.text())
+    expect(labels(render({ bundle: returnedBundle(), canSettle: true, canRefund: false }))).not.toContain('Xác nhận số cọc thực nhận')
+    expect(labels(render({ bundle: returnedBundle(), canSettle: false, canRefund: true }))).toContain('Xác nhận số cọc thực nhận')
+  })
+  it('shows the callout again when the acknowledgement is stale', () => {
+    const wrapper = render({ bundle: returnedBundle({ depositShortfallAck: { amount: 500000, reason: 'cũ', acknowledgedBy: 'u', createdAt: 'now' } }) })
+    expect(wrapper.find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(true)
+  })
+  it('hides the callout without a shortfall or legacy keys', () => {
+    expect(render({ bundle: returnedBundle({ depositShortfall: 0, depositReceived: 5000000 }) }).find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(false)
+    expect(render().find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(false)
+  })
+  it('replaces the callout with a muted line once acknowledged', () => {
+    const wrapper = render({ bundle: returnedBundle({ depositShortfallAck: { amount: 1000000, reason: 'Khách xin trả sau', acknowledgedBy: 'u', createdAt: 'now' } }) })
+    expect(wrapper.find('[data-testid="deposit-shortfall-callout"]').exists()).toBe(false)
+    expect(norm(wrapper.text())).toContain('Đã xác nhận thiếu cọc 1.000.000 ₫: Khách xin trả sau')
+  })
+  it('submits the typed reason and keeps it with the server error on failure', async () => {
+    const ack = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
+    const wrapper = render({ bundle: returnedBundle(), actions: { ...actions(), ackDepositShortfall: ack } })
+    await wrapper.findAll('button').find(b => b.text() === 'Xác nhận số cọc thực nhận')!.trigger('click')
+    expect(norm(wrapper.text())).toContain('Thiếu 1.000.000 ₫ so với hợp đồng')
+    await wrapper.find('[data-confirm]').trigger('click')
+    expect(ack).not.toHaveBeenCalled()
+    wrapper.findAllComponents({ name: 'UiTextarea' }).at(-1)!.vm.$emit('update:modelValue', 'Khách xin trả sau')
+    await flushPromises()
+    await wrapper.find('[data-confirm]').trigger('click')
+    await flushPromises()
+    expect(ack).toHaveBeenCalledWith('Khách xin trả sau')
+    expect(wrapper.find('[data-modal]').exists()).toBe(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    await wrapper.find('[data-confirm]').trigger('click')
+    await flushPromises()
+    expect(ack).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-modal]').exists()).toBe(false)
   })
 })

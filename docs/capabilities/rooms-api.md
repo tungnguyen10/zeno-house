@@ -111,6 +111,7 @@ Room read APIs SHALL support lookup by UUID id and by building identifier plus r
 `server/api/rooms/index.get.ts` SHALL accept optional query params `q: string`, `status: ('available' | 'occupied' | 'maintenance' | 'archived')[]`, `sort: 'room_number' | 'floor' | 'monthly_rent' | 'created_at'` (default `floor` ascending then `room_number` ascending), `order: 'asc' | 'desc'` in addition to existing `building_id`, `floor`, `page`, `limit`. The endpoint SHALL validate query with `roomListQuerySchema`, delegate to service, and preserve the `{ data, meta }` envelope. When `status` is omitted, results SHALL exclude `status='archived'`.
 
 #### Scenario: Search by room number / code / description
+- **NOTE** `q` is accent-insensitive on both sides through `search_match_ids`, which only narrows the building scope the service passes in
 - **WHEN** authenticated user calls `GET /api/rooms?q=a101`
 - **THEN** response includes only rooms whose `room_number`, `code`, or `description` contains "a101" (case-insensitive)
 
@@ -261,3 +262,7 @@ Room service mutation methods SHALL write audit events to `audit_events`.
 #### Scenario: RoomService mutations emit audit events
 - **WHEN** any mutation method on `RoomService` is called
 - **THEN** an audit event is written to `audit_events`
+
+## Phase 01 implementation under verification
+
+The shared Phase 00–01 branch implements safety/workflow changes described in the [Phase 01 design](../changes/zeno-house-v2-optimization/phase01-design.md). These are pending release acceptance; this accepted baseline does not certify their cloud rollout. The [verification record](../changes/zeno-house-v2-optimization/phase01-verification.md) separates source checks from live SQL/browser evidence. Known baseline/source differences and replacement requirements are recorded in the design until acceptance.

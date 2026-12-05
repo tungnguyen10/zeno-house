@@ -152,3 +152,30 @@ The dashboard summary API SHALL compute metrics for all records in the caller's 
 #### Scenario: Repeated scoped request
 - **WHEN** the same resolved scope requests the same current-period summary within the cache window
 - **THEN** the server may reuse the scope-keyed result without changing response data
+
+### Requirement: Dashboard data scope
+The dashboard summary API SHALL accept `data_scope` (`real` | `qa` | `all`, default `real`). The scope only narrows the caller's visibility scope and never widens it. `qa` and `all` require the admin-only capability `reporting.qa-scope`; other roles receive 403 "Chỉ quản trị viên được xem dữ liệu QA.". Hidden buildings stay excluded in every scope. The response `meta` carries `generatedAt`, `dataScope` and `qaBuildingsAvailable` (true only for a caller who may choose a scope and has a QA building in scope). Each `buildingBreakdown` row carries `isQa`.
+
+#### Scenario: Default scope excludes QA
+- **WHEN** an admin requests the summary without `data_scope` and a QA building exists
+- **THEN** the totals aggregate an explicit list of real building ids and exclude the QA building
+
+#### Scenario: QA and all scopes
+- **WHEN** an admin requests `data_scope=qa` or `all`
+- **THEN** `qa` aggregates only QA buildings and `all` aggregates real and QA buildings, still excluding hidden ones
+
+#### Scenario: Non-admin requests a QA scope
+- **WHEN** an owner or manager requests `data_scope=qa` or `all`
+- **THEN** the response is 403 and no summary is computed
+
+#### Scenario: Scope-safe cache
+- **WHEN** two requests differ in resolved building ids, role or data scope
+- **THEN** they never share a cache entry: the key is `dashboard:v2:<UTC day>:<data scope>:<role>:v<data version>:<sha256 of the sorted id list>`, and each entry stores its exact scope fingerprint, which is compared on every hit so a hash collision recomputes (TTL 20 s)
+
+#### Scenario: Write invalidates the cache
+- **WHEN** a successful non-GET `/api/**` request completes on the same instance
+- **THEN** the reporting data version is bumped (captured before the read), so the next summary recomputes; failed mutations do not bump it. Across instances staleness is bounded by the TTL (R12).
+
+#### Scenario: Collected amount is an invoice-settlement metric (R10)
+- **WHEN** the summary reports `paidAmount` and `collectionRate`
+- **THEN** `paidAmount` is Σ `invoices.paid_amount` (it includes deposit and credit offsets). The cash-only view is the operations report finance block (`collection.cash`, `cashFlow`).

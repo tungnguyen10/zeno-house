@@ -26,7 +26,7 @@ describe('BuildingQaRepository.cloneForQa', () => {
     rpc.mockResolvedValue({ data: result, error: null })
 
     await expect((await repository()).cloneForQa({ context: {} } as never, input)).resolves.toEqual(result)
-    expect(rpc).toHaveBeenCalledWith('clone_building_for_qa', {
+    expect(rpc).toHaveBeenCalledWith('clone_building_for_qa_sanitized', {
       p_actor: 'admin-1',
       p_source_building: SOURCE_ID,
       p_name: 'QA - Tòa A',
@@ -39,6 +39,9 @@ describe('BuildingQaRepository.cloneForQa', () => {
     ['QA_CLONE_SOURCE_NOT_FOUND', 404],
     ['QA_CLONE_SOURCE_IS_QA', 409],
     ['QA_CLONE_IDEMPOTENCY_CONFLICT', 409],
+    ['QA_CLONE_LEGACY_RECONCILIATION_REQUIRED', 409],
+    ['ROOM_ACTIVE_CONTRACT_REQUIRED', 409],
+    ['ROOM_UNAVAILABLE_FOR_CONTRACT', 409],
     ['QA_CLONE_SOURCE_CHANGED', 409],
     ['TENANT_BUSY', 409],
     ['CHECKOUT_METER_SCOPE_INVALID', 409],
@@ -49,9 +52,18 @@ describe('BuildingQaRepository.cloneForQa', () => {
     expect(JSON.stringify(error.data)).not.toContain('P0001')
   })
 
-  it('treats any other database error as internal', async () => {
+  it('refuses cloning until the privacy RPC is deployed without calling the legacy RPC', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42883', message: 'function does not exist' } })
-    await expect((await repository()).cloneForQa({ context: {} } as never, input)).rejects.toMatchObject({ statusCode: 500 })
+    await expect((await repository()).cloneForQa({ context: {} } as never, input)).rejects.toMatchObject({ statusCode: 503 })
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc.mock.calls[0]?.[0]).toBe('clone_building_for_qa_sanitized')
+  })
+
+  it('treats other database errors as internal', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'private database detail' } })
+    const error = await (await repository()).cloneForQa({ context: {} } as never, input).catch(e => e)
+    expect(error).toMatchObject({ statusCode: 500 })
+    expect(JSON.stringify(error.data)).not.toContain('private database detail')
   })
 })
 

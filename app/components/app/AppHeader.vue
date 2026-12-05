@@ -6,6 +6,8 @@ const themeActionLabel = computed(() => (
     : 'Chuyển sang giao diện tối'
 ))
 
+const canSearch = computed(() => useAuthStore().can('dashboard.read'))
+
 const headerBack = useAppHeaderBack()
 const headerTitle = useAppHeaderTitle()
 function onBack() {
@@ -55,13 +57,18 @@ function onBack() {
       </ClientOnly>
     </div>
 
-    <div data-global-actions class="pointer-events-auto flex items-center gap-1 lg:gap-2">
+    <!-- Desktop: one floating capsule so the actions read as a single group over page content. -->
+    <div
+      data-global-actions
+      class="pointer-events-auto flex items-center gap-1 lg:rounded-full lg:border lg:border-ui-border lg:bg-ui-surface/85 lg:p-1 lg:shadow-sm lg:backdrop-blur"
+    >
+      <AppGlobalSearch v-if="canSearch" />
       <slot name="status" />
       <UiButton
         variant="ghost"
         icon-only
         data-dashboard-theme-toggle
-        class="min-h-11 min-w-11 lg:min-h-9 lg:min-w-9"
+        class="min-h-11 min-w-11 rounded-full lg:min-h-9 lg:min-w-9"
         :aria-label="themeActionLabel"
         :title="themeActionLabel"
         @click="toggleTheme"

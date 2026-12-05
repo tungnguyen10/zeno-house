@@ -39,3 +39,14 @@ Summary and report APIs SHALL NOT silently truncate business results at implemen
 #### Scenario: Dataset exceeds former limits
 - **WHEN** room, billing-period, invoice, or audit data exceeds a former in-memory limit
 - **THEN** aggregate totals remain correct and paginated collections expose a continuation cursor where applicable
+
+### Requirement: Reporting caches are scope-safe and version-invalidated
+Dashboard and operations report caches SHALL key on the resolved scope and a reporting data version that every successful non-GET `/api/**` response bumps. The operations report loads the finance snapshot RPC in parallel with the main snapshot (a second round trip, not a serial one). Open reports are cached 15 s, closed reports 5 min under the normal key (closed collection figures can still change through payments), and the dashboard 20 s.
+
+#### Scenario: Finance RPC runs in parallel
+- **WHEN** an uncached report is built
+- **THEN** `operations_report_snapshot` and `operations_report_finance_snapshot` are requested concurrently
+
+#### Scenario: Version bump
+- **WHEN** a payment is recorded and the same instance then serves a dashboard or report read
+- **THEN** the read recomputes instead of returning the cached result

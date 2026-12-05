@@ -1,42 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { buildContractDocumentData, type ContractDocumentSources, type DocParty } from '../../../server/services/contract-documents/build-data'
+import { buildContractDocumentData } from '../../../server/services/contract-documents/build-data'
 import { collectMissing } from '../../../server/services/contract-documents/missing'
 import { renderDocx } from '../../../server/services/contract-documents/render'
 import { CONTRACT_TEMPLATES } from '../../../server/assets/contract-templates/manifest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import PizZip from 'pizzip'
+import { contractDocumentSources, docParty } from '../../__fixtures__/contract-document-sources'
 
-const party = (name: string, overrides: Partial<DocParty> = {}): DocParty => ({
-  fullName: name, dateOfBirth: '1990-01-02', permanentAddress: '12 Lê Lợi, Huế',
-  idNumber: '012345678901', idIssuedDate: '2021-05-01', idIssuedPlace: 'Cục CS QLHC', phone: '0901234567', ...overrides,
-})
-
-function sources(overrides: Partial<ContractDocumentSources> = {}): ContractDocumentSources {
-  return {
-    contract: { contractCode: 'HD-2026-001', roomNumber: 'P101', startDate: '2026-11-12', endDate: '2027-11-11', monthlyRent: 3_000_000, deposit: 4_500_000, occupantCount: 3 },
-    building: { name: 'Zeno', address: '1 Nguyễn Huệ', code: 'ZEN', electricityPricingType: 'per_kwh', defaultElectricityRate: 3500, waterPricingType: 'per_m3', defaultWaterRate: 15000, billingGenerationDay: 1, paymentDueDay: 5, gracePeriodDays: 5 } as never,
-    lessor: {
-      buildingId: 'b-1', lessorFullName: 'Chủ Nhà', lessorDateOfBirth: '1975-01-01', lessorPermanentAddress: 'Huế',
-      lessorIdNumber: '012000000001', lessorIdIssuedDate: '2020-01-01', lessorIdIssuedPlace: 'Huế', lessorPhone: '0900000000',
-      lessorIdentityMasked: false, brandName: 'Zeno House', defaultTermMonths: 12, defaultDepositMonths: 1.5,
-      noticeDays: 30, depositRefundDays: 7, renewalMonths: 6, extraOccupantFee: 500000, drillingFee: 50000, fingerprintResetFee: 100000,
-      signedCopies: 2, copiesPerParty: 1, updatedAt: '', updatedBy: null,
-    },
-    invoiceProfile: { bankName: 'VCB', accountHolder: 'CHU NHA', accountNumber: '0123', transferContentTemplate: '{building_code} {room_number} {invoice_code} {period}' },
-    tenant: party('Người Thuê Giả Lập'),
-    occupants: [party('Người Ở A'), party('Người Ở B')],
-    vehicles: [{ id: 'v1', ownerName: 'Người Thuê', plateNumber: '59X1 123.45', vehicleType: 'Xe máy', note: null, sortOrder: 0 }],
-    services: [
-      { name: 'Vệ sinh', pricingType: 'fixed_per_room', amount: 50000, notes: null },
-      { name: 'Giữ xe', pricingType: 'per_vehicle', amount: 100000, notes: 'Ngoài trời' },
-    ],
-    inventory: { sourceContractId: null, sourceContractCode: null, items: [{ id: 'i1', name: 'Giường đơn', quantity: 1, condition: 'good', unitValue: 2_000_000, note: null, sortOrder: 0 }] },
-    handoverDate: '2026-11-12',
-    signedDate: '2026-12-05',
-    ...overrides,
-  }
-}
+const party = docParty
+const sources = contractDocumentSources
 
 function resolvePath(obj: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((a, k) => (a == null ? undefined : (a as Record<string, unknown>)[k]), obj)
@@ -93,7 +66,7 @@ describe('buildContractDocumentData', () => {
 
 describe('collectMissing', () => {
   it('reports all lessor + terms codes when the profile is missing', () => {
-    const missing = collectMissing(sources({ lessor: null }))
+    const missing = collectMissing(sources({ lessor: null }), CONTRACT_TEMPLATES['hop-dong-thue-phong'])
     const codes = missing.map(m => m.code)
     for (const f of ['full_name', 'date_of_birth', 'permanent_address', 'id_number', 'id_issued_date', 'id_issued_place', 'phone']) {
       expect(codes).toContain(`lessor.${f}`)
@@ -108,7 +81,7 @@ describe('collectMissing', () => {
       occupants: [party('Người Ở A'), party('Người Ở B', { idNumber: null })],
       invoiceProfile: null,
       building: { ...sources().building, paymentDueDay: null },
-    }))
+    }), CONTRACT_TEMPLATES['hop-dong-thue-phong'])
     expect(missing.map(m => m.code)).toContain('tenant.id_issued_place')
     const roommate = missing.find(m => m.code === 'occupant[2].id_number')
     expect(roommate).toBeTruthy()
@@ -118,6 +91,6 @@ describe('collectMissing', () => {
   })
 
   it('returns nothing when everything is present', () => {
-    expect(collectMissing(sources())).toEqual([])
+    expect(collectMissing(sources(), CONTRACT_TEMPLATES['hop-dong-thue-phong'])).toEqual([])
   })
 })

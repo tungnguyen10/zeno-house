@@ -14,6 +14,7 @@ export interface InvoiceListScope {
 
 export interface InvoiceListRepositoryFilter extends InvoiceListQuery {
   today: string
+  match_tenant_ids?: string[] | null
 }
 
 function relationObject(value: unknown): Record<string, unknown> | null {
@@ -189,7 +190,11 @@ export const CrossPeriodInvoiceRepository = {
 
     if (filter.tenant_search) {
       const term = filter.tenant_search.replace(/[%(),]/g, '').trim()
-      if (term) {
+      if (filter.match_tenant_ids) {
+        if (filter.match_tenant_ids.length === 0) return { items: [], total: 0 }
+        query = query.in('tenant_id', filter.match_tenant_ids)
+      }
+      else if (term) {
         query = query.or(`tenant_name.ilike.%${term}%,tenant_phone.ilike.%${term}%`)
       }
     }

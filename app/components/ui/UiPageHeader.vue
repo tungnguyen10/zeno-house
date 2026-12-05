@@ -11,7 +11,7 @@ import type { RouteLocationRaw } from 'vue-router'
  *                 the title (icon + label). Use this for detail/workspace
  *                 pages instead of placing a back-button inside #actions.
  *   backLabel   → label shown next to the back-link arrow (default: 'Quay lại')
- *   reserveGlobalActions → default true; false drops `lg:pr-44`
+ *   reserveGlobalActions → default true; false drops `lg:pr-52`
  *   backLink    → default true; false hides the inline link at every width while
  *                 `backTo` still feeds the mobile header arrow
  *
@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div :class="['mb-6 flex flex-wrap items-start gap-3', reserveGlobalActions && 'lg:pr-44']">
+  <div :class="['mb-6 flex flex-wrap items-start gap-3', reserveGlobalActions && 'lg:pr-52']">
     <div class="min-w-[12rem] flex-1">
       <NuxtLink
         v-if="backTo && backLink"

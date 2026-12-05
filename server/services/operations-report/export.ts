@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import ExcelJS from 'exceljs'
 import type { AuthUser } from '~/types/auth'
-import type { OperationsReportQuery } from '~/utils/validators/operations-report'
+import type { OperationsReportViewQuery } from '~/utils/validators/operations-report'
 import {
   EXPENSE_CATEGORY_LABELS,
   FIXED_COST_CATEGORY_LABELS,
@@ -19,15 +19,15 @@ import {
 } from '../../utils/excel'
 import { BuildingRepository } from '../../repositories/buildings'
 import { OperationsReportService } from './report'
-import { assertBuildingScope } from '../../utils/scope'
+import { assertBuildingScope, assertReportingScopeAllowed } from '../../utils/scope'
 
 const COL_COUNT = 5
 
-function periodSlug(query: OperationsReportQuery): string {
+function periodSlug(query: OperationsReportViewQuery): string {
   return `${query.period_year}-${String(query.period_month).padStart(2, '0')}`
 }
 
-function periodTitle(query: OperationsReportQuery): string {
+function periodTitle(query: OperationsReportViewQuery): string {
   return `${String(query.period_month).padStart(2, '0')}/${query.period_year}`
 }
 
@@ -48,9 +48,10 @@ export const OperationsReportExportService = {
   async buildWorkbook(
     event: H3Event,
     user: AuthUser,
-    query: OperationsReportQuery,
+    query: OperationsReportViewQuery,
   ): Promise<{ buffer: Buffer, fileName: string }> {
     if (!can(user, 'operations-report.export')) throwForbidden('Không có quyền xuất báo cáo vận hành')
+    assertReportingScopeAllowed(user, query.data_scope)
 
     const building = await BuildingRepository.findById(event, query.building_id)
     if (!building) throwNotFound('Không tìm thấy tòa nhà')
@@ -72,7 +73,8 @@ export const OperationsReportExportService = {
     ]
 
     sheet.mergeCells('A1:E1')
-    sheet.getCell('A1').value = `BÁO CÁO VẬN HÀNH ${periodTitle(query)}`
+    const qaSuffix = report.isQaBuilding ? ' — DỮ LIỆU QA' : ''
+    sheet.getCell('A1').value = `BÁO CÁO VẬN HÀNH ${periodTitle(query)}${qaSuffix}`
     styleTitleRow(sheet.getRow(1), 18)
     sheet.getRow(1).height = 34
 
@@ -108,6 +110,34 @@ export const OperationsReportExportService = {
       sheet, label, amount,
       label === 'Lợi nhuận theo tiền thu' ? 'Loại trừ khoản thu phân bổ vào quỹ' : '',
     ))
+
+    sheet.addRow([])
+    addSectionTitle(sheet, 'Thu tiền, dòng tiền và tiền cọc')
+    if (report.finance) {
+      const f = report.finance
+      const notReceipt = 'Không phải khoản thu mới'
+      const financeRows: Array<[string, number, string]> = [
+        ['Thu tiền hóa đơn của kỳ', f.collection.cash, 'Tiền khách trả cho hóa đơn kỳ này'],
+        ['Cấn trừ từ tiền cọc', f.collection.depositOffset, notReceipt],
+        ['Cấn trừ tiền có sẵn khác', f.collection.creditOffset, notReceipt],
+        ['Còn nợ', f.collection.outstanding, ''],
+        ['Thu hóa đơn trong tháng', f.cashFlow.invoiceCash, 'Theo ngày thu, mọi kỳ hóa đơn'],
+        ['Thu tiền cọc trong tháng', f.cashFlow.depositReceipts, ''],
+        ['Thu khác theo hợp đồng', f.cashFlow.otherContractReceipts, 'Trả trước, khoản khác'],
+        ['Thu khác của tòa nhà', f.cashFlow.otherIncome, 'Gồm khoản vào quỹ dự phòng'],
+        ['Đã hoàn tiền', f.cashFlow.refunds, ''],
+        ['Dòng tiền ròng', f.cashFlow.net, 'Tổng thu trừ hoàn tiền; chưa trừ chi phí'],
+        ['Cọc nhận trong tháng', f.deposit.received, ''],
+        ['Cọc cấn trừ vào hóa đơn', f.deposit.appliedToCharges, ''],
+        ['Cọc đã hoàn', f.deposit.refunded, ''],
+        ['Cọc đang giữ', f.deposit.heldNow, `Tại thời điểm xuất ${viExportDate()}`],
+      ]
+      financeRows.forEach(([label, amount, note]) => addMoneyRow(sheet, label, amount, note))
+    }
+    else {
+      const row = sheet.addRow(['', 'Chưa có số liệu dòng tiền (cơ sở dữ liệu chưa cập nhật)', '', '', ''])
+      styleTableRow(row, false, COL_COUNT)
+    }
 
     sheet.addRow([])
     addSectionTitle(sheet, 'Doanh thu theo loại')
@@ -195,7 +225,7 @@ export const OperationsReportExportService = {
 
     const arrayBuffer = await wb.xlsx.writeBuffer()
     const buffer = Buffer.from(arrayBuffer as ArrayBuffer)
-    const fileName = `bao-cao-van-hanh-${slugifyName(building.name) || 'building'}-${periodSlug(query)}.xlsx`
+    const fileName = `bao-cao-van-hanh-${report.isQaBuilding ? 'qa-' : ''}${slugifyName(building.name) || 'building'}-${periodSlug(query)}.xlsx`
 
     return { buffer, fileName }
   },

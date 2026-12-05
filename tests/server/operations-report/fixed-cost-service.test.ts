@@ -60,6 +60,8 @@ function fixedCost(overrides: Partial<BuildingFixedCost> = {}): BuildingFixedCos
 
 describe('BuildingFixedCostService', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     findBuildingByIdentifier.mockResolvedValue({ id: 'building-1', name: 'Building 1' })
     assertBuildingScope.mockResolvedValue(undefined)

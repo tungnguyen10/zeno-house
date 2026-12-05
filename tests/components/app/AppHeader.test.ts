@@ -16,6 +16,7 @@ describe('AppHeader', () => {
     vi.stubGlobal('useDashboardTheme', () => ({ resolvedTheme: ref('dark'), toggleTheme }))
     vi.stubGlobal('useAppHeaderBack', () => ref(null))
     vi.stubGlobal('useAppHeaderTitle', () => ref(null))
+    vi.stubGlobal('useAuthStore', () => ({ can: () => false }))
   })
 
   it('renders global status actions before the account menu', () => {
@@ -80,5 +81,22 @@ describe('AppHeader', () => {
 
     await toggle.trigger('click')
     expect(toggleTheme).toHaveBeenCalledOnce()
+  })
+
+  it('renders the search palette first only for viewers who can read the dashboard', () => {
+    vi.stubGlobal('useAuthStore', () => ({ can: (capability: string) => capability === 'dashboard.read' }))
+    const wrapper = mount(AppHeader, {
+      global: {
+        stubs: {
+          UiButton: buttonStub,
+          IconSun: true,
+          IconMoon: true,
+          AppGlobalSearch: defineComponent({ template: '<div data-test="global-search" />' }),
+          AppUserMenu: true,
+        },
+      },
+    })
+
+    expect(wrapper.get('[data-global-actions]').element.firstElementChild).toBe(wrapper.get('[data-test="global-search"]').element)
   })
 })

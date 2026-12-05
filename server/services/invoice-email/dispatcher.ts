@@ -7,6 +7,7 @@ import { InvoiceEmailAssetService } from './assets'
 import { invoiceEmailSubject, renderInvoiceEmailHtml } from './html'
 import { invoicePdfFilename, renderInvoicePdf } from './pdf'
 import { ResendInvoiceAdapter } from './resend'
+import { QaOutboundService } from '../qa-outbound'
 
 const RETRY_DELAYS_MINUTES = [1, 5, 30, 120, 360] as const
 
@@ -42,6 +43,14 @@ async function dispatchOne(
       failedAt: new Date().toISOString(),
       errorCode: 'recipient_missing',
       errorMessage: 'Hoá đơn không có địa chỉ email người nhận',
+    })
+    return 'failed'
+  }
+
+  if (!await QaOutboundService.emailAllowed(event, row.building_id, row.recipient_email)) {
+    await InvoiceEmailDeliveryRepository.markFailed(event, {
+      id: row.id, workerId, failedAt: new Date().toISOString(),
+      errorCode: 'qa_recipient_blocked', errorMessage: 'Người nhận QA chưa được cho phép.',
     })
     return 'failed'
   }
@@ -125,6 +134,11 @@ export const InvoiceEmailDispatcher = {
         retried: 0,
         failed: 0,
       }
+    }
+    // The claim RPC is global on the shared DB. A local worker must not lease
+    // real deliveries, even when a QA building was allowed to enqueue its own.
+    if (runtime.deploymentEnv !== 'production') {
+      return { skipped: true, reason: 'nonproduction_dispatch_blocked', claimed: 0, accepted: 0, retried: 0, failed: 0 }
     }
     if (!runtime.resendApiKey || !runtime.resendFrom) {
       return {

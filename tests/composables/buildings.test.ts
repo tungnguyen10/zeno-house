@@ -7,6 +7,7 @@ const clearNuxtDataMock = vi.hoisted(() => vi.fn())
 vi.stubGlobal('$fetch', fetchMock)
 vi.stubGlobal('clearNuxtData', clearNuxtDataMock)
 vi.stubGlobal('navigateTo', vi.fn(async () => {}))
+vi.stubGlobal('useAuthStore', () => ({ user: { sub: 'creator' }, canManage: true }))
 
 interface FormShape {
   name: string
@@ -16,7 +17,10 @@ interface FormShape {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  if (typeof window !== 'undefined') window.localStorage.clear()
+  if (typeof window !== 'undefined') {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+  }
 })
 
 describe('useBuildingForm — dirty + draft persistence', () => {
@@ -144,24 +148,36 @@ describe('useBuildingForm.submitCreate (atomic)', () => {
     expect(opts.body.request_id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('reuses the same request_id across retries', async () => {
+  it('reuses the same request_id after reload', async () => {
     fetchMock.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ data: { id: 'b-1' } })
     const { useBuildingForm } = await import('../../app/composables/buildings/useBuildingForm')
     const { submitCreate } = useBuildingForm({ draftKey: { mode: 'create' } })
 
     await submitCreate(body)
-    await submitCreate(body)
+    await useBuildingForm({ draftKey: { mode: 'create' } }).submitCreate(body)
 
     expect(fetchMock.mock.calls[0]![1].body.request_id).toBe(fetchMock.mock.calls[1]![1].body.request_id)
   })
 
-  it('shows the nothing-saved message on generic failure', async () => {
+  it('reports an unknown outcome for a lost response', async () => {
     fetchMock.mockRejectedValue(new Error('network'))
     const { useBuildingForm } = await import('../../app/composables/buildings/useBuildingForm')
     const { submitCreate, apiError } = useBuildingForm({ draftKey: { mode: 'create' } })
 
     await submitCreate(body)
-    expect(apiError.value).toBe('Chưa có dữ liệu nào được lưu. Bạn có thể bấm lại để thử.')
+    expect(apiError.value).toContain('Chưa xác nhận được kết quả')
+  })
+
+  it('does not post changed setup after a lost response', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network'))
+    const { useBuildingForm } = await import('../../app/composables/buildings/useBuildingForm')
+    await useBuildingForm().submitCreate(body)
+
+    const recovered = useBuildingForm()
+    await recovered.submitCreate({ ...body, address: '456 Lê Lợi' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(recovered.apiError.value).toContain('nội dung ban đầu')
   })
 
   it('exposes duplicate room numbers from a 409', async () => {

@@ -6,6 +6,7 @@ import type { TenantPushClaimedDelivery, TenantPushFanoutSummary } from '../../r
 import { classifyPushResult, isPushEventTooOld, planRetry, pushPayload, pushTopic } from './push-policy'
 import { TenantWebPushAdapter } from './web-push'
 import type { VapidConfig } from './web-push'
+import { QaOutboundService } from '../qa-outbound'
 
 export const TENANT_PUSH_DEFAULT_BATCH_SIZE = 50
 const MAX_BATCH_SIZE = 500
@@ -108,6 +109,10 @@ async function dispatchOne(context: DispatchContext, row: TenantPushClaimedDeliv
     return recorded('skipped', await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: check.skip_reason }))
   }
 
+  if (!await QaOutboundService.pushAllowed(event, row.notification_id, row.tenant_id, row.subscription_id)) {
+    return recorded('skipped', await TenantPushDeliveryRepository.markSkipped(event, { ...guard, reason: 'qa_recipient_blocked' }))
+  }
+
   const endpoint = normalizedEndpoint(row.endpoint)
   if (!endpoint) {
     return recorded('failed', await TenantPushDeliveryRepository.markFailed(event, { ...guard, errorCode: 'endpoint_not_allowed' }))
@@ -206,6 +211,8 @@ export const TenantPushDispatcher = {
   async run(event: H3Event): Promise<TenantPushDispatchResult> {
     const runtime = useRuntimeConfig(event)
     if (!enabled(runtime.tenantPushDispatchEnabled)) return emptyResult('dispatch_disabled')
+    // Fan-out/claim are global: keep nonproduction away from real queue leases.
+    if (runtime.deploymentEnv !== 'production') return emptyResult('nonproduction_dispatch_blocked')
 
     const vapid: VapidConfig = {
       subject: String(runtime.vapidSubject ?? ''),

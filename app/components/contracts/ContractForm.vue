@@ -4,10 +4,13 @@ import type { Tenant, TenantSummary } from '~/types/tenants'
 import type { Building } from '~/types/buildings'
 import type { ApiSuccess } from '~/types/api'
 import type { ContractWithDetails } from '~/types/contracts'
-import type { MeterReading } from '~/types/meter-readings'
+import { onScopeDispose } from 'vue'
+import { useHandoverSuggestions } from '~/composables/contracts/useHandoverSuggestions'
+import { createLatestGuard } from '~/utils/contracts/latest-guard'
+import { HANDOVER_READING_FIELDS, readRoomInventory, type HandoverReadings } from '~/utils/contracts/handover-prefill'
+import { formatDateOnlyVi } from '~/utils/format/date-only'
 import { formatCurrency } from '~/utils/format/currency'
 import { contractCreateSchema, contractUpdateSchema } from '~/utils/validators/contracts'
-import type { InventoryItem } from '~/types/inventory'
 import type { InventoryItemInput } from '~/utils/validators/inventory'
 
 export interface ContractFormData {
@@ -73,7 +76,7 @@ const emit = defineEmits<{
 }>()
 
 const { data: roomsData } = useFetch<ApiSuccess<Room[]>>('/api/rooms', {
-  query: computed(() => ({ limit: 200 })),
+  query: computed(() => ({ limit: 200, ...(props.showHandover ? { status: 'available' } : {}) })),
 })
 const { data: buildingsData } = useFetch<ApiSuccess<Building[]>>('/api/buildings', {
   query: { limit: 100 },
@@ -126,19 +129,25 @@ function update<K extends keyof ContractFormData>(field: K, value: ContractFormD
   emit('update:modelValue', { ...props.modelValue, [field]: value })
 }
 
-function selectRoom(roomId: string) {
-  const room = availableRooms.value.find(item => item.id === roomId)
+function onRoomSelect(room: Room | null) {
+  const roomId = room?.id ?? ''
+  if (roomId === props.modelValue.room_id) return
   const updates: Partial<ContractFormData> = { room_id: roomId }
   if (room) updates.monthly_rent = String(room.monthlyRent)
-  emit('update:modelValue', { ...props.modelValue, ...updates })
-}
-
-function onRoomSelect(room: Room | null) {
-  if (!room) {
-    update('room_id', '')
-    return
+  if (props.showHandover) {
+    inventoryGuard()
+    inventoryEdited = false
+    Object.assign(updates, {
+      monthly_rent: room ? String(room.monthlyRent) : '',
+      deposit: '',
+      end_date: '',
+      handover_electricity_reading: '',
+      handover_water_reading: '',
+      handover_reading_date: '',
+      inventory: undefined,
+    })
   }
-  selectRoom(room.id)
+  emit('update:modelValue', { ...props.modelValue, ...updates })
 }
 
 function onTenantPicked(tenant: TenantSummary | null) {
@@ -149,56 +158,49 @@ function onTenantPicked(tenant: TenantSummary | null) {
 const tenantLinkToken = ref<string | null>(null)
 
 const handoverRoomId = computed(() => props.showHandover ? props.modelValue.room_id : '')
-
-const { data: latestReadingsData, refresh: refreshLatestReadings } = useFetch<
-  ApiSuccess<{ electricity: MeterReading | null, water: MeterReading | null }>
->('/api/meter-readings/latest', {
-  query: computed(() => ({ room_id: handoverRoomId.value })),
-  immediate: false,
-  watch: false,
+const handoverDate = computed(() => props.modelValue.handover_reading_date || props.modelValue.start_date)
+const { suggestions, loading: readingsLoading, failed: readingsFailed } = useHandoverSuggestions({
+  roomId: () => handoverRoomId.value,
+  handoverDate: () => handoverDate.value,
 })
 
-const previousElectricity = computed(() => latestReadingsData.value?.data?.electricity ?? null)
-const previousWater = computed(() => latestReadingsData.value?.data?.water ?? null)
+function useHandoverReading(meter: keyof HandoverReadings) {
+  const reading = suggestions.value?.[meter]
+  const field = HANDOVER_READING_FIELDS[meter]
+  if (!reading || props.modelValue[field] !== '') return
+  emit('update:modelValue', {
+    ...props.modelValue,
+    [field]: String(reading.readingValue),
+    handover_reading_date: handoverDate.value,
+  })
+}
+
+const previousElectricity = computed(() => suggestions.value?.electricity ?? null)
+const previousWater = computed(() => suggestions.value?.water ?? null)
+
+// An inventory supplied by the parent is already a draft for this room.
+const handoverInventory = computed(() => props.modelValue.inventory ?? [])
+const inventoryGuard = createLatestGuard()
+let inventoryEdited = false
 
 watch(handoverRoomId, async (roomId) => {
-  if (!roomId) {
-    latestReadingsData.value = undefined
-    return
+  const isLatest = inventoryGuard()
+  if (!roomId || props.modelValue.inventory !== undefined) return
+  try {
+    const items = await readRoomInventory(roomId)
+    if (isLatest() && handoverRoomId.value === roomId && !inventoryEdited && props.modelValue.inventory === undefined) {
+      update('inventory', items)
+    }
   }
-  await refreshLatestReadings()
-  const updates: Partial<ContractFormData> = {}
-  if (props.modelValue.handover_electricity_reading === '' && previousElectricity.value) {
-    updates.handover_electricity_reading = String(previousElectricity.value.readingValue)
-  }
-  if (props.modelValue.handover_water_reading === '' && previousWater.value) {
-    updates.handover_water_reading = String(previousWater.value.readingValue)
-  }
-  if (Object.keys(updates).length > 0) {
-    emit('update:modelValue', { ...props.modelValue, ...updates })
-  }
+  catch { /* an empty inventory can be filled manually */ }
 }, { immediate: true })
 
-// Handover inventory: prefill from the room's declared inventory when the room
-// changes; the manager can edit condition/note or drop items for this contract.
-const handoverInventory = computed(() => props.modelValue.inventory ?? [])
-const inventoryRoomLoaded = ref<string | null>(null)
-watch(handoverRoomId, async (roomId) => {
-  if (!roomId || roomId === inventoryRoomLoaded.value) return
-  inventoryRoomLoaded.value = roomId
-  try {
-    const res = await apiFetch<ApiSuccess<InventoryItem[]>>(`/api/rooms/${encodeURIComponent(roomId)}/inventory`)
-    emit('update:modelValue', {
-      ...props.modelValue,
-      inventory: res.data.map(item => ({
-        name: item.name, quantity: item.quantity, condition: item.condition, unit_value: item.unitValue, note: item.note,
-      })),
-    })
-  }
-  catch {
-    // Leave inventory as-is when the room has none or the request fails.
-  }
-})
+function updateInventory(items: InventoryItemInput[]) {
+  inventoryEdited = true
+  update('inventory', items)
+}
+
+onScopeDispose(() => { inventoryGuard() })
 
 const electricityWarning = computed(() => {
   const ref = previousElectricity.value
@@ -260,7 +262,7 @@ function toPayload(data: ContractFormData) {
     notes: data.notes || null,
     handover_electricity_reading: Number(data.handover_electricity_reading),
     handover_water_reading: Number(data.handover_water_reading),
-    handover_reading_date: data.handover_reading_date || undefined,
+    handover_reading_date: data.handover_reading_date || (props.showHandover ? data.start_date : undefined),
   }
 }
 
@@ -572,9 +574,21 @@ const selectedRoomLabel = computed(() => {
             @blur="onBlur('handover_electricity_reading')"
           />
           <p v-if="previousElectricity" class="text-xs text-ui-muted">
-            Số cũ: {{ previousElectricity.readingValue }} kWh (đọc {{ new Date(previousElectricity.readingDate).toLocaleDateString('vi-VN') }})
+            Số tham khảo: {{ previousElectricity.readingValue }} kWh (đọc ngày {{ formatDateOnlyVi(previousElectricity.readingDate) }})
           </p>
-          <p v-else-if="modelValue.room_id" class="text-xs text-ui-muted">Chưa có số trước đó cho phòng này.</p>
+          <p v-else-if="suggestions" class="text-xs text-ui-muted">Chưa có số tham khảo đến ngày bàn giao.</p>
+          <UiButton
+            v-if="suggestions?.electricity && modelValue.handover_electricity_reading === ''"
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="self-start"
+            :disabled="loading"
+            data-test="use-handover-electricity"
+            @click="useHandoverReading('electricity')"
+          >
+            Dùng chỉ số điện tham khảo
+          </UiButton>
           <p v-if="electricityWarning" class="text-xs text-status-warning">{{ electricityWarning }}</p>
         </div>
 
@@ -593,9 +607,21 @@ const selectedRoomLabel = computed(() => {
             @blur="onBlur('handover_water_reading')"
           />
           <p v-if="previousWater" class="text-xs text-ui-muted">
-            Số cũ: {{ previousWater.readingValue }} m3 (đọc {{ new Date(previousWater.readingDate).toLocaleDateString('vi-VN') }})
+            Số tham khảo: {{ previousWater.readingValue }} m³ (đọc ngày {{ formatDateOnlyVi(previousWater.readingDate) }})
           </p>
-          <p v-else-if="modelValue.room_id" class="text-xs text-ui-muted">Chưa có số trước đó cho phòng này.</p>
+          <p v-else-if="suggestions" class="text-xs text-ui-muted">Chưa có số tham khảo đến ngày bàn giao.</p>
+          <UiButton
+            v-if="suggestions?.water && modelValue.handover_water_reading === ''"
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="self-start"
+            :disabled="loading"
+            data-test="use-handover-water"
+            @click="useHandoverReading('water')"
+          >
+            Dùng chỉ số nước tham khảo
+          </UiButton>
           <p v-if="waterWarning" class="text-xs text-status-warning">{{ waterWarning }}</p>
         </div>
       </div>
@@ -610,7 +636,11 @@ const selectedRoomLabel = computed(() => {
         @update:model-value="update('handover_reading_date', $event)"
         @blur="onBlur('handover_reading_date')"
       />
-      <p class="text-xs text-ui-muted">Mặc định lấy theo ngày bắt đầu hợp đồng nếu để trống.</p>
+      <p class="text-xs text-ui-muted">Để trống để dùng ngày bắt đầu hợp đồng.</p>
+      <p class="text-xs text-ui-muted" role="status">
+        <template v-if="readingsLoading">Đang tìm chỉ số tham khảo…</template>
+        <template v-else-if="readingsFailed">Không tải được chỉ số tham khảo. Bạn có thể nhập số đã đọc tại phòng.</template>
+      </p>
     </UiFormSection>
 
     <UiFormSection
@@ -620,7 +650,7 @@ const selectedRoomLabel = computed(() => {
     >
       <InventoryItemsEditor
         :model-value="handoverInventory"
-        @update:model-value="(items) => update('inventory', items)"
+        @update:model-value="updateInventory"
       />
     </UiFormSection>
 

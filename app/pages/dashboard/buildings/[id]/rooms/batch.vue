@@ -4,6 +4,7 @@ import type { Building } from '~/types/buildings'
 import type { Room } from '~/types/rooms'
 import type { InventoryItem } from '~/types/inventory'
 import { buildingSettingsPath } from '~/utils/routes/operational'
+import { roomStatusSchema } from '~/utils/validators/rooms'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -14,32 +15,45 @@ const preview = useQuickRoomPreview({ enabled: true })
 const { data: buildingData } = await useFetch<ApiSuccess<Building>>(() => `/api/buildings/${encodeURIComponent(id)}`)
 const building = computed(() => buildingData.value?.data ?? null)
 
-const { data: roomsData } = await useFetch<ApiSuccess<Room[]> & { meta?: { total?: number } }>(
+const previewLimit = 200
+const { data: roomsData, status: roomsStatus } = await useFetch<ApiSuccess<Room[]> & { meta?: { total?: number } }>(
   '/api/rooms',
-  { query: { building_id: id, limit: 200 } },
+  { query: { building_id: id, limit: previewLimit, status: roomStatusSchema.options } },
 )
-watchEffect(() => {
-  preview.existingRoomNumbers.value = (roomsData.value?.data ?? []).map(room => room.roomNumber)
-})
+const roomsPreviewIncomplete = computed(() =>
+  roomsStatus.value === 'error' || (roomsData.value?.meta?.total ?? 0) > previewLimit,
+)
 
 const { data: templateData } = await useFetch<ApiSuccess<InventoryItem[]>>(
   () => `/api/buildings/${encodeURIComponent(id)}/inventory-template`,
 )
 const templateCount = computed(() => templateData.value?.data?.length ?? 0)
 
-const applyInventory = ref(false)
-watch(templateCount, (n) => { if (n === 0) applyInventory.value = false })
-
-const { submit, loading, apiError, duplicateRoomNumbers } = useRoomBatchCreate(id)
+const { submit, loading, apiError, duplicateRoomNumbers, hasPendingRequest, clearPendingRequest } = useRoomBatchCreate(
+  computed(() => building.value?.id ?? id),
+)
+const resetPendingOpen = ref(false)
 watch(duplicateRoomNumbers, value => preview.markServerDuplicates(value))
+watchEffect(() => {
+  // Recovery must allow resending rooms that may now exist because the first request committed.
+  preview.existingRoomNumbers.value = hasPendingRequest.value
+    ? []
+    : (roomsData.value?.data ?? []).map(room => room.roomNumber)
+})
+
+const applyInventory = ref(false)
+watch([templateCount, hasPendingRequest], ([count, pending]) => {
+  if (count === 0 && !pending) applyInventory.value = false
+})
 
 const canCreate = computed(() => authStore.can('rooms.create'))
+const roomPayload = computed(() => preview.toPayload())
+const cannotSubmit = computed(() => !building.value || !!preview.generatorError.value
+  || roomPayload.value.length === 0 || preview.duplicateRoomNumbers.value.length > 0)
 
 async function onSubmit() {
-  if (preview.duplicateRoomNumbers.value.length > 0) return
-  const rooms = preview.toPayload()
-  if (rooms.length === 0) return
-  await submit({ rooms, apply_inventory: applyInventory.value })
+  if (!canCreate.value || cannotSubmit.value) return
+  await submit({ rooms: roomPayload.value, apply_inventory: applyInventory.value })
 }
 </script>
 
@@ -58,12 +72,20 @@ async function onSubmit() {
     <UiAlert v-else-if="apiError" severity="danger" class="mb-4">{{ apiError }}</UiAlert>
 
     <div v-if="canCreate" class="space-y-5">
+      <UiAlert v-if="!building" severity="warning">Không tải được thông tin tòa nhà.</UiAlert>
+      <UiAlert v-if="hasPendingRequest && !loading" severity="warning">
+        <p>Hãy gửi lại đúng danh sách phòng và tùy chọn nội thất ban đầu, hoặc kiểm tra danh sách phòng trước khi tạo mới.</p>
+        <UiButton variant="secondary" size="sm" class="mt-2" @click="resetPendingOpen = true">Đã kiểm tra kết quả</UiButton>
+      </UiAlert>
+      <UiAlert v-else-if="roomsPreviewIncomplete" severity="info">
+        Bản xem trước chỉ đối chiếu tối đa {{ previewLimit }} phòng. Hệ thống vẫn kiểm tra trùng khi tạo phòng.
+      </UiAlert>
       <RoomBatchGenerator :preview="preview" />
 
       <div class="rounded-lg border border-ui-border p-3">
         <UiCheckbox
           v-model="applyInventory"
-          :disabled="templateCount === 0"
+          :disabled="templateCount === 0 && !hasPendingRequest"
           :label="`Áp dụng nội thất mẫu (${templateCount} món)`"
         />
         <p v-if="templateCount === 0" class="mt-1 text-xs text-ui-muted">
@@ -80,12 +102,21 @@ async function onSubmit() {
         </UiButton>
         <UiButton
           :loading="loading"
-          :disabled="preview.toPayload().length === 0 || preview.duplicateRoomNumbers.value.length > 0"
+          :disabled="cannotSubmit"
           @click="onSubmit"
         >
-          Tạo {{ preview.toPayload().length }} phòng
+          {{ hasPendingRequest ? 'Thử lại yêu cầu' : `Tạo ${roomPayload.length} phòng` }}
         </UiButton>
       </div>
     </div>
+
+    <UiConfirmModal
+      :open="resetPendingOpen"
+      title="Bắt đầu yêu cầu tạo phòng mới?"
+      message="Chỉ tiếp tục sau khi đã kiểm tra danh sách phòng. Nếu yêu cầu trước đã thành công, hãy chọn các phòng vẫn cần tạo."
+      confirm-label="Bắt đầu yêu cầu mới"
+      @confirm="clearPendingRequest(); resetPendingOpen = false"
+      @cancel="resetPendingOpen = false"
+    />
   </div>
 </template>

@@ -46,6 +46,11 @@ export const checkoutRefundSchema = z.object({
   payment_method: z.string().trim().min(1, 'Chọn phương thức hoàn tiền').max(100),
   note: z.string().trim().max(500).nullable().optional(),
 }).strict()
+export const checkoutDepositShortfallAckSchema = z.object({
+  operation_id: operationId,
+  amount: money.positive('Số tiền phải lớn hơn 0'),
+  reason: z.string().trim().min(1, 'Nhập lý do xác nhận thiếu cọc').max(500),
+}).strict()
 export const checkoutCreditSchema = z.object({
   operation_id: operationId,
   payment_id: z.string().uuid(),
@@ -71,6 +76,7 @@ export type CheckoutReturnInput = z.infer<typeof checkoutReturnSchema>
 export type CheckoutConfirmInput = z.infer<typeof checkoutConfirmSchema>
 export type CheckoutChargeModesInput = z.infer<typeof checkoutChargeModesSchema>
 export type CheckoutRefundInput = z.infer<typeof checkoutRefundSchema>
+export type CheckoutDepositShortfallAckInput = z.infer<typeof checkoutDepositShortfallAckSchema>
 export type CheckoutCreditInput = z.infer<typeof checkoutCreditSchema>
 export type CheckoutChargeInput = z.infer<typeof checkoutChargeSchema>
 export type CheckoutCorrectionInput = z.infer<typeof checkoutCorrectionSchema>

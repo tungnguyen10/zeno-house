@@ -47,6 +47,15 @@ describe('UiCombobox', () => {
     expect(wrapper.get('button[aria-label="Xóa lựa chọn"]').exists()).toBe(true)
   })
 
+  it('names the trigger with ariaLabel when no visible label is rendered', () => {
+    const wrapper = mount(UiCombobox<Option>, {
+      props: { modelValue: null, options, optionKey: o => o.id, optionLabel: o => o.label, ariaLabel: 'Hình thức' },
+      global: { stubs: { IconChevronDown: true } },
+    })
+
+    expect(wrapper.get('[role="combobox"]').attributes('aria-label')).toBe('Hình thức')
+  })
+
   it('clears the value without opening the dropdown', async () => {
     const wrapper = mountCombobox()
 

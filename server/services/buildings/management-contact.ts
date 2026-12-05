@@ -7,6 +7,7 @@ import { BuildingRepository } from '../../repositories/buildings'
 import { BuildingManagementContactRepository } from '../../repositories/buildings/management-contact'
 import { AuditService } from '../audit'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 
 export const BuildingManagementContactService = {
   /** Owners and assigned managers publish the building's management phone/Zalo for tenants. */
@@ -20,6 +21,7 @@ export const BuildingManagementContactService = {
     const building = await BuildingRepository.findByIdentifier(event, buildingIdentifier)
     if (!building) throwNotFound('Không tìm thấy tòa nhà')
     await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
 
     const saved = await BuildingManagementContactRepository.update(event, building.id, {
       phone: input.management_contact_phone,

@@ -181,7 +181,7 @@ Building list and detail API responses SHALL include `slug` and building service
 
 #### Scenario: Search by name match
 - **WHEN** authenticated user calls `GET /api/buildings?q=sunrise`
-- **THEN** response includes only buildings whose name, address, or code contains "sunrise" (case-insensitive)
+- **THEN** response includes only buildings whose name, address, or code contains "sunrise" (case-insensitive and accent-insensitive: `dao duy` finds `Đào Duy Anh`)
 
 #### Scenario: Filter by single status
 - **WHEN** authenticated user calls `GET /api/buildings?status=active`
@@ -373,3 +373,6 @@ Building create/update payloads SHALL support optional `operational_start_year` 
 - **WHEN** a tenant, or a manager not assigned to the building, sends the request
 - **THEN** it is rejected with 403
 
+## Phase 01 implementation under verification
+
+The shared Phase 00–01 branch implements safety/workflow changes described in the [Phase 01 design](../changes/zeno-house-v2-optimization/phase01-design.md). These are pending release acceptance; this accepted baseline does not certify their cloud rollout. The [verification record](../changes/zeno-house-v2-optimization/phase01-verification.md) separates source checks from live SQL/browser evidence. Known baseline/source differences and replacement requirements are recorded in the design until acceptance.

@@ -8,6 +8,7 @@ describe('default layout dashboard theme lifecycle', () => {
     const initialize = vi.fn()
     const dispose = vi.fn()
     vi.stubGlobal('useDashboardTheme', () => ({ initialize, dispose }))
+    vi.stubGlobal('useDashboardDataScope', () => ref('real'))
     vi.stubGlobal('useDashboardSummary', () => ({
       summary: ref(null),
       isLoading: ref(false),

@@ -42,6 +42,8 @@ function event() {
 
 describe('ServiceCatalogService', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     buildingRepo.findByIdentifier.mockResolvedValue({ id: 'building-1', slug: 'toa-a' })
     assignmentRepo.findBuildingIdsByUser.mockResolvedValue(['building-1'])

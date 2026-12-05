@@ -65,6 +65,28 @@ describe('GET /api/audit', () => {
     expect(auditRepo.listByBuilding).toHaveBeenCalled()
   })
 
+  it('hides profit-sharing events from managers and rejects an explicit filter', async () => {
+    requireAuthMock.mockResolvedValue({ id: 'm', app_metadata: { role: 'manager' } })
+    const { default: handler } = await import('../../../server/api/audit/index.get')
+    await handler(event({ building_id: 'b-1' }))
+    expect(auditRepo.listByBuilding).toHaveBeenCalledWith(
+      expect.anything(),
+      'b-1',
+      expect.objectContaining({
+        excludeEntityTypes: ['building_profit_share_plan', 'building_profit_allocation', 'building_profit_distribution'],
+      }),
+    )
+    const err = await expectError(Promise.resolve(handler(event({ building_id: 'b-1', entity_type: 'building_profit_allocation' }))))
+    expect(err.statusCode).toBe(403)
+  })
+
+  it('does not exclude profit-sharing events for owners', async () => {
+    requireAuthMock.mockResolvedValue({ id: 'o', app_metadata: { role: 'owner' } })
+    const { default: handler } = await import('../../../server/api/audit/index.get')
+    await handler(event({ building_id: 'b-1', entity_type: 'building_profit_distribution' }))
+    expect(auditRepo.listByBuilding.mock.calls[0]![2].excludeEntityTypes).toBeUndefined()
+  })
+
   it('forwards entity filters to the repository', async () => {
     requireAuthMock.mockResolvedValue({ id: 'a', app_metadata: { role: 'admin' } })
     const { default: handler } = await import('../../../server/api/audit/index.get')

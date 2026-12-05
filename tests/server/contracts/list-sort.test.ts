@@ -60,4 +60,18 @@ describe('ContractRepository.findAll sort', () => {
     expect(query.order.mock.calls.map(call => call[0]))
       .toEqual(['start_date', 'created_at', 'id'])
   })
+
+  it('uses matched tenant and room ids instead of the ilike lookups and keeps contract_code ilike', async () => {
+    const query = listQuery()
+    const { ContractRepository } = await import('../../../server/repositories/contracts')
+
+    await ContractRepository.findAll({} as never, {
+      q: 'nguyen', match_tenant_ids: ['t-1'], match_room_ids: [], buildingIds: ['building-1'],
+    })
+
+    expect(mocks.from).toHaveBeenCalledTimes(1)
+    expect(mocks.from).toHaveBeenCalledWith('contract_browse_rows')
+    expect(query.or).toHaveBeenCalledWith('contract_code.ilike.%nguyen%,tenant_id.in.(t-1)')
+    expect(query.in).toHaveBeenCalledWith('building_id', ['building-1'])
+  })
 })

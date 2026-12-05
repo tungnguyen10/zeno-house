@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyApiNamespace } from '../../server/utils/api-namespace'
 
 vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
@@ -10,11 +10,10 @@ let namespaceMiddleware: (event: {
   context: Record<string, unknown>
 }) => void
 
-beforeAll(async () => {
+beforeEach(async () => {
+  // The middleware keeps a short-lived validated-account cache; start each test cold.
+  vi.resetModules()
   namespaceMiddleware = (await import('../../server/middleware/02.namespace')).default as typeof namespaceMiddleware
-})
-
-beforeEach(() => {
   userRepo.getAuthAccount.mockResolvedValue({
     role: 'tenant',
     deletedAt: null,
@@ -79,6 +78,7 @@ describe('API namespace classification', () => {
     ['/api/buildings', 'manager', 'internal'],
     ['/api/tenant/profile', 'tenant', 'tenant'],
   ])('allows %s for a %s user', async (path, role, expected) => {
+    userRepo.getAuthAccount.mockResolvedValue({ role, deletedAt: null, bannedUntil: null, tenantOnboardingStage: null })
     const event = {
       path,
       context: { user: { app_metadata: { role } } },
@@ -86,6 +86,48 @@ describe('API namespace classification', () => {
 
     await expect(Promise.resolve(namespaceMiddleware(event))).resolves.toBeUndefined()
     expect(event.context.apiNamespace).toBe(expected)
+  })
+
+  it.each(['admin', 'owner', 'manager'] as const)('rejects a revoked %s account even when its JWT role remains valid', async (role) => {
+    const event = { path: '/api/rooms', context: { user: { id: 'revoked', app_metadata: { role } } } }
+    for (const account of [null,
+      { role, deletedAt: '2026-01-01', bannedUntil: null },
+      { role, deletedAt: null, bannedUntil: '2999-01-01T00:00:00Z' },
+      { role: 'tenant', deletedAt: null, bannedUntil: null },
+    ]) {
+      userRepo.getAuthAccount.mockResolvedValueOnce(account)
+      await expect(Promise.resolve(namespaceMiddleware(event))).rejects.toMatchObject({ statusCode: 404 })
+    }
+  })
+
+  it('reuses a valid account briefly across requests, then re-reads it', async () => {
+    vi.useFakeTimers()
+    try {
+      userRepo.getAuthAccount.mockClear()
+      userRepo.getAuthAccount.mockResolvedValue({ role: 'owner', deletedAt: null, bannedUntil: null, tenantOnboardingStage: null })
+      const request = () => ({ path: '/api/rooms', context: { user: { id: 'cached-owner', app_metadata: { role: 'owner' } } } })
+
+      await namespaceMiddleware(request())
+      await namespaceMiddleware(request())
+      expect(userRepo.getAuthAccount).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(31_000)
+      await namespaceMiddleware(request())
+      expect(userRepo.getAuthAccount).toHaveBeenCalledTimes(2)
+    }
+    finally { vi.useRealTimers() }
+  })
+
+  it('never caches a lookup failure or a rejected account', async () => {
+    userRepo.getAuthAccount.mockClear()
+    const event = () => ({ path: '/api/rooms', context: { user: { id: 'flaky-owner', app_metadata: { role: 'owner' } } } })
+    userRepo.getAuthAccount.mockRejectedValueOnce(new Error('auth down'))
+    await expect(Promise.resolve(namespaceMiddleware(event()))).rejects.toThrow('auth down')
+    userRepo.getAuthAccount.mockResolvedValueOnce({ role: 'owner', deletedAt: '2026-01-01', bannedUntil: null })
+    await expect(Promise.resolve(namespaceMiddleware(event()))).rejects.toMatchObject({ statusCode: 404 })
+    userRepo.getAuthAccount.mockResolvedValueOnce({ role: 'owner', deletedAt: null, bannedUntil: null, tenantOnboardingStage: null })
+    await expect(Promise.resolve(namespaceMiddleware(event()))).resolves.toBeUndefined()
+    expect(userRepo.getAuthAccount).toHaveBeenCalledTimes(3)
   })
 
   it('allows a missing-role session only into the auth API namespace', () => {

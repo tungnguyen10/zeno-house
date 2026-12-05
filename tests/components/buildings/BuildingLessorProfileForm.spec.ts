@@ -65,6 +65,28 @@ const masked = {
 }
 
 describe('BuildingLessorProfileForm', () => {
+  it('locks editing and ignores a delayed scanner result while saving', async () => {
+    const w = mount(BuildingLessorProfileForm, {
+      props: { profile: null, canEdit: true, saving: false, error: null }, global: { stubs },
+    })
+    await w.find('[data-test="lessor-full-name"] input').setValue('Đang lưu')
+    await w.setProps({ saving: true })
+    expect(w.find('fieldset').attributes('disabled')).toBeDefined()
+    w.findComponent(ScannerStub).vm.$emit('apply', { full_name: 'Kết quả đến muộn' })
+    await w.vm.$nextTick()
+    expect((w.find('[data-test="lessor-full-name"] input').element as HTMLInputElement).value).toBe('Đang lưu')
+  })
+
+  it('reports dirty state and preserves unsaved input during a background profile refresh', async () => {
+    const w = mount(BuildingLessorProfileForm, {
+      props: { profile: null, canEdit: true, saving: false, error: null }, global: { stubs },
+    })
+    await w.find('[data-test="lessor-full-name"] input').setValue('Tên đang nhập')
+    expect(w.emitted('dirty-change')?.at(-1)).toEqual([true])
+    await w.setProps({ profile: { ...masked, lessorIdentityMasked: false, lessorFullName: 'Tên trên server' } })
+    expect((w.find('[data-test="lessor-full-name"] input').element as HTMLInputElement).value).toBe('Tên đang nhập')
+  })
+
   it('renders read-only masked view without a save button', () => {
     const w = mount(BuildingLessorProfileForm, {
       props: { profile: masked, canEdit: false, saving: false, error: null },

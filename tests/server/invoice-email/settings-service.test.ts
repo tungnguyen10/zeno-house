@@ -32,6 +32,7 @@ describe('BuildingInvoiceEmailSettingsService', () => {
       return user.app_metadata?.role === 'owner'
     })
     vi.stubGlobal('useRuntimeConfig', () => ({
+      deploymentEnv: 'production',
       public: { invoiceEmailEnabled: false },
     }))
     mocks.findBuilding.mockResolvedValue({ id: 'building-1' })
@@ -90,6 +91,7 @@ describe('BuildingInvoiceEmailSettingsService', () => {
 
   it('allows a scoped owner to enable future automatic deliveries when globally available', async () => {
     vi.stubGlobal('useRuntimeConfig', () => ({
+      deploymentEnv: 'production',
       public: { invoiceEmailEnabled: true },
     }))
     const { BuildingInvoiceEmailSettingsService } = await import(

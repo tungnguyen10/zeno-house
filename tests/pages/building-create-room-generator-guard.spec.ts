@@ -5,6 +5,8 @@ import { useQuickRoomPreview } from '~/composables/buildings/useQuickRoomPreview
 import CreatePage from '~/pages/dashboard/buildings/create.vue'
 
 const submitCreate = vi.fn()
+const clearPendingRequest = vi.fn()
+const hasPendingRequest = ref(false)
 let preview: ReturnType<typeof useQuickRoomPreview>
 
 const BuildingFormStub = defineComponent({
@@ -26,6 +28,14 @@ function mountPage() {
         UiPageHeader: true,
         UiFormSection: passthrough('section'),
         UiAlert: passthrough('aside'),
+        UiConfirmModal: defineComponent({
+          props: { open: Boolean },
+          emits: ['confirm'],
+          setup: (props, { emit }) => () => props.open && h('button', {
+            'data-test': 'confirm',
+            'onClick': () => emit('confirm'),
+          }),
+        }),
       },
     },
   })
@@ -33,6 +43,7 @@ function mountPage() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  hasPendingRequest.value = false
   vi.stubGlobal('navigateTo', vi.fn())
   vi.stubGlobal('useQuickRoomPreview', (options: Parameters<typeof useQuickRoomPreview>[0]) => (preview = useQuickRoomPreview(options)))
   vi.stubGlobal('useBuildingForm', () => ({
@@ -40,6 +51,8 @@ beforeEach(() => {
     errors: ref({}),
     apiError: ref(''),
     submitCreate,
+    hasPendingRequest,
+    clearPendingRequest,
     duplicateRoomNumbers: ref([]),
     hasDraft: ref(false),
     restoreDraft: vi.fn(),
@@ -72,6 +85,18 @@ describe('building create page room generator guard', () => {
     expect(w.text()).not.toContain('Sửa lỗi tạo phòng nhanh')
     await w.get('[data-test="submit"]').trigger('click')
     expect(submitCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires explicit confirmation before clearing a pending setup request', async () => {
+    hasPendingRequest.value = true
+    const w = mountPage()
+    const action = w.findAll('button').find(button => button.text() === 'Đã kiểm tra kết quả')
+    expect(action).toBeDefined()
+
+    await action!.trigger('click')
+    expect(clearPendingRequest).not.toHaveBeenCalled()
+    await w.get('[data-test="confirm"]').trigger('click')
+    expect(clearPendingRequest).toHaveBeenCalledOnce()
   })
 
   it('still creates a building with no rooms when the generator is empty but valid', async () => {

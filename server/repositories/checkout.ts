@@ -1,17 +1,51 @@
 import type { H3Event } from 'h3'
 import type { CheckoutDraftInput } from '~/types/checkout'
-import type { CheckoutChargeInput, CheckoutChargeModesInput, CheckoutConfirmInput, CheckoutCorrectionInput, CheckoutCreditInput, CheckoutRefundInput, CheckoutReturnInput } from '~/utils/validators/checkout'
+import type { CheckoutChargeInput, CheckoutChargeModesInput, CheckoutConfirmInput, CheckoutCorrectionInput, CheckoutCreditInput, CheckoutDepositShortfallAckInput, CheckoutRefundInput, CheckoutReturnInput } from '~/utils/validators/checkout'
 import { mapCheckoutBundle, mapCheckoutPreview } from '~/utils/mappers/checkout'
 import { db } from '../utils/db'
 
 const emptyBundle = () => ({ checkout: null, statement: null, depositHeld: 0, creditHeld: 0, refunds: [], sources: [], schemaAvailable: false })
 
+const ACK_DEPOSIT_SHORTFALL_RPC = 'contract_checkout_ack_deposit_shortfall'
+
 function checkoutError(error: { message?: string; code?: string }, context: string): never {
   const message = error.message ?? ''
+  // The RPC is only added by a later migration; a deployment gap must fail loudly (503), never
+  // fall back to a stale/empty bundle the way the read-only `get` call does.
+  if (context === ACK_DEPOSIT_SHORTFALL_RPC && (error.code === 'PGRST202' || error.code === '42883') && message.includes(context)) {
+    throw createError({
+      statusCode: 503,
+      data: { error: { code: 'CHECKOUT_DEPOSIT_ACK_NOT_READY', message: 'Chức năng xác nhận thiếu cọc đang chờ cập nhật cơ sở dữ liệu. Vui lòng thử lại sau.' } },
+    })
+  }
+  // The operation id is unique across contracts; reusing it elsewhere is a replay conflict, not a server error.
+  if (context === ACK_DEPOSIT_SHORTFALL_RPC && error.code === '23505') {
+    throwConflict('Thao tác xác nhận này đã được ghi với nội dung khác.', { reason: 'CHECKOUT_DEPOSIT_ACK_CONFLICT' })
+  }
+  if (context === ACK_DEPOSIT_SHORTFALL_RPC && message.includes('CHECKOUT_DRAFT_REQUIRED')) {
+    throwValidationError('Cần lưu hồ sơ trả phòng trước khi xác nhận thiếu cọc.', { reason: 'CHECKOUT_DRAFT_REQUIRED' })
+  }
   if (/CHECKOUT_|SETTLEMENT_|REFUND_|CREDIT_|BILLING_PERIOD_LOCKED|BILLING_INVOICE_LOCKED/.test(message)) {
     if (message.includes('CHECKOUT_READING_REQUIRED')) throwValidationError('Cần nhập chỉ số cuối cho mọi đồng hồ tính theo lượng dùng.', { reason: 'CHECKOUT_READING_REQUIRED' })
     if (message.includes('CHECKOUT_BASELINE_REQUIRED')) throwValidationError('Chưa có chỉ số đầu hoặc mốc đã tính tiền để đối chiếu.', { reason: 'CHECKOUT_BASELINE_REQUIRED' })
     if (message.includes('CHECKOUT_READING_BELOW_BASELINE')) throwValidationError('Chỉ số cuối thấp hơn mốc đã tính tiền. Cần đối soát đồng hồ trước khi trả phòng.', { reason: 'CHECKOUT_READING_BELOW_BASELINE' })
+    // D-11: held deposit follows actually received deposit money — map each new shortfall-ack
+    // code before the generic regex branches below, which would otherwise pick the wrong message.
+    if (message.includes('CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED')) {
+      throwValidationError('Tiền cọc thực nhận chưa đủ so với hợp đồng. Ghi nhận khoản cọc còn thiếu hoặc xác nhận số cọc thực nhận trước khi quyết toán.', { reason: 'CHECKOUT_DEPOSIT_RECONCILIATION_REQUIRED' })
+    }
+    if (message.includes('CHECKOUT_DEPOSIT_SHORTFALL_CHANGED')) {
+      throwConflict('Số tiền cọc thực nhận vừa thay đổi. Tải lại và kiểm tra trước khi xác nhận.', { reason: 'CHECKOUT_DEPOSIT_SHORTFALL_CHANGED' })
+    }
+    if (message.includes('CHECKOUT_DEPOSIT_SHORTFALL_NONE')) {
+      throwValidationError('Hợp đồng đã nhận đủ tiền cọc, không cần xác nhận thiếu cọc.', { reason: 'CHECKOUT_DEPOSIT_SHORTFALL_NONE' })
+    }
+    if (message.includes('CHECKOUT_DEPOSIT_ACK_CONFLICT')) {
+      throwConflict('Thao tác xác nhận này đã được ghi với nội dung khác.', { reason: 'CHECKOUT_DEPOSIT_ACK_CONFLICT' })
+    }
+    if (message.includes('CHECKOUT_DEPOSIT_ACK_REASON_REQUIRED')) {
+      throwValidationError('Nhập lý do xác nhận thiếu cọc.', { reason: 'CHECKOUT_DEPOSIT_ACK_REASON_REQUIRED' })
+    }
     if (/NOT_FOUND/.test(message)) throwNotFound('Không tìm thấy hồ sơ trả phòng hoặc nguồn thanh toán')
     if (/INVALID|NEGATIVE|REQUIRED|MISSING|EXCEEDS|INSUFFICIENT/.test(message)) {
       throwValidationError('Dữ liệu tất toán chưa hợp lệ. Kiểm tra chỉ số, nguồn tiền và số dư.', { reason: message.match(/[A-Z][A-Z_]+/)?.[0] })
@@ -78,6 +112,12 @@ export const CheckoutRepository = {
     return bundle(event, 'contract_checkout_refund', {
       p_contract_id: contractId, p_actor_id: actorId, p_operation_id: input.operation_id,
       p_amount: input.amount, p_paid_at: input.paid_at, p_payment_method: input.payment_method, p_note: input.note ?? null,
+    })
+  },
+  ackDepositShortfall(event: H3Event, contractId: string, actorId: string, input: CheckoutDepositShortfallAckInput) {
+    return bundle(event, ACK_DEPOSIT_SHORTFALL_RPC, {
+      p_contract_id: contractId, p_actor_id: actorId, p_operation_id: input.operation_id,
+      p_amount: input.amount, p_reason: input.reason,
     })
   },
   credit(event: H3Event, contractId: string, actorId: string, input: CheckoutCreditInput) {
