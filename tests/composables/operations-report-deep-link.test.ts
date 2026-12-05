@@ -78,6 +78,14 @@ describe('useOperationsReport deep link', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
+  it('resolves the building as soon as the list exists, without a watcher flush (SSR)', async () => {
+    buildingsData.value = null
+    const state = await setup({})
+    buildingsData.value = { data: [{ id: 'b-1', name: 'A', isQa: false }] }
+    // No nextTick: the server renders before any watcher runs.
+    expect(state.buildingId.value).toBe('b-1')
+  })
+
   it('ignores data_scope without reporting.qa-scope', async () => {
     const state = await setup({ dataScope: 'qa' })
     expect(state.dataScope.value).toBe('real')

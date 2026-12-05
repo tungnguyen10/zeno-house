@@ -25,7 +25,7 @@ export function useOperationsReport(initial: RouteContext = {}) {
   // Pinned to Vietnam time: `getFullYear()`/`getMonth()` are local, so the server (UTC)
   // and the browser (UTC+7) picked different default periods and mismatched on hydration.
   const now = parsePeriodString(currentVietnamPeriod())!
-  const buildingId = ref<string | null>(initial.buildingId ?? null)
+  const requestedBuildingId = ref<string | null>(initial.buildingId ?? null)
   const periodYear = ref(initial.periodYear ?? now.year)
   const periodMonth = ref(initial.periodYear && initial.periodMonth ? initial.periodMonth : now.month)
   // A shared admin link must not make a non-admin request a scope the server rejects (D-12).
@@ -40,16 +40,17 @@ export function useOperationsReport(initial: RouteContext = {}) {
   const scopedBuildings = computed(() => filterByDataScope(buildings.value, dataScope.value))
   const hasQaBuildings = computed(() => authStore.can('reporting.qa-scope') && buildings.value.some(b => b.isQa))
 
-  // Keep the current building while it is in scope, otherwise fall back to the first one.
-  watch(
-    scopedBuildings,
-    (list) => {
-      // Keep a linked building until the list has loaded; an empty pending list would drop it.
-      if (!buildingsData.value) return
-      buildingId.value = nextBuildingForScope(buildingId.value, list)
+  // A computed, not a watcher: SSR never re-runs watchers after `useFetch` resolves, so a watcher left the
+  // server without a building while the hydrated client had one (header/selector hydration mismatch).
+  // Keep a linked building until the list has loaded; then keep it while in scope, else fall back to the first.
+  const buildingId = computed<string | null>({
+    get: () => buildingsData.value
+      ? nextBuildingForScope(requestedBuildingId.value, scopedBuildings.value)
+      : requestedBuildingId.value,
+    set: (value) => {
+      requestedBuildingId.value = value
     },
-    { immediate: true },
-  )
+  })
 
   // --- Report -----------------------------------------------------------
   const query = computed(() => ({
