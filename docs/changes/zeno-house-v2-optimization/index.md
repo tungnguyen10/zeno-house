@@ -10,6 +10,7 @@ Phase 00 establishes documentation and governance; it does not implement busines
 - [Master roadmap Phase 00–10](./master-roadmap.md)
 - [Single umbrella implementation checklist](./implementation-plan.md)
 - [Verification and acceptance record](./verification.md)
+- [Wave 5 rollback SQL (not executed)](./wave-5-rollback.md)
 - [Phase 01 design and implementation decisions](./phase01-design.md)
 - [Phase 01 verification](./phase01-verification.md)
 - [Original V2 brief](./brief.md)
