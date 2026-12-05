@@ -37,6 +37,8 @@ drop function if exists public.search_match_ids(text, text, uuid[], uuid[], bool
 commit;
 ```
 
+Dry run (controller evidence): this block was dry-run on 2026-12-05 after `20261213090000` was applied, inside `BEGIN … ROLLBACK`. It succeeded and nothing persisted.
+
 ## 3. R-016 policies (`20261213080000`)
 
 Restoring the old policies re-opens the defect; use only if the new policy blocks something legitimate. The restored text is the original from `20260630100000_audit_events.sql` and `20260611000000_billing_runtime.sql`.
@@ -45,16 +47,20 @@ Restoring the old policies re-opens the defect; use only if the new policy block
 begin;
 set local lock_timeout = '5s';
 drop policy if exists audit_events_manager_select_assigned on public.audit_events;
+drop policy if exists audit_events_manager_select on public.audit_events;
 create policy audit_events_manager_select on public.audit_events
   for select to authenticated
   using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'manager' and building_id is not null);
+drop policy if exists audit_events_manager_insert on public.audit_events;
 create policy audit_events_manager_insert on public.audit_events
   for insert to authenticated
   with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'manager' and building_id is not null);
 drop policy if exists billing_audit_events_manager_select_assigned on public.billing_audit_events;
+drop policy if exists billing_audit_events_manager_select on public.billing_audit_events;
 create policy billing_audit_events_manager_select on public.billing_audit_events
   for select to authenticated
   using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'manager');
+drop policy if exists billing_audit_events_manager_insert on public.billing_audit_events;
 create policy billing_audit_events_manager_insert on public.billing_audit_events
   for insert to authenticated
   with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'manager');
@@ -80,6 +86,7 @@ Drop order follows the foreign keys. The audit check is restored `NOT VALID` so 
 ```sql
 begin;
 set local lock_timeout = '5s';
+lock table public.building_profit_shareholders, public.building_profit_share_plans, public.building_profit_allocations, public.building_profit_distributions in access exclusive mode;
 do $$
 begin
   if exists (select 1 from public.building_profit_shareholders)
@@ -122,7 +129,8 @@ commit;
 ## 7. Post-rollback checks (read-only)
 
 - Objects are absent: `search_match_ids`, `search_core_entities`, `search_fold`, the four profit functions, the six `building_profit_*` tables, `audit_events_manager_select_assigned`, `billing_audit_events_manager_select_assigned`.
-- `audit_events_entity_type_check` definition equals the text in section 5 with `NOT VALID` (`convalidated = false`).
+- `audit_events_entity_type_check` has `convalidated = false` and the same entity type list as section 5 (compare the flag and the type list, not the definition text).
+- After block 3 the four restored policies exist: `audit_events_manager_select`, `audit_events_manager_insert`, `billing_audit_events_manager_select`, `billing_audit_events_manager_insert`.
 - `audit_events` row count is unchanged.
 - `GET /api/search` and the profit-sharing section are hidden or return their documented error.
 
