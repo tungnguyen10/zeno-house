@@ -7,11 +7,13 @@ tags: [v2, security, rls, search, profit-sharing, operations-report, qa, verific
 
 # V2 Wave 5b Implementation Plan
 
+> **Status (2026-12-05):** owner decisions received (R1–R5, R9–R11, R13); see the decision table. Task 8 (accent-insensitive lists) is mandatory and Task 15 archives the QA building.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps are numbered, not checkboxes: the single status checklist stays in [implementation-plan.md](./implementation-plan.md) and progress during execution lives in the SDD ledger (repository rule: one checklist per change). Tasks marked **controller-only** are never given to subagents: they touch the production database, the browser session against production, or need an owner answer.
 
 **Goal:** Close every open item that Wave 5 left (R-016, R-017, R-018, search fixture gaps, the plan-modal default month, generated types, the operations report hydration mismatch, two UI decisions), then produce the browser and data evidence Wave 3–5 could not, inside one owner-approved QA building with two short-lived test accounts, without writing to any real building.
-- **Part A — source and database (Tasks 1–9):** small, independently testable fixes. One RLS-only migration (Task 2) that needs a separate owner approval because it changes policies. One conditional migration (Task 8, only if the owner picks option A in R4).
-- **Part B — verification (Tasks 10–16):** read-only checks first (Task 10), then a sanitized QA clone (Task 11), test accounts (Task 12), scripted browser checklists (Tasks 13–14), a retention step (Task 15) and the docs record (Task 16).
+- **Part A — source and database (Tasks 1–9):** small, independently testable fixes. One RLS-only migration (Task 2) that needs a separate owner approval because it changes policies. One additive migration for accent-insensitive list search (Task 8, R4 = A).
+- **Part B — verification (Tasks 10–16):** read-only checks first (Task 10), then a sanitized QA clone (Task 11), test accounts (Task 12), scripted browser checklists (Tasks 13–14), an archive step (Task 15) and the docs record (Task 16).
 
 **Architecture:**
 - **R-016 is a safety-net fix, not a live leak.** `authenticated` and `anon` hold **no table privilege** on `public.audit_events` or `public.billing_audit_events` (revoked by `20260812150000_harden_event_audit.sql:272-273`, confirmed on production 2026-12-05), and the browser uses Supabase only for auth (`app/middleware/auth.global.ts:24`, `app/composables/auth/useAuth.ts:19`); every audit read goes through `GET /api/audit` with the service-role client. The policies are therefore unreachable today, but they are wrong if a grant is ever re-added. Task 2 replaces the manager policies on both audit tables with assigned-building-only `select` policies that also exclude the three profit-sharing entity types, and drops the manager `insert` policies (all audit writes happen in service-role code or `SECURITY DEFINER` RPCs).
@@ -68,12 +70,12 @@ tags: [v2, security, rls, search, profit-sharing, operations-report, qa, verific
 - **Production database:**
   - One shared production Supabase database (Free plan, **no backups**, R-013). Subagents never connect to it, never open the browser against it and never run `roq.sh` or the Management API.
   - The controller runs read-only queries through the read-only endpoint and `BEGIN … ROLLBACK` fixtures through the rollback-only procedure.
-  - Task 2's migration changes RLS policies: under the production safety policy that needs **separate explicit owner approval of that file** even though it only narrows access. Task 8's migration (only if R4 = A) is additive and needs per-file approval.
+  - Task 2's migration changes RLS policies: under the production safety policy that needs **separate explicit owner approval of that file** even though it only narrows access. Task 8's migration is additive and needs per-file approval.
   - **No write to a real building, ever.** Every UI write in Part B happens in the QA building created in Task 11, after the controller has confirmed the page shows that building's id and the `QA` label.
   - Never run `supabase db push`, backfills, data repair, destructive SQL or a `create or replace` of an existing function. Dropping and re-creating a **policy** inside one migration is allowed in Task 2 because the old policy is the defect and Postgres has no `alter policy … using` that also renames.
 - **SQL conventions:** migrations start with `begin;` and `set local lock_timeout = '5s';` and end with `commit;`. Fixtures end with `rollback;`, use only fictional rows created inside the transaction, contain inline expected-failure assertions and document negative controls. A fixture may grant privileges or switch role only inside its own transaction.
 - **Behavior compatibility:** existing API contracts, DTO fields and error codes stay; `ProfitSharingPeriod` gains one field. `GET /api/audit` behavior is unchanged. Existing tests stay green unchanged except the plan-modal default-month test that Task 5 rewrites.
-- **UI and copy:** Vietnamese with full diacritics, otherwise English. Icons only through nuxt-svgo components. Follow `.agents/skills/zeno-house/references/ui-polish-workflow.md`: Task 5 (copy and default) and Task 6 (behavior-only) at focused depth; Task 7 is a primitive contract change and runs only after the owner approves R5. No new tokens, themes or primitives.
+- **UI and copy:** Vietnamese with full diacritics, otherwise English. Icons only through nuxt-svgo components. Follow `.agents/skills/zeno-house/references/ui-polish-workflow.md`: Task 5 (copy and default) and Task 6 (behavior-only) at focused depth; Task 7 is a primitive contract change approved by the owner (R5, 2026-12-05); Task 8 step 8 is behavior-only at focused depth. No new tokens, themes or primitives.
 - **Lint (CI gate; ESLint cannot run in this sandbox):** at most one `import … from 'vitest'` per test file; no unused imports or variables; Vue attribute order `v-if`/`v-for` → `key` → `v-model` → other attributes → events; keep the existing import order.
 - **Commits and tests:** one commit per task with `HUSKY=0 git commit`; the message ends with `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`. Run tests with `npx vitest run <paths>`; ignore the `EPERM … /Users/thanhtung.nguyen/package.json` and `MISSING DEPENDENCY happy-dom` banner lines. Typecheck with `npx vue-tsc -b --noEmit` (`npm run typecheck` hits EPERM in this sandbox).
 - **Evidence:** screenshots and network captures from Part B stay in the session workspace, never in the repository; `verification.md` records what was checked, the result and where evidence lives. Never paste tenant names, phones, emails, tokens or passwords into docs or commits.
@@ -85,29 +87,30 @@ tags: [v2, security, rls, search, profit-sharing, operations-report, qa, verific
 3. **The plan modal defaulting to a month the RPC rejects.** Viewing October while November is allocated must default to December, not October (`PROFIT_SHARE_PERIOD_ALLOCATED`). Pinned in Task 5 (`defaultPlanStart` cases: later allocation, earlier allocation, December rollover, no allocation) and Task 13 step 7.
 4. **The hydration fix changing which building opens.** Deep links, out-of-scope fallback and the "keep the linked building while the list loads" rule must behave exactly as before. Pinned by the six existing tests in `tests/composables/operations-report-deep-link.test.ts` (unchanged) plus Task 6's synchronous-resolution test and the controller's reload check.
 5. **Regenerated types silently widening or narrowing unrelated columns.** A regenerated file can also pick up drift from SQL Editor changes. Pinned in Task 9: the controller reviews the diff (additions for the listed objects only; any removal stops the task), `npx vue-tsc -b --noEmit` and the full `npx vitest run` pass before the casts go.
+6. **Accent-insensitive list filters widening scope or leaking PII.** A folded match must never return a row the old list hid: the RPC only narrows by explicit building ids, the list keeps its scope filters, and email/ID match only for full-access tenants. Pinned in Task 8 fixture CHECKs 1–4 and 7, the `list-match` service tests and the per-list "keeps the scope filter" tests.
 
 ## Open decisions (R-numbered; recommended default applied unless the owner answers otherwise)
 
 | ID | Question | Recommended default | Alternative | Owner answer needed before execution? |
 |---|---|---|---|---|
-| R1 | Shape of the R-016 fix | Drop `audit_events_manager_insert`, `audit_events_manager_select`, `billing_audit_events_manager_insert`, `billing_audit_events_manager_select`; create `audit_events_manager_select_assigned` (assigned building, non-null building, not the three profit-sharing types) and `billing_audit_events_manager_select_assigned` (assigned building, non-null building). Keep the admin policies and the revoked grants. Owners get no audit policy (they read through the API). | Drop all manager audit policies (no safety net at all); or only add the profit-type exclusion and keep the unscoped manager select. | **Yes** — RLS change, separate approval of `20261213080000_audit_policy_scope.sql` (Task 2). |
-| R2 | Unscoped manager RLS on the 24 tables granted to `authenticated` (new R-019) | Record R-019 now; fix in Wave 6 by revoking every `authenticated` table grant the browser does not use (it uses none except auth; confirm `tenant_user_links` and storage first). Until then: no manager account except the Task 12 test account, which only the admin holds and which is deactivated in Task 15. | Fix now in Wave 5b (grant changes on 24 tables, separate approval each). | **Yes** — accept the interim rule. |
-| R3 | Dry-run the R-018 rollback SQL | Run each rollback block once inside `BEGIN … ROLLBACK` on production (brief `ACCESS EXCLUSIVE` on `audit_events` under `lock_timeout = '5s'`), confirm it succeeds, then confirm every object still exists. | Keep the SQL reviewed but unexecuted. | **Yes** — DDL inside a rolled-back transaction on production. |
-| R4 | List `q` filters are accent-sensitive while the palette is accent-insensitive | **B: keep the Wave 5 gate** ("Xem tất cả" only for accented or code-like terms) and document it. Lists stay `ilike`; no migration. | **A:** one read-only `search_match_ids` RPC reusing `public.search_fold`, called by the building, room, tenant and contract list services when `q` is present (Task 8). Adds a migration, touches four list services and their pagination. | **Yes** — product behavior. |
-| R5 | `UiConfirmModal` only has a danger button; the profit lock confirm is red | Add an optional `confirmVariant?: 'danger' \| 'primary'` prop, default `'danger'` (no existing caller changes); the lock confirm uses `'primary'`; void stays danger (Task 7). | Keep red; or a dedicated lock modal on `UiModal`. | **Yes** — design-system primitive contract change. |
+| R1 | Shape of the R-016 fix | **Owner-confirmed 2026-12-05.** Drop `audit_events_manager_insert`, `audit_events_manager_select`, `billing_audit_events_manager_insert`, `billing_audit_events_manager_select`; create `audit_events_manager_select_assigned` (assigned building, non-null building, not the three profit-sharing types) and `billing_audit_events_manager_select_assigned` (assigned building, non-null building). Keep the admin policies and the revoked grants. Owners get no audit policy. Applied per file after approval of `20261213080000_audit_policy_scope.sql`. | Drop all manager audit policies; or only add the profit-type exclusion. | Answered (yes); the file approval is still asked at apply time. |
+| R2 | Unscoped manager RLS on the 24 tables granted to `authenticated` (new R-019) | **Owner-confirmed 2026-12-05.** Record R-019 now; fix in Wave 6 by revoking every `authenticated` table grant the browser does not use. Meanwhile **no real manager accounts**; only the Task 12 test manager, held by the admin and disabled in Task 15. | Fix now in Wave 5b. | Answered (yes). |
+| R3 | Dry-run the R-018 rollback SQL | **Owner-confirmed 2026-12-05.** Run each rollback block once inside `BEGIN … ROLLBACK` on production (brief `ACCESS EXCLUSIVE` on `audit_events` under `lock_timeout = '5s'`), confirm it succeeds, then confirm every object still exists. | Keep the SQL unexecuted. | Answered (yes). |
+| R4 | List `q` filters are accent-sensitive while the palette is accent-insensitive | **Owner-confirmed 2026-12-05.** The owner asked for the best solution; **controller ruling: option A.** One additive read-only RPC `public.search_match_ids` (migration `20261213090000`) reuses `public.search_fold`; the five list services pass the matched ids to the unchanged list queries; "Xem tất cả" is shown again for every term (Task 8, mandatory). PostgREST cannot call `unaccent`, and a folded generated column would need an `IMMUTABLE` wrapper plus view replacement, so the RPC is the least invasive option. | B: keep the Wave 5 gate (superseded). | Answered; the migration file still needs per-file approval. |
+| R5 | `UiConfirmModal` only has a danger button; the profit lock confirm is red | **Owner-confirmed 2026-12-05.** Optional `confirmVariant?: 'danger' \| 'primary'`, default `'danger'`; the lock confirm uses `'primary'`; void stays danger (Task 7, mandatory). | Keep red. | Answered (yes). |
 | R6 | Plan modal default start month | Server returns the latest active allocation month; default = the later of the viewed month and the month after that allocation. | Keep "viewed month + 1 when the viewed month is allocated". | No. |
 | R7 | Which casts go after regeneration | Only the Waves 2b–5 workarounds listed in Task 9, and only where the generated type compiles without a cast. Older `as never` casts stay for a later cleanup. | Remove every `as never` in `server/**`. | No. |
 | R8 | Hydration fix | `buildingId` becomes a writable computed over a requested id; the scope-fallback watcher is removed. | `await useFetch` in the page (async setup) so SSR runs the immediate watcher with data. | No. |
-| R9 | How the QA building is created | Admin runs the existing sanitized clone (Settings › Tòa nhà › Nâng cao › Bản sao QA) from **Zeno House Phan Tây Hồ** (smallest: 5 rooms, 35 invoices), name `QA Phan Tây Hồ 5b`. | Clone a bigger building; or hand-built SQL (not allowed: writes outside an audited RPC). | **Yes** — first QA building in production. |
-| R10 | The clone copies the source's assignments, so the real owner of Phan Tây Hồ is assigned to the QA building | Remove that copied assignment right after the clone (Settings › Quản lý, edit the owner, untick the QA building; audited). | Keep it; that owner then sees `· QA` rows in lists and search. | **Yes** — changes a real user's access. |
-| R11 | Test accounts | Two accounts created in the app by the admin: `qa-owner-5b@zenohouse.invalid` (owner) and `qa-manager-5b@zenohouse.invalid` (manager), both assigned **only** to the QA building, random 20+ character passwords kept in the owner's password manager (never in the repo or chat). Manager account only after Task 2 is applied (or R1 is explicitly waived). | Use real owner accounts; or skip two-account checks. | **Yes**. |
+| R9 | How the QA building is created | **Owner-confirmed 2026-12-05.** Admin runs the existing sanitized clone (building settings › Nâng cao › Bản sao QA) from **Zeno House Phan Tây Hồ** (5 rooms, 35 invoices), name `QA Phan Tây Hồ 5b`. | Clone a bigger building. | Answered (yes). |
+| R10 | The clone copies the source's assignments, so the real owner of Phan Tây Hồ is assigned to the QA building | **Owner-confirmed 2026-12-05.** Remove that copied assignment right after the clone (Settings › Quản lý; audited). | Keep it. | Answered (yes). |
+| R11 | Test accounts | **Owner-confirmed 2026-12-05.** `qa-owner-5b@zenohouse.invalid` (owner) and `qa-manager-5b@zenohouse.invalid` (manager), created in the app by the admin, assigned **only** to the QA building, random 20+ character passwords kept in the owner's password manager. The manager account is created only after Task 2 is applied. | Skip two-account checks. | Answered (yes). |
 | R12 | R9 owner gating (owner edits ratios, cannot lock) in the browser | Owners cannot read QA reporting (D-12, Wave 5 R16), so on the QA building the owner sees the 403 state. R9 stays covered by service/component tests and the `p06-3` fixture; the browser records "owner on QA → 403" as the owner check. | Temporarily assign the test owner to one real building for a read-only look (no clicks on save, record or void), remove the assignment the same session. | Optional — default applies without an answer. |
-| R13 | Retention of QA data | Keep the QA building permanently as the production sandbox (no delete: audit, allocation and distribution history is immutable and real-scope reports already exclude QA by default). Leave QA tenants, contracts and invoices. Deactivate both test accounts in Task 15 (soft delete when referenced). Reuse the same QA building in Wave 6. | Hide the QA building (`is_hidden`) between waves; or try to delete it (blocked by restrictive foreign keys and would orphan history). | **Yes**. |
+| R13 | What happens to the QA data after verification | **Owner-confirmed 2026-12-05.** **Archive, not keep:** after Task 14 the QA building is set to `status = 'inactive'` ("Lưu trữ", stops the month-end scheduler) **and** hidden (`is_hidden = true`, removed from every list, search, dashboard and every data scope, including `qa`/`all`); nothing is deleted; both test accounts are disabled (Task 15). Wave 6 re-activates and un-hides the same building instead of cloning again. | Keep it visible as a sandbox (superseded); delete it (blocked by restrictive foreign keys, would orphan history). | Answered (archive). |
 | R14 | Billing exception panel evidence | Open a new draft period for the next month in the QA building; never open the real 2024-08 draft (the workspace bootstrap is a `POST` and may write). | Use the real draft. | No. |
 | R15 | Tenant portal provisioning in QA | Open the `?provision=` and `?q=` deep links and check the prefilled modal and filter; do not submit (submitting creates a tenant auth user). | Provision one portal account for a QA tenant at `@zenohouse.invalid`. | No. |
 | R16 | Rollback-only fixtures instead of UI writes | Fixtures give the database evidence (V4: RLS, scope, RPC gating, over-payout, stale report); the browser gives V5/V7 evidence on the QA building. Fixtures never replace the QA browser run for UI states. | Fixtures only, no QA building. | No. |
 
-**Before execution the owner answers R1, R2, R3, R4, R5, R9, R10, R11 and R13.** Tasks 1, 3 (writing only), 4, 5, 6 and 9 do not depend on any answer and may start immediately.
+**Owner answers received 2026-12-05:** R1, R2, R3, R5, R9, R10, R11 = yes; R4 = "best solution" → controller ruling A; R13 = archive. R6–R8, R12, R14–R16 apply as recommended. Migration files (Task 2, Task 8) still need the owner's approval of each specific file at apply time.
 
 ---
 
@@ -377,16 +380,16 @@ rollback;
 ### Task 3: Written rollback SQL for the Wave 5 migrations and the R-016 policies (R-018)
 
 **Files:**
-- Create: `docs/changes/zeno-house-v2-optimization/wave-5-rollback.md`
+- Create: `docs/changes/zeno-house-v2-optimization/wave-5-rollback.md` (covers Wave 5 and the two Wave 5b migrations)
 - Modify: `docs/changes/zeno-house-v2-optimization/index.md` (one link line)
 
 **Interfaces:**
-- Consumes: the object lists of `20261212080000`, `20261212090000`, `20261212100000`, `20261213080000` and the pre-Wave-5 `audit_events_entity_type_check` text (current definition minus the profit-sharing clause, captured 2026-12-05).
+- Consumes: the object lists of `20261212080000`, `20261212090000`, `20261212100000`, `20261213080000`, `20261213090000` and the pre-Wave-5 `audit_events_entity_type_check` text (current definition minus the profit-sharing clause, captured 2026-12-05).
 - Produces: reviewed, **not executed** rollback blocks, newest first, each in its own transaction.
 
 **Step 1:** Create `wave-5-rollback.md` with front matter (`type: Change Design`, `title: "Wave 5 rollback SQL (not executed)"`, `status: draft`, `tags: [v2, rollback, recovery]`) and these sections:
 
-1. **When to use and order.** Use only after an owner decision, one block per approval, newest first: R-016 policies → `20261212100000` → `20261212090000` → `20261212080000`. Revert or redeploy the app first (or ship it with the profit-sharing section and search hidden): the API returns 500 when its functions are missing. R-013: no backups exist; dropping a table with rows destroys them, so the schema block refuses to run on non-empty tables. Forward-fix is preferred once real profit-sharing data exists. Removing a `supabase_migrations.schema_migrations` row is history repair and needs its own approval; without it, record the rollback in `verification.md` and re-apply under a new version.
+1. **When to use and order.** Use only after an owner decision, one block per approval, newest first: `20261213090000` (list search) → R-016 policies (`20261213080000`) → `20261212100000` → `20261212090000` → `20261212080000`. Revert or redeploy the app first (or ship it with the profit-sharing section and search hidden): the API returns 500 when its functions are missing. R-013: no backups exist; dropping a table with rows destroys them, so the schema block refuses to run on non-empty tables. Forward-fix is preferred once real profit-sharing data exists. Removing a `supabase_migrations.schema_migrations` row is history repair and needs its own approval; without it, record the rollback in `verification.md` and re-apply under a new version.
 2. **R-016 policies (`20261213080000`).** Restoring the old policies re-opens the defect; use only if the new policy blocks something legitimate:
 
 ```sql
@@ -453,7 +456,7 @@ alter table public.audit_events add constraint audit_events_entity_type_check ch
 commit;
 ```
 
-5. **Search (`20261212080000`).** If Task 8 (R4 = A) shipped, drop `public.search_match_ids` first.
+5. **Search (`20261213090000`, then `20261212080000`).** Drop `public.search_match_ids(text, text, uuid[], uuid[], boolean)` first (it depends on `search_fold`); restore the Wave 5 palette gate in the app before or with it.
 
 ```sql
 begin;
@@ -471,7 +474,7 @@ commit;
 
 **Step 4:** Commit `docs(v2): wave 5 rollback SQL (R-018)` with the trailer.
 
-**Controller-only (only if the owner approves R3):** run each block with `commit;` replaced by `rollback;`, newest first, one at a time, through the rollback-only procedure. Expected: each block completes; the schema block completes because the tables are empty (if a QA allocation exists by then, expect `R018_TABLES_NOT_EMPTY` and record that the guard works). After each run: every Wave 5 object still exists, `audit_events_entity_type_check` still contains the profit-sharing clause, row counts unchanged.
+**Controller-only (R3 approved 2026-12-05):** run each block with `commit;` replaced by `rollback;`, newest first, one at a time, through the rollback-only procedure. Expected: each block completes; the schema block completes because the tables are empty (if a QA allocation exists by then, expect `R018_TABLES_NOT_EMPTY` and record that the guard works). After each run: every Wave 5 object still exists, `audit_events_entity_type_check` still contains the profit-sharing clause, row counts unchanged.
 
 ### Task 4: Search fixture covers contract and invoice scope
 
@@ -765,7 +768,7 @@ Run `npx vitest run tests/components/operations-report/OperationsProfitSharePlan
 
 **Controller-only browser check:** reload `/dashboard/operations-report` and `/dashboard/operations-report?building_id=<Đào Duy Anh id>&period_year=2026&period_month=11` as admin; the console shows no `Hydration … mismatch` warning and the header reads `<building> · Tháng 11/2026` before and after hydration (view-only).
 
-### Task 7: `UiConfirmModal` optional non-danger confirm (R5 — runs only after the owner approves)
+### Task 7: `UiConfirmModal` optional non-danger confirm (R5, owner-confirmed 2026-12-05)
 
 **Files:**
 - Modify: `app/components/ui/UiConfirmModal.vue`
@@ -814,22 +817,234 @@ In `OperationsProfitSharePanel.test.ts` add `'confirmVariant'` to the `UiConfirm
 
 **Controller-only:** view the lock confirm on the QA building in dark and light theme (Task 13 step 6) and record the screenshot.
 
-### Task 8: Accent-insensitive list search (R4 — runs only if the owner picks A; default B needs no code)
+### Task 8: Accent-insensitive list search (R4 = A, owner-confirmed 2026-12-05; mandatory)
 
-**If R4 = B (recommended):** no source change. Task 16 records the ruling in the `admin-shell` capability: "List `q` filters are accent-sensitive; the search palette offers 'Xem tất cả' only for accented or code-like terms." The comment at `app/components/app/AppGlobalSearch.vue:22-23` already states this.
+**Why a migration is needed.** PostgREST filters (`ilike`, `or`, `in`) cannot call `unaccent` or `public.search_fold`, and `search_fold` is executable by `service_role` only through RPC. A folded generated column is not possible either: `unaccent` is `STABLE`, so a generated column would need an `IMMUTABLE` wrapper over a dictionary lookup (a known foot-gun), new columns on five hot tables and a recreated `contract_browse_rows` / `invoice_browse_rows` view (replacing an existing object). The least invasive option is **one additive, read-only RPC that returns matching ids**, which list services pass to the unchanged list queries as an extra `id in (…)` filter. Sorting, pagination, status filters and scope stay in the existing queries.
 
-**If R4 = A:**
+**Design rules:**
+- **Same columns as today's lists.** Buildings: name, address, code. Rooms: room number, code, description. Tenants: full name, phone, code; email and ID number only for full-access ids (admin: all). Contracts: contract code (kept as `ilike`, codes are ASCII), tenant full name, room number. Invoices (`tenant_search`): tenant full name and phone. No list gains or loses a column.
+- **Scope can only narrow.** The RPC receives explicit building ids (the admin's unscoped `null` becomes the visible id list; `include_hidden=true` adds the hidden ids, admin only) and returns `{}` for a null or empty array. The list query keeps every existing scope filter, so the returned ids are always intersected with the caller's scope again (defense in depth).
+- **PII:** the RPC returns ids only. Tenant email/ID matching only for `p_sensitive_tenant_ids` or `p_sensitive_all = true` (admin), exactly the current `sensitive_search_ids` rule.
+- **URL budget.** `.in('id', ids)` is sent in the GET query string; each uuid costs ~37 bytes. The RPC returns at most 401 ids; when more than 400 match, the service falls back to the current accent-sensitive `ilike` filter for that request (never a wider scope, only less folding). Today's largest set is 64 tenants.
+- **Terms:** trimmed, `,()` stripped as today; one character or more (lists accept short terms); `%`, `_` and `\` are literal (`position`, no `like`).
+- **Palette:** "Xem tất cả" is shown again whenever a group has more results and a list target (buildings, rooms, tenants, contracts); invoices keep no target (the invoice list searches tenants, not invoice codes).
 
 **Files:**
-- Create: `supabase/migrations/20261213090000_list_search_match_ids.sql`, `supabase/tests/r4-list-search-match-ids.sql`, `tests/server/search/list-match-migration.test.ts`
-- Modify: `server/repositories/search.ts` (new `matchIds`), `server/services/{buildings,rooms,tenants,contracts}/index.ts` (when `q` has ≥ 2 folded characters, resolve ids first and pass them to the repository instead of the `ilike` term), the four repositories (accept `ids?: string[]` and apply `.in('id', ids)` instead of the `ilike` `or`), `app/components/app/AppGlobalSearch.vue` (remove `listCanMatchTerm`)
-- Test: the four list service suites (one test each: `q=nguyen` passes the matched ids, an empty match returns an empty page without querying the list)
+- Create: `supabase/migrations/20261213090000_list_search_match_ids.sql`, `supabase/tests/r4-list-search-match-ids.sql`, `tests/server/search/list-match-migration.test.ts`, `server/services/search/list-match.ts`, `tests/server/search/list-match.test.ts`
+- Modify: `server/repositories/search.ts` (`matchIds`), `server/repositories/buildings/index.ts:231-236,260-265`, `server/repositories/rooms/index.ts:66-71`, `server/repositories/tenants/index.ts:404-414`, `server/repositories/contracts/index.ts:136-153`, `server/repositories/invoices.ts:190-195` (each: a `match_ids` / `match_tenant_ids` / `match_room_ids` filter that replaces the `ilike` branch when present), `server/services/buildings/index.ts:36-48`, `server/services/rooms/index.ts:25-41`, `server/services/tenants/index.ts:146-170`, `server/services/contracts/index.ts:83-121`, `server/services/billing/invoice-query.ts:40-…`, `app/components/app/AppGlobalSearch.vue:22-30`
+- Test: the five list service suites (new cases below), `tests/components/app/AppGlobalSearch.test.ts`
 
 **Interfaces:**
-- `public.search_match_ids(p_type text, p_term text, p_building_ids uuid[], p_tenant_ids uuid[], p_full_tenant_ids uuid[]) returns uuid[]` — `language sql stable security invoker set search_path = ''`, service-role execute only, at most 1000 ids, same columns and the same null/empty-scope rule as `search_core_entities` (building: name/address/code; room: room_number/code/description; tenant: name/code/phone, email/id_number only for full-access ids; contract: contract code/tenant name/room number). Reuses `public.search_fold`.
-- Services pass the same explicit scope they already resolve (`getVisibleBuildingIds`, `TenantService` scope); repositories never call the RPC themselves.
+- `public.search_match_ids(p_type text, p_term text, p_building_ids uuid[], p_sensitive_tenant_ids uuid[], p_sensitive_all boolean) returns uuid[]` — `language sql stable security invoker set search_path = ''`; `revoke all … from public, anon, authenticated`; `grant execute … to service_role`. `p_type` ∈ `building | room | tenant | contract_tenant | contract_room | invoice_tenant`; any other value returns `{}`.
+- `SearchRepository.matchIds(event, { type, term, buildingIds, sensitiveTenantIds, sensitiveAll }): Promise<string[]>`.
+- `listMatchIds(event, user, type, rawTerm, opts?: { includeHidden?: boolean, buildingIds?: string[] | null, sensitiveTenantIds?: string[] }): Promise<string[] | null>` in `server/services/search/list-match.ts` — `null` means "no folding for this request" (blank term or more than 400 matches): the caller keeps today's `ilike` branch.
 
-**Steps (TDD, same shape as Wave 5 Task 3):** structure test (one transaction, `security invoker`, `search_path = ''`, service-role grant, no `like`, scope by `= any(p_building_ids)`), fixture with an in-scope and a foreign row per type plus a basic-access email negative, migration, per-service failing tests, implementation, `npx vitest run tests/server/search tests/server/{buildings,rooms,tenants,contracts}`, commit `feat(search): accent-insensitive list filters (R4)`. Controller: preflight, fixture with negative control, owner approval of the file, apply, post-check grants, one `explain analyze` per type under `set local role service_role` inside a rolled-back transaction.
+**Step 1: Write the failing structure test** `tests/server/search/list-match-migration.test.ts`:
+
+```ts
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const raw = readFileSync(resolve(__dirname, '../../../supabase/migrations/20261213090000_list_search_match_ids.sql'), 'utf8').toLowerCase()
+const fixture = readFileSync(resolve(__dirname, '../../../supabase/tests/r4-list-search-match-ids.sql'), 'utf8').toLowerCase()
+const SIGNATURE = 'public.search_match_ids(text, text, uuid[], uuid[], boolean)'
+
+describe('list search match ids migration (R4)', () => {
+  it('is one transaction with a lock timeout and one hardened read-only function', () => {
+    expect(raw).toContain('\nbegin;')
+    expect(raw).toContain("set local lock_timeout = '5s';")
+    expect(raw.trimEnd().endsWith('commit;')).toBe(true)
+    expect(raw.match(/create function public\./g)).toHaveLength(1)
+    expect(raw).toContain("language sql stable security invoker set search_path = ''")
+    expect(raw).toContain(`revoke all on function ${SIGNATURE} from public, anon, authenticated;`)
+    expect(raw).toContain(`grant execute on function ${SIGNATURE} to service_role;`)
+  })
+
+  it('reuses search_fold, never like patterns, and anchors every building-scoped type', () => {
+    expect(raw).toContain('public.search_fold(')
+    expect(raw).not.toMatch(/\bi?like\b/)
+    expect(raw.match(/= any\(p_building_ids\)/g)?.length).toBeGreaterThanOrEqual(5)
+    expect(raw).toContain('limit 401')
+  })
+
+  it('changes no data or existing object', () => {
+    for (const forbidden of ['create or replace', 'insert into', 'update public.', 'delete from', 'drop ', 'alter table', 'create extension']) {
+      expect(raw).not.toContain(forbidden)
+    }
+  })
+
+  it('ships a rollback-only fixture with negative controls', () => {
+    expect(fixture).toContain('negative control')
+    expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
+    expect(fixture).not.toContain('commit')
+  })
+})
+```
+
+**Step 2:** Run `npx vitest run tests/server/search/list-match-migration.test.ts`. Expected: FAIL.
+
+**Step 3: Write the migration** `supabase/migrations/20261213090000_list_search_match_ids.sql`:
+
+```sql
+-- R4 (owner ruling 2026-12-05): accent-insensitive list `q` filters, consistent with the header search.
+-- Additive: one read-only function returning matching ids; list queries keep their own scope, sort and paging.
+-- Same columns as the existing list filters. A null or empty building array returns nothing.
+begin;
+set local lock_timeout = '5s';
+
+create function public.search_match_ids(
+  p_type text,
+  p_term text,
+  p_building_ids uuid[],
+  p_sensitive_tenant_ids uuid[],
+  p_sensitive_all boolean
+) returns uuid[]
+language sql stable security invoker set search_path = ''
+as $$
+  with ok as (
+    select public.search_fold(btrim(p_term)) as term
+    where length(public.search_fold(btrim(p_term))) >= 1 and cardinality(p_building_ids) > 0
+  )
+  select coalesce(array_agg(m.id), '{}'::uuid[]) from (
+    select b.id from public.buildings b, ok
+     where p_type = 'building' and b.id = any(p_building_ids)
+       and (position(ok.term in public.search_fold(b.name)) > 0
+         or position(ok.term in public.search_fold(b.address)) > 0
+         or position(ok.term in public.search_fold(b.code)) > 0)
+    union all
+    select r.id from public.rooms r, ok
+     where p_type = 'room' and r.building_id = any(p_building_ids)
+       and (position(ok.term in public.search_fold(r.room_number)) > 0
+         or position(ok.term in public.search_fold(r.code)) > 0
+         or position(ok.term in public.search_fold(r.description)) > 0)
+    union all
+    -- Tenants are global; the tenant list intersects these ids with its own scope (assignments, unassigned, created-by).
+    select t.id from public.tenants t, ok
+     where p_type = 'tenant'
+       and (position(ok.term in public.search_fold(t.full_name)) > 0
+         or position(ok.term in public.search_fold(t.phone)) > 0
+         or position(ok.term in public.search_fold(t.code)) > 0
+         or ((coalesce(p_sensitive_all, false) or t.id = any(p_sensitive_tenant_ids))
+           and (position(ok.term in public.search_fold(t.email)) > 0
+             or position(ok.term in public.search_fold(t.id_number)) > 0)))
+    union all
+    select t.id from public.tenants t, ok
+     where p_type = 'contract_tenant'
+       and exists (select 1 from public.contracts c where c.tenant_id = t.id and c.building_id = any(p_building_ids))
+       and position(ok.term in public.search_fold(t.full_name)) > 0
+    union all
+    select r.id from public.rooms r, ok
+     where p_type = 'contract_room' and r.building_id = any(p_building_ids)
+       and position(ok.term in public.search_fold(r.room_number)) > 0
+    union all
+    select t.id from public.tenants t, ok
+     where p_type = 'invoice_tenant'
+       and exists (select 1 from public.contracts c where c.tenant_id = t.id and c.building_id = any(p_building_ids))
+       and (position(ok.term in public.search_fold(t.full_name)) > 0
+         or position(ok.term in public.search_fold(t.phone)) > 0)
+    limit 401
+  ) m
+$$;
+
+revoke all on function public.search_match_ids(text, text, uuid[], uuid[], boolean) from public, anon, authenticated;
+grant execute on function public.search_match_ids(text, text, uuid[], uuid[], boolean) to service_role;
+
+commit;
+```
+
+**Step 4: Write the fixture** `supabase/tests/r4-list-search-match-ids.sql` (pattern of `p08-3-global-search.sql`, one `do $$` block, ends with `rollback;`): fictional buildings `b` (in scope) and `b2` (foreign) named `Tòa Ánh Dương R4` / `… khác`, rooms `R4-101` in each, tenants `Nguyễn Thị Hằng R4` (email `hang.r4@example.test`, ID `R4ID0001`) and `… khác`, one contract per building. CHECKs:
+1. `search_match_ids('building', 'anh duong r4', array[b], null, false)` = `{b}` (accent-less finds accented; foreign `b2` absent).
+2. `'room', 'r4-10', array[b]` = the room of `b` only; `array[b2]` = the other room only.
+3. Negative: null and empty building arrays return `{}` for every type; an unknown type returns `{}`.
+4. Negative: `'tenant', 'hang.r4@example'` with `p_sensitive_all = false` and empty sensitive ids returns `{}`; with `array[t]` returns `{t}`; with `p_sensitive_all = true` returns `{t}`. Phone `0999…` always matches.
+5. `'contract_tenant', 'nguyen thi hang r4 khac', array[b]` = `{}` (that tenant only has a contract in `b2`); with `array[b2]` = `{t2}`. `'contract_room'` mirrors CHECK 2.
+6. `'invoice_tenant'` by accent-less name and by phone, scoped like CHECK 5.
+7. Negative: `'%%'` and `'_'` return `{}`; 402 fictional rooms in `b` matching `r4-x` return exactly 401 ids (cap).
+
+Header documents the negative controls: (a) run without the migration body → fails at CHECK 1 (`function public.search_match_ids… does not exist`); (b) migration body with `b.id = any(p_building_ids)` replaced by `true` → CHECK 1 fails (foreign building returned); (c) sensitive condition replaced by `true` → CHECK 4 fails.
+
+**Step 5:** Run the structure test. Expected: PASS. Commit `feat(search): list match ids RPC for accent-insensitive list filters (R4)` with the trailer.
+
+**Step 6: Service helper — failing tests** `tests/server/search/list-match.test.ts` (mock `SearchRepository.matchIds`, `getVisibleBuildingIds`, `BuildingVisibilityRepository`):
+
+```ts
+  it('passes explicit visible ids for an unscoped admin and returns the matched ids', async () => {
+    m.visible.mockResolvedValue(null)
+    m.findVisibleIds.mockResolvedValue(['b-1', 'b-2'])
+    m.matchIds.mockResolvedValue(['r-1'])
+    await expect(listMatchIds(event, admin, 'room', ' nguyen ')).resolves.toEqual(['r-1'])
+    expect(m.matchIds).toHaveBeenCalledWith(event, { type: 'room', term: 'nguyen', buildingIds: ['b-1', 'b-2'], sensitiveTenantIds: [], sensitiveAll: false })
+  })
+
+  it('adds hidden ids only when an admin lists hidden buildings', async () => { /* includeHidden → findVisibleIds ∪ findHiddenIds */ })
+  it('returns [] without calling the RPC when the caller sees no building', async () => { /* visible [] → [] , matchIds not called */ })
+  it('returns null for a blank term and when more than 400 ids match (caller keeps ilike)', async () => { /* '  ' → null; 401 ids → null */ })
+  it('marks sensitive matching as all only for admins', async () => { /* admin tenant → sensitiveAll true; owner → false + given ids */ })
+```
+
+Run `npx vitest run tests/server/search/list-match.test.ts`. Expected: FAIL. Then implement `server/services/search/list-match.ts`:
+
+```ts
+import type { H3Event } from 'h3'
+import type { AuthUser } from '~/types/auth'
+import { BuildingVisibilityRepository } from '../../repositories/buildings/visibility'
+import { SearchRepository, type ListMatchType } from '../../repositories/search'
+import { getVisibleBuildingIds } from '../../utils/scope'
+
+export const LIST_MATCH_CAP = 400
+
+/** Accent-insensitive ids for a list `q`; null = keep the legacy ilike filter (blank term or too many matches). */
+export async function listMatchIds(
+  event: H3Event,
+  user: AuthUser,
+  type: ListMatchType,
+  rawTerm: string | undefined,
+  opts: { includeHidden?: boolean, sensitiveTenantIds?: string[] } = {},
+): Promise<string[] | null> {
+  const term = (rawTerm ?? '').replace(/[,()]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!term) return null
+  const visible = await getVisibleBuildingIds(event, user)
+  let buildingIds = visible ?? await BuildingVisibilityRepository.findVisibleIds(event)
+  if (opts.includeHidden && visible === null) {
+    buildingIds = [...buildingIds, ...await BuildingVisibilityRepository.findHiddenIds(event)]
+  }
+  if (buildingIds.length === 0) return []
+  const sensitiveAll = type === 'tenant' && user.app_metadata.role === 'admin'
+  const ids = await SearchRepository.matchIds(event, {
+    type, term, buildingIds, sensitiveTenantIds: opts.sensitiveTenantIds ?? [], sensitiveAll,
+  })
+  return ids.length > LIST_MATCH_CAP ? null : ids
+}
+```
+
+`SearchRepository.matchIds` calls `rpc('search_match_ids', { p_type, p_term, p_building_ids, p_sensitive_tenant_ids, p_sensitive_all })` (generated types after Task 9; until then the existing typed local client gains the function) and maps errors with `throwDbError(error, 'search.matchIds')`. Run the test. Expected: PASS.
+
+**Step 7: Wire the five lists (one failing test per service, then the change):**
+- Buildings: `list` computes `match_ids = await listMatchIds(event, user, 'building', opts.q, { includeHidden: opts.include_hidden })`; repository: when `match_ids` is an array, apply `.in('id', match_ids)` (return `{ items: [], total: 0 }` for `[]`) **instead of** the `ilike` `or`; when `null`, keep the `ilike` branch. Both `findAll` branches (rooms-count sort and normal).
+- Rooms: same with `'room'`.
+- Tenants: non-admin computes `sensitiveSearchIds` as today and passes them as `sensitiveTenantIds`; `match_ids` replaces the `safeSearch`/`sensitiveSearch` `or` (the `.in('id', scopedTenantIds)` scope filter stays, so a match outside scope never shows).
+- Contracts: `match_tenant_ids = listMatchIds(…, 'contract_tenant', q)`, `match_room_ids = listMatchIds(…, 'contract_room', q)`; repository keeps `contract_code.ilike` and uses these ids instead of the two `ilike` lookups (fallback to the lookups when either is `null`).
+- Invoices: `match_tenant_ids = listMatchIds(…, 'invoice_tenant', query.tenant_search)`; repository uses `tenant_id.in.(…)` instead of `tenant_name/tenant_phone ilike` (fallback when `null`).
+
+Service test shape (rooms; repeat per list with its type):
+
+```ts
+  it('filters by accent-insensitive match ids and keeps the scope filter', async () => {
+    m.listMatchIds.mockResolvedValue(['r-1'])
+    await RoomService.list(event, owner, { q: 'phong dong', page: 1, limit: 20 } as never)
+    expect(m.listMatchIds).toHaveBeenCalledWith(event, owner, 'room', 'phong dong', expect.anything())
+    expect(m.findAll).toHaveBeenCalledWith(event, expect.objectContaining({ match_ids: ['r-1'], buildingIds: ['b-1'] }))
+  })
+```
+
+Repository tests (one per list, with the existing query-builder mock): `match_ids: []` returns an empty page without `.or`; `match_ids: ['x']` calls `.in('id', ['x'])` and no `ilike`; `match_ids: null` keeps the exact legacy `or` string.
+
+**Step 8: Palette.** `AppGlobalSearch.vue`: delete `listCanMatchTerm` and its comment; `moreGroups = indexedGroups.filter(group => group.hasMore && group.moreHref)`. Test: "Xem tất cả" renders for the accent-less term `nguyen` when `hasMore`.
+
+**Step 9:** Run `npx vitest run tests/server/search tests/server/buildings tests/server/rooms tests/server/tenants tests/server/contracts tests/server/billing tests/components/app` and `npx vue-tsc -b --noEmit`. Expected: PASS. Commit `feat(search): accent-insensitive list filters (R4)` with the trailer.
+
+**Controller-only:** read-only preflight (`search_fold` present and unchanged, no `search_match_ids`); fixture with the body inlined in one `BEGIN … ROLLBACK`: CHECK 1–7 ok; negative controls (a)–(c) fail as documented; owner approval of this file; apply; post-check (function, `security invoker`, `search_path=""`, execute `service_role` only, history row `20261213090000`); `explain analyze` per type under `set local role service_role` in a rolled-back transaction (< 200 ms each). Browser (Task 10 step 8): `/dashboard/tenants?q=nguyen` equals `?q=Nguyễn`, rooms/contracts/buildings likewise, invoices `tenant_search=nguyen`; an owner never sees another building's row.
 
 ### Task 9: Regenerate database types and drop the Waves 2b–5 workarounds (R7)
 
@@ -838,7 +1053,7 @@ In `OperationsProfitSharePanel.test.ts` add `'confirmVariant'` to the `UiConfirm
 - Modify: `server/repositories/search.ts`, `server/repositories/profit-sharing.ts`, `server/repositories/contracts/move-in-status.ts`, `server/repositories/contracts/deposit-reconciliation.ts`, `server/repositories/operations-report/report.ts`
 
 **Interfaces:**
-- Consumes: the applied production schema (after Task 2, and Task 8 if it shipped).
+- Consumes: the applied production schema (after Tasks 2 and 8).
 - Produces: generated `Tables<'building_profit_*'>`, `Functions['search_core_entities' | 'save_profit_share_plan' | 'lock_profit_allocation' | 'mutate_profit_distribution' | 'operations_report_finance_snapshot' | 'contract_deposit_received' | 'contract_deposit_reconcile']`. Repository signatures unchanged.
 
 **Step 1 (controller-only):** generate and format, exactly as in `53c3780f`:
@@ -868,21 +1083,22 @@ All Part B tasks are **controller-only**: they use the browser against productio
 
 ### Task 10: Read-only checks that need no QA building
 
-**Preconditions:** Tasks 1, 5 and 6 merged locally; dev server running; admin signed in. No write in this task.
+**Preconditions:** Tasks 1, 5, 6 and 8 merged locally (Task 8 migration applied); dev server running; admin signed in. No write in this task.
 
-1. **Palette widths and theme.** `/dashboard` → `Ctrl/⌘ K` → type `dao duy`, then `Đào`, then a contract code and an invoice code copied from the lists → expected: grouped results, keyboard arrows + Enter navigate, focus returns to the trigger on Escape; "Xem tất cả" shown for `Đào` and code-like terms, hidden for `dao duy`. Repeat at 375 px and 768 px (`resize_page`) in dark and light theme. Evidence: 8 screenshots (2 widths × 2 themes × idle/results).
+1. **Palette widths and theme.** `/dashboard` → `Ctrl/⌘ K` → type `dao duy`, then `Đào`, then a contract code and an invoice code copied from the lists → expected: grouped results, keyboard arrows + Enter navigate, focus returns to the trigger on Escape; "Xem tất cả" shown for every term with more results (after Task 8), including `dao duy`. Repeat at 375 px and 768 px (`resize_page`) in dark and light theme. Evidence: 8 screenshots (2 widths × 2 themes × idle/results).
 2. **Search with and without diacritics.** Type a tenant surname without diacritics (for example `nguyen`) and with them (`Nguyễn`) → same tenant group; tenant rows show name and code only, never phone/email. Evidence: screenshot + the `GET /api/search` response body with names redacted (keep only `type`, counts and keys).
 3. **Profit section empty state.** `/dashboard/operations-report?building_id=<real id>&period_year=2026&period_month=11` → "Chia lợi nhuận · Tạm tính" with "Chưa có tỷ lệ chia cho tháng này"; open "Thiết lập tỷ lệ", then Cancel (never Save) at 375 px, 768 px, light and dark. Expected: no horizontal scroll, modal fits, focus returns to the trigger. Evidence: screenshots.
 4. **Hydration.** As in Task 6's controller check; console has no hydration warning on the operations report and the dashboard. Evidence: console log export.
 5. **Building page links.** `/dashboard/buildings/<real slug>` → "Xem phòng" and "Xem hợp đồng" open the lists filtered by `building_id`; Back returns; a copied operations-report link with `period_year`/`period_month` restores the month. Evidence: URL list.
 6. **Wave 3 Excel export (read-only download).** Operations report of a real **closed** month → "Xuất Excel" → open the file: the finance section (D-07 metrics: issued revenue, cash collection, cash flow, deposits, other income) exists with values equal to the on-screen finance block; the file name has no `qa`. Evidence: screenshot of the sheet section; numbers compared in the note, not pasted.
 7. **Search performance (pending from Wave 5).** Rollback-only procedure: `begin; set local role service_role; explain (analyze, buffers) select public.search_core_entities('nguyen', array['building','room','tenant','contract','invoice'], <4 building ids>, <tenant ids>, array[]::uuid[], 6); rollback;` → expected execution time < 500 ms. Evidence: plan text with ids redacted.
+8. **Accent-insensitive lists (Task 8).** `/dashboard/tenants?q=nguyen` lists the same rows as `?q=Nguyễn`; rooms, contracts and buildings likewise; `/dashboard/billing/invoices?tenant_search=nguyen` equals the accented search; "Xem tất cả" from the palette for `nguyen` opens a non-empty list. Evidence: row counts per pair.
 
-**Pass:** all 7 steps as expected. Record in `verification.md` under "Wave 5b — read-only".
+**Pass:** all 8 steps as expected. Record in `verification.md` under "Wave 5b — read-only".
 
 ### Task 11: Create the QA sandbox building (R9, R10 — owner approval required)
 
-**Preconditions:** owner answered R9, R10, R13. Admin signed in.
+**Preconditions:** R9, R10, R13 answered (2026-12-05). Admin signed in. Extra guard: the local dev server is not `deploymentEnv = production`, so `assertPhase01WriteAllowed` rejects writes to any non-QA building with `NONPROD_WRITE_BLOCKED` (confirm once in Task 11 step 2 by reading `server/utils/phase01-write-guard.ts`; never test it with a real write).
 
 1. **Baseline (read-only SQL).** Capture: building count 4, QA count 0; for each real building and the last three months, the operations report totals that the dashboard shows in `real` scope (`GET /api/operations-report?building_id=…&data_scope=real` for 2026-10/11/12, keep only `metrics` totals); counts of rooms, tenants, contracts, invoices, invoice payments, contract payments, audit rows. Evidence: one JSON note in the session workspace.
 2. **Outbound guard preflight (read-only).** Confirm in source that `QaOutboundRepository`/the tenant-facing write guard blocks email and push for `is_qa` buildings, and in SQL that `building_invoice_email_settings.auto_send_enabled` defaults to the clone's `false`. If either is not true, stop.
@@ -896,7 +1112,7 @@ All Part B tasks are **controller-only**: they use the browser against productio
 
 ### Task 12: Test accounts (R11 — owner approval required)
 
-**Preconditions:** Task 11 passed; Task 2 applied (or R1 waived in writing for the manager account).
+**Preconditions:** Task 11 passed; Task 2 applied (R11: no manager account before that).
 
 1. Settings › Quản lý → create owner `qa-owner-5b@zenohouse.invalid`, name `QA Chủ nhà 5b`, building `QA Phan Tây Hồ 5b` only, random password (owner's password manager). Expected: success; no email sent (`email_confirm: true`).
 2. Create manager `qa-manager-5b@zenohouse.invalid`, name `QA Quản lý 5b`, building `QA Phan Tây Hồ 5b` only.
@@ -940,12 +1156,24 @@ All Part B tasks are **controller-only**: they use the browser against productio
 
 **Pass:** 1–8 as expected (step 8's buildings count is recorded as R-019 evidence, not a pass/fail).
 
-### Task 15: Retention and cleanup (R13)
+### Task 15: Archive the QA building and disable the test accounts (R13, owner-confirmed 2026-12-05)
 
-1. Deactivate both test accounts: Settings › Quản lý → delete each. Expected: `deactivated` (soft delete because audit rows reference them) or `deleted`; sign-in fails afterwards.
-2. Leave the QA building, its tenants, contracts, invoices, plan, allocations and distributions in place. Optionally void any remaining active QA distribution with reason `QA dọn dẹp 5b` (never delete).
-3. SQL (read-only): no active session for the two accounts; 0 managers with a non-deactivated account; real-building counts equal Task 11 step 1.
-4. Record the QA building id, retention ruling and the reuse rule ("Wave 6 reuses `QA Phan Tây Hồ 5b`; new test accounts are created per wave and deactivated at its end") in `verification.md`.
+**How "archive" works in this app (verified in source):** two independent, admin-only, audited switches exist, and an archived QA building uses **both**:
+- **Hide** — `PATCH /api/buildings/:id/visibility { is_hidden: true }` (`buildings.visibility.manage`, admin only; audit `BUILDING_VISIBILITY_CHANGED`). `getVisibleBuildingIds` drops hidden buildings, so they disappear from every list, the header search (Wave 5 passes visible ids only), the dashboard and every reporting data scope including `qa` and `all` (`building-visibility.md`: "Hidden buildings stay excluded in every data scope"). Direct links still resolve for the admin, so history stays inspectable.
+- **Archive status** — the building list "Lưu trữ" action (bulk `archive`, or `DELETE /api/buildings/:id?force=true`) sets `status = 'inactive'` (audit `BUILDING_ARCHIVED`). `runMonthEndClose` only iterates `status = 'active'` buildings, so the month-end scheduler stops closing QA billing periods and reports (no further reserve accruals).
+- Nothing is deleted: tenants, contracts, invoices, allocations, distributions and audit stay as history. Real-scope reports already excluded QA (`getReportingScope` filters `is_qa`); hiding additionally removes it from `qa`/`all`.
+
+**Steps (controller-only):**
+1. **Close out writes.** Void any active QA profit distribution with reason `QA lưu trữ 5b` (never delete); leave the draft billing period from Task 13 as draft (it is never issued: email auto-send is off and the outbound guard blocks QA). No contract is terminated (that would write settlement rows); contracts stay `active` inside an inactive, hidden building.
+2. **Disable test accounts.** Settings › Quản lý → delete `qa-owner-5b` and `qa-manager-5b`. Expected: `deactivated` (soft delete, because audit rows reference them) or `deleted`; sign-in fails. SQL: 0 non-deactivated managers.
+3. **Archive.** Buildings list → select `QA Phan Tây Hồ 5b` → "Lưu trữ" → confirm. Expected: status "Lưu trữ"; one `BUILDING_ARCHIVED` audit row.
+4. **Hide.** Settings › Tòa nhà (`/dashboard/settings/buildings`, admin) → turn off visibility of the QA building → confirm. Expected: `isHidden: true`; one `BUILDING_VISIBILITY_CHANGED` audit row.
+5. **Exclusion checks (read-only):**
+   - SQL: QA building `is_qa = true, status = 'inactive', is_hidden = true`; 0 assignments to it.
+   - Admin: `/dashboard/buildings` omits it (shown only with `include_hidden=true`); `Ctrl/⌘ K` for `QA Phan` and `QA Người thuê` returns nothing; dashboard and operations report in `real`, `qa` and `all` show no QA building and the data-scope selector is hidden (no visible QA building); export in `all` scope contains no QA rows.
+   - Real totals: Task 11 step 1 JSON re-captured → identical for every real building.
+   - Scheduler: the next month-end run result (`buildingsProcessed`) does not include the QA id (record at the next run; until then cite `month-end-close.ts:40-43`).
+6. **Record** in `verification.md`: QA building id, archive + hide audit ids, the exclusion checks, the account deactivation results. Wave 6 reuse: an admin re-activates ("Kích hoạt") and un-hides the same building (both audited) instead of cloning again; new test accounts per wave.
 
 ### Task 16: Docs, verification and checklist
 
@@ -953,7 +1181,7 @@ All Part B tasks are **controller-only**: they use the browser against productio
 - Modify: `docs/changes/zeno-house-v2-optimization/verification.md` (new section "Wave 5b — follow-ups and QA verification")
 - Modify: `docs/changes/zeno-house-v2-optimization/risk-register.md` (R-016 remediated with migration and evidence; R-017 remediated; R-018 remediated by `wave-5-rollback.md`; R-008 result; new **R-019** "unscoped manager RLS on tables granted to `authenticated`" with owner, containment from R2 and exit "Wave 6 revokes unused grants")
 - Modify: `docs/changes/zeno-house-v2-optimization/implementation-plan.md` (Wave roadmap row "5b" with a link to this plan; Decision Register: append the owner answers to D-14 or add D-15 for R1–R16 of this plan)
-- Modify: `docs/capabilities/entity-audit-log.md` (manager RLS safety net scope), `docs/capabilities/operations-report.md` (plan start month rule), `docs/capabilities/admin-shell.md` (R4 ruling), `docs/ui-patterns/design-system.md` (only if Task 7 shipped), `docs/architecture/database.md` (policy names, regenerated types)
+- Modify: `docs/capabilities/entity-audit-log.md` (manager RLS safety net scope), `docs/capabilities/operations-report.md` (plan start month rule), `docs/capabilities/admin-shell.md` (R4: accent-insensitive list filters, "Xem tất cả" for every term), the list capabilities that describe `q` (buildings, rooms, tenants, contracts, invoice list) one sentence each, `docs/capabilities/building-visibility.md` (archived QA building = inactive + hidden), `docs/ui-patterns/design-system.md` (Task 7), `docs/architecture/database.md` (policy names, regenerated types)
 
 **Steps:**
 1. **Verification.** Per task: commands and pass counts, full `npx vitest run` count, `npx vue-tsc -b --noEmit`, `npm run knowledge:check`; the Task 2 and Task 4 fixture runs with their negative controls; the R3 dry run (if approved); the migration apply and post-checks; Part B results step by step with evidence locations; "CI pending" until the owner pushes.
@@ -968,13 +1196,13 @@ All Part B tasks are **controller-only**: they use the browser against productio
 | 1, 4, 5, 6 | — | — | subagent (+ controller checks) |
 | 3 | — (SQL text includes Task 2's policies) | R3 for the dry run only | subagent; controller dry run |
 | 2 | — | R1 | subagent; controller apply |
-| 7 | — | R5 | subagent |
-| 8 | — | R4 = A | subagent; controller apply |
-| 9 | 2 (and 8 if shipped) applied | — | controller (generate) → subagent (casts) |
-| 10 | 1, 5, 6 | — | controller |
+| 7 | — | R5 (yes) | subagent |
+| 8 | — | R4 = A (controller ruling) + file approval | subagent; controller apply |
+| 9 | 2 and 8 applied | — | controller (generate) → subagent (casts) |
+| 10 | 1, 5, 6, 8 | — | controller |
 | 11 | 10 | R9, R10, R13 | controller |
 | 12 | 11, 2 | R11 (and R2) | controller |
 | 13 | 11 (7 for the primary-confirm screenshot) | — | controller |
 | 14 | 12, 13 | R12 optional | controller |
-| 15 | 14 | R13 | controller |
+| 15 | 14 | R13 (archive) | controller |
 | 16 | all | — | controller |
