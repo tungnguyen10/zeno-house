@@ -1,5 +1,4 @@
 import type { H3Event } from 'h3'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ProfitAllocation, ProfitDistribution, ProfitSharePlan, ProfitShareholder } from '~/types/profit-sharing'
 import type {
   ProfitAllocationLockInput,
@@ -36,34 +35,8 @@ type AllocationRow = ProfitAllocationRow & { building_id: string, period_year: n
 type AllocationLineRow = ProfitAllocationLineRow & { allocation_id: string }
 type DistributionRow = ProfitDistributionRow & { building_id: string, period_year: number, period_month: number }
 type ShareholderRow = ProfitShareholderRow & { building_id: string }
-// A mapped type (not an interface) satisfies the client's Record<string, unknown> row constraint.
-type Table<Row> = { Row: { [K in keyof Row]: Row[K] }, Insert: never, Update: never, Relationships: [] }
 type PlanResult = PlanRow & { lines: ProfitSharePlanLineRow[] }
 type AllocationResult = AllocationRow & { lines: ProfitAllocationLineRow[] }
-
-// The generated cloud schema can be refreshed after migration rollout.
-type ProfitSharingDatabase = {
-  public: {
-    Tables: {
-      building_profit_shareholders: Table<ShareholderRow>
-      building_profit_share_plans: Table<PlanRow>
-      building_profit_share_plan_lines: Table<PlanLineRow>
-      building_profit_allocations: Table<AllocationRow>
-      building_profit_allocation_lines: Table<AllocationLineRow>
-      building_profit_distributions: Table<DistributionRow>
-    }
-    Views: Record<never, never>
-    Functions: {
-      save_profit_share_plan: { Args: { p_actor_id: string, p_payload: ProfitSharePlanSaveInput }, Returns: unknown }
-      lock_profit_allocation: { Args: { p_actor_id: string, p_payload: LockPayload }, Returns: unknown }
-      mutate_profit_distribution: { Args: DistributionArgs, Returns: unknown }
-    }
-  }
-}
-
-function client(event: H3Event) {
-  return db(event) as unknown as SupabaseClient<ProfitSharingDatabase>
-}
 
 const CONFLICTS: Record<string, string> = {
   PROFIT_SHARE_RATIO_TOTAL: 'Tổng tỷ lệ phải bằng 100%.',
@@ -101,7 +74,7 @@ function requireResult<T>(data: T | null, context: string): T {
 
 export const ProfitSharingRepository = {
   async listShareholders(event: H3Event, buildingId: string): Promise<ProfitShareholder[]> {
-    const { data, error } = await client(event).from('building_profit_shareholders')
+    const { data, error } = await db(event).from('building_profit_shareholders')
       .select('*')
       .eq('building_id', buildingId)
       .order('display_name', { ascending: true })
@@ -110,7 +83,7 @@ export const ProfitSharingRepository = {
   },
 
   async findEffectivePlan(event: H3Event, buildingId: string, year: number, month: number): Promise<ProfitSharePlan | null> {
-    const { data, error } = await client(event).from('building_profit_share_plans')
+    const { data, error } = await db(event).from('building_profit_share_plans')
       .select('*')
       .eq('building_id', buildingId)
       .is('voided_at', null)
@@ -121,14 +94,14 @@ export const ProfitSharingRepository = {
       .maybeSingle()
     if (error) throwDbError(error, 'profitSharing.findEffectivePlan')
     if (!data) return null
-    const { data: lines, error: linesError } = await client(event).from('building_profit_share_plan_lines')
+    const { data: lines, error: linesError } = await db(event).from('building_profit_share_plan_lines')
       .select('*').eq('plan_id', data.id)
     if (linesError) throwDbError(linesError, 'profitSharing.findEffectivePlan.lines')
     return mapProfitSharePlan(data, lines ?? [], nameMap(await this.listShareholders(event, buildingId)))
   },
 
   async listAllocations(event: H3Event, buildingId: string, year: number, month: number): Promise<ProfitAllocation[]> {
-    const { data, error } = await client(event).from('building_profit_allocations')
+    const { data, error } = await db(event).from('building_profit_allocations')
       .select('*')
       .eq('building_id', buildingId)
       .eq('period_year', year)
@@ -138,7 +111,7 @@ export const ProfitSharingRepository = {
     if (error) throwDbError(error, 'profitSharing.listAllocations')
     const rows = data ?? []
     if (!rows.length) return []
-    const { data: lines, error: linesError } = await client(event).from('building_profit_allocation_lines')
+    const { data: lines, error: linesError } = await db(event).from('building_profit_allocation_lines')
       .select('*').in('allocation_id', rows.map(row => row.id))
     if (linesError) throwDbError(linesError, 'profitSharing.listAllocations.lines')
     const names = nameMap(await this.listShareholders(event, buildingId))
@@ -146,7 +119,7 @@ export const ProfitSharingRepository = {
   },
 
   async findLatestAllocatedPeriod(event: H3Event, buildingId: string): Promise<{ year: number, month: number } | null> {
-    const { data, error } = await client(event).from('building_profit_allocations')
+    const { data, error } = await db(event).from('building_profit_allocations')
       .select('period_year, period_month')
       .eq('building_id', buildingId)
       .is('superseded_at', null)
@@ -159,7 +132,7 @@ export const ProfitSharingRepository = {
   },
 
   async listDistributions(event: H3Event, buildingId: string, year: number, month: number): Promise<ProfitDistribution[]> {
-    const { data, error } = await client(event).from('building_profit_distributions')
+    const { data, error } = await db(event).from('building_profit_distributions')
       .select('*')
       .eq('building_id', buildingId)
       .eq('period_year', year)
@@ -171,28 +144,32 @@ export const ProfitSharingRepository = {
   },
 
   async findDistribution(event: H3Event, id: string): Promise<{ id: string, buildingId: string } | null> {
-    const { data, error } = await client(event).from('building_profit_distributions')
+    const { data, error } = await db(event).from('building_profit_distributions')
       .select('id, building_id').eq('id', id).maybeSingle()
     if (error) throwDbError(error, 'profitSharing.findDistribution')
     return data ? { id: data.id, buildingId: data.building_id } : null
   },
 
   async savePlan(event: H3Event, actorId: string, input: ProfitSharePlanSaveInput): Promise<ProfitSharePlan> {
-    const { data, error } = await client(event).rpc('save_profit_share_plan', { p_actor_id: actorId, p_payload: input })
+    const { data, error } = await db(event).rpc('save_profit_share_plan', { p_actor_id: actorId, p_payload: input })
     if (error) throwProfitShareError(error, 'profitSharing.savePlan')
     const plan = requireResult(data as PlanResult | null, 'profitSharing.savePlan')
     return mapProfitSharePlan(plan, plan.lines ?? [], nameMap(await this.listShareholders(event, input.building_id)))
   },
 
   async lockAllocation(event: H3Event, actorId: string, payload: LockPayload): Promise<ProfitAllocation> {
-    const { data, error } = await client(event).rpc('lock_profit_allocation', { p_actor_id: actorId, p_payload: payload })
+    const { data, error } = await db(event).rpc('lock_profit_allocation', { p_actor_id: actorId, p_payload: payload })
     if (error) throwProfitShareError(error, 'profitSharing.lockAllocation')
     const allocation = requireResult(data as AllocationResult | null, 'profitSharing.lockAllocation')
     return mapProfitAllocation(allocation, allocation.lines ?? [], nameMap(await this.listShareholders(event, payload.building_id)))
   },
 
   async mutateDistribution(event: H3Event, args: DistributionArgs): Promise<ProfitDistribution> {
-    const { data, error } = await client(event).rpc('mutate_profit_distribution', args)
+    const { data, error } = await db(event).rpc('mutate_profit_distribution', {
+      ...args,
+      // The generated type omits nullability; create passes null and the RPC accepts it.
+      p_distribution_id: args.p_distribution_id as string,
+    })
     if (error) throwProfitShareError(error, 'profitSharing.mutateDistribution')
     const row = requireResult(data as DistributionRow | null, 'profitSharing.mutateDistribution')
     return mapProfitDistribution(row, nameMap(await this.listShareholders(event, row.building_id)))

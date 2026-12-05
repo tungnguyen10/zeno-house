@@ -7,7 +7,7 @@ const RECEIVED_RPC = 'contract_deposit_received'
 export const ContractMoveInRepository = {
   /** D-11 received chain for one contract; `null` when the function is not deployed yet. */
   async depositReceived(event: H3Event, contractId: string): Promise<number | null> {
-    const { data, error } = await db(event).rpc(RECEIVED_RPC as never, { p_contract_id: contractId } as never)
+    const { data, error } = await db(event).rpc(RECEIVED_RPC, { p_contract_id: contractId })
     if (error) {
       const { code, message } = error as { code?: string; message?: string }
       if ((code === '42883' || code === 'PGRST202') && String(message ?? '').includes(RECEIVED_RPC)) return null

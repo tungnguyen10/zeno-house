@@ -285,12 +285,12 @@ export const DepositReconciliationRepository = {
     const client = await serverSupabaseClient(event)
     // Fingerprint on the RPC side covers the raw `p_items` it receives, so the exact item order
     // and shape sent here must match on every retry — never re-sort or otherwise transform it.
-    const { data, error } = await client.rpc(RECONCILE_RPC as never, {
+    const { data, error } = await client.rpc(RECONCILE_RPC, {
       p_actor_id: actorId,
       p_operation_id: input.operation_id,
       p_items: input.items.map(item => ({ contract_id: item.contract_id, amount: item.amount, paid_at: item.paid_at })),
-      p_note: input.note ?? null,
-    } as never)
+      p_note: (input.note ?? null) as string, // generated type omits nullability
+    })
     if (error) reconcileError(error)
 
     const result = data as { replayed: boolean; created: Array<{ contract_id: string; payment_id: string; amount: number }> }

@@ -108,11 +108,11 @@ export const OperationsReportRepository = {
     periodMonth: number,
   ): Promise<OperationsReportFinanceSnapshot | null> {
     const client = await serverSupabaseClient(event)
-    const { data, error } = await client.rpc(FINANCE_RPC as never, {
+    const { data, error } = await client.rpc(FINANCE_RPC, {
       p_building_id: buildingId,
       p_period_year: periodYear,
       p_period_month: periodMonth,
-    } as never)
+    })
     if (error) {
       const message = String(error.message ?? '')
       if ((error.code === 'PGRST202' || error.code === '42883') && message.includes(FINANCE_RPC)) {
