@@ -145,6 +145,19 @@ export const ProfitSharingRepository = {
     return rows.map(row => mapProfitAllocation(row, (lines ?? []).filter(line => line.allocation_id === row.id), names))
   },
 
+  async findLatestAllocatedPeriod(event: H3Event, buildingId: string): Promise<{ year: number, month: number } | null> {
+    const { data, error } = await client(event).from('building_profit_allocations')
+      .select('period_year, period_month')
+      .eq('building_id', buildingId)
+      .is('superseded_at', null)
+      .order('period_year', { ascending: false })
+      .order('period_month', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (error) throwDbError(error, 'profitSharing.findLatestAllocatedPeriod')
+    return data ? { year: data.period_year, month: data.period_month } : null
+  },
+
   async listDistributions(event: H3Event, buildingId: string, year: number, month: number): Promise<ProfitDistribution[]> {
     const { data, error } = await client(event).from('building_profit_distributions')
       .select('*')

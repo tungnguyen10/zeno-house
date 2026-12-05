@@ -19,15 +19,15 @@ const report = (overrides: Record<string, unknown> = {}) => ({
 
 describe('buildProfitSharingPeriod', () => {
   it('previews an open month with the estimated reserve and the split rule', () => {
-    const view = buildProfitSharingPeriod({ query, report: report(), plan, allocations: [], distributions: [], shareholders: [] })
+    const view = buildProfitSharingPeriod({ query, report: report(), plan, allocations: [], distributions: [], shareholders: [], latestAllocatedPeriod: null })
     expect(view.preview).toMatchObject({ profitBasis: 10_000_001, reserveAccrual: 1_000_000, reserveAccrualIsEstimated: true, distributable: 9_000_001, cashNet: 5_000_000 })
     expect(view.preview!.lines.map(line => line.amount)).toEqual([5_400_001, 3_600_000])
     expect(view.allocation).toBeNull()
   })
 
   it('floors a loss at zero and has no preview without a plan', () => {
-    expect(buildProfitSharingPeriod({ query, report: report({ metrics: { profitByRevenue: -5 } }), plan, allocations: [], distributions: [], shareholders: [] }).preview!.distributable).toBe(0)
-    expect(buildProfitSharingPeriod({ query, report: report(), plan: null, allocations: [], distributions: [], shareholders: [] }).preview).toBeNull()
+    expect(buildProfitSharingPeriod({ query, report: report({ metrics: { profitByRevenue: -5 } }), plan, allocations: [], distributions: [], shareholders: [], latestAllocatedPeriod: null }).preview!.distributable).toBe(0)
+    expect(buildProfitSharingPeriod({ query, report: report(), plan: null, allocations: [], distributions: [], shareholders: [], latestAllocatedPeriod: null }).preview).toBeNull()
   })
 
   it('uses the applied accrual once closed and flags a report reopened or re-closed after the lock', () => {
@@ -43,7 +43,7 @@ describe('buildProfitSharingPeriod', () => {
         { id: 'd-1', shareholderId: 'a', displayName: 'A', amount: 460_001, paidDate: '2026-12-05', method: null, reference: null, note: null, createdAt: '', voidedAt: null, voidReason: null },
         { id: 'd-2', shareholderId: 'a', displayName: 'A', amount: 1_000, paidDate: '2026-12-05', method: null, reference: null, note: null, createdAt: '', voidedAt: '2026-12-06', voidReason: 'Nhập nhầm' },
       ],
-      shareholders: [],
+      shareholders: [], latestAllocatedPeriod: null,
     })
     expect(view.preview!.reserveAccrualIsEstimated).toBe(false)
     expect(view.report.reopenedAfterAllocation).toBe(true)
@@ -55,7 +55,7 @@ describe('buildProfitSharingPeriod', () => {
   it('flags a refreshed reserve accrual even when the close time is unchanged', () => {
     const allocation = { id: 'al-1', planId: 'p-1', profitBasis: 0, reserveAccrual: 900_000, distributable: 0, reportClosedAt: '2026-12-01T00:00:00.000000+00:00', createdAt: '', supersededAt: null, supersedeReason: null, lines: [] }
     const closed = (monthlyAccrual: number) => report({ closure: { status: 'closed', closedAt: '2026-12-01T00:00:00Z' }, reserveFund: { monthlyAccrual, monthlyAccrualEstimated: 0 } })
-    const build = (monthlyAccrual: number) => buildProfitSharingPeriod({ query, report: closed(monthlyAccrual), plan, allocations: [allocation], distributions: [], shareholders: [] })
+    const build = (monthlyAccrual: number) => buildProfitSharingPeriod({ query, report: closed(monthlyAccrual), plan, allocations: [allocation], distributions: [], shareholders: [], latestAllocatedPeriod: null })
     expect(build(950_000).report.reopenedAfterAllocation).toBe(true)
     expect(build(900_000).report.reopenedAfterAllocation).toBe(false)
   })
@@ -64,8 +64,13 @@ describe('buildProfitSharingPeriod', () => {
     const view = buildProfitSharingPeriod({
       query, report: report({ closure: { status: 'closed', closedAt: '2026-12-01T00:00:00Z' } }), plan,
       allocations: [{ id: 'al-1', planId: 'p-1', profitBasis: 0, reserveAccrual: 0, distributable: 0, reportClosedAt: '2026-12-01T00:00:00.000000+00:00', createdAt: '', supersededAt: null, supersedeReason: null, lines: [] }],
-      distributions: [], shareholders: [],
+      distributions: [], shareholders: [], latestAllocatedPeriod: null,
     })
     expect(view.report.reopenedAfterAllocation).toBe(false)
+  })
+
+  it('passes the latest allocated month of the building through', () => {
+    const latest = { year: 2026, month: 12 }
+    expect(buildProfitSharingPeriod({ query, report: report(), plan, allocations: [], distributions: [], shareholders: [], latestAllocatedPeriod: latest }).latestAllocatedPeriod).toEqual(latest)
   })
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { ProfitShareholder, ProfitSharePlan } from '~/types/profit-sharing'
+import { defaultPlanStart, type YearMonth } from '~/utils/profit-sharing/period'
 import { defaultRemainderIndex, formatBpPercent, percentToBp, RATIO_TOTAL_BP } from '~/utils/profit-sharing/split'
 import { profitSharePlanSaveSchema, type ProfitSharePlanSaveInput } from '~/utils/validators/profit-sharing'
 
@@ -18,7 +19,7 @@ const props = defineProps<{
   busy: boolean
   error: string | null
   /** The viewed month already has a locked allocation, so a new ratio can only start later. */
-  periodAllocated?: boolean
+  latestAllocatedPeriod?: YearMonth | null
 }>()
 const emit = defineEmits<{ save: [input: ProfitSharePlanSaveInput], close: [] }>()
 
@@ -35,11 +36,13 @@ function newLine(shareholderId: string | null = null, isNew = false, displayName
   return { key: `line-${nextKey}`, shareholderId, isNew, displayName, percent }
 }
 
+const start = computed(() => defaultPlanStart({ year: props.periodYear, month: props.periodMonth }, props.latestAllocatedPeriod ?? null))
+const startMoved = computed(() => start.value.year !== props.periodYear || start.value.month !== props.periodMonth)
+
 function seed() {
   operationId.value = crypto.randomUUID()
-  const shiftMonth = props.periodAllocated ? 1 : 0
-  effectiveYear.value = props.periodYear + (props.periodMonth + shiftMonth > 12 ? 1 : 0)
-  effectiveMonth.value = props.periodMonth + shiftMonth > 12 ? 1 : props.periodMonth + shiftMonth
+  effectiveYear.value = start.value.year
+  effectiveMonth.value = start.value.month
   note.value = ''
   const planLines = props.plan?.lines ?? []
   lines.value = planLines.length
@@ -105,7 +108,7 @@ const remainderOptions = computed(() => lines.value.map((line, index) => ({
 
 const monthOptions = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: `Tháng ${i + 1}` }))
 const yearOptions = computed(() =>
-  [props.periodYear - 1, props.periodYear, props.periodYear + 1].map(year => ({ value: year, label: String(year) })),
+  [...new Set([props.periodYear - 1, props.periodYear, props.periodYear + 1, start.value.year])].sort((a, b) => a - b).map(year => ({ value: year, label: String(year) })),
 )
 
 const parsed = computed(() => profitSharePlanSaveSchema.safeParse({
@@ -146,7 +149,7 @@ function submit() {
       </div>
       <p class="-mt-2 text-xs text-ui-muted">
         Áp dụng từ tháng này cho đến khi có tỷ lệ mới.
-        <template v-if="periodAllocated">Tháng {{ periodMonth }}/{{ periodYear }} đã chốt số chia nên tỷ lệ mới bắt đầu từ tháng sau.</template>
+        <template v-if="startMoved && latestAllocatedPeriod">Đã chốt số chia đến tháng {{ latestAllocatedPeriod.month }}/{{ latestAllocatedPeriod.year }} nên tỷ lệ mới bắt đầu từ tháng {{ start.month }}/{{ start.year }}.</template>
       </p>
 
       <fieldset class="min-w-0 space-y-3" :disabled="busy">

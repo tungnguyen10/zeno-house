@@ -160,7 +160,7 @@ async function onVoid() {
 
     <OperationsProfitSharePlanModal
       :open="planOpen" :building-id="buildingId" :period-year="periodYear" :period-month="periodMonth"
-      :plan="view?.plan ?? null" :period-allocated="Boolean(view?.allocation)" :shareholders="view?.shareholders ?? []" :busy="busy" :error="actionError"
+      :plan="view?.plan ?? null" :latest-allocated-period="view?.latestAllocatedPeriod ?? null" :shareholders="view?.shareholders ?? []" :busy="busy" :error="actionError"
       @save="onSavePlan" @close="closeAll"
     />
 

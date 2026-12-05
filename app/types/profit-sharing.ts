@@ -1,3 +1,5 @@
+import type { YearMonth } from '~/utils/profit-sharing/period'
+
 export interface ProfitShareholder { id: string, displayName: string, archived: boolean }
 export interface ProfitSharePlanLine { shareholderId: string, displayName: string, ratioBp: number, isRemainderRecipient: boolean, position: number }
 export interface ProfitSharePlan { id: string, effectiveYear: number, effectiveMonth: number, note: string | null, createdAt: string, lines: ProfitSharePlanLine[] }
@@ -16,6 +18,7 @@ export interface ProfitSharingPreview {
   cashNet: number | null, lines: ProfitAllocationLine[]
 }
 export interface ProfitSharingPeriod {
+  latestAllocatedPeriod: YearMonth | null
   buildingId: string, periodYear: number, periodMonth: number
   report: { status: 'open' | 'closed', closedAt: string | null, reopenedAfterAllocation: boolean }
   plan: ProfitSharePlan | null

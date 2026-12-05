@@ -5,7 +5,7 @@ import { can } from '../../../server/utils/permissions'
 const m = vi.hoisted(() => ({
   assertBuildingScope: vi.fn(), findBuilding: vi.fn(), getReport: vi.fn(),
   repo: {
-    listShareholders: vi.fn(), findEffectivePlan: vi.fn(), listAllocations: vi.fn(), listDistributions: vi.fn(),
+    listShareholders: vi.fn(), findEffectivePlan: vi.fn(), listAllocations: vi.fn(), listDistributions: vi.fn(), findLatestAllocatedPeriod: vi.fn(),
     findDistribution: vi.fn(), savePlan: vi.fn(), lockAllocation: vi.fn(), mutateDistribution: vi.fn(),
   },
 }))
@@ -63,6 +63,14 @@ describe('ProfitSharingService', () => {
     const service = await load()
     await service.getPeriod(event, admin, query)
     expect(m.getReport).toHaveBeenCalledWith(event, admin, { ...query, data_scope: 'qa' })
+  })
+
+  it('returns the latest allocated month of the building with the period', async () => {
+    m.repo.findLatestAllocatedPeriod.mockResolvedValue({ year: 2026, month: 12 })
+    const service = await load()
+    const view = await service.getPeriod(event, owner, query)
+    expect(m.repo.findLatestAllocatedPeriod).toHaveBeenCalledWith(event, B)
+    expect(view.latestAllocatedPeriod).toEqual({ year: 2026, month: 12 })
   })
 
   it('locks with the server-derived basis and the close instant it read', async () => {

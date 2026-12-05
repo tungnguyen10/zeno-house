@@ -8,6 +8,7 @@ import type {
   ProfitSharingPeriod,
 } from '~/types/profit-sharing'
 import type { ProfitShareQuery } from '~/utils/validators/profit-sharing'
+import type { YearMonth } from '~/utils/profit-sharing/period'
 import { splitDistributable } from '~/utils/profit-sharing/split'
 
 interface PeriodInput {
@@ -17,6 +18,7 @@ interface PeriodInput {
   allocations: ProfitAllocation[]
   distributions: ProfitDistribution[]
   shareholders: ProfitShareholder[]
+  latestAllocatedPeriod: YearMonth | null
 }
 
 function buildBalances(allocation: ProfitAllocation | null, distributions: ProfitDistribution[]): ProfitShareholderBalance[] {
@@ -38,7 +40,7 @@ function buildBalances(allocation: ProfitAllocation | null, distributions: Profi
 }
 
 export function buildProfitSharingPeriod(input: PeriodInput): ProfitSharingPeriod {
-  const { query, report, plan, allocations, distributions, shareholders } = input
+  const { query, report, plan, allocations, distributions, shareholders, latestAllocatedPeriod } = input
   const closed = report.closure.status === 'closed'
   const reserveAccrual = closed
     ? report.reserveFund?.monthlyAccrual ?? 0
@@ -81,5 +83,6 @@ export function buildProfitSharingPeriod(input: PeriodInput): ProfitSharingPerio
     distributions,
     balances: buildBalances(allocation, distributions),
     shareholders,
+    latestAllocatedPeriod,
   }
 }

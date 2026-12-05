@@ -31,14 +31,15 @@ export const ProfitSharingService = {
   async getPeriod(event: H3Event, user: AuthUser, query: ProfitShareQuery): Promise<ProfitSharingPeriod> {
     requireCapability(user, 'profit-sharing.read', 'Không có quyền xem chia lợi nhuận')
     const building = await requireBuilding(event, user, query.building_id, 'read')
-    const [report, plan, allocations, distributions, shareholders] = await Promise.all([
+    const [report, plan, allocations, distributions, shareholders, latestAllocatedPeriod] = await Promise.all([
       reportFor(event, user, building, query),
       ProfitSharingRepository.findEffectivePlan(event, building.id, query.period_year, query.period_month),
       ProfitSharingRepository.listAllocations(event, building.id, query.period_year, query.period_month),
       ProfitSharingRepository.listDistributions(event, building.id, query.period_year, query.period_month),
       ProfitSharingRepository.listShareholders(event, building.id),
+      ProfitSharingRepository.findLatestAllocatedPeriod(event, building.id),
     ])
-    return buildProfitSharingPeriod({ query, report, plan, allocations, distributions, shareholders })
+    return buildProfitSharingPeriod({ query, report, plan, allocations, distributions, shareholders, latestAllocatedPeriod })
   },
 
   async savePlan(event: H3Event, user: AuthUser, input: ProfitSharePlanSaveInput): Promise<ProfitSharePlan> {

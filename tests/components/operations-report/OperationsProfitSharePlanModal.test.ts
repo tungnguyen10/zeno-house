@@ -19,11 +19,17 @@ beforeEach(() => {
 })
 
 describe('OperationsProfitSharePlanModal', () => {
-  it('starts a new ratio the month after an allocated month, rolling over the year', () => {
+  it('starts a new ratio after the latest allocated month, rolling over the year', () => {
     const selects = (p: Record<string, unknown>) => mount(OperationsProfitSharePlanModal, { props: { ...props, ...p }, global: { stubs } }).findAll('select').slice(0, 2).map(select => select.element.value)
-    expect(selects({ periodAllocated: true, periodMonth: 11 })).toEqual(['12', '2026'])
-    expect(selects({ periodAllocated: true, periodMonth: 12 })).toEqual(['1', '2027'])
-    expect(selects({ periodAllocated: false, periodMonth: 12 })).toEqual(['12', '2026'])
+    expect(selects({ latestAllocatedPeriod: { year: 2026, month: 11 }, periodMonth: 11 })).toEqual(['12', '2026'])
+    expect(selects({ latestAllocatedPeriod: { year: 2026, month: 12 }, periodMonth: 12 })).toEqual(['1', '2027'])
+    expect(selects({ latestAllocatedPeriod: { year: 2026, month: 11 }, periodMonth: 10 })).toEqual(['12', '2026'])
+    expect(selects({ latestAllocatedPeriod: null, periodMonth: 12 })).toEqual(['12', '2026'])
+  })
+
+  it('explains why the start month moved', () => {
+    const wrapper = mount(OperationsProfitSharePlanModal, { props: { ...props, periodMonth: 10, latestAllocatedPeriod: { year: 2026, month: 11 } }, global: { stubs } })
+    expect(wrapper.text()).toContain('Đã chốt số chia đến tháng 11/2026 nên tỷ lệ mới bắt đầu từ tháng 12/2026.')
   })
 
   it('blocks saving until ratios total 100 % and shows the running total', async () => {
