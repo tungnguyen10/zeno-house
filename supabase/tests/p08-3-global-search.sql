@@ -2,8 +2,10 @@
 -- 20261212080000_global_search_unaccent.sql (without its transaction statements); this file ends with ROLLBACK.
 -- All rows are fictional and created here; no existing row is read or modified.
 -- Negative control: run this file once WITHOUT the migration body. It must fail at CHECK 1 with
--- `function public.search_fold(text) does not exist`. CHECKs 3, 4, 5, 6 and 7 contain inline
+-- `function public.search_fold(text) does not exist`. CHECKs 3–9 contain inline
 -- expected-empty assertions that would fail if scope or access gating were widened.
+-- Mutation 4: contract branch with `c.building_id = any(p_building_ids)` replaced by `true` must fail at CHECK 8.
+-- Mutation 5: invoice branch with the building filter replaced by `true` must fail at CHECK 9.
 begin;
 set local statement_timeout = '30s';
 set local lock_timeout = '5s';
@@ -16,6 +18,12 @@ declare
   r2 uuid := gen_random_uuid();
   t uuid := gen_random_uuid();
   t2 uuid := gen_random_uuid();
+  c uuid := gen_random_uuid();
+  c2 uuid := gen_random_uuid();
+  bp uuid := gen_random_uuid();
+  bp2 uuid := gen_random_uuid();
+  inv uuid := gen_random_uuid();
+  inv2 uuid := gen_random_uuid();
   all_types text[] := array['building', 'room', 'tenant', 'contract', 'invoice'];
   j jsonb;
 begin
@@ -83,5 +91,56 @@ begin
   j := public.search_core_entities('p083-10', all_types, array[b2], array[]::uuid[], array[]::uuid[], 6);
   if jsonb_array_length(j->'room') <> 1 or j->'room'->0->>'id' <> r2::text then raise exception 'CHECK 7 FAILED: foreign room returned: %', j->'room'; end if;
   raise notice 'CHECK 7 ok';
+
+  -- Contracts and invoices for both buildings (fictional, draft invoices: no issue-time side effects).
+  insert into public.contracts (id, contract_code, building_id, room_id, tenant_id,
+    start_date, end_date, monthly_rent, deposit, payment_due_day, occupant_count) values
+    (c, 'P083-HD-' || c::text, b, r, t, '2099-01-01', '2099-12-31', 3000000, 0, 5, 1),
+    (c2, 'P083-HD-' || c2::text, b2, r2, t2, '2099-01-01', '2099-12-31', 3000000, 0, 5, 1);
+  insert into public.billing_periods (id, building_id, period_year, period_month, status) values
+    (bp, b, 2099, 1, 'draft'), (bp2, b2, 2099, 1, 'draft');
+  insert into public.invoices (id, invoice_code, billing_period_id, contract_id, room_id, tenant_id, status) values
+    (inv, 'P083-INV-' || inv::text, bp, c, r, t, 'draft'),
+    (inv2, 'P083-INV-' || inv2::text, bp2, c2, r2, t2, 'draft');
+
+  -- CHECK 8: contracts only inside the passed building ids; accent-less tenant name; no phone in the row.
+  j := public.search_core_entities('p083-hd', all_types, array[b], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'contract') <> 1 or j->'contract'->0->>'id' <> c::text then
+    raise exception 'CHECK 8 FAILED: in-scope contract: %', j->'contract';
+  end if;
+  if (j->'contract'->0) ?| array['tenant_phone', 'phone', 'monthly_rent'] then
+    raise exception 'CHECK 8 FAILED: contract row exposes %', j->'contract'->0;
+  end if;
+  j := public.search_core_entities('p083-hd', all_types, array[b2], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'contract') <> 1 or j->'contract'->0->>'id' <> c2::text then
+    raise exception 'CHECK 8 FAILED: foreign contract returned: %', j->'contract';
+  end if;
+  j := public.search_core_entities('p083-hd', all_types, array[]::uuid[], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'contract') <> 0 then raise exception 'CHECK 8 FAILED: empty scope returned contracts'; end if;
+  j := public.search_core_entities('nguyen thi hang p083 khac', array['contract'], array[b2], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'contract') <> 1 or j->'contract'->0->>'id' <> c2::text then
+    raise exception 'CHECK 8 FAILED: accent-less tenant name did not find the contract: %', j->'contract';
+  end if;
+  j := public.search_core_entities('nguyen thi hang p083 khac', array['contract'], array[b], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'contract') <> 0 then raise exception 'CHECK 8 FAILED: tenant name leaked across buildings'; end if;
+  raise notice 'CHECK 8 ok';
+
+  -- CHECK 9: invoices only inside the passed building ids and only by invoice code.
+  j := public.search_core_entities('p083-inv', all_types, array[b], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'invoice') <> 1 or j->'invoice'->0->>'id' <> inv::text then
+    raise exception 'CHECK 9 FAILED: in-scope invoice: %', j->'invoice';
+  end if;
+  if (j->'invoice'->0) ?| array['tenant_phone', 'total_amount', 'balance_amount'] then
+    raise exception 'CHECK 9 FAILED: invoice row exposes %', j->'invoice'->0;
+  end if;
+  j := public.search_core_entities('p083-inv', all_types, array[b2], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'invoice') <> 1 or j->'invoice'->0->>'id' <> inv2::text then
+    raise exception 'CHECK 9 FAILED: foreign invoice returned: %', j->'invoice';
+  end if;
+  j := public.search_core_entities('p083-inv', all_types, null, null, null, 6);
+  if jsonb_array_length(j->'invoice') <> 0 then raise exception 'CHECK 9 FAILED: null scope returned invoices'; end if;
+  j := public.search_core_entities('nguyen thi hang p083', array['invoice'], array[b, b2], array[]::uuid[], array[]::uuid[], 6);
+  if jsonb_array_length(j->'invoice') <> 0 then raise exception 'CHECK 9 FAILED: invoice matched on tenant name'; end if;
+  raise notice 'CHECK 9 ok';
 end $$;
 rollback;

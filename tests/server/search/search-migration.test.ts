@@ -48,4 +48,11 @@ describe('global search migration', () => {
     expect(fixture).not.toContain('commit')
     expect(fixture).toContain('check 7')
   })
+
+  it('fixture asserts contract and invoice scope', () => {
+    expect(fixture).toContain('check 8')
+    expect(fixture).toContain('check 9')
+    expect(fixture).toContain('insert into public.contracts')
+    expect(fixture).toContain('insert into public.invoices')
+  })
 })
