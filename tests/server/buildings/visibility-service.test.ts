@@ -8,6 +8,7 @@ const repoMocks = vi.hoisted(() => ({
   findAll: vi.fn(),
 }))
 const auditMocks = vi.hoisted(() => ({ append: vi.fn() }))
+const matchMock = vi.hoisted(() => vi.fn())
 const scopeMocks = vi.hoisted(() => ({
   assertBuildingScope: vi.fn(),
   getAssignedBuildingIds: vi.fn(async () => null),
@@ -19,6 +20,7 @@ vi.mock('../../../server/repositories/bulk-actions', () => ({ BulkActionReposito
 vi.mock('../../../server/repositories/assignments', () => ({ AssignmentRepository: {} }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: auditMocks }))
 vi.mock('../../../server/utils/scope', () => scopeMocks)
+vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: matchMock }))
 
 function user(role: 'admin' | 'owner'): AuthUser {
   return { id: `${role}-1`, app_metadata: { role } } as AuthUser
@@ -90,6 +92,18 @@ describe('BuildingService.setVisibility', () => {
 
     await BuildingService.list(event(), user('admin'), { page: 1, limit: 20, include_hidden: true })
     expect(scopeMocks.getAssignedBuildingIds).toHaveBeenCalled()
+  })
+
+  it('filters by accent-insensitive match ids and keeps the scope filter', async () => {
+    const { BuildingService } = await import('../../../server/services/buildings')
+    repoMocks.findAll.mockResolvedValue({ items: [], total: 0 })
+    scopeMocks.getVisibleBuildingIds.mockResolvedValueOnce(['building-1'] as never)
+    matchMock.mockResolvedValue(['building-1'])
+
+    await BuildingService.list(event(), user('owner'), { page: 1, limit: 20, q: 'toa anh', include_hidden: false })
+
+    expect(matchMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'building', 'toa anh', { includeHidden: false })
+    expect(repoMocks.findAll).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ match_ids: ['building-1'], buildingIds: ['building-1'] }))
   })
 
   it('refuses include_hidden for a non-admin', async () => {

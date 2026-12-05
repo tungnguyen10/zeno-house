@@ -22,6 +22,7 @@ import { AuditService } from '../audit'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { ContractAmendmentRepository } from '../../repositories/contract-amendments'
 import { ContractAmendmentService } from '../contract-amendments'
+import { listMatchIds } from '../search/list-match'
 
 interface ContractDeleteConflictDetails {
   reason?: 'ACTIVE_CONTRACT'
@@ -112,8 +113,12 @@ export const ContractService = {
       tenantId = tenant.id
     }
 
+    const match_tenant_ids = await listMatchIds(event, user, 'contract_tenant', filters.q) ?? undefined
+    const match_room_ids = await listMatchIds(event, user, 'contract_room', filters.q) ?? undefined
     return ContractRepository.findAll(event, {
       ...filters,
+      match_tenant_ids,
+      match_room_ids,
       building_id: buildingId,
       buildingIds,
       room_id: roomId,

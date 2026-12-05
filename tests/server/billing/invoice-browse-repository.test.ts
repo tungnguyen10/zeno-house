@@ -76,4 +76,29 @@ describe('CrossPeriodInvoiceRepository.listCrossPeriod', () => {
     expect(query.or).toHaveBeenCalledWith(expect.stringContaining('status.in.(issued)'))
     expect(query.or).toHaveBeenCalledWith('tenant_name.ilike.%An%,tenant_phone.ilike.%An%')
   })
+
+  it('filters by matched tenant ids instead of ilike and keeps the building scope', async () => {
+    const query = queryResult([])
+    const { CrossPeriodInvoiceRepository } = await import('../../../server/repositories/invoices')
+
+    await CrossPeriodInvoiceRepository.listCrossPeriod({} as never, {
+      ...filter, tenant_search: 'nguyen', match_tenant_ids: ['t-1'],
+    }, { buildingIds: ['building-1'] })
+
+    expect(query.in).toHaveBeenCalledWith('tenant_id', ['t-1'])
+    expect(query.in).toHaveBeenCalledWith('building_id', ['building-1'])
+    expect(query.or).not.toHaveBeenCalledWith(expect.stringContaining('tenant_name'))
+  })
+
+  it('returns an empty page when no tenant matched', async () => {
+    const query = queryResult([])
+    const { CrossPeriodInvoiceRepository } = await import('../../../server/repositories/invoices')
+
+    const result = await CrossPeriodInvoiceRepository.listCrossPeriod({} as never, {
+      ...filter, tenant_search: 'nguyen', match_tenant_ids: [],
+    })
+
+    expect(result).toEqual({ items: [], total: 0 })
+    expect(query.range).not.toHaveBeenCalled()
+  })
 })

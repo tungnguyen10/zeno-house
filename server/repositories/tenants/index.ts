@@ -19,6 +19,7 @@ export interface TenantAccessFacts {
 
 export interface TenantFilters {
   q?: string
+  match_ids?: string[] | null
   building_id?: string
   buildingIds?: string[] | null
   include_ids?: string[]
@@ -401,7 +402,11 @@ export const TenantRepository = {
       query = query.in('id', scopedTenantIds)
     }
 
-    if (filters.q) {
+    if (filters.match_ids) {
+      if (filters.match_ids.length === 0) return { items: [], total: 0 }
+      query = query.in('id', filters.match_ids)
+    }
+    else if (filters.q) {
       const term = filters.q.trim().replace(/[,()]/g, '')
       const safeSearch = `full_name.ilike.%${term}%,phone.ilike.%${term}%,code.ilike.%${term}%`
       const sensitiveSearch = `email.ilike.%${term}%,id_number.ilike.%${term}%`

@@ -38,6 +38,8 @@ vi.mock('../../server/repositories/assignments', () => ({
   AssignmentRepository: assignmentRepoMocks,
 }))
 vi.mock('../../server/repositories/bulk-actions', () => ({ BulkActionRepository: bulkRepoMocks }))
+const matchMock = vi.hoisted(() => vi.fn(async () => null as string[] | null))
+vi.mock('../../server/services/search/list-match', () => ({ listMatchIds: matchMock }))
 
 const requireAuthMock = vi.hoisted(() => vi.fn())
 
@@ -187,6 +189,18 @@ describe('GET /api/rooms', () => {
       sort: 'monthly_rent',
       order: 'desc',
     }))
+  })
+
+  it('filters by accent-insensitive match ids and keeps the scope filter', async () => {
+    asAdmin()
+    matchMock.mockResolvedValueOnce(['r-1'])
+    roomRepoMocks.findAll.mockResolvedValue({ items: [], total: 0 })
+    const { default: handler } = await import('../../server/api/rooms/index.get')
+
+    await handler(makeEvent({ query: { q: 'phong dong' } }))
+
+    expect(matchMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'room', 'phong dong')
+    expect(roomRepoMocks.findAll).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ match_ids: ['r-1'], buildingIds: null }))
   })
 
   it('normalizes single status to array and accepts archived', async () => {

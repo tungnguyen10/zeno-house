@@ -19,8 +19,10 @@ const mocks = vi.hoisted(() => ({
   cloneFromBuilding: vi.fn(),
   cancelScheduledForContract: vi.fn(),
   auditAppend: vi.fn(),
+  listMatchIds: vi.fn(),
 }))
 
+vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: mocks.listMatchIds }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: { append: mocks.auditAppend } }))
 vi.mock('../../../server/utils/checkout-feature', () => ({ checkoutEnabledForBuilding: mocks.checkoutEnabled }))
 vi.mock('../../../server/services/tenants/authorization', () => ({ TenantAuthorizationService: { assertLinkable: vi.fn().mockResolvedValue(undefined) } }))
@@ -119,6 +121,18 @@ describe('ContractService code lookup', () => {
     await expect(ContractService.update(event(), user(), contract.id, { status })).rejects.toMatchObject({ statusCode: 409 })
     expect(mocks.update).not.toHaveBeenCalled()
     mocks.checkoutEnabled.mockReturnValue(false)
+  })
+
+  it('passes accent-insensitive tenant and room match ids and keeps the building scope', async () => {
+    mocks.findAll.mockResolvedValue({ items: [], total: 0 })
+    mocks.listMatchIds.mockResolvedValueOnce(['t-1']).mockResolvedValueOnce(['r-1'])
+    const { ContractService } = await import('../../../server/services/contracts')
+
+    await ContractService.list(event(), user(), { q: 'nguyen' })
+
+    expect(mocks.listMatchIds).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'contract_tenant', 'nguyen')
+    expect(mocks.listMatchIds).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'contract_room', 'nguyen')
+    expect(mocks.findAll).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ q: 'nguyen', match_tenant_ids: ['t-1'], match_room_ids: ['r-1'], buildingIds: null }))
   })
 
   it('resolves building slug filters before listing contracts', async () => {

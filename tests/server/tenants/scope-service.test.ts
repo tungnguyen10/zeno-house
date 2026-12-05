@@ -9,6 +9,8 @@ vi.mock('../../../server/repositories/bulk-actions', () => ({ BulkActionReposito
 vi.mock('../../../server/repositories/tenants', () => ({ TenantRepository: repo }))
 vi.mock('../../../server/utils/scope', () => ({ getVisibleBuildingIds: vi.fn(async () => ['a']), getAssignedBuildingIds: vi.fn(async () => ['a']), canDeleteMasterData: vi.fn(async () => true) }))
 vi.mock('../../../server/utils/db', () => ({ db: storage }))
+const matchIds = vi.hoisted(() => vi.fn(async () => null as string[] | null))
+vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: matchIds }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: audit }))
 const event = { context: {} } as never
 const actor = { id: 'owner', app_metadata: { role: 'owner' } } as never
@@ -98,4 +100,19 @@ it('derives sensitive-search IDs only from full contexts in visible candidates',
   const { TenantService } = await import('../../../server/services/tenants')
   await TenantService.list(event, actor, { q: 'secret' })
   expect(repo.findAll).toHaveBeenCalledWith(event, expect.objectContaining({ sensitive_search_ids: ['full'] }))
+})
+it('passes the full-context ids to the match lookup and the matched ids to the list query', async () => {
+  const tenant = await repo.findByIdentifier()
+  repo.findTenantIdsForBuildings.mockResolvedValue(['full', 'basic'])
+  repo.findByIds.mockResolvedValue([{ ...tenant, id: 'full' }, { ...tenant, id: 'basic' }])
+  repo.findAccessFacts.mockResolvedValue(new Map([
+    ['full', { activeBuildingIds: ['a'], historicalBuildingIds: ['a'], everContracted: true }],
+    ['basic', { activeBuildingIds: ['b'], historicalBuildingIds: ['a', 'b'], everContracted: true }],
+  ]))
+  repo.findAll.mockResolvedValue({ items: [], total: 0 })
+  matchIds.mockResolvedValue(['full'])
+  const { TenantService } = await import('../../../server/services/tenants')
+  await TenantService.list(event, actor, { q: 'hang' })
+  expect(matchIds).toHaveBeenCalledWith(event, actor, 'tenant', 'hang', { sensitiveTenantIds: ['full'] })
+  expect(repo.findAll).toHaveBeenCalledWith(event, expect.objectContaining({ match_ids: ['full'], buildingIds: ['a'] }))
 })

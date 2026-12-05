@@ -16,6 +16,7 @@ vi.mock('../../../server/utils/scope', () => ({ getVisibleBuildingIds: m.visible
 vi.mock('../../../server/services/tenants/authorization', () => ({ TenantAuthorizationService: { resolveAccessMany: m.access, resolveTenants: m.resolveTenants } }))
 vi.mock('../../../server/repositories/buildings', () => ({ BuildingRepository: { findByIdentifier: m.findByIdentifier } }))
 vi.mock('../../../server/utils/db', () => ({ db: vi.fn() }))
+vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: vi.fn(async () => null) }))
 
 const event = { context: {} } as never
 const owner = { id: 'o-1', app_metadata: { role: 'owner' } } as AuthUser

@@ -26,6 +26,7 @@ import { db } from '../../utils/db'
 import { throwValidationError } from '../../utils/errors'
 import { TenantAccountLinkRepository } from '../../repositories/tenant-portal/account-links'
 import { AuditOperationService } from '../audit-operations'
+import { listMatchIds } from '../search/list-match'
 
 const TENANT_ID_IMAGE_BUCKET = 'tenant-id-images'
 const MAX_TENANT_ID_IMAGE_BYTES = 5 * 1024 * 1024
@@ -160,8 +161,10 @@ export const TenantService = {
       sensitiveSearchIds = [...contexts].filter(([, context]) => context.level === 'full').map(([id]) => id)
     }
 
+    const match_ids = await listMatchIds(event, user, 'tenant', filters.q, { sensitiveTenantIds: sensitiveSearchIds }) ?? undefined
     const result = await TenantRepository.findAll(event, {
       ...filters,
+      match_ids,
       building_id: buildingId,
       buildingIds,
       include_ids: includeIds,

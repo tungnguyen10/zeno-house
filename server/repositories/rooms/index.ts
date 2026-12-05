@@ -15,6 +15,7 @@ export interface RoomFilters {
   page?: number
   limit?: number
   q?: string
+  match_ids?: string[] | null
   sort?: 'room_number' | 'floor' | 'monthly_rent' | 'created_at'
   order?: 'asc' | 'desc'
 }
@@ -40,6 +41,9 @@ export const RoomRepository = {
     if (filters.buildingIds && filters.buildingIds.length === 0) {
       return { items: [], total: 0 }
     }
+    if (filters.match_ids && filters.match_ids.length === 0) {
+      return { items: [], total: 0 }
+    }
 
     // Authorization and scope checks are enforced in RoomService.
     const client = serverSupabaseClient(event)
@@ -63,7 +67,10 @@ export const RoomRepository = {
       query = query.not('status', 'eq', 'archived')
     }
     if (filters.floor !== undefined) query = query.eq('floor', filters.floor)
-    if (filters.q && filters.q.trim()) {
+    if (filters.match_ids) {
+      query = query.in('id', filters.match_ids)
+    }
+    else if (filters.q && filters.q.trim()) {
       const term = filters.q.trim().replace(/[,()]/g, '')
       query = query.or(
         `room_number.ilike.%${term}%,code.ilike.%${term}%,description.ilike.%${term}%`,

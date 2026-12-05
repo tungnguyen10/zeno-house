@@ -47,6 +47,8 @@ export interface ContractFilters {
   buildingIds?: string[] | null
   status?: ContractStatus[]
   q?: string
+  match_tenant_ids?: string[] | null
+  match_room_ids?: string[] | null
   sort?: 'location' | 'start_date' | 'end_date' | 'created_at' | 'monthly_rent'
   order?: 'asc' | 'desc'
   page?: number
@@ -136,15 +138,18 @@ export const ContractRepository = {
       // Search across contract_code (local) + tenants.full_name + rooms.room_number.
       // PostgREST `.or()` across embedded tables is unreliable, so we resolve
       // matching tenant/room IDs first then OR-filter the parent rows on FK.
-      const [tenantsRes, roomsRes] = await Promise.all([
-        client.from('tenants').select('id').ilike('full_name', `%${term}%`),
-        client.from('rooms').select('id').ilike('room_number', `%${term}%`),
-      ])
-      if (tenantsRes.error) throwDbError(tenantsRes.error, 'contracts.findAll.tenants')
-      if (roomsRes.error) throwDbError(roomsRes.error, 'contracts.findAll.rooms')
-
-      const tenantIds = (tenantsRes.data ?? []).map(row => row.id)
-      const roomIds = (roomsRes.data ?? []).map(row => row.id)
+      let tenantIds = filters.match_tenant_ids
+      let roomIds = filters.match_room_ids
+      if (!tenantIds || !roomIds) {
+        const [tenantsRes, roomsRes] = await Promise.all([
+          client.from('tenants').select('id').ilike('full_name', `%${term}%`),
+          client.from('rooms').select('id').ilike('room_number', `%${term}%`),
+        ])
+        if (tenantsRes.error) throwDbError(tenantsRes.error, 'contracts.findAll.tenants')
+        if (roomsRes.error) throwDbError(roomsRes.error, 'contracts.findAll.rooms')
+        tenantIds = (tenantsRes.data ?? []).map(row => row.id)
+        roomIds = (roomsRes.data ?? []).map(row => row.id)
+      }
 
       const orParts = [`contract_code.ilike.%${term}%`]
       if (tenantIds.length > 0) orParts.push(`tenant_id.in.(${tenantIds.join(',')})`)

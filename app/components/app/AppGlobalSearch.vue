@@ -19,15 +19,7 @@ const indexedGroups = computed(() => {
 const showIdleHint = computed(() => status.value === 'idle')
 const showEmpty = computed(() => status.value === 'ready' && indexedGroups.value.length === 0)
 const showPartial = computed(() => status.value === 'ready' && result.value?.partial === true)
-// List `q` filters are accent-sensitive, so an unaccented letters-only term (e.g. "nguyen") would
-// open an empty list. Offer "Xem tất cả" only for terms the lists can match: accented or code-like.
-const listCanMatchTerm = computed(() => {
-  const value = term.value.trim()
-  return /[^\p{ASCII}]/u.test(value) || /[^a-z\s]/i.test(value)
-})
-const moreGroups = computed(() =>
-  listCanMatchTerm.value ? indexedGroups.value.filter(group => group.hasMore && group.moreHref) : [],
-)
+const moreGroups = computed(() => indexedGroups.value.filter(group => group.hasMore && group.moreHref))
 const showOptions = computed(() => status.value !== 'error' && indexedGroups.value.length > 0)
 
 watch(result, () => {

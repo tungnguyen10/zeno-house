@@ -204,6 +204,7 @@ export const BuildingRepository = {
       page: number
       limit: number
       q?: string
+      match_ids?: string[] | null
       status?: ('active' | 'inactive')[]
       sort?: 'name' | 'created_at' | 'total_rooms'
       order?: 'asc' | 'desc'
@@ -211,6 +212,9 @@ export const BuildingRepository = {
     },
   ): Promise<{ items: Building[]; total: number }> {
     if (opts.buildingIds && opts.buildingIds.length === 0) {
+      return { items: [], total: 0 }
+    }
+    if (opts.match_ids && opts.match_ids.length === 0) {
       return { items: [], total: 0 }
     }
 
@@ -228,7 +232,10 @@ export const BuildingRepository = {
         .from('buildings')
         .select('*, rooms(count)', { count: 'exact' })
 
-      if (opts.q && opts.q.trim()) {
+      if (opts.match_ids) {
+        query = query.in('id', opts.match_ids)
+      }
+      else if (opts.q && opts.q.trim()) {
         const term = opts.q.trim().replace(/[,()]/g, '')
         query = query.or(
           `name.ilike.%${term}%,address.ilike.%${term}%,code.ilike.%${term}%`,
@@ -258,7 +265,10 @@ export const BuildingRepository = {
       .from('buildings')
       .select('*, rooms(count)', { count: 'exact' })
 
-    if (opts.q && opts.q.trim()) {
+    if (opts.match_ids) {
+      query = query.in('id', opts.match_ids)
+    }
+    else if (opts.q && opts.q.trim()) {
       const term = opts.q.trim().replace(/[,()]/g, '')
       query = query.or(
         `name.ilike.%${term}%,address.ilike.%${term}%,code.ilike.%${term}%`,

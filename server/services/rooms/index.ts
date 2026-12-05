@@ -14,6 +14,7 @@ import { assertBuildingScope, canDeleteMasterData, getVisibleBuildingIds } from 
 import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { NONPROD_WRITE_BLOCKED } from '../../utils/tenant-facing-write-guard'
 import { AuditService, sanitizeAuditPayload } from '../audit'
+import { listMatchIds } from '../search/list-match'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 
 export interface RoomBulkResult {
@@ -38,7 +39,8 @@ export const RoomService = {
       }
       buildingId = building.id
     }
-    return RoomRepository.findAll(event, { ...filters, buildingId, buildingIds })
+    const match_ids = await listMatchIds(event, user, 'room', filters.q) ?? undefined
+    return RoomRepository.findAll(event, { ...filters, buildingId, buildingIds, match_ids })
   },
 
   async get(event: H3Event, user: AuthUser, id: string): Promise<Room> {

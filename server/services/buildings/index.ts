@@ -14,6 +14,7 @@ import { assertBuildingScope, getAssignedBuildingIds, getVisibleBuildingIds } fr
 import { assertPhase01BuildingCreationAllowed, assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { NONPROD_WRITE_BLOCKED } from '../../utils/tenant-facing-write-guard'
 import { AuditService } from '../audit'
+import { listMatchIds } from '../search/list-match'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 
 export interface BuildingListOptions {
@@ -45,7 +46,8 @@ export const BuildingService = {
     const buildingIds = opts.include_hidden
       ? await getAssignedBuildingIds(event, user)
       : await getVisibleBuildingIds(event, user)
-    return BuildingRepository.findAll(event, { ...opts, buildingIds })
+    const match_ids = await listMatchIds(event, user, 'building', opts.q, { includeHidden: opts.include_hidden }) ?? undefined
+    return BuildingRepository.findAll(event, { ...opts, buildingIds, match_ids })
   },
 
   async get(event: H3Event, user: AuthUser, id: string): Promise<Building> {

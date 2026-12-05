@@ -56,8 +56,8 @@ describe('AppGlobalSearch', () => {
   })
 
   it.each([
-    ['nguyen', false],
-    ['  phong  ', false],
+    ['nguyen', true],
+    ['  phong  ', true],
     ['Nguyễn', true],
     ['HD-2026-001', true],
     ['101', true],
