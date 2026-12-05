@@ -19,6 +19,7 @@ import { TenantRepository } from '../../repositories/tenants'
 import { TenantAuthorizationService } from '../tenants/authorization'
 import { assertBuildingScope, canDeleteMasterData, getVisibleBuildingIds } from '../../utils/scope'
 import { AuditService } from '../audit'
+import { AuditOperationRepository } from '../../repositories/audit-operations'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { ContractAmendmentRepository } from '../../repositories/contract-amendments'
 import { ContractAmendmentService } from '../contract-amendments'
@@ -152,7 +153,13 @@ export const ContractService = {
       await TenantAuthorizationService.assertLinkable(event, user, occupant.tenant_id, { buildingId, linkToken: occupant.link_token })
     }
 
-    if (input.status === 'active' || !input.status) {
+    // A retry whose create already committed (e.g. the response timed out) would fail the busy
+    // pre-checks against its own contract; create_contract_full replays it or rejects a foreign actor.
+    const isRetry = input.request_id
+      ? (await AuditOperationRepository.findByKey(event, `contract.create:${input.request_id}`)) !== null
+      : false
+
+    if (!isRetry && (input.status === 'active' || !input.status)) {
       const roomConflict = await ContractRepository.findActiveByRoomId(event, input.room_id)
       if (roomConflict) throwConflict('Phòng này đã có hợp đồng đang hiệu lực')
 
@@ -174,7 +181,7 @@ export const ContractService = {
 
     // Friendly roommate pre-checks for nicer messages; create_contract_full also
     // enforces these atomically (CONTRACT_OCCUPANT_BUSY / _PRIMARY / _LIMIT).
-    for (const occupant of input.occupants ?? []) {
+    for (const occupant of isRetry ? [] : input.occupants ?? []) {
       const asPrimary = await ContractRepository.findActiveByTenantId(event, occupant.tenant_id)
       if (asPrimary) throwConflict('Người ở cùng đang đứng tên hợp đồng khác')
       const asOccupant = await ContractOccupantRepository.findActiveOccupancyByTenant(event, occupant.tenant_id)

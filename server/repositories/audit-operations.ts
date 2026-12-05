@@ -88,4 +88,14 @@ export const AuditOperationRepository = {
       .eq('id', operationId)
     if (error) throwDbError(error, 'auditOperations.markUnresolved')
   },
+
+  async findByKey(event: H3Event, idempotencyKey: string): Promise<AuditOperation | null> {
+    const { data, error } = await db(event)
+      .from('audit_operations' as never)
+      .select('*')
+      .eq('idempotency_key', idempotencyKey)
+      .maybeSingle()
+    if (error) throwDbError(error, 'auditOperations.findByKey')
+    return data ? mapOperation(data as unknown as Record<string, unknown>) : null
+  },
 }
