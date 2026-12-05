@@ -120,6 +120,8 @@ describe('OperationsProfitShareSection', () => {
     await wrapper.get('[data-test="profit-relock"]').trigger('click')
     expect(wrapper.emitted('relock')).toHaveLength(1)
     expect(mountWith({ view: allocated }).find('[data-test="profit-relock"]').exists()).toBe(false)
+    const open = { ...allocated, report: { ...allocated.report, status: 'open' as const, closedAt: null } }
+    expect(mountWith({ view: open, canLock: true }).find('[data-test="profit-relock"]').exists()).toBe(false)
   })
 
   it('names the shareholder on repeated record buttons', () => {

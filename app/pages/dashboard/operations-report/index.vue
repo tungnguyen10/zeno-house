@@ -231,9 +231,8 @@ const defaultBuildingId = computed(() => nextBuildingForScope(null, scopedBuildi
 const currentPeriod = parsePeriodString(currentVietnamPeriod())!
 const activeFilterCount = computed(() => {
   let n = 0
-  // Both sides must be resolved before comparing: on SSR `buildingId` is still null
-  // (the watcher that seeds it from the default has not flushed), which would read as
-  // an active filter on the server only.
+  // Both sides must be resolved before comparing: `buildingId` stays null while the
+  // building list is loading, which would otherwise read as an active filter.
   if (buildingId.value !== null
     && defaultBuildingId.value !== null
     && buildingId.value !== defaultBuildingId.value) n++

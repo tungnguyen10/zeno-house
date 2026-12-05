@@ -69,7 +69,7 @@ const visible = computed(() => props.loading || !!props.error || !!props.view)
           Đổi tỷ lệ
         </UiButton>
         <UiButton
-          v-if="canLock && allocation"
+          v-if="canLock && allocation && reportClosed"
           size="sm" variant="secondary" data-test="profit-relock"
           :disabled="busy" @click="emit('relock')"
         >

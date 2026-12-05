@@ -54,6 +54,13 @@ describe('OperationsProfitSharePlanModal', () => {
     })
   })
 
+  it('shows a Vietnamese message for a new line without a name', async () => {
+    const wrapper = mount(OperationsProfitSharePlanModal, { props, global: { stubs } })
+    await wrapper.findAll('input')[1]!.setValue('100')
+    expect(wrapper.text()).toContain('Nhập tên người nhận')
+    expect(wrapper.text()).not.toContain('Too small')
+  })
+
   it('keeps one operation id per open modal across retries', async () => {
     const A = '11111111-1111-4111-8111-111111111111'
     const plan = { id: 'p-1', effectiveYear: 2026, effectiveMonth: 1, note: null, createdAt: '', lines: [
