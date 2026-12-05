@@ -72,7 +72,7 @@ function onKeydown(event: KeyboardEvent) {
     variant="ghost"
     icon-only
     data-test="global-search-trigger"
-    class="min-h-11 min-w-11 lg:min-h-9 lg:min-w-9"
+    class="min-h-11 min-w-11 rounded-full lg:min-h-9 lg:min-w-9"
     aria-label="Tìm kiếm (Ctrl K)"
     title="Tìm kiếm (Ctrl K)"
     @click="open = true"

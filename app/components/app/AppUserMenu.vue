@@ -37,7 +37,7 @@ onKeyStroke('Escape', () => {
     <UiButton
       ref="triggerRef"
       unstyled
-      class="flex items-center gap-2 rounded-full border border-ui-border bg-ui-surface/60 py-1 pl-1 pr-1 transition-colors hover:bg-ui-hover hover:border-ui-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/60 lg:pr-2"
+      class="flex min-h-11 items-center gap-1.5 rounded-full p-2 transition-colors hover:bg-ui-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40 aria-expanded:bg-ui-hover lg:min-h-9 lg:p-1 lg:pr-2"
       :aria-expanded="isOpen"
       aria-haspopup="menu"
       aria-label="Tài khoản"
