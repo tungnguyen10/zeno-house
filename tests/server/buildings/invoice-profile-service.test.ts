@@ -55,6 +55,8 @@ const qr = { filename: 'qr.webp', type: 'image/webp', data: Buffer.from('qr') }
 
 describe('BuildingInvoiceProfileService', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     vi.stubGlobal('can', (user: AuthUser, capability: string) => {
       const role = user.app_metadata?.role

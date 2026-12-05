@@ -49,14 +49,14 @@ export function applyContractDefaults(
   return out
 }
 
-function prefsKey(buildingId: string): string {
-  return `contract-create:prefs:${buildingId}`
+function prefsKey(accountId: string, buildingId: string): string {
+  return `contract-create:prefs:${accountId}:${buildingId}`
 }
 
-export function loadPrefs(buildingId: string): ContractCreatePrefs | null {
-  if (typeof window === 'undefined') return null
+export function loadPrefs(accountId: string, buildingId: string): ContractCreatePrefs | null {
+  if (!accountId || typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(prefsKey(buildingId))
+    const raw = window.localStorage.getItem(prefsKey(accountId, buildingId))
     if (!raw) return null
     const parsed = JSON.parse(raw) as Record<string, unknown>
     const result: ContractCreatePrefs = {}
@@ -70,11 +70,14 @@ export function loadPrefs(buildingId: string): ContractCreatePrefs | null {
   }
 }
 
-export function savePrefs(buildingId: string, prefs: ContractCreatePrefs): void {
-  if (typeof window === 'undefined') return
+export function savePrefs(accountId: string, buildingId: string, prefs: ContractCreatePrefs): void {
+  if (!accountId || typeof window === 'undefined') return
   const clean: Record<string, unknown> = {}
   for (const key of PREFS_KEYS) {
     if (prefs[key] !== undefined) clean[key] = prefs[key]
   }
-  window.localStorage.setItem(prefsKey(buildingId), JSON.stringify(clean))
+  try {
+    window.localStorage.setItem(prefsKey(accountId, buildingId), JSON.stringify(clean))
+  }
+  catch { /* Browser preferences are best effort. */ }
 }

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import clsx from 'clsx'
 import type { UiTableColumn } from '~/components/ui/UiTable.vue'
+import BillingDraftExceptionReview from '~/components/billing/BillingDraftExceptionReview.vue'
 import BillingDraftGridExpandedRow from '~/components/billing/BillingDraftGridExpandedRow.vue'
 import BillingDraftGridOverrideModal from '~/components/billing/BillingDraftGridOverrideModal.vue'
 import BillingAutoIssueModal from '~/components/billing/BillingAutoIssueModal.vue'
@@ -41,6 +42,7 @@ import {
 } from '~/utils/billing/draft-grid-optimistic'
 import { useBillingDraftGridAutosave } from '~/composables/billing/useBillingDraftGridAutosave'
 import { useBillingDraftGridFilters } from '~/composables/billing/useBillingDraftGridFilters'
+import { buildDraftExceptions, type DraftExceptionItem } from '~/utils/billing/draft-exceptions'
 import { useBillingDraftGridNavigation } from '~/composables/billing/useBillingDraftGridNavigation'
 import { defaultInvoiceDueDate } from '~/utils/billing/due-date'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
@@ -142,6 +144,7 @@ const {
   detailRow,
   isDetailOpen,
   toggleDetail,
+  openDetail,
   closeDetail,
   selectedCount,
   selectedRows,
@@ -464,6 +467,7 @@ const {
 
 const {
   isPasteHighlighted,
+  focusReadingCell,
   handleReadingKeydown,
   handleReadingPaste,
   highlightReadingCells,
@@ -618,6 +622,19 @@ function openOverrideModal(row: BillingDraftGridRow, type?: MeterType) {
   overrideRow.value = row
   overrideType.value = type ?? null
   overrideOpen.value = true
+}
+
+const exceptions = computed(() =>
+  buildDraftExceptions(displayedRows.value, { buildingId: props.period?.buildingId ?? '' }),
+)
+
+function focusException(item: DraftExceptionItem) {
+  const row = displayedRows.value.find(candidate => candidate.key === item.rowKey)
+  if (!row) return
+  if (!filteredRows.value.some(candidate => candidate.key === row.key)) filter.value = 'all'
+  if (item.target.kind === 'reading') focusReadingCell(row, item.target.meterType)
+  else if (item.target.kind === 'override') openOverrideModal(row, item.target.meterType ?? undefined)
+  else openDetail(row)
 }
 
 function closeOverrideModal() {
@@ -778,6 +795,12 @@ const columns: UiTableColumn<BillingDraftGridRow>[] = [
           Xem trước &amp; phát hành ({{ issuableSelectedCount }})
         </UiButton>
       </UiBulkActionsBar>
+
+      <BillingDraftExceptionReview
+        v-if="!loading && exceptions.length > 0"
+        :items="exceptions"
+        @focus="focusException"
+      />
 
       <!-- Loading -->
       <div v-if="loading" class="space-y-3">

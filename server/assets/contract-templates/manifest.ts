@@ -1,8 +1,18 @@
+export const DOC_REQUIRED_FIELDS = [
+  'lessor.identity', 'tenant.identity', 'occupants.identity', 'building.address', 'room.number',
+  'invoice_profile', 'billing.schedule', 'terms.notice_days', 'terms.deposit_refund_days', 'terms.renewal_months',
+  'terms.extra_occupant_fee', 'terms.drilling_fee', 'terms.fingerprint_reset_fee',
+] as const
+export type DocRequiredField = typeof DOC_REQUIRED_FIELDS[number]
+
 export interface TemplateManifestEntry {
   key: 'hop-dong-thue-phong' | 'phu-luc-hop-dong'
   version: number
   file: string
+  /** Placeholders that must exist in the DOCX (checked by tests). */
   requiredPaths: string[]
+  /** Data rules checked at issue time (D-03); issuing is rejected while any rule reports a gap. */
+  requiredFields: readonly DocRequiredField[]
 }
 
 const PARTY = ['full_name', 'date_of_birth', 'permanent_address', 'id_number', 'id_issued_date', 'id_issued_place', 'phone']
@@ -12,6 +22,7 @@ export const CONTRACT_TEMPLATES: Record<TemplateManifestEntry['key'], TemplateMa
     key: 'hop-dong-thue-phong',
     version: 1,
     file: 'hop-dong-thue-phong/v1.docx',
+    requiredFields: DOC_REQUIRED_FIELDS,
     requiredPaths: [
       'building.brand_name', 'building.address', 'building.contact_phone', 'contract.number', 'contract.signed_date_text',
       ...PARTY.map(f => `lessor.${f}`), ...PARTY.map(f => `tenant.${f}`),
@@ -29,6 +40,7 @@ export const CONTRACT_TEMPLATES: Record<TemplateManifestEntry['key'], TemplateMa
     key: 'phu-luc-hop-dong',
     version: 1,
     file: 'phu-luc-hop-dong/v1.docx',
+    requiredFields: ['lessor.identity', 'tenant.identity'],
     requiredPaths: [
       'appendix.number', 'contract.number', 'appendix.signed_date_text', 'appendix.title', 'appendix.public_content',
       'appendix.effective_date', ...PARTY.map(f => `lessor.${f}`), ...PARTY.map(f => `tenant.${f}`),

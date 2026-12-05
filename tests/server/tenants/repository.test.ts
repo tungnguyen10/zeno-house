@@ -728,3 +728,14 @@ it('finds both identity fields, excludes self and skips empty input', async () =
   expect(await TenantRepository.findIdentityMatches(event, { phones: ['0900000000'], idNumbers: [], excludeId: 'a' })).toEqual([])
   expect(await TenantRepository.findIdentityMatches(event, { phones: [], idNumbers: [] })).toEqual([])
 })
+
+it('filters by accent-insensitive match ids instead of ilike and keeps the legacy filter for null', async () => {
+  serverSupabaseClient.mockResolvedValue(createClientMock({ tenants: [
+    buildTenant({ id: 'a', full_name: 'Nguyễn A' }),
+    buildTenant({ id: 'b', full_name: 'Tran B' }),
+  ], contracts: [], occupants: [] }))
+  const { TenantRepository } = await import('../../../server/repositories/tenants')
+  expect((await TenantRepository.findAll({} as never, { q: 'nguyen', match_ids: ['a'] })).items.map(tenant => tenant.id)).toEqual(['a'])
+  expect(await TenantRepository.findAll({} as never, { q: 'nguyen', match_ids: [] })).toEqual({ items: [], total: 0 })
+  expect((await TenantRepository.findAll({} as never, { q: 'Tran', match_ids: null })).items.map(tenant => tenant.id)).toEqual(['b'])
+})

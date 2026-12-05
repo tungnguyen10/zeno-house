@@ -83,6 +83,10 @@ Current route identifiers prefer readable values where available:
 - contract `slug`, `contractCode`, or `code`
 - invoice `invoiceCode` or `code`
 
+### Route context
+
+`app/utils/routes/context.ts` owns every dashboard query string that carries a building, period or data scope. It defines the canonical keys (`building_id`, `period_year`, `period_month`, `data_scope`), reads them with the legacy aliases `building` and `year` as read-only fallbacks, merges a context into an existing query (dropping the aliases) and builds the query-bearing dashboard paths. `useRouteContextSync` mirrors page state into the URL with `router.replace`. A guard test fails when a raw `'/dashboard/...?'` literal appears outside `app/utils/routes/**`. The header search (`useGlobalSearch`, `AppGlobalSearch`) calls `GET /api/search` and navigates through the same helpers.
+
 ## DTOs, Mappers, Validators
 
 - DTO types live in `app/types/**`.

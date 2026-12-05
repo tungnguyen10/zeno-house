@@ -22,6 +22,12 @@ This repository uses **one documentation root:** `docs/**` is an OKF v0.2 bundle
 
 A change design is NOT automatically accepted or shipped. When sources disagree, compare with implementation, identify which requirement was approved, preserve historical context and explicitly record the discrepancy; never silently elevate archived designs.
 
+## Project Standards and risk-based gates
+
+Apply [ZS-01–ZS-12, Definition of Ready/Done and evidence levels](./architecture/project-standards.md) before planning and at review. Classify by actual impact: L0 critical money/auth/identity/incompatible migration, L1 domain workflow, L2 scoped CRUD/search, L3 docs/copy/minor visual change. Record As-is/To-be, ownership, risk, acceptance and recovery depth appropriate to that class; do not turn a docs-only change into a live DB test.
+
+Use the existing [V2 umbrella](./changes/zeno-house-v2-optimization/index.md), [roadmap](./changes/zeno-house-v2-optimization/master-roadmap.md) and [single checklist](./changes/zeno-house-v2-optimization/implementation-plan.md). Every verification record distinguishes pass, fail, pending, blocked and justified N/A at an exact revision/environment. Source presence and CI are separate from cloud migration, browser/device, backup/restore and production smoke. Resolve shared-DB safety prerequisites before affected live QA; merge/release remain explicit approval gates.
+
 ## Agent loop
 
 1. **Intake/route** — Determine investigation, bug, feature or docs change. Read `AGENTS.md`, `docs/index.md`, and one relevant capability. Look for a matching active change in `docs/changes/index.md`. Inspect relevant code/tests and any DB migrations.

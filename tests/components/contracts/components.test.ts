@@ -215,6 +215,32 @@ describe('ContractBulkActionsBar', () => {
   })
 })
 
+describe('ContractDetailHero held deposit', () => {
+  const norm = (t: string) => t.replace(/\u00a0/g, ' ')
+  const heroText = (props: Record<string, unknown>) => mount(ContractDetailHero, { props: { contract: buildContract(), ...props }, global: { stubs } }).text()
+
+  it('shows the received-versus-agreed hint when the held deposit is below the agreement', () => {
+    const text = norm(heroText({ depositHeld: 0, depositAgreed: 3000000, depositReceived: 0 }))
+    expect(text).toContain('Đã nhận 0 ₫ / 3.000.000 ₫ theo hợp đồng')
+  })
+  it('renders the hint as a link only for users who can manage contracts', () => {
+    const props = { depositHeld: 0, depositAgreed: 3000000, depositReceived: 0 }
+    const hint = (canManage: boolean) => mount(ContractDetailHero, { props: { contract: buildContract(), ...props, canManage }, global: { stubs } }).find('[data-test="deposit-shortfall-hint"]')
+    expect(hint(true).find('a, nuxtlink, nuxt-link-stub').exists() || hint(true).html().includes('deposit-reconciliation')).toBe(true)
+    expect(hint(false).html()).not.toContain('deposit-reconciliation')
+    expect(norm(hint(false).text())).toContain('Đã nhận 0 ₫ / 3.000.000 ₫ theo hợp đồng')
+  })
+  it('hides the hint for fully received deposits or older bundles', () => {
+    expect(heroText({ depositHeld: 3000000, depositAgreed: 3000000, depositReceived: 3000000 })).not.toContain('Đã nhận')
+    expect(heroText({ depositHeld: 3000000 })).not.toContain('Đã nhận')
+  })
+  it('never presents the agreed contract deposit as held while the held value is unknown', () => {
+    const text = norm(heroText({}))
+    expect(text).not.toContain('3.000.000')
+    expect(text).toContain('Cọc đang giữ')
+  })
+})
+
 describe('ContractDetailHero', () => {
   it('renders stat tiles and exposes lifecycle actions via the Quản trị menu', async () => {
     const wrapper = mount(ContractDetailHero, {

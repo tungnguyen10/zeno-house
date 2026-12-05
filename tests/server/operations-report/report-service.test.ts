@@ -4,8 +4,15 @@ import type { BuildingExpense, BuildingFixedCost } from '~/types/operations-repo
 import type { ReportBillingData } from '../../../server/repositories/operations-report/report'
 import { can as realCan } from '../../../server/utils/permissions'
 
+const reportingVersion = vi.hoisted(() => ({ value: 1 }))
+vi.mock('../../../server/utils/reporting-data-version', () => ({
+  getReportingDataVersion: () => reportingVersion.value,
+  bumpReportingDataVersion: () => ++reportingVersion.value,
+}))
+
 const findBuildingById = vi.fn()
 const fetchSnapshot = vi.fn()
+const fetchFinanceSnapshot = vi.fn()
 const listFixedCosts = vi.fn()
 const listExpenses = vi.fn()
 const listActiveAllocations = vi.fn()
@@ -25,7 +32,7 @@ vi.mock('../../../server/repositories/buildings', () => ({
 }))
 
 vi.mock('../../../server/repositories/operations-report/report', () => ({
-  OperationsReportRepository: { fetchSnapshot },
+  OperationsReportRepository: { fetchSnapshot, fetchFinanceSnapshot },
 }))
 
 vi.mock('../../../server/repositories/operations-report/periods', () => ({
@@ -58,7 +65,8 @@ vi.mock('../../../server/services/operations-report/reserve-funds', () => ({
   },
 }))
 
-vi.mock('../../../server/utils/scope', () => ({
+vi.mock('../../../server/utils/scope', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../server/utils/scope')>(),
   assertBuildingScope,
 }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: { append: appendAudit } }))
@@ -242,6 +250,7 @@ describe('OperationsReportService.getReport', () => {
         },
       ],
     })
+    fetchFinanceSnapshot.mockResolvedValue(null)
     fetchSnapshot.mockImplementation(async () => {
       const fund = await getReserveFund()
       const rate = await findEffectiveRate()
@@ -266,8 +275,42 @@ describe('OperationsReportService.getReport', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real' as const,
     })
   }
+
+  it('adds the finance block and keeps legacy metrics unchanged', async () => {
+    fetchFinanceSnapshot.mockResolvedValue({
+      periodDepositOffset: 0, periodCreditOffset: 0,
+      cashInvoicePayments: 4_000_000, cashDepositOffsets: 0,
+      depositReceipts: 5_000_000, otherContractReceipts: 0, otherIncomeReceived: 500_000,
+      refundsTotal: 0, depositRefunds: 0, depositHeldNow: 1_500_000,
+      asOf: '2099-02-01T00:00:00.000Z',
+    })
+    const report = await run()
+    expect(report.finance?.collection.cash).toBe(report.metrics.collectedCash)
+    expect(report.finance?.revenue.total).toBe(report.metrics.totalOperatingRevenue)
+    expect(report.finance!.collection.depositOffset + report.finance!.collection.creditOffset)
+      .toBe(report.metrics.settlementAllocationTotal)
+    expect(report.finance?.collection.reconciles).toBe(true)
+  })
+
+  it('returns finance null and logs when the finance RPC fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchFinanceSnapshot.mockRejectedValue(new Error('boom'))
+    const report = await run()
+    expect(report.finance).toBeNull()
+    expect(report.metrics.issuedRevenue).toBeGreaterThan(0)
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+    expect(errorSpy.mock.calls[0]![0]).toContain('building-1')
+    errorSpy.mockRestore()
+  })
+
+  it('returns finance null when the RPC is not deployed', async () => {
+    const report = await run()
+    expect(report.finance).toBeNull()
+    expect(report.metrics.issuedRevenue).toBeGreaterThan(0)
+  })
 
   it('aggregates revenue, expenses, fixed costs and profit metrics', async () => {
     const report = await run()
@@ -412,6 +455,7 @@ describe('OperationsReportService.getReport', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real' as const,
     })
 
     expect(report.reserveFund).toBeNull()
@@ -441,6 +485,7 @@ describe('OperationsReportService.getReport', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real' as const,
     })
 
     expect(report.reserveFund).toMatchObject({
@@ -461,6 +506,7 @@ describe('OperationsReportService.getReport', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real' as const,
     })
 
     expect(closure.status).toBe('closed')
@@ -504,6 +550,7 @@ describe('OperationsReportService.getReport', () => {
       building_id: 'building-1',
       period_year: 2026,
       period_month: 6,
+      data_scope: 'real' as const,
     })
 
     expect(closeWithAccrualAndAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
@@ -530,5 +577,120 @@ describe('OperationsReportService.getReport', () => {
     }))
     expect(reopenWithAudit).toHaveBeenCalled()
     expect(appendAudit).not.toHaveBeenCalled()
+  })
+})
+
+const view = (overrides: Record<string, unknown> = {}) => ({
+  building_id: 'building-1', period_year: 2026, period_month: 6, data_scope: 'real' as const, ...overrides,
+})
+const scopeMismatch = { data: { error: { details: { reason: 'REPORT_DATA_SCOPE_MISMATCH' } } } }
+
+describe('OperationsReportService data scope', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    reportingVersion.value = 1
+    const { clearOperationsReportCache } = await import('../../../server/services/operations-report/cache')
+    clearOperationsReportCache()
+    vi.stubGlobal('can', realCan)
+    assertBuildingScope.mockResolvedValue(undefined)
+    listFixedCosts.mockResolvedValue([])
+    listExpenses.mockResolvedValue([])
+    listActiveAllocations.mockResolvedValue([])
+    findEffectiveRate.mockResolvedValue({ reserveRatePercent: 5 })
+    getReserveFund.mockResolvedValue({ id: 'fund-1', buildingId: 'building-1', balance: 0 })
+    findOrOpenClosure.mockResolvedValue({
+      id: 'closure-1', buildingId: 'building-1', periodYear: 2026, periodMonth: 6, status: 'closed',
+      closeSource: 'manual', closedAt: '2026-06-30T16:55:00Z', closedBy: 'admin-1',
+      reopenedAt: null, reopenedBy: null, reopenReason: null, createdAt: '', updatedAt: '',
+    })
+    fetchFinanceSnapshot.mockResolvedValue(null)
+    fetchSnapshot.mockImplementation(async () => ({
+      billing,
+      otherIncomes: [],
+      fixedCosts: [],
+      expenses: [],
+      prepaidItems: [],
+      closure: await findOrOpenClosure(),
+      reserveTransactions: [],
+      reserveRate: { reserveRatePercent: 5 },
+    }))
+  })
+
+  it('rejects a QA building under the default real scope before reading the snapshot', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'QA copy', isQa: true })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    await expect(OperationsReportService.getReport({} as never, admin, view()))
+      .rejects.toMatchObject({ statusCode: 409, ...scopeMismatch })
+    expect(fetchSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('rejects a real building under the qa scope', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'Real', isQa: false })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    await expect(OperationsReportService.getReport({} as never, admin, view({ data_scope: 'qa' })))
+      .rejects.toMatchObject({ statusCode: 409, ...scopeMismatch })
+    expect(fetchSnapshot).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [true, 'qa'], [true, 'all'], [false, 'real'], [false, 'all'],
+  ] as const)('serves isQa=%s under %s and reports the flag', async (isQa, dataScope) => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'B', isQa })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    const report = await OperationsReportService.getReport({} as never, admin, view({ data_scope: dataScope }))
+    expect(report.isQaBuilding).toBe(isQa)
+  })
+
+  it.each(['qa', 'all'] as const)('rejects a non-admin under the %s scope before any read', async (dataScope) => {
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    await expect(OperationsReportService.getReport({} as never, manager, view({ data_scope: dataScope })))
+      .rejects.toMatchObject({ statusCode: 403, message: 'Chỉ quản trị viên được xem dữ liệu QA.' })
+    expect(findBuildingById).not.toHaveBeenCalled()
+    expect(fetchSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('still enforces building scope before the data-scope gate', async () => {
+    assertBuildingScope.mockRejectedValueOnce(Object.assign(new Error('Không tìm thấy'), { statusCode: 404 }))
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'QA', isQa: true })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    await expect(OperationsReportService.getReport({} as never, manager, view())).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('recomputes a cached closed report after a data version bump', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'B', isQa: false })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    await OperationsReportService.getReport({} as never, admin, view())
+    await OperationsReportService.getReport({} as never, admin, view())
+    expect(fetchSnapshot).toHaveBeenCalledTimes(1)
+    reportingVersion.value += 1
+    await OperationsReportService.getReport({} as never, admin, view())
+    expect(fetchSnapshot).toHaveBeenCalledTimes(2)
+  })
+
+  it('recomputes after invalidateOperationsReport bumps the version', async () => {
+    findBuildingById.mockResolvedValue({ id: 'building-1', name: 'B', isQa: false })
+    const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+    const { invalidateOperationsReport } = await import('../../../server/services/operations-report/cache')
+    await OperationsReportService.getReport({} as never, admin, view())
+    const before = reportingVersion.value
+    invalidateOperationsReport('building-1')
+    expect(reportingVersion.value).toBe(before + 1)
+    await OperationsReportService.getReport({} as never, admin, view())
+    expect(fetchSnapshot).toHaveBeenCalledTimes(2)
+  })
+
+  it('expires a closed report after five minutes', async () => {
+    vi.useFakeTimers()
+    try {
+      findBuildingById.mockResolvedValue({ id: 'building-1', name: 'B', isQa: false })
+      const { OperationsReportService } = await import('../../../server/services/operations-report/report')
+      await OperationsReportService.getReport({} as never, admin, view())
+      vi.advanceTimersByTime(300_001)
+      await OperationsReportService.getReport({} as never, admin, view())
+      expect(fetchSnapshot).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 })

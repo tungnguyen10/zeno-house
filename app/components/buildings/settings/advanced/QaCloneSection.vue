@@ -34,7 +34,7 @@ async function confirm() {
 <template>
   <UiSection
     title="Bản sao QA"
-    description="Thử phát hành hóa đơn, thông báo và Web Push trên một bản sao, không chạm tới cư dân thật."
+    description="Thử quy trình vận hành trên bản sao dùng người thuê giả. Kiểm tra người nhận thử trước khi gửi email hoặc thông báo."
   >
     <UiSurfacePanel density="compact">
       <dl class="grid gap-3 text-sm sm:grid-cols-2">
@@ -47,7 +47,7 @@ async function confirm() {
         <div class="min-w-0">
           <dt class="text-xs font-medium text-ui-muted">Không sao chép</dt>
           <dd class="mt-0.5 text-ui-primary">
-            Tài khoản portal, giấy tờ tùy thân, tài liệu hợp đồng, email và thông báo đã gửi, lịch sử thao tác.
+            Tài khoản portal, danh tính và liên hệ bên cho thuê, tài khoản ngân hàng, ảnh QR/logo, giấy tờ và tài liệu hợp đồng, email và thông báo đã gửi, lịch sử thao tác.
           </dd>
         </div>
       </dl>
@@ -76,7 +76,8 @@ async function confirm() {
       <UiAlert severity="info" title="Người thuê là người giả">
         Mỗi người thuê được thay bằng “QA Người thuê 1”, “QA Người thuê 2”… với số điện thoại và email giả,
         không có CCCD hay ảnh giấy tờ. Tòa QA không tự gửi email hóa đơn và chưa bật thông báo. Muốn thử
-        portal, hãy cấp tài khoản cho người thuê giả bằng email của bạn.
+        portal, hãy cấp tài khoản cho người thuê giả bằng email thử đã được cho phép. Thiết lập lại bên cho thuê
+        và thông tin thanh toán bằng dữ liệu giả trước khi xuất tài liệu.
       </UiAlert>
       <UiAlert v-if="error" severity="danger">{{ error }}</UiAlert>
       <p v-if="submitting" class="text-xs text-ui-muted" aria-live="polite">

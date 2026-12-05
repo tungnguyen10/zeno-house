@@ -5,6 +5,24 @@ vi.stubGlobal('$fetch', fetchMock)
 beforeEach(() => vi.clearAllMocks())
 
 describe('useRoomInventory', () => {
+  it('distinguishes committed template application from a failed refresh', async () => {
+    fetchMock.mockResolvedValueOnce({ data: { appliedRooms: 1, addedItems: 2 } }).mockRejectedValueOnce(new Error('network'))
+    const { useRoomInventory } = await import('~/composables/inventory/useRoomInventory')
+    const inventory = useRoomInventory('p101', { roomId: 'r-1', buildingId: 'b-1' })
+    await expect(inventory.applyTemplate()).rejects.toThrow()
+    expect(inventory.error.value).toContain('đã được áp dụng')
+  })
+  it('does not race template application against an in-flight inventory save', async () => {
+    let complete!: (value: unknown) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { complete = resolve }))
+    const { useRoomInventory } = await import('~/composables/inventory/useRoomInventory')
+    const inventory = useRoomInventory('p101', { roomId: 'r-1', buildingId: 'b-1' })
+    const saving = inventory.save([])
+    await expect(inventory.applyTemplate()).rejects.toThrow()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    complete({ data: [] })
+    await saving
+  })
   it('saves via PUT /api/rooms/{id}/inventory', async () => {
     fetchMock.mockResolvedValue({ data: [{ id: 'i-1', name: 'Giường' }] })
     const { useRoomInventory } = await import('~/composables/inventory/useRoomInventory')

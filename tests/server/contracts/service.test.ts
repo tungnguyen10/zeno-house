@@ -18,8 +18,17 @@ const mocks = vi.hoisted(() => ({
   findActiveOccupancyByTenant: vi.fn(),
   cloneFromBuilding: vi.fn(),
   cancelScheduledForContract: vi.fn(),
+  auditAppend: vi.fn(),
+  listMatchIds: vi.fn(),
+  findOperationByKey: vi.fn(),
 }))
 
+vi.mock('../../../server/repositories/audit-operations', () => ({
+  AuditOperationRepository: { findByKey: mocks.findOperationByKey },
+}))
+
+vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: mocks.listMatchIds }))
+vi.mock('../../../server/services/audit', () => ({ AuditService: { append: mocks.auditAppend } }))
 vi.mock('../../../server/utils/checkout-feature', () => ({ checkoutEnabledForBuilding: mocks.checkoutEnabled }))
 vi.mock('../../../server/services/tenants/authorization', () => ({ TenantAuthorizationService: { assertLinkable: vi.fn().mockResolvedValue(undefined) } }))
 
@@ -119,6 +128,18 @@ describe('ContractService code lookup', () => {
     mocks.checkoutEnabled.mockReturnValue(false)
   })
 
+  it('passes accent-insensitive tenant and room match ids and keeps the building scope', async () => {
+    mocks.findAll.mockResolvedValue({ items: [], total: 0 })
+    mocks.listMatchIds.mockResolvedValueOnce(['t-1']).mockResolvedValueOnce(['r-1'])
+    const { ContractService } = await import('../../../server/services/contracts')
+
+    await ContractService.list(event(), user(), { q: 'nguyen' })
+
+    expect(mocks.listMatchIds).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'contract_tenant', 'nguyen')
+    expect(mocks.listMatchIds).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'contract_room', 'nguyen')
+    expect(mocks.findAll).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ q: 'nguyen', match_tenant_ids: ['t-1'], match_room_ids: ['r-1'], buildingIds: null }))
+  })
+
   it('resolves building slug filters before listing contracts', async () => {
     const contract = buildContractWithDetails()
     mocks.findBuildingByIdentifier.mockResolvedValue({ id: 'building-1', slug: 'toa-a' })
@@ -191,6 +212,7 @@ describe('ContractService code lookup', () => {
 describe('ContractService.create with handover readings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.findOperationByKey.mockResolvedValue(null)
   })
 
   it('passes handover readings + resolved rent and building_id to the RPC repository call', async () => {
@@ -246,6 +268,100 @@ describe('ContractService.create with handover readings', () => {
     })
     expect(opts).toMatchObject({ actorId: 'user-1', requestId: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b800000' })
     expect(result.id).toBe(contract.id)
+  })
+
+  it.each([
+    [{ deposit_received: 1_000_000 }, { deposit_received: 1_000_000 }],
+    [{ deposit_received: 0 }, { deposit_received: 0 }],
+    [{}, null],
+  ])('forwards deposit_received %j inside the contract payload', async (extra, expected) => {
+    mocks.findRoomById.mockResolvedValue({ id: 'room-1', roomNumber: 'A101', status: 'available', buildingId: 'building-1', monthlyRent: 3_000_000 })
+    mocks.findActiveByRoomId.mockResolvedValue(null)
+    mocks.findActiveByTenantId.mockResolvedValue(null)
+    mocks.findActiveOccupancyByTenant.mockResolvedValue(null)
+    mocks.createFull.mockResolvedValue({ contract: { id: 'c-1', status: 'draft', buildingId: 'building-1' }, replayed: false })
+
+    const { ContractService } = await import('../../../server/services/contracts')
+    await ContractService.create(event(), user(), {
+      request_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b800000',
+      room_id: 'room-1',
+      tenant_id: 'tenant-1',
+      start_date: '2026-06-01',
+      end_date: '2027-06-01',
+      monthly_rent: 3_000_000,
+      deposit: 3_000_000,
+      occupant_count: 1,
+      discount_amount: 0,
+      surcharge_amount: 0,
+      status: 'active',
+      handover_electricity_reading: 1,
+      handover_water_reading: 1,
+      ...extra,
+    } as never)
+
+    const created = mocks.auditAppend.mock.calls.map(c => c[2]).find(a => a.entity_type === 'contract' && a.entity_id === 'c-1')
+    expect(created?.metadata).toEqual({ deposit_received: expected ? expected.deposit_received : null })
+
+    const [, payload] = mocks.createFull.mock.calls.at(-1)!
+    if (expected) expect(payload.contract).toMatchObject(expected)
+    else expect(payload.contract).not.toHaveProperty('deposit_received')
+  })
+
+  it('lets a retried request reach the RPC replay even though its contract now occupies the room', async () => {
+    const contract = buildContractWithDetails()
+    mocks.findRoomById.mockResolvedValue({ id: 'room-1', roomNumber: 'A101', status: 'occupied', buildingId: 'building-1', monthlyRent: 3_000_000 })
+    mocks.findOperationByKey.mockResolvedValue({ id: 'op-1', entityId: contract.id })
+    mocks.findActiveByRoomId.mockResolvedValue(contract)
+    mocks.findActiveByTenantId.mockResolvedValue(contract)
+    mocks.findActiveOccupancyByTenant.mockResolvedValue({ id: 'occ-1' })
+    mocks.createFull.mockResolvedValue({ contract, replayed: true })
+
+    const { ContractService } = await import('../../../server/services/contracts')
+    const result = await ContractService.create(event(), user(), {
+      request_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b800000',
+      room_id: 'room-1',
+      tenant_id: 'tenant-1',
+      start_date: '2026-06-01',
+      end_date: '2027-06-01',
+      monthly_rent: 3_000_000,
+      deposit: 0,
+      occupant_count: 2,
+      discount_amount: 0,
+      surcharge_amount: 0,
+      status: 'active',
+      handover_electricity_reading: 1,
+      handover_water_reading: 1,
+      occupants: [{ tenant_id: 'tenant-2', billing_counted: true }],
+    } as never)
+
+    expect(mocks.findOperationByKey).toHaveBeenCalledWith(expect.anything(), 'contract.create:0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b800000')
+    expect(mocks.createFull).toHaveBeenCalledTimes(1)
+    expect(result.id).toBe(contract.id)
+    expect(mocks.auditAppend).not.toHaveBeenCalled()
+  })
+
+  it('still rejects a new request for a room that already has an active contract', async () => {
+    mocks.findRoomById.mockResolvedValue({ id: 'room-1', roomNumber: 'A101', status: 'occupied', buildingId: 'building-1', monthlyRent: 3_000_000 })
+    mocks.findOperationByKey.mockResolvedValue(null)
+    mocks.findActiveByRoomId.mockResolvedValue(buildContractWithDetails())
+
+    const { ContractService } = await import('../../../server/services/contracts')
+    await expect(ContractService.create(event(), user(), {
+      request_id: '0a8a4dd0-7d6f-4f4e-bc7e-3c5e1b800001',
+      room_id: 'room-1',
+      tenant_id: 'tenant-1',
+      start_date: '2026-06-01',
+      end_date: '2027-06-01',
+      monthly_rent: 3_000_000,
+      deposit: 0,
+      occupant_count: 1,
+      discount_amount: 0,
+      surcharge_amount: 0,
+      status: 'active',
+      handover_electricity_reading: 1,
+      handover_water_reading: 1,
+    } as never)).rejects.toMatchObject({ statusCode: 409 })
+    expect(mocks.createFull).not.toHaveBeenCalled()
   })
 
   it('refuses to create a contract when the room has no rent set', async () => {

@@ -40,6 +40,7 @@ function printStatement() { if (statement.value && !isLoading.value && !contract
         <dl class="space-y-2 text-sm">
           <div
 v-for="row in [
+            ...(breakdown.depositAgreed != null ? [['Cọc theo hợp đồng', breakdown.depositAgreed], ['Cọc đã nhận', breakdown.depositReceived ?? 0]] : []),
             ['Cọc đang giữ', breakdown.depositHeld], ['Tiền bù trừ đã duyệt', breakdown.creditHeld],
             ['Nợ hoá đơn', breakdown.existingDebt], ['Điện, nước và phí cuối', breakdown.finalChargesTotal],
             ['Tổng phải trả', breakdown.totalDue], ['Cọc đã bù trừ', breakdown.depositApplied],

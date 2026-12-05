@@ -100,7 +100,7 @@ onKeyStroke('ArrowUp', (event) => {
       ref="triggerRef"
       data-operations-trigger
       unstyled
-      class="relative flex size-11 items-center justify-center rounded-full border border-ui-border bg-ui-surface/70 text-ui-muted transition-colors hover:border-ui-accent/30 hover:bg-ui-hover hover:text-ui-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+      class="relative flex size-11 items-center justify-center rounded-full text-ui-muted transition-colors hover:bg-ui-hover hover:text-ui-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40 aria-expanded:bg-ui-hover aria-expanded:text-ui-primary lg:size-9"
       aria-label="Mở việc cần xử lý"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"

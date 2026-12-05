@@ -213,8 +213,26 @@ export interface UtilityMargin {
   margin: number
 }
 
+/** D-07 finance block: accrual revenue, invoice collection, cash flow and deposit position. */
+export interface OperationsFinanceMetrics {
+  revenue: { issued: number, otherIncomeProfit: number, total: number }
+  collection: { cash: number, depositOffset: number, creditOffset: number, outstanding: number, reconciles: boolean }
+  cashFlow: {
+    invoiceCash: number
+    depositReceipts: number
+    otherContractReceipts: number
+    otherIncome: number
+    cashIn: number
+    refunds: number
+    net: number
+  }
+  deposit: { received: number, appliedToCharges: number, refunded: number, heldNow: number, heldAsOf: string }
+}
+
 /** Aggregated building/month operations report. */
 export interface OperationsReport {
+  isQaBuilding: boolean
+  finance: OperationsFinanceMetrics | null
   buildingId: string
   periodYear: number
   periodMonth: number

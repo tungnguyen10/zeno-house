@@ -3,6 +3,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 const listCrossPeriod = vi.fn()
 const findByIdentifier = vi.fn()
 const getVisibleBuildingIds = vi.fn()
+const listMatchIds = vi.fn()
 
 vi.mock('../../../server/repositories/invoices', () => ({
   CrossPeriodInvoiceRepository: {
@@ -15,6 +16,8 @@ vi.mock('../../../server/repositories/buildings', () => ({
     findByIdentifier,
   },
 }))
+
+vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds }))
 
 vi.mock('../../../server/utils/scope', () => ({
   getVisibleBuildingIds,
@@ -37,6 +40,22 @@ describe('InvoiceQueryService', () => {
     findByIdentifier.mockResolvedValue({ id: 'building-1', slug: 'toa-a' })
     // Admin is unscoped by default; scoped tests override per-case.
     getVisibleBuildingIds.mockResolvedValue(null)
+    listMatchIds.mockResolvedValue(null)
+  })
+
+  it('passes accent-insensitive tenant match ids and keeps the building scope', async () => {
+    getVisibleBuildingIds.mockResolvedValue(['building-1'])
+    listMatchIds.mockResolvedValue(['tenant-1'])
+    const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
+
+    await InvoiceQueryService.list({} as never, user('owner'), { page: 1, page_size: 20, tenant_search: 'nguyen' } as never)
+
+    expect(listMatchIds).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'invoice_tenant', 'nguyen')
+    expect(listCrossPeriod).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ tenant_search: 'nguyen', match_tenant_ids: ['tenant-1'] }),
+      { buildingIds: ['building-1'] },
+    )
   })
 
   it('derives overdue from issued invoices with unpaid balance past due date', async () => {

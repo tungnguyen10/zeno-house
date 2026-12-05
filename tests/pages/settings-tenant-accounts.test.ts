@@ -38,6 +38,8 @@ beforeEach(() => {
   status.value = 'success'
   error.value = null
   vi.stubGlobal('definePageMeta', vi.fn())
+  vi.stubGlobal('useRoute', () => ({ query: {} }))
+  vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }))
   vi.stubGlobal('useIntersectionObserver', vi.fn())
   vi.stubGlobal('useAppHeaderTitle', () => ref(null))
   vi.stubGlobal('useToast', () => toast)

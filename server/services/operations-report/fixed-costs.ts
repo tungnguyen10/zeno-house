@@ -11,6 +11,7 @@ import { BuildingFixedCostRepository } from '../../repositories/operations-repor
 import { AuditService } from '../audit'
 import { OperationsReportLockService } from './locks'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { invalidateOperationsReport } from './cache'
 
 /** period ordinal used for range comparisons (year*12 + month). */
@@ -53,6 +54,7 @@ export const BuildingFixedCostService = {
       throwForbidden('Không có quyền cấu hình chi phí cố định')
     const building = await requireBuilding(event, input.building_id)
     await assertBuildingScope(event, user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
     await OperationsReportLockService.assertNoClosedReportsInRange(
       event,
       building.id,
@@ -95,6 +97,7 @@ export const BuildingFixedCostService = {
     const existing = await BuildingFixedCostRepository.findById(event, id)
     if (!existing) throwNotFound('Không tìm thấy chi phí cố định')
     await assertBuildingScope(event, user, existing.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
 
     // If the effective-to changes, re-check overlap against the other rows.
     const nextToYear = input.effective_to_period_year !== undefined

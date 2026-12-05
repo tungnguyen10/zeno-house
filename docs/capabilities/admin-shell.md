@@ -218,3 +218,22 @@ Trên desktop, AppHeader SHALL render như một global action rail ở góc ph�
 #### Scenario: Login form hiển thị lỗi khi thất bại
 - **WHEN** user nhập sai credentials và submit
 - **THEN** form hiển thị error message, không redirect
+
+### Requirement: Scoped global search
+The admin header SHALL open a search dialog titled "Tìm kiếm" with `Ctrl/⌘ K`. `GET /api/search` SHALL return grouped results for buildings (`buildings.read`), rooms (`rooms.read`), tenants (`tenants.read`), contracts (`contracts.read`) and invoices (`billing.read`), keeping only groups whose capability the caller has. The term is 2 to 100 characters and each group returns at most 5 items by default (maximum 10). The service resolves the visible building ids (the admin's unscoped scope becomes the explicit visible list) and the tenant scope and access level first and passes them explicitly to the read-only `search_core_entities` function, which treats a null or empty id array as "nothing" and so can only narrow scope. Matching is accent-insensitive on both sides through `unaccent` (`nguyen` finds `Nguyễn`) and uses substring position, not LIKE wildcards. Tenants match name, code and phone; email and ID number are matched only for tenants the caller has full access to; tenant results carry name and code only. The client debounces for 250 ms, ignores out-of-date responses, supports arrow keys and Enter, and shows "Xem tất cả" for every term, because the list filters behind it (buildings, rooms, tenants, contracts and the invoice tenant search) are accent-insensitive through `search_match_ids`. The search term is not logged.
+
+#### Scenario: Accent-less tenant name
+- **WHEN** an admin types `dao duy`
+- **THEN** the building "Zeno House Đào Duy Anh" is returned
+
+#### Scenario: Owner sees only their buildings
+- **WHEN** an owner searches
+- **THEN** no building, room, tenant, contract or invoice outside the owner's assigned buildings is returned
+
+#### Scenario: Basic tenant access
+- **WHEN** a caller has only basic access to a tenant
+- **THEN** the tenant is not matched by email or ID number
+
+#### Scenario: Search failure
+- **WHEN** the search request fails
+- **THEN** the dialog shows "Không tìm được. Thử lại sau." and no result

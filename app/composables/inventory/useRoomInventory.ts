@@ -6,7 +6,7 @@ import { getApiErrorMessage } from '~/utils/api-error'
 
 export function useRoomInventory(
   roomIdentifier: MaybeRef<string>,
-  options: { roomId: string; buildingId: string; initial?: InventoryItem[] },
+  options: { roomId: MaybeRef<string>; buildingId: MaybeRef<string>; initial?: InventoryItem[] },
 ) {
   const items = ref<InventoryItem[]>(options.initial ?? [])
   const loading = ref(false)
@@ -14,6 +14,7 @@ export function useRoomInventory(
   const error = ref<string | null>(null)
 
   async function save(next: InventoryItemInput[]): Promise<InventoryItem[]> {
+    if (saving.value || loading.value) throw new Error('Đang cập nhật nội thất. Vui lòng chờ hoàn tất.')
     error.value = null
     saving.value = true
     try {
@@ -34,13 +35,16 @@ export function useRoomInventory(
   }
 
   async function applyTemplate(): Promise<InventoryApplyResult> {
+    if (saving.value || loading.value) throw new Error('Đang cập nhật nội thất. Vui lòng chờ hoàn tất.')
     error.value = null
     loading.value = true
+    let applied = false
     try {
       const response = await apiFetch<ApiSuccess<InventoryApplyResult>>(
-        `/api/buildings/${encodeURIComponent(options.buildingId)}/inventory-template/apply`,
-        { method: 'POST', body: { room_ids: [options.roomId], mode: 'merge' } },
+        `/api/buildings/${encodeURIComponent(toValue(options.buildingId))}/inventory-template/apply`,
+        { method: 'POST', body: { room_ids: [toValue(options.roomId)], mode: 'merge' } },
       )
+      applied = true
       const refreshed = await apiFetch<ApiSuccess<InventoryItem[]>>(
         `/api/rooms/${encodeURIComponent(toValue(roomIdentifier))}/inventory`,
       )
@@ -48,7 +52,9 @@ export function useRoomInventory(
       return response.data
     }
     catch (cause) {
-      error.value = getApiErrorMessage(cause, 'Không áp dụng được nội thất mẫu.')
+      error.value = applied
+        ? 'Nội thất mẫu đã được áp dụng nhưng chưa tải lại được danh sách. Tải lại trang để kiểm tra trước khi sửa tiếp.'
+        : getApiErrorMessage(cause, 'Chưa xác định được kết quả áp dụng nội thất mẫu. Kiểm tra lại danh sách trước khi thử lại.')
       throw cause
     }
     finally {

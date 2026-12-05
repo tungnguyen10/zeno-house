@@ -20,4 +20,13 @@ describe('useContractForm.submitCreate', () => {
     expect(fetchMock.mock.calls[0]![1].body.request_id).toBe(fetchMock.mock.calls[1]![1].body.request_id)
     expect(res).toEqual({ contract: { id: 'c-1' }, replayed: true })
   })
+
+  it('submits a restored request id', async () => {
+    fetchMock.mockResolvedValueOnce({ data: { id: 'c-1' }, meta: { replayed: true } })
+    const { useContractForm } = await import('~/composables/contracts/useContractForm')
+    const f = useContractForm({ draftKey: { mode: 'create' } })
+    f.useRequestId('5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d')
+    await f.submitCreate(input)
+    expect(fetchMock.mock.calls[0]![1].body.request_id).toBe('5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d')
+  })
 })

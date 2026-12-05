@@ -109,7 +109,15 @@ function findUtilityLine(lines: BillingDraftLine[], type: 'electricity' | 'water
   return lines.find(l => l.chargeType === type) ?? null
 }
 
-function findUtilityBlocker(blockers: BillingDraftBlocker[], type: 'electricity' | 'water'): BillingBlockerCode | null {
+function blockerMeter(blocker: BillingDraftBlocker): 'electricity' | 'water' | null {
+  const meter = blocker.meta?.meter_type
+  return meter === 'electricity' || meter === 'water' ? meter : null
+}
+
+export function findUtilityBlocker(blockers: BillingDraftBlocker[], type: 'electricity' | 'water'): BillingBlockerCode | null {
+  const tagged = blockers.find(blocker => blockerMeter(blocker) === type)
+  if (tagged) return tagged.code
+  // Drafts computed before meter_type existed (stored issue snapshots): keep the code- and message-based matching.
   const codes: BillingBlockerCode[] = type === 'electricity'
     ? [
         BILLING_BLOCKER_CODES.MISSING_ELECTRICITY_RATE,
@@ -118,13 +126,12 @@ function findUtilityBlocker(blockers: BillingDraftBlocker[], type: 'electricity'
     : [
         BILLING_BLOCKER_CODES.MISSING_WATER_RATE,
       ]
-  // shared codes are room-scoped — match by meta or message keyword
   for (const b of blockers) {
+    if (blockerMeter(b)) continue
     if (codes.includes(b.code)) return b.code
   }
-  // Missing-current and missing-previous are shared codes; disambiguate by line type via metadata.room_id is shared,
-  // so we can only use them when message hints at the meter type.
   for (const b of blockers) {
+    if (blockerMeter(b)) continue
     const isShared
       = b.code === BILLING_BLOCKER_CODES.MISSING_CURRENT_READING
       || b.code === BILLING_BLOCKER_CODES.MISSING_PREVIOUS_READING

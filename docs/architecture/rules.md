@@ -7,6 +7,8 @@ tags: [engineering, reference]
 
 # Architecture Rules - Zeno House
 
+Apply the project-wide [ZS-01–ZS-12 standards](./project-standards.md), including risk-based readiness, integrity/security and evidence gates. The detailed layering and business invariants below remain in force. Standards describe required quality, not a certification that every current path meets it.
+
 ## 1. State Rules
 
 - State is split into **server state**, **global client state**, and **local component state**.

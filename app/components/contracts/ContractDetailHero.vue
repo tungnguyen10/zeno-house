@@ -2,12 +2,15 @@
 import { onClickOutside, onKeyStroke } from '@vueuse/core'
 import clsx from 'clsx'
 import type { ContractWithDetails } from '~/types/contracts'
+import { depositReconciliationPath } from '~/utils/routes/context'
 import { contractPath } from '~/utils/routes/operational'
 import { formatCurrency } from '~/utils/format/currency'
 
 const props = defineProps<{
   contract: ContractWithDetails
   depositHeld?: number
+  depositAgreed?: number
+  depositReceived?: number
   canManage?: boolean
 }>()
 
@@ -24,7 +27,11 @@ function monthDiff(start: string, end = new Date()) {
 }
 
 const monthsElapsed = computed(() => monthDiff(props.contract.startDate))
-const depositBalance = computed(() => props.depositHeld ?? props.contract.deposit ?? 0)
+const depositShortfallHint = computed(() =>
+  props.depositAgreed != null && props.depositReceived != null && props.depositReceived < props.depositAgreed
+    ? `Đã nhận ${formatCurrency(props.depositReceived)} / ${formatCurrency(props.depositAgreed)} theo hợp đồng`
+    : null,
+)
 
 const canRenew = computed(() => props.contract.status === 'active')
 const canTerminate = computed(() => props.contract.status === 'active')
@@ -175,8 +182,12 @@ onKeyStroke('Escape', () => {
       <div class="px-4 py-2.5">
         <dt class="text-xs text-ui-muted">Cọc đang giữ</dt>
         <dd class="mt-0.5 text-sm font-semibold text-ui-primary">
-          {{ formatCurrency(depositBalance) }}
+          {{ depositHeld == null ? '—' : formatCurrency(depositHeld) }}
         </dd>
+        <p v-if="depositShortfallHint" class="mt-0.5 text-xs text-ui-muted" data-test="deposit-shortfall-hint">
+          <NuxtLink v-if="canManage" :to="depositReconciliationPath({ buildingId: contract.buildingId })" class="rounded-sm text-ui-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40">{{ depositShortfallHint }}</NuxtLink>
+          <span v-else>{{ depositShortfallHint }}</span>
+        </p>
       </div>
     </dl>
   </UiSurfacePanel>

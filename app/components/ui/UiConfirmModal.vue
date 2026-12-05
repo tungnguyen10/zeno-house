@@ -4,9 +4,11 @@ withDefaults(defineProps<{
   title: string
   message: string
   confirmLabel?: string
+  confirmVariant?: 'danger' | 'primary'
   loading?: boolean
 }>(), {
   confirmLabel: 'Xoá',
+  confirmVariant: 'danger',
   loading: false,
 })
 
@@ -23,7 +25,7 @@ const emit = defineEmits<{
     </slot>
     <template #footer>
       <UiButton variant="secondary" @click="emit('cancel')">Huỷ</UiButton>
-      <UiButton variant="danger" :loading="loading" @click="emit('confirm')">
+      <UiButton :variant="confirmVariant" :loading="loading" @click="emit('confirm')">
         {{ confirmLabel }}
       </UiButton>
     </template>

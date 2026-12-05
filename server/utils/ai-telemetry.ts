@@ -19,7 +19,8 @@ interface AiTelemetryEvent {
 export function emitAiTelemetry(event: H3Event, value: AiTelemetryEvent): void {
   const payload = {
     ...value,
-    route: event.path,
+    // Query values can carry search terms or tenant filters; log the path only (R-017).
+    route: event.path.split('?')[0],
     timestamp: new Date().toISOString(),
   }
   console.warn('[AI_TELEMETRY]', JSON.stringify(payload))

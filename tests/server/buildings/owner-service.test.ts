@@ -66,6 +66,8 @@ describe('BuildingService.create (atomic)', () => {
   const room = (id: string, n: string) => ({ id, roomNumber: n, buildingId: 'new-1' })
 
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     bulkRepo.resolveSnapshots.mockResolvedValue(new Map())
   })
@@ -112,6 +114,19 @@ describe('BuildingService.create (atomic)', () => {
     expect(auditService.appendBulk).not.toHaveBeenCalled()
   })
 
+  it('skips fallback audit after the RPC records the setup audit atomically', async () => {
+    buildingRepo.createWithRooms.mockResolvedValue({
+      building: building({ id: 'new-3' }), rooms: [room('r-1', 'P101')], replayed: false, audited: true,
+    })
+    const { BuildingService } = await import('../../../server/services/buildings')
+
+    const res = await BuildingService.create(event(), user('owner'), { name: 'X', address: 'Y', rooms: [] } as never)
+
+    expect(res.roomCount).toBe(1)
+    expect(auditService.append).not.toHaveBeenCalled()
+    expect(auditService.appendBulk).not.toHaveBeenCalled()
+  })
+
   it('skips all audit on replay', async () => {
     buildingRepo.createWithRooms.mockResolvedValue({ building: building({ id: 'new-3' }), rooms: [room('r-1', 'P101')], replayed: true })
     const { BuildingService } = await import('../../../server/services/buildings')
@@ -135,6 +150,8 @@ describe('BuildingService.create (atomic)', () => {
 
 describe('BuildingService owner scoped mutations', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     assignmentRepo.findBuildingIdsByUser.mockResolvedValue(['b-1'])
     bulkRepo.resolveSnapshots.mockResolvedValue(new Map())

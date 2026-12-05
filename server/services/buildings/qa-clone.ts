@@ -35,6 +35,7 @@ export const BuildingQaCloneService = {
     // The copied assignments add the new building to the caller's scope.
     event.context.__buildingScope = undefined
     event.context.__visibleBuildingScope = undefined
+    event.context.__qaBuildingIds = undefined
 
     const building = await BuildingRepository.findByIdentifier(event, result.building_id)
     if (!building) {

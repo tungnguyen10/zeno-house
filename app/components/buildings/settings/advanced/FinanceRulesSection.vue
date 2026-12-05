@@ -11,11 +11,9 @@ import {
   EXPENSE_CATEGORY_LABELS,
   FIXED_COST_CATEGORY_LABELS,
   PREPAID_EXPENSE_STATUS_LABELS,
-  PREPAID_EXPENSE_STATUSES,
   RECURRING_EXPENSE_FREQUENCIES,
   RECURRING_EXPENSE_FREQUENCY_LABELS,
   type ExpenseCategory,
-  type PrepaidExpenseStatus,
   type RecurringExpenseFrequency,
 } from '~/utils/constants/operations-report'
 import { formatCurrency } from '~/utils/format/currency'
@@ -72,10 +70,6 @@ const frequencyOptions = RECURRING_EXPENSE_FREQUENCIES.map(value => ({
   value,
   label: RECURRING_EXPENSE_FREQUENCY_LABELS[value],
 }))
-const prepaidStatusOptions = PREPAID_EXPENSE_STATUSES.map(value => ({
-  value,
-  label: PREPAID_EXPENSE_STATUS_LABELS[value],
-}))
 const {
   recurringExpenses,
   isLoadingRecurringExpenses,
@@ -131,7 +125,6 @@ const prepaidForm = reactive({
   total_amount: '',
   total_months: 12,
   start_date: new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)).toISOString().slice(0, 10),
-  status: 'active' as PrepaidExpenseStatus,
   receipt_url: '',
   note: '',
 })
@@ -318,7 +311,6 @@ function openCreatePrepaid() {
   prepaidForm.total_amount = ''
   prepaidForm.total_months = 12
   prepaidForm.start_date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)).toISOString().slice(0, 10)
-  prepaidForm.status = 'active'
   prepaidForm.receipt_url = ''
   prepaidForm.note = ''
   prepaidFormOpen.value = true
@@ -332,7 +324,6 @@ function openEditPrepaid(item: PrepaidExpense) {
   prepaidForm.total_amount = String(item.totalAmount)
   prepaidForm.total_months = item.totalMonths
   prepaidForm.start_date = item.startDate
-  prepaidForm.status = item.status
   prepaidForm.receipt_url = item.receiptUrl ?? ''
   prepaidForm.note = item.note ?? ''
   prepaidFormOpen.value = true
@@ -368,7 +359,6 @@ async function submitPrepaid() {
       total_amount: total,
       total_months: months,
       start_date: prepaidForm.start_date,
-      status: prepaidForm.status,
       receipt_url: prepaidForm.receipt_url.trim() || null,
       note: prepaidForm.note.trim() || null,
     }
@@ -864,12 +854,6 @@ function resolveApiError(err: unknown, fallback: string): string {
           <UiInput v-model.number="prepaidForm.total_months" label="Số tháng" type="number" number-mode="integer" min="1" required />
         </div>
         <UiDatePicker v-model="prepaidForm.start_date" label="Ngày bắt đầu" date-mode="period-start" required />
-        <UiSelect
-          v-if="editingPrepaid"
-          v-model="prepaidForm.status"
-          label="Trạng thái"
-          :options="prepaidStatusOptions"
-        />
         <UiTextarea v-model="prepaidForm.note" label="Ghi chú" :rows="2" />
         <div v-if="prepaidPreview" class="rounded-md border border-ui-border bg-ui-deep px-3 py-2 text-sm text-ui-muted">
           ~{{ formatCurrency(prepaidPreview.monthly) }}/tháng · kết thúc {{ prepaidPreview.endDate }}

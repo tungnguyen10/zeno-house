@@ -73,6 +73,11 @@ export const OWNER_CAPABILITIES = [
   'shared-expenses.allocate',
   'reserve-fund.read',
   'reserve-fund.manage',
+  // Profit sharing (D-08, R9): owners read, edit ratios and record payouts for assigned buildings;
+  // locking a month is admin-only.
+  'profit-sharing.read',
+  'profit-sharing.manage',
+  'profit-sharing.record',
   // Scoped user management: owner can manage managers inside owner scope.
   'users.manage.scoped',
   'users.create.manager',
@@ -95,6 +100,10 @@ export const ADMIN_ONLY_CAPABILITIES = [
   // Hiding a building removes it from every list and aggregate for everyone, so
   // it stays out of the owner's `buildings.update` grant.
   'buildings.visibility.manage',
+  // Choosing the QA or all data scope in dashboard and operations reporting.
+  'reporting.qa-scope',
+  // Locking or re-locking a month's profit allocation.
+  'profit-sharing.lock',
 ] as const
 
 export const TENANT_CAPABILITIES = [

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Building } from '~/types/buildings'
+import { roomsListPath } from '~/utils/routes/context'
 
 defineProps<{
   building: Building
@@ -38,7 +39,7 @@ defineProps<{
           <span class="text-base font-semibold text-ui-primary">{{ building.totalRooms }}</span>
           <NuxtLink
             v-if="building.totalRooms === 0"
-            :to="`/dashboard/rooms?building=${building.slug}`"
+            :to="roomsListPath({ buildingId: building.id })"
             class="text-xs text-ui-accent hover:underline"
           >
             Thêm phòng

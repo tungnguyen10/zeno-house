@@ -60,6 +60,16 @@ describe('audit display helpers', () => {
     })).toBe('Bảo vệ tháng 7')
   })
 
+  it('labels a profit allocation by its period', () => {
+    expect(auditEntityDisplay({
+      entityType: 'building_profit_allocation',
+      entityLabel: null,
+      entityId: '550e8400-e29b-41d4-a716-446655440000',
+      beforeData: null,
+      afterData: { period_year: 2026, period_month: 11 },
+    })).toBe('11/2026')
+  })
+
   it('has a Vietnamese display label for every declared audit action', () => {
     for (const action of Object.values(AUDIT_ACTIONS)) {
       expect(auditActionLabel(action), action).not.toBe(action.split('.').at(-1))

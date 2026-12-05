@@ -37,6 +37,16 @@ const mountCard = (f: SetupFlow) => mount(SettingsReadinessCard, {
 })
 
 describe('SettingsReadinessCard', () => {
+  it('distinguishes contract configuration from billing readiness', () => {
+    const w = mount(SettingsReadinessCard, {
+      props: {
+        flow: flow(), createContractPath: '/contracts/create',
+        readiness: { contract: { ready: true, missing: [] }, billing: { ready: false, missing: ['billing.water_rate'] } },
+      }, global: { stubs },
+    })
+    expect(w.get('[data-test="operation-readiness"]').text()).toContain('Cấu hình hợp đồng: đủ')
+    expect(w.get('[data-test="operation-readiness"]').text()).toContain('Cấu hình hóa đơn: thiếu 1 mục')
+  })
   it('shows progress and a continue action for the next missing step', async () => {
     const w = mountCard(flow())
 

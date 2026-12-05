@@ -9,7 +9,11 @@ import type { ContractVehicleInput } from '~/utils/validators/contract-vehicles'
 import type { HandoverInventory } from '~/types/inventory'
 import { isUuid } from '~/utils/format/slug'
 
-const CONTRACT_CREATE_ERRORS: Record<string, { status: 409 | 422; message: string }> = {
+const ROOM_CONTRACT_UNAVAILABLE = 'ROOM_CONTRACT_UNAVAILABLE'
+const roomContractUnavailableMessage = 'Phòng đã lưu trữ hoặc đang bảo trì, không thể lập hợp đồng đang hiệu lực.'
+
+const CONTRACT_CREATE_ERRORS: Record<string, { status: 400 | 409 | 422; message: string }> = {
+  [ROOM_CONTRACT_UNAVAILABLE]: { status: 409, message: roomContractUnavailableMessage },
   CONTRACT_CREATE_REQUEST_CONFLICT: { status: 409, message: 'Yêu cầu tạo hợp đồng bị trùng với một thao tác khác. Vui lòng tải lại trang.' },
   CONTRACT_OCCUPANT_LIMIT: { status: 409, message: 'Số người ở cùng vượt quá số người ở của hợp đồng.' },
   CONTRACT_OCCUPANT_PRIMARY: { status: 422, message: 'Người ở cùng trùng với khách đứng tên.' },
@@ -17,6 +21,7 @@ const CONTRACT_CREATE_ERRORS: Record<string, { status: 409 | 422; message: strin
   TENANT_BUSY: { status: 409, message: 'Khách thuê này đang ở theo hợp đồng khác.' },
   CONTRACT_SERVICE_INVALID: { status: 422, message: 'Dịch vụ không thuộc tòa nhà này.' },
   CONTRACT_VEHICLE_DUPLICATE: { status: 409, message: 'Biển số xe bị trùng.' },
+  CONTRACT_DEPOSIT_RECEIVED_INVALID: { status: 400, message: 'Số tiền cọc đã thu không hợp lệ.' },
 }
 
 /** Maps create_contract_full domain errors to friendly API errors; returns silently for unknown errors. */
@@ -25,6 +30,9 @@ export function throwContractCreateError(error: unknown): void {
   const message = String((error as { message?: string }).message)
   const mapped = CONTRACT_CREATE_ERRORS[message]
   if (mapped) {
+    if (mapped.status === 400) {
+      throw createError({ statusCode: 400, data: { error: { code: 'VALIDATION_ERROR', message: mapped.message, details: { reason: message } } } })
+    }
     if (mapped.status === 422) throwValidationError(mapped.message)
     throwConflict(mapped.message, { reason: message })
   }
@@ -39,6 +47,8 @@ export interface ContractFilters {
   buildingIds?: string[] | null
   status?: ContractStatus[]
   q?: string
+  match_tenant_ids?: string[] | null
+  match_room_ids?: string[] | null
   sort?: 'location' | 'start_date' | 'end_date' | 'created_at' | 'monthly_rent'
   order?: 'asc' | 'desc'
   page?: number
@@ -128,15 +138,18 @@ export const ContractRepository = {
       // Search across contract_code (local) + tenants.full_name + rooms.room_number.
       // PostgREST `.or()` across embedded tables is unreliable, so we resolve
       // matching tenant/room IDs first then OR-filter the parent rows on FK.
-      const [tenantsRes, roomsRes] = await Promise.all([
-        client.from('tenants').select('id').ilike('full_name', `%${term}%`),
-        client.from('rooms').select('id').ilike('room_number', `%${term}%`),
-      ])
-      if (tenantsRes.error) throwDbError(tenantsRes.error, 'contracts.findAll.tenants')
-      if (roomsRes.error) throwDbError(roomsRes.error, 'contracts.findAll.rooms')
-
-      const tenantIds = (tenantsRes.data ?? []).map(row => row.id)
-      const roomIds = (roomsRes.data ?? []).map(row => row.id)
+      let tenantIds = filters.match_tenant_ids
+      let roomIds = filters.match_room_ids
+      if (!tenantIds || !roomIds) {
+        const [tenantsRes, roomsRes] = await Promise.all([
+          client.from('tenants').select('id').ilike('full_name', `%${term}%`),
+          client.from('rooms').select('id').ilike('room_number', `%${term}%`),
+        ])
+        if (tenantsRes.error) throwDbError(tenantsRes.error, 'contracts.findAll.tenants')
+        if (roomsRes.error) throwDbError(roomsRes.error, 'contracts.findAll.rooms')
+        tenantIds = (tenantsRes.data ?? []).map(row => row.id)
+        roomIds = (roomsRes.data ?? []).map(row => row.id)
+      }
 
       const orParts = [`contract_code.ilike.%${term}%`]
       if (tenantIds.length > 0) orParts.push(`tenant_id.in.(${tenantIds.join(',')})`)
@@ -210,6 +223,18 @@ export const ContractRepository = {
       .maybeSingle()
     if (error) throwDbError(error, 'contracts.findSuccessor')
     return data
+  },
+
+  async findActiveContextByRoom(event: H3Event, roomId: string, buildingId: string): Promise<ContractWithDetails[]> {
+    const { data, error } = await serverSupabaseClient(event)
+      .from('contracts')
+      .select(DETAIL_SELECT)
+      .eq('room_id', roomId)
+      .eq('building_id', buildingId)
+      .eq('status', 'active')
+      .limit(2)
+    if (error) throwDbError(error, 'contracts.findActiveContextByRoom')
+    return (data ?? []).map(mapContractWithDetails)
   },
 
   async findActiveByRoomId(event: H3Event, roomId: string, excludeId?: string): Promise<Contract | null> {
@@ -395,6 +420,9 @@ export const ContractRepository = {
       .select(DETAIL_SELECT)
       .single()
 
+    if (error?.message === ROOM_CONTRACT_UNAVAILABLE) {
+      throwConflict(roomContractUnavailableMessage, { reason: ROOM_CONTRACT_UNAVAILABLE })
+    }
     if (error) throwDbError(error, 'contracts.update')
     return mapContractWithDetails(data as Parameters<typeof mapContractWithDetails>[0])
   },

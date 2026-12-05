@@ -26,6 +26,13 @@ A building SHALL carry a boolean `is_hidden` flag, exposed to clients as `isHidd
 - **WHEN** a building is archived and its `status` becomes `inactive`
 - **THEN** `isHidden` remains unchanged
 
+### Requirement: Archived QA buildings are inactive and hidden
+A QA building that is no longer needed SHALL be archived (`status` `inactive`) and hidden (`isHidden` true) so it leaves pickers, search and every reporting scope, with 0 assignments and no active distributions.
+
+#### Scenario: QA building archived after verification
+- **WHEN** an admin archives and hides a QA building
+- **THEN** it is `inactive` and hidden, and global search no longer returns it
+
 ### Requirement: Only administrators change building visibility
 Changing visibility SHALL require the `buildings.visibility.manage` capability, which SHALL be granted to admin only. Owners and managers SHALL NOT change visibility even for buildings inside their assignment scope.
 
@@ -73,3 +80,10 @@ A successful visibility change SHALL append an audit event with the building id,
 #### Scenario: Records inside a hidden building stay reachable
 - **WHEN** a user opens a room, contract, or invoice that belongs to a hidden building by its identifier
 - **THEN** the record resolves normally
+
+### Requirement: Hidden buildings stay excluded in every data scope
+Hidden buildings SHALL stay excluded from every reporting data scope (`real`, `qa`, `all`), and the data scope SHALL never widen the visible scope.
+
+#### Scenario: Hidden buildings stay excluded in every data scope
+- **WHEN** a dashboard or operations report reads with `data_scope` `real`, `qa` or `all`
+- **THEN** hidden buildings contribute to no total in any of them, and the data scope never widens the visible scope

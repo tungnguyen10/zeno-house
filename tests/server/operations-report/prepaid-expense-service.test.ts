@@ -75,6 +75,8 @@ describe('PrepaidExpenseService math', () => {
   })
 
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     vi.stubGlobal('can', canMock)
     canMock.mockImplementation((user: AuthUser, capability: string) => {
@@ -133,10 +135,71 @@ describe('PrepaidExpenseService math', () => {
 
     await PrepaidExpenseService.list({} as never, owner, { building_id: 'building-1' })
 
-    expect(markExpiredBefore).toHaveBeenCalled()
+    expect(markExpiredBefore).not.toHaveBeenCalled()
     expect(findBuildingById).toHaveBeenCalledWith(expect.anything(), 'building-1')
     expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), owner, 'building-1', 'read')
     expect(listByBuilding).toHaveBeenCalledWith(expect.anything(), 'building-1')
+  })
+
+  it('presents expiry without writing from a read or allocation lookup', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-03-31T17:30:00Z'))
+    const { PrepaidExpenseService } = await import('../../../server/services/operations-report/prepaid-expenses')
+    const result = await PrepaidExpenseService.list({} as never, owner, { building_id: 'building-1' })
+    expect(result[0]?.status).toBe('expired')
+    await expect(PrepaidExpenseService.listActiveAllocations({} as never, 'building-1', 2026, 2))
+      .resolves.toEqual([{ id: 'prepaid-1', name: 'Internet năm', category: 'internet', monthlyAmount: 333_333 }])
+    expect(listActiveInPeriod).toHaveBeenCalledWith(expect.anything(), 'building-1', '2026-02-01')
+    expect(markExpiredBefore).not.toHaveBeenCalled()
+    expect(updateById).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['date-expired', prepaid({ endDate: '2026-04-15' })],
+    ['stored expired', prepaid({ status: 'expired', endDate: '2026-05-01' })],
+    ['cancelled', prepaid({ status: 'cancelled', endDate: '2026-05-01' })],
+  ] as const)('rejects updating a %s prepaid expense', async (_, item) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-04-14T17:30:00Z'))
+    findById.mockResolvedValue(item)
+    const { PrepaidExpenseService } = await import('../../../server/services/operations-report/prepaid-expenses')
+
+    await expect(
+      PrepaidExpenseService.update({} as never, owner, item.id, { name: 'Internet cập nhật' }),
+    ).rejects.toMatchObject({ statusCode: 409 })
+    expect(updateById).not.toHaveBeenCalled()
+    expect(appendAudit).not.toHaveBeenCalled()
+  })
+
+  it.each(['expired', 'cancelled'] as const)(
+    'rejects a manual status change to %s because allocation is date-driven',
+    async (status) => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-02-10T00:00:00Z'))
+      const { PrepaidExpenseService } = await import('../../../server/services/operations-report/prepaid-expenses')
+
+      await expect(
+        PrepaidExpenseService.update({} as never, owner, 'prepaid-1', { status }),
+      ).rejects.toMatchObject({ statusCode: 409 })
+      expect(updateById).not.toHaveBeenCalled()
+      expect(appendAudit).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['date-expired', prepaid({ endDate: '2026-04-15' })],
+    ['stored expired', prepaid({ status: 'expired', endDate: '2026-05-01' })],
+    ['cancelled', prepaid({ status: 'cancelled', endDate: '2026-05-01' })],
+  ] as const)('rejects deleting a %s prepaid expense', async (_, item) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-04-14T17:30:00Z'))
+    findById.mockResolvedValue(item)
+    const { PrepaidExpenseService } = await import('../../../server/services/operations-report/prepaid-expenses')
+
+    await expect(PrepaidExpenseService.delete({} as never, owner, item.id)).rejects.toMatchObject({ statusCode: 409 })
+    expect(updateById).not.toHaveBeenCalled()
+    expect(deleteById).not.toHaveBeenCalled()
+    expect(appendAudit).not.toHaveBeenCalled()
   })
 
   it('rejects manager prepaid configuration', async () => {
@@ -160,7 +223,7 @@ describe('PrepaidExpenseService math', () => {
 
   it('checks write scope and audits create/update/delete', async () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-07-31T17:30:00Z'))
+    vi.setSystemTime(new Date('2026-03-15T00:00:00Z'))
     const { PrepaidExpenseService } = await import(
       '../../../server/services/operations-report/prepaid-expenses'
     )

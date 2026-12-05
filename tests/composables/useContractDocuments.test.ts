@@ -39,7 +39,7 @@ describe('useContractDocuments', () => {
   })
 
   it('readiness for a new contract posts the ids', async () => {
-    fetchMock.mockResolvedValueOnce({ data: { ready: true, missing: [] } })
+    fetchMock.mockResolvedValueOnce({ data: { ready: true, missing: [], template: { key: 'hop-dong-thue-phong', version: 1 } } })
     const res = await checkContractDocumentReadiness({ room_id: 'r-1', tenant_id: 't-1', occupant_tenant_ids: ['o-1'] })
     expect(fetchMock).toHaveBeenCalledWith('/api/contract-documents/readiness', expect.objectContaining({
       method: 'POST', body: { room_id: 'r-1', tenant_id: 't-1', occupant_tenant_ids: ['o-1'] },

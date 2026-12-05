@@ -10,9 +10,17 @@ const props = defineProps<{
   occupantCount?: number
   serviceCount?: number
   depositHeld?: number
+  depositAgreed?: number
+  depositReceived?: number
   loading?: boolean
   apiError?: string | null
 }>()
+
+const depositReceiptNote = computed(() =>
+  props.depositHeld != null && props.depositAgreed != null && props.depositReceived != null && props.depositReceived < props.depositAgreed
+    ? ` (đã nhận ${formatCurrency(props.depositReceived)} / ${formatCurrency(props.depositAgreed)})`
+    : '',
+)
 
 const emit = defineEmits<{
   'submit': [value: ContractRenewInput]
@@ -120,7 +128,7 @@ function handleSubmit() {
     <div v-if="form.mode === 'new_contract'" class="space-y-1 border-l-2 border-ui-accent pl-3 text-sm">
       <p class="font-medium text-ui-primary">Hợp đồng mới bắt đầu: {{ formatDateOnlyVi(successorStartDate) }}</p>
       <p class="text-ui-muted">
-        Chuyển sang hợp đồng mới: {{ props.occupantCount ?? '—' }} người ở · {{ props.serviceCount ?? '—' }} dịch vụ · Tiền cọc đang giữ: {{ props.depositHeld == null ? '—' : formatCurrency(props.depositHeld) }}.
+        Chuyển sang hợp đồng mới: {{ props.occupantCount ?? '—' }} người ở · {{ props.serviceCount ?? '—' }} dịch vụ · Tiền cọc đang giữ: {{ props.depositHeld == null ? '—' : formatCurrency(props.depositHeld) }}{{ depositReceiptNote }}.
       </p>
     </div>
 

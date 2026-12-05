@@ -20,6 +20,7 @@ const draftServiceSchema = z.object({
 }).strict()
 
 export const contractCreateDraftSchema = z.object({
+  request_id: z.string().uuid().optional(),
   room_id: z.string().optional(),
   tenant_id: z.string().optional(),
   tenant_name: z.string().max(100).optional(),
@@ -27,6 +28,8 @@ export const contractCreateDraftSchema = z.object({
   end_date: z.string().optional(),
   monthly_rent: z.union([z.string(), z.number()]).optional(),
   deposit: z.union([z.string(), z.number()]).optional(),
+  deposit_received_mode: z.enum(['full', 'partial', 'none']).optional(),
+  deposit_received_amount: z.union([z.string(), z.number()]).optional(),
   payment_due_day: z.number().nullable().optional(),
   occupant_count: z.number().optional(),
   notes: z.string().max(500).nullable().optional(),

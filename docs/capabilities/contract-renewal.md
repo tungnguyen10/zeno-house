@@ -43,7 +43,7 @@ The system SHALL commit a renewal in a single database transaction. Contract dat
 
 #### Scenario: Successor carries occupants, services, and held money
 - **WHEN** admin renews with mode `new_contract`
-- **THEN** open occupancies of the old contract are closed at its `end_date`; the successor starts on `end_date + 1` with the same occupants and services; checkout sources with a positive balance move to the successor; scheduled amendments of the old contract are cancelled; all changes are audited under one correlation id
+- **THEN** open occupancies of the old contract are closed at its `end_date`; the successor starts on `end_date + 1` with the same occupants and services; checkout sources with a positive balance move to the successor, and the contract's deposit source always moves even when nothing is held yet, so receipts recorded later on the successor count toward held deposit (D-11); scheduled amendments of the old contract are cancelled; all changes are audited under one correlation id
 
 #### Scenario: Legacy contract without occupant rows
 - **WHEN** admin renews with mode `new_contract` a contract that has no open occupancies

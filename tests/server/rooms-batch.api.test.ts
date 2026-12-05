@@ -24,6 +24,8 @@ const REQ = '7d0b3f7e-8f43-4a8e-9a4f-1f2b3c4d5e6f'
 const body = { request_id: REQ, apply_inventory: true, rooms: [{ room_number: 'P201', floor: 2, monthly_rent: 1, area: null }] }
 
 beforeEach(() => {
+  // Exercise deployed mutation behavior with fixture IDs in this suite.
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
   vi.clearAllMocks()
   vi.stubGlobal('can', (u: AuthUser, cap: string) => (u.app_metadata?.role === 'owner' ? true : cap === 'rooms.read'))
   g.getRouterParam.mockReturnValue('zeno')
@@ -42,6 +44,16 @@ describe('POST /api/buildings/[id]/rooms/batch', () => {
     expect(roomRepo.createBatch).toHaveBeenCalledWith(expect.anything(), 'b-1', body.rooms, { applyInventory: true, actorId: 'o-1', requestId: REQ })
     expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'b-1', 'write')
     expect(audit.appendBulk).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips fallback audit when the room batch RPC records it in the transaction', async () => {
+    g.requireAuth.mockResolvedValue({ id: 'o-1', app_metadata: { role: 'owner' } })
+    g.readBody.mockResolvedValue(body)
+    roomRepo.createBatch.mockResolvedValue({ rooms: [{ id: 'r-1' }], replayed: false, audited: true })
+    const { default: h } = await import('../../server/api/buildings/[id]/rooms/batch.post')
+    await h({} as never)
+
+    expect(audit.appendBulk).not.toHaveBeenCalled()
   })
 
   it('does not audit on replay', async () => {

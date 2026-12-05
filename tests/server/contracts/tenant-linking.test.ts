@@ -41,6 +41,7 @@ vi.mock('../../../server/repositories/contract-occupants', () => ({
 vi.mock('../../../server/repositories/inventory', () => ({ InventoryRepository: { listRoom: () => Promise.resolve([]) } }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: { append: mocks.audit } }))
 vi.mock('../../../server/utils/checkout-feature', () => ({ checkoutEnabledForBuilding: () => false }))
+vi.mock('../../../server/repositories/audit-operations', () => ({ AuditOperationRepository: { findByKey: () => Promise.resolve(null) } }))
 
 const owner = { id: 'owner-b', app_metadata: { role: 'admin' } } as AuthUser
 const event = { context: {} } as never

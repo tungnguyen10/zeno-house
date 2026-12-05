@@ -6,6 +6,7 @@ import { ContractServiceRepository } from '../../repositories/contract-services'
 import { BuildingRepository } from '../../repositories/buildings'
 import { ContractRepository } from '../../repositories/contracts'
 import { assertBuildingScope, canDeleteMasterData } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { AuditService } from '../audit'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 
@@ -33,6 +34,7 @@ export const ContractServiceService = {
     const contract = await ContractRepository.findById(event, existing.contractId)
     if (!contract) throwNotFound('Không tìm thấy hợp đồng')
     await assertBuildingScope(event, _user, contract.buildingId, 'write')
+    await assertPhase01WriteAllowed(event, contract.buildingId)
     const updated = await ContractServiceRepository.update(event, id, input)
     await AuditService.append(event, _user, {
       building_id: contract.buildingId,
@@ -50,6 +52,7 @@ export const ContractServiceService = {
     const building = await BuildingRepository.findByIdentifier(event, buildingId)
     if (!building) throwNotFound('Building not found')
     await assertBuildingScope(event, _user, building.id, 'write')
+    await assertPhase01WriteAllowed(event, building.id)
     return ContractServiceRepository.syncFromBuilding(event, building.id, _user.id)
   },
 
@@ -66,6 +69,7 @@ export const ContractServiceService = {
     if (!await canDeleteMasterData(event, user, contract.buildingId)) {
       throwForbidden('Không có quyền xoá dịch vụ trong hợp đồng này')
     }
+    await assertPhase01WriteAllowed(event, contract.buildingId)
     await ContractServiceRepository.remove(event, id)
     await AuditService.append(event, user, {
       building_id: contract.buildingId,

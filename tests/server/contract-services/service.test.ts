@@ -44,6 +44,8 @@ function event() {
 
 describe('ContractServiceService building identifier lookup', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
   })
 

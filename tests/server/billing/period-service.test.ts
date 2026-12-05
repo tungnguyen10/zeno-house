@@ -9,6 +9,9 @@ const findByBuildingPeriod = vi.fn()
 const openOrGetWithAudit = vi.fn()
 const updateStatus = vi.fn()
 const reopenAtomic = vi.fn()
+const unissueAtomic = vi.fn()
+const voidById = vi.fn()
+const listPaymentsByInvoice = vi.fn()
 const listOutstandingByPeriod = vi.fn()
 const listInvoicesByPeriod = vi.fn()
 const listInvoicesByPeriods = vi.fn()
@@ -26,6 +29,7 @@ vi.mock('../../../server/repositories/billing/periods', () => ({
     openOrGetWithAudit,
     updateStatus,
     reopenAtomic,
+    unissueAtomic,
   },
 }))
 
@@ -40,7 +44,12 @@ vi.mock('../../../server/repositories/billing/invoices', () => ({
     listOutstandingByPeriod,
     listByPeriod: listInvoicesByPeriod,
     listByPeriods: listInvoicesByPeriods,
+    voidById,
   },
+}))
+
+vi.mock('../../../server/repositories/billing/payments', () => ({
+  InvoicePaymentRepository: { listByInvoice: listPaymentsByInvoice },
 }))
 
 vi.mock('../../../server/services/operations-report/accrual', () => ({
@@ -205,5 +214,79 @@ describe('BillingPeriodService.reopen role and scope guards', () => {
     )).rejects.toMatchObject({ statusCode: 403 })
     expect(findById).not.toHaveBeenCalled()
     expect(reopenAtomic).not.toHaveBeenCalled()
+  })
+})
+
+describe('BillingPeriodService.unissue atomicity', () => {
+  const operationId = '7b4a8c2e-1f3d-4e5a-9b6c-0d1e2f3a4b5c'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('can', realCan)
+    assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-1'])
+    findById.mockResolvedValue(buildPeriod({ id: 'period-1', status: 'collecting' }))
+    unissueAtomic.mockResolvedValue({
+      period: buildPeriod({ id: 'period-1', status: 'collecting' }),
+      voidedCount: 2,
+      retainedCount: 1,
+      replayed: false,
+    })
+  })
+
+  it('delegates voiding, status change and audit to one database operation', async () => {
+    const { BillingPeriodService } = await import('../../../server/services/billing/periods')
+
+    const result = await BillingPeriodService.unissue(
+      event(), makeUser('admin'), 'period-1', '  phát hành nhầm chỉ số điện  ', operationId,
+    )
+
+    expect(result).toEqual({ voided: 2, retained: 1, status: 'collecting' })
+    expect(unissueAtomic).toHaveBeenCalledWith(expect.anything(), {
+      periodId: 'period-1',
+      actorId: 'admin-user',
+      reason: 'phát hành nhầm chỉ số điện',
+      correlationId: operationId,
+    })
+    expect(voidById).not.toHaveBeenCalled()
+    expect(listPaymentsByInvoice).not.toHaveBeenCalled()
+    expect(updateStatus).not.toHaveBeenCalled()
+    expect(append).not.toHaveBeenCalled()
+  })
+
+  it('reuses the caller operation id so a retried request replays instead of acting twice', async () => {
+    const { BillingPeriodService } = await import('../../../server/services/billing/periods')
+
+    await BillingPeriodService.unissue(event(), makeUser('admin'), 'period-1', 'phát hành nhầm chỉ số điện', operationId)
+    await BillingPeriodService.unissue(event(), makeUser('admin'), 'period-1', 'phát hành nhầm chỉ số điện', operationId)
+
+    expect(unissueAtomic.mock.calls.map(call => call[1].correlationId)).toEqual([operationId, operationId])
+  })
+
+  it('generates an operation id when the caller does not supply one', async () => {
+    const { BillingPeriodService } = await import('../../../server/services/billing/periods')
+
+    await BillingPeriodService.unissue(event(), makeUser('admin'), 'period-1', 'phát hành nhầm chỉ số điện')
+
+    expect(unissueAtomic.mock.calls[0]?.[1].correlationId).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('rejects a closed period before touching the database operation', async () => {
+    findById.mockResolvedValue(buildPeriod({ id: 'period-1', status: 'closed' }))
+    const { BillingPeriodService } = await import('../../../server/services/billing/periods')
+
+    await expect(BillingPeriodService.unissue(
+      event(), makeUser('admin'), 'period-1', 'phát hành nhầm chỉ số điện', operationId,
+    )).rejects.toMatchObject({ statusCode: 409 })
+    expect(unissueAtomic).not.toHaveBeenCalled()
+  })
+
+  it('rejects a manager outside the assigned building before the database operation', async () => {
+    findById.mockResolvedValue(buildPeriod({ id: 'period-2', buildingId: 'building-2', status: 'collecting' }))
+    const { BillingPeriodService } = await import('../../../server/services/billing/periods')
+
+    await expect(BillingPeriodService.unissue(
+      event(), makeUser('manager'), 'period-2', 'phát hành nhầm chỉ số điện', operationId,
+    )).rejects.toMatchObject({ statusCode: 403 })
+    expect(unissueAtomic).not.toHaveBeenCalled()
   })
 })

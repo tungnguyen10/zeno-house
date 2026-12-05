@@ -15,6 +15,7 @@ import { BuildingRepository } from '../../repositories/buildings'
 import { ReserveFundRepository } from '../../repositories/operations-report/reserve-funds'
 import { OperationsReportLockService } from './locks'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { AuditService } from '../audit'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 
@@ -67,6 +68,7 @@ export const ReserveFundService = {
     input: ReserveFundRateCreateInput,
   ): Promise<BuildingReserveFundRate> {
     await requireBuildingAccess(event, user, input.building_id, 'reserve-fund.manage', 'write')
+    await assertPhase01WriteAllowed(event, input.building_id)
     await OperationsReportLockService.assertNoClosedReportsInRange(
       event,
       input.building_id,
@@ -102,6 +104,7 @@ export const ReserveFundService = {
     const existing = await ReserveFundRepository.findRateById(event, id)
     if (!existing) throwNotFound('Không tìm thấy tỷ lệ quỹ dự phòng')
     await requireBuildingAccess(event, user, existing.buildingId, 'reserve-fund.manage', 'write')
+    await assertPhase01WriteAllowed(event, existing.buildingId)
 
     const nextToYear = input.effective_to_period_year !== undefined
       ? input.effective_to_period_year

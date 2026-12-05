@@ -9,6 +9,7 @@ import type { InvoiceStatus } from '~/utils/constants/billing'
 import { BuildingRepository } from '../../repositories/buildings'
 import { CrossPeriodInvoiceRepository } from '../../repositories/invoices'
 import { getVisibleBuildingIds } from '../../utils/scope'
+import { listMatchIds } from '../search/list-match'
 
 function todayInHoChiMinh(): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -72,10 +73,12 @@ export const InvoiceQueryService = {
     }
 
     const today = todayInHoChiMinh()
+    const match_tenant_ids = await listMatchIds(event, user, 'invoice_tenant', query.tenant_search) ?? undefined
     const { items, total } = await CrossPeriodInvoiceRepository.listCrossPeriod(
       event,
       {
         ...query,
+        match_tenant_ids,
         building_id: buildingId,
         today,
       },

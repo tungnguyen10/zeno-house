@@ -75,3 +75,22 @@ Legacy UUID-based URLs for rooms, tenants, and contracts SHALL remain resolvable
 #### Scenario: Legacy contract UUID URL redirects
 - **WHEN** user navigates to `/contracts/uuid`
 - **THEN** the application resolves the contract and redirects to `/contracts/hd-zhpn-2026-0001`
+
+### Requirement: Deep links carry canonical building, period and data-scope keys
+Every dashboard link that carries a building, period or data scope SHALL be built by `app/utils/routes/context.ts` with the canonical query keys `building_id`, `period_year`, `period_month` and `data_scope`; no page SHALL write a raw `/dashboard/...?` literal outside `app/utils/routes/**` (a guard test enforces this). Builders omit empty values, never write `period_month` without `period_year`, omit `data_scope=real`, and keep list filters (`status`, `q`, `room_id`, `provision`) owned by their page. The legacy keys `building` and `year` are read-only aliases: they are still read, never written, and removed when a context is merged. The operations report and the billing period list restore building and month from the URL and mirror changes back with `router.replace` (no history entry per change, hash kept).
+
+#### Scenario: Building page opens filtered lists
+- **WHEN** the operator uses "Xem phòng" or "Xem hợp đồng" on a building page
+- **THEN** the room or contract list opens filtered to that building through `building_id`
+
+#### Scenario: Operations report restores its context
+- **WHEN** the operator changes the building or month, reloads, uses Back or opens a copied link
+- **THEN** the same building and month are restored
+
+#### Scenario: Data scope requires the capability
+- **WHEN** a viewer without `reporting.qa-scope` opens a link with `?data_scope=qa`
+- **THEN** the key is ignored and the `real` scope is used
+
+#### Scenario: Building outside the viewer's scope
+- **WHEN** a link carries a `building_id` the viewer cannot see
+- **THEN** the page falls back to the viewer's own default building and does not reveal the other building

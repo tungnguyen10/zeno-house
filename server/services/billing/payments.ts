@@ -99,8 +99,18 @@ export const InvoicePaymentService = {
 
     const invoice = await InvoiceRepository.findByIdentifier(event, invoiceId)
     if (!invoice) throwNotFound('Không tìm thấy hoá đơn')
-    if (invoice.status === 'void') throwConflict('Hoá đơn đã huỷ — không thể ghi nhận thanh toán')
-    if (input.amount > invoice.balanceAmount) {
+
+    // When operation_id is present this may be a retry of a request whose
+    // response was lost after the RPC already committed (invoice is now fully
+    // paid / its period closed). These three business pre-checks read
+    // post-commit state, so they would reject a legitimate replay with a
+    // 400/409 before the idempotent RPC ever runs. The UI always sends an
+    // operation_id, so for UI calls these friendly pre-checks never run and the
+    // RPC is the single validator; a stale UI then sees the RPC's per-line
+    // error. Calls without operation_id still get the friendly messages.
+    const hasOperationId = Boolean(input.operation_id)
+    if (!hasOperationId && invoice.status === 'void') throwConflict('Hoá đơn đã huỷ — không thể ghi nhận thanh toán')
+    if (!hasOperationId && input.amount > invoice.balanceAmount) {
       throwValidationError('Số tiền vượt quá công nợ còn lại của hoá đơn', {
         balance: invoice.balanceAmount,
         amount: input.amount,
@@ -122,9 +132,10 @@ export const InvoicePaymentService = {
     const period = await BillingPeriodRepository.findById(event, invoice.billingPeriodId)
     if (!period) throwNotFound('Không tìm thấy kỳ vận hành')
     await assertBuildingScope(event, user, period.buildingId, 'write')
-    if (period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
+    if (!hasOperationId && period?.status === 'closed') throwConflict('Kỳ đã chốt — không thể ghi nhận thanh toán mới')
 
     const result = await this.recordBatch(event, user, {
+      operation_id: input.operation_id,
       payments: [{
         invoice_id: invoice.id,
         amount: input.amount,
@@ -146,10 +157,14 @@ export const InvoicePaymentService = {
    * Delegates the whole write — payment inserts, invoice total recompute,
    * affected-period transitions (`issued -> collecting`), and the single
    * `payments.bulk_recorded` audit event — to the
-   * `public.record_bulk_payments` PL/pgSQL function. The function raises
-   * P0001 on the first failing row with `{ failed_index, failed_reason }` in
-   * the exception DETAIL; we map that back into the existing CONFLICT
-   * envelope so the API contract is unchanged.
+   * `public.record_bulk_payments_idempotent` PL/pgSQL function. The caller
+   * may supply `operation_id` so a retried request (e.g. after a dropped
+   * response) replays the same write instead of recording it twice. When
+   * omitted we mint one for the RPC, but nothing retries with that id, so it
+   * protects nothing; only a caller-supplied id gives replay safety. The
+   * function raises `PAYMENT_OPERATION_CONFLICT` when the same operation id is replayed with different payment data,
+   * which we map to 409. A missing function (not yet migrated) returns 503
+   * rather than silently falling back to the old, non-atomic `record_bulk_payments`.
    */
   async recordBatch(
     event: H3Event,
@@ -198,13 +213,23 @@ export const InvoicePaymentService = {
     }))
 
     const client = await serverSupabaseClient(event)
-    const { data, error } = await client.rpc('record_bulk_payments', {
+    const { data, error } = await client.rpc('record_bulk_payments_idempotent', {
       p_actor_id: user.id ?? null,
       p_payments: payload,
-      p_correlation_id: newCorrelationId(),
+      p_operation_id: body.operation_id ?? newCorrelationId(),
     })
 
     if (error) {
+      const code = (error as { code?: string }).code
+      if (code === '42883' || code === 'PGRST202') {
+        throw createError({
+          statusCode: 503,
+          data: { error: { code: 'BILLING_PAYMENT_NOT_READY', message: 'Chức năng ghi nhận thanh toán đang chờ cập nhật cơ sở dữ liệu. Vui lòng thử lại sau.' } },
+        })
+      }
+      if (error.message?.includes('PAYMENT_OPERATION_CONFLICT')) {
+        throwConflict('Mã thao tác thanh toán đã được dùng cho dữ liệu khác. Vui lòng tải lại và thử lại.')
+      }
       const details = parseBulkPaymentRpcDetails((error as { details?: unknown }).details)
       const failedIndex = typeof details.failed_index === 'number' ? details.failed_index : 0
       const failedReason = details.failed_reason ?? error.message ?? 'Lỗi ghi thanh toán'

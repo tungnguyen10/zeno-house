@@ -26,4 +26,14 @@ export const BuildingVisibilityRepository = {
     if (error) throwDbError(error, 'buildings.findVisibleIds')
     return (data ?? []).map((row: { id: string }) => row.id)
   },
+
+  async findQaIds(event: H3Event): Promise<string[]> {
+    const client = await serverSupabaseClient(event)
+    const { data, error } = await client
+      .from('buildings')
+      .select('id')
+      .eq('is_qa', true)
+    if (error) throwDbError(error, 'buildings.findQaIds')
+    return (data ?? []).map((row: { id: string }) => row.id)
+  },
 }

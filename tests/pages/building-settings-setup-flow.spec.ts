@@ -24,7 +24,7 @@ describe('building settings setup flow page', () => {
     expect(page).toContain('useBuildingSetupMode(')
     expect(page).toContain(':submit-label="setupMode.submitLabel.value"')
     expect(page).toContain('setupMode.skip(')
-    expect(page).toContain('/dashboard/contracts/create?building_id=')
+    expect(page).toContain('contractCreatePath({ buildingId: building.value.id')
     expect(page).toContain('Thiết lập tòa nhà')
   })
 
@@ -65,7 +65,7 @@ describe('building settings setup flow page', () => {
   })
 
   it('guards unsaved basics edits on step switch and route leave', () => {
-    expect(page).toContain('usePortalUnsavedChanges(basicsDirty)')
+    expect(page).toContain('usePortalUnsavedChanges(settingsDirty)')
     expect(page).toContain('onBeforeRouteLeave(guardRouteLeave)')
     expect(page).toContain('title="Bỏ thay đổi chưa lưu?"')
   })

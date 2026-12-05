@@ -59,7 +59,6 @@ export const PrepaidExpenseRepository = {
     const { data, error } = await table(client, 'prepaid_expenses')
       .select('*')
       .eq('building_id', buildingId)
-      .eq('status', 'active')
       .lte('start_date', periodStart)
       .gt('end_date', periodStart)
       .order('start_date', { ascending: true })
@@ -138,12 +137,4 @@ export const PrepaidExpenseRepository = {
     if (error) throwDbError(error, 'operationsReport.prepaidExpenses.deleteById')
   },
 
-  async markExpiredBefore(event: H3Event, today: string): Promise<void> {
-    const client = await serverSupabaseClient(event)
-    const { error } = await table(client, 'prepaid_expenses')
-      .update({ status: 'expired' })
-      .eq('status', 'active')
-      .lte('end_date', today)
-    if (error) throwDbError(error, 'operationsReport.prepaidExpenses.markExpiredBefore')
-  },
 }

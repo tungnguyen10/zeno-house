@@ -200,3 +200,38 @@ describe('ContractDocumentService.readiness', () => {
     expect(assertBuildingScope).toHaveBeenCalledWith(expect.anything(), owner, 'b-1', 'read')
   })
 })
+
+describe('per-template required fields (D-03)', () => {
+  const template = expect.objectContaining({ key: 'hop-dong-thue-phong', requiredFields: expect.any(Array) })
+
+  it('check, preview, issue and readiness all evaluate the contract template', async () => {
+    gatherReadinessSources.mockResolvedValue({ buildingId: 'b-1', sources: { any: true } })
+    const { ContractDocumentService } = await import('../../../server/services/contract-documents')
+    await ContractDocumentService.check(ev(), owner, 'c-1', { type: 'contract' })
+    await ContractDocumentService.preview(ev(), owner, 'c-1', { type: 'contract', signed_date: '2026-11-12' })
+    await ContractDocumentService.issue(ev(), owner, 'c-1', issueInput)
+    await ContractDocumentService.readiness(ev(), owner, { room_id: 'r-1', tenant_id: 't-1', occupant_tenant_ids: [] })
+    expect(collectMissing).toHaveBeenCalledTimes(4)
+    for (const call of collectMissing.mock.calls) expect(call[1]).toEqual(template)
+  })
+
+  it('issue rejects with every missing field and the template, before reserving', async () => {
+    const missing = [
+      { code: 'lessor.id_number', label: 'Số CMND/CCCD bên cho thuê' },
+      { code: 'invoice_profile.account_number', label: 'Số tài khoản trên hồ sơ thanh toán' },
+    ]
+    collectMissing.mockReturnValue(missing)
+    const { ContractDocumentService } = await import('../../../server/services/contract-documents')
+    await expect(ContractDocumentService.issue(ev(), owner, 'c-1', issueInput)).rejects.toMatchObject({
+      statusCode: 422,
+      data: { error: { details: { reason: 'CONTRACT_DOCUMENT_INCOMPLETE', missing, template: { key: 'hop-dong-thue-phong', version: 1 } } } },
+    })
+    expect(repo.reserve).not.toHaveBeenCalled()
+  })
+
+  it('check reports the template it evaluated', async () => {
+    const { ContractDocumentService } = await import('../../../server/services/contract-documents')
+    const result = await ContractDocumentService.check(ev(), owner, 'c-1', { type: 'contract' })
+    expect(result).toEqual({ ready: true, missing: [], template: { key: 'hop-dong-thue-phong', version: 1 } })
+  })
+})

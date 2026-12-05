@@ -46,8 +46,11 @@ export function useBillingDraftGridNavigation(options: BillingDraftGridNavigatio
 
   function focusReadingCell(row: BillingDraftGridRow, type: MeterType) {
     nextTick(() => {
-      const selector = `[data-reading-cell="${row.roomId}::${type}"] input`
-      const input = document.querySelector<HTMLInputElement>(selector)
+      const mobile = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches === true
+      const attribute = mobile ? 'data-mobile-reading-cell' : 'data-reading-cell'
+      const input = document.querySelector<HTMLInputElement>(`[${attribute}="${row.roomId}::${type}"] input`)
+      const smooth = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true
+      input?.scrollIntoView?.({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
       input?.focus()
       input?.select()
     })

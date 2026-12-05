@@ -16,7 +16,7 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('ContractDocumentIssueDialog', () => {
   it('shows missing items and hides the issue button when not ready', async () => {
-    fetchMock.mockResolvedValue({ data: { ready: false, missing: [{ code: 'tenant.id_number', label: 'CCCD khách thuê' }] } })
+    fetchMock.mockResolvedValue({ data: { ready: false, missing: [{ code: 'tenant.id_number', label: 'CCCD khách thuê' }], template: { key: 'hop-dong-thue-phong', version: 1 } } })
     const w = mount(ContractDocumentIssueDialog, { props: { open: true, contractId: 'c-1' }, global: { stubs } })
     await flushPromises()
     expect(w.find('[data-test="issue-missing"]').exists()).toBe(true)
@@ -25,7 +25,7 @@ describe('ContractDocumentIssueDialog', () => {
   })
 
   it('offers preview + issue when ready', async () => {
-    fetchMock.mockResolvedValue({ data: { ready: true, missing: [] } })
+    fetchMock.mockResolvedValue({ data: { ready: true, missing: [], template: { key: 'hop-dong-thue-phong', version: 1 } } })
     const w = mount(ContractDocumentIssueDialog, { props: { open: true, contractId: 'c-1' }, global: { stubs } })
     await flushPromises()
     expect(w.find('[data-test="issue-preview"]').exists()).toBe(true)

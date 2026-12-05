@@ -11,6 +11,10 @@ Keep other entry files thin and reference this file instead of duplicating rules
 4. Read `docs/workflow.md` for the lifecycle; apply available Superpowers skills for brainstorming, planning, TDD, debugging, executing plans, code review, and verification.
 5. Never create `docs/superpowers/specs/**`, `docs/superpowers/plans/**`, `knowledge/**` or `openspec/**`. Existing archived design/plan artifacts live in `docs/history/superpowers/**`.
 
+## Project Standards
+
+Read and apply `docs/architecture/project-standards.md` (ZS-01–ZS-12, risk levels, Definition of Ready/Done and evidence levels) for every change. Security and data integrity are non-negotiable; match verification depth to actual risk. For V2 use `docs/changes/zeno-house-v2-optimization/index.md` and its single `implementation-plan.md`; distinguish source implementation, historical evidence, live verification and acceptance. Preserve accepted capability authority and the one OKF root.
+
 ## UI Quality Gate
 
 - Every user-visible UI change must follow `.agents/skills/zeno-house/references/ui-polish-workflow.md`; do not ship a functional-but-unpolished first pass for later redesign.

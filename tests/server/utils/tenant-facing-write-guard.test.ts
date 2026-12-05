@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   assertTenantFacingWriteAllowed,
   isTenantFacingWriteAllowed,
+  type TenantFacingWriteAction,
 } from '../../../server/utils/tenant-facing-write-guard'
 
 const isQaBuilding = vi.hoisted(() => vi.fn())
@@ -57,10 +58,20 @@ describe('assertTenantFacingWriteAllowed', () => {
     expect(await isTenantFacingWriteAllowed(event, REAL_BUILDING)).toBe(false)
   })
 
-  it('allows an allowlisted QA building outside production', async () => {
+  it('allows a general write to an allowlisted building outside production', async () => {
     stubConfig({ deploymentEnv: 'development', nonprodWriteBuildingIds: ` ${QA_BUILDING.toUpperCase()} , ${'33333333-3333-4333-8333-333333333333'}` })
-    await expect(assertTenantFacingWriteAllowed(event, QA_BUILDING, 'invoice.issue')).resolves.toBeUndefined()
-    await expect(assertTenantFacingWriteAllowed(event, REAL_BUILDING, 'invoice.issue')).rejects.toThrow()
+    await expect(isTenantFacingWriteAllowed(event, QA_BUILDING)).resolves.toBe(true)
+    await expect(isTenantFacingWriteAllowed(event, REAL_BUILDING)).resolves.toBe(false)
+  })
+
+  it.each([
+    'invoice.issue', 'invoice.issue_and_pay', 'invoice.reissue', 'checkout.issue_final',
+    'checkout.confirm', 'invoice_email.enqueue', 'invoice_email.resend', 'announcement.publish',
+  ] satisfies TenantFacingWriteAction[])('requires an actual QA flag for %s on an allowlisted building', async (action) => {
+    stubConfig({ deploymentEnv: 'preview', nonprodWriteBuildingIds: REAL_BUILDING })
+    await expect(assertTenantFacingWriteAllowed(event, REAL_BUILDING, action))
+      .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
+    expect(isQaBuilding).toHaveBeenCalledWith(event, REAL_BUILDING)
   })
 
   it.each([

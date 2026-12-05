@@ -26,7 +26,7 @@ The system SHALL store mutations on domain entities in an append-only `public.au
 - `operation_id` uuid unique idempotent completion key (nullable)
 - `actor_id` uuid FK -> auth.users (nullable - system actions have no actor)
 - `action` text NOT NULL CHECK length > 0 (e.g. `room.updated`, `contract.terminated`)
-- `entity_type` text NOT NULL CHECK IN the canonical `AUDIT_ENTITY_TYPES` tuple: `building`, `room`, `tenant`, `contract`, `contract_renewal`, `building_service`, `contract_service`, `meter_device`, `user`, `building_expense`, `building_fixed_cost`, `recurring_expense`, `prepaid_expense`, `support_request`, `contract_occupant`, `contract_payment`, `service_catalog_item`, `shared_expense`, `reserve_fund`, `reserve_fund_rate`, `operations_report_period`, `tenant_document`
+- `entity_type` text NOT NULL CHECK IN the canonical `AUDIT_ENTITY_TYPES` tuple: `building`, `room`, `tenant`, `contract`, `contract_renewal`, `building_service`, `contract_service`, `meter_device`, `user`, `building_expense`, `building_fixed_cost`, `recurring_expense`, `prepaid_expense`, `support_request`, `contract_occupant`, `contract_payment`, `service_catalog_item`, `shared_expense`, `reserve_fund`, `reserve_fund_rate`, `operations_report_period`, `tenant_document`, `building_profit_share_plan`, `building_profit_allocation`, `building_profit_distribution`
 - `entity_id` uuid (nullable - null on aggregate bulk events)
 - `correlation_id` uuid (nullable - links per-entity child events to their aggregate parent)
 - `before_data` jsonb (nullable - null on creates)
@@ -68,7 +68,7 @@ Covers:
 
 **Note**: `contract.terminated` = manual early termination (status -> `terminated`). `contract.expired` = natural expiry (status -> `expired`). `contract.ended` is NOT used.
 
-The constants SHALL also cover assignment updates; building and contract service lifecycle; contract occupants and payments; expense receipts; shared expenses; reserve fund rates and accrual refresh; operations report close/reopen; and tenant profile/document lifecycle.
+The constants SHALL also cover assignment updates; building and contract service lifecycle; contract occupants and payments; expense receipts; shared expenses; reserve fund rates and accrual refresh; operations report close/reopen; and tenant profile/document lifecycle. Profit sharing adds `building_profit_share_plan.saved`, `building_profit_allocation.locked`, `building_profit_distribution.recorded` and `building_profit_distribution.voided`.
 
 #### Scenario: Constants expose supported actions
 - **WHEN** domain services need to append audit events for buildings, rooms, tenants, or contracts
@@ -144,6 +144,11 @@ Query params:
 - `cursor` - stable opaque position composed from `(created_at, id)`
 
 Response: `{ data: AuditEvent[], meta: { total: number, nextCursor: string | null } }`
+
+#### Scenario: Profit-sharing events need profit-sharing.read
+- **WHEN** a caller without `profit-sharing.read` queries `GET /api/audit`
+- **THEN** the three profit-sharing entity types are excluded from the list and the count, and an explicit `entity_type` filter for one of them returns 403 "Không có quyền xem nhật ký chia lợi nhuận"
+- **NOTE** the same rule holds for direct PostgREST: managers read audit rows only through `audit_events_manager_select_assigned` (and `billing_audit_events_manager_select_assigned`), scoped to assigned buildings and excluding the three profit-sharing entity types; the old manager insert policies were dropped and `authenticated` has no `select` on the profit-sharing tables (migration `20261213080000`, R-016 remediated). Unscoped manager RLS on other tables stays open as R-019
 
 #### Scenario: Stable cursor pagination
 - **WHEN** multiple events share the same `created_at`

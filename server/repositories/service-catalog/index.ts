@@ -28,6 +28,19 @@ export const ServiceCatalogRepository = {
     return (data ?? []).map(mapServiceCatalog)
   },
 
+  async existsForBuilding(event: H3Event, buildingId: string, catalogId: string): Promise<boolean> {
+    const client = await serverSupabaseClient(event)
+    const { data, error } = await client
+      .from('service_catalog')
+      .select('id')
+      .eq('id', catalogId)
+      .or(`building_id.is.null,building_id.eq.${buildingId}`)
+      .maybeSingle()
+
+    if (error) throwDbError(error, 'serviceCatalog.existsForBuilding')
+    return data !== null
+  },
+
   async findCustomByName(event: H3Event, buildingId: string, name: string): Promise<ServiceCatalogItem | null> {
     const client = await serverSupabaseClient(event)
     const { data, error } = await client

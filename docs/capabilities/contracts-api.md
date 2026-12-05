@@ -86,6 +86,37 @@ Contract mutations SHALL preserve entity-level history for derived room occupanc
 - **WHEN** a valid create request includes required handover readings
 - **THEN** the contract and both readings commit together or all roll back on failure
 
+#### Scenario: Deposit received at create
+- **WHEN** a create request includes `deposit_received` (an integer from 0 to `deposit`; the form offers "Thu đủ" by default, "Một phần" and "Chưa thu")
+- **THEN** a positive value creates exactly one `deposit` receipt dated the contract start date in the same transaction as the contract, a `request_id` replay creates no second receipt, a value above the deposit is rejected with `CONTRACT_DEPOSIT_RECEIVED_INVALID`, and omitting the field creates no receipt so the contract appears for deposit reconciliation
+
+### Requirement: Move-in status endpoint
+`GET /api/contracts/:id/move-in-status` SHALL return the contract's remaining move-in work derived only from server state. It requires `contracts.read` and building read scope, checked before any other read. Items: `deposit`, `document`, `portalAccount`, `handover`, each with a `state` of `done`, `pending`, `not_required` or `unavailable`.
+
+- Deposit: received comes from `contract_deposit_received`; `done` when received ≥ agreed, `pending` with the outstanding amount otherwise, `not_required` when the agreed deposit is 0, `unavailable` when the function is missing.
+- Document: the latest non-voided contract document without amendment; `done` when `issued` or `signed`, `pending` otherwise (with the template's missing items when none exists and the caller has `contract-documents.issue`), `unavailable` without `contract-documents.read`.
+- Portal account: the primary tenant only. Reported only to callers with `tenant.account.provision` and `full` tenant access; otherwise `unavailable`, without reading the account.
+- Handover: `done` when a contract-linked `handover_in` reading exists for every meter billed by reading (electricity unless `fixed`, water only `per_m3`); `not_required` when no meter is read; handover inventory count is context only.
+
+#### Scenario: Out-of-scope caller
+- **WHEN** the caller has no read scope for the contract's building
+- **THEN** the API returns 403/404 before any sub-read
+
+#### Scenario: Manager requests status
+- **WHEN** a caller without `tenant.account.provision` or full tenant access requests it
+- **THEN** `portalAccount.state` is `unavailable` and never `done` or `pending`
+
+### Requirement: Contract documents check required fields per template at issue time
+Each contract document template SHALL declare `requiredFields` in `server/assets/contract-templates/manifest.ts`. Check, preview, issue and the create-page readiness SHALL evaluate the same declaration through `collectMissing`. The contract template requires lessor, tenant and occupant identity, `building.address`, `room.number`, the invoice profile (`invoice_profile.bank_name`, `invoice_profile.account_holder`, `invoice_profile.account_number`), the billing schedule and the six `terms.*` values; the appendix template requires only `lessor.identity` and `tenant.identity`. Missing items keep their codes and Vietnamese labels. Contract creation SHALL NOT depend on this check.
+
+#### Scenario: Issue with missing data
+- **WHEN** issuing a document whose template rules report gaps
+- **THEN** the API returns 422 `CONTRACT_DOCUMENT_INCOMPLETE` with `missing` (code and label per item) and `template`, and no document is created
+
+#### Scenario: New missing codes
+- **WHEN** the building address, room number or an invoice bank field is blank
+- **THEN** `building.address`, `room.number`, `invoice_profile.bank_name`, `invoice_profile.account_holder` or `invoice_profile.account_number` is reported
+
 ### Requirement: Renewal does not collect handover readings
 `POST /api/contracts/:id/renew` SHALL NOT accept handover reading fields and SHALL NOT create `meter_readings` rows. Renewals continue an existing meter line.
 
@@ -271,7 +302,7 @@ The server contract creation logic SHALL generate `contract_code` using the form
 
 #### Scenario: Search across contract_code, tenant name, room number
 - **WHEN** authenticated user calls `GET /api/contracts?q=nguyen`
-- **THEN** response includes contracts whose `contract_code`, primary tenant `full_name`, or room `room_number` contains "nguyen"
+- **THEN** response includes contracts whose `contract_code`, primary tenant `full_name`, or room `room_number` contains "nguyen" (accent-insensitive on both sides through `search_match_ids`, which only narrows scope)
 
 #### Scenario: Multi-status filter
 - **WHEN** authenticated user calls `GET /api/contracts?status=active&status=expired`

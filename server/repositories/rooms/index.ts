@@ -15,6 +15,7 @@ export interface RoomFilters {
   page?: number
   limit?: number
   q?: string
+  match_ids?: string[] | null
   sort?: 'room_number' | 'floor' | 'monthly_rent' | 'created_at'
   order?: 'asc' | 'desc'
 }
@@ -40,6 +41,9 @@ export const RoomRepository = {
     if (filters.buildingIds && filters.buildingIds.length === 0) {
       return { items: [], total: 0 }
     }
+    if (filters.match_ids && filters.match_ids.length === 0) {
+      return { items: [], total: 0 }
+    }
 
     // Authorization and scope checks are enforced in RoomService.
     const client = serverSupabaseClient(event)
@@ -63,7 +67,10 @@ export const RoomRepository = {
       query = query.not('status', 'eq', 'archived')
     }
     if (filters.floor !== undefined) query = query.eq('floor', filters.floor)
-    if (filters.q && filters.q.trim()) {
+    if (filters.match_ids) {
+      query = query.in('id', filters.match_ids)
+    }
+    else if (filters.q && filters.q.trim()) {
       const term = filters.q.trim().replace(/[,()]/g, '')
       query = query.or(
         `room_number.ilike.%${term}%,code.ilike.%${term}%,description.ilike.%${term}%`,
@@ -105,10 +112,37 @@ export const RoomRepository = {
       .from('rooms')
       .select('*')
       .eq('building_id', buildingId)
+      .eq('slug', roomSlug)
+      .maybeSingle()
 
     if (error) throwDbError(error, 'rooms.findByBuildingAndRoomSlug')
-    const row = (data ?? []).find(room => slugifyName(room.room_number) === roomSlug)
-    return row ? mapRoom(row) : null
+    if (data) return mapRoom(data)
+
+    // Older routes derived a slug from the display number. Check that fallback
+    // in bounded pages for renamed rooms and for pre-normalization stored slugs.
+    const pageSize = 200
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: candidates, error: searchError } = await client
+        .from('rooms')
+        .select('id, room_number')
+        .eq('building_id', buildingId)
+        .order('id')
+        .range(offset, offset + pageSize - 1)
+
+      if (searchError) throwDbError(searchError, 'rooms.findByBuildingAndRoomSlug.legacy')
+      const match = candidates?.find(room => slugifyName(room.room_number) === roomSlug)
+      if (match) {
+        const { data: row, error: rowError } = await client
+          .from('rooms')
+          .select('*')
+          .eq('building_id', buildingId)
+          .eq('id', match.id)
+          .maybeSingle()
+        if (rowError) throwDbError(rowError, 'rooms.findByBuildingAndRoomSlug.room')
+        return row ? mapRoom(row) : null
+      }
+      if (!candidates || candidates.length < pageSize) return null
+    }
   },
 
   async insert(event: H3Event, input: RoomCreateInput): Promise<Room> {
@@ -175,16 +209,63 @@ export const RoomRepository = {
       if (error.code === '23505') {
         throwConflict(`Số phòng "${input.room_number}" đã tồn tại trong tòa nhà này`)
       }
+      if (error.message === 'ROOM_HAS_ACTIVE_CONTRACTS') {
+        throwConflict('Phòng có hợp đồng đang hiệu lực, không thể chuyển sang trống hoặc bảo trì.', { reason: error.message })
+      }
+      if (error.message === 'ROOM_ACTIVE_CONTRACT_REQUIRED') {
+        throwConflict('Phòng phải có hợp đồng đang hiệu lực để chuyển sang đang thuê.', { reason: error.message })
+      }
+      if (error.code === 'PGRST116') throwNotFound('Không tìm thấy phòng')
       throwDbError(error, 'rooms.update')
     }
     return mapRoom(data)
   },
 
-  async remove(event: H3Event, id: string): Promise<void> {
-    // Authorization and scope checks are enforced in RoomService.
+  async reconcileContractOccupancy(
+    event: H3Event,
+    id: string,
+    targetStatus: 'available' | 'occupied',
+  ): Promise<Room | null> {
+    const { data, error } = await serverSupabaseClient(event)
+      .from('rooms')
+      .update({ status: targetStatus })
+      .eq('id', id)
+      .eq('status', targetStatus === 'available' ? 'occupied' : 'available')
+      .select()
+      .maybeSingle()
+
+    // A newer contract change can supersede this reconciliation while it waits
+    // for the room row lock. Leave the newer occupancy in place.
+    if (error?.code === '23514' && (
+      (targetStatus === 'available' && error.message === 'ROOM_HAS_ACTIVE_CONTRACTS')
+      || (targetStatus === 'occupied' && error.message === 'ROOM_ACTIVE_CONTRACT_REQUIRED')
+    )) return null
+    if (error) throwDbError(error, 'rooms.reconcileContractOccupancy')
+    return data ? mapRoom(data) : null
+  },
+
+  async removeWithAudit(event: H3Event, id: string, buildingId: string, actorId: string, reason: string): Promise<void> {
     const client = serverSupabaseClient(event)
-    const { error } = await client.from('rooms').delete().eq('id', id)
-    if (error) throwDbError(error, 'rooms.remove')
+    const { data, error } = await client.rpc('delete_room_with_audit' as never, {
+      p_room_id: id,
+      p_building_id: buildingId,
+      p_actor_id: actorId,
+      p_reason: reason,
+    } as never)
+    if (error?.code === '42883' || error?.code === 'PGRST202') {
+      throw createError({
+        statusCode: 503,
+        data: { error: { code: 'AUDITED_DELETE_UNAVAILABLE', message: 'Tạm thời chưa thể xoá phòng. Vui lòng liên hệ quản trị viên để cập nhật cơ sở dữ liệu.' } },
+      })
+    }
+    if (error?.code === '23503') {
+      const reason = ['ROOM_HAS_ACTIVE_CONTRACTS', 'ROOM_HAS_METER_READINGS', 'ROOM_HAS_CONTRACT_HISTORY'].includes(error.message)
+        ? error.message
+        : 'ROOM_HAS_HISTORY'
+      throwConflict('Phòng còn dữ liệu liên quan, không thể xoá. Có thể lưu trữ phòng để giữ lịch sử.', { reason })
+    }
+    if (error) throwDbError(error, 'rooms.removeWithAudit')
+    if (!data) throwNotFound('Không tìm thấy phòng')
   },
 
   async countActiveContractsForRoom(event: H3Event, roomId: string): Promise<number> {
@@ -196,6 +277,15 @@ export const RoomRepository = {
       .eq('room_id', roomId)
       .eq('status', 'active')
     if (error) throwDbError(error, 'rooms.countActiveContractsForRoom')
+    return count ?? 0
+  },
+
+  async countContractsForRoom(event: H3Event, roomId: string): Promise<number> {
+    const { count, error } = await serverSupabaseClient(event)
+      .from('contracts')
+      .select('id', { count: 'exact', head: true })
+      .eq('room_id', roomId)
+    if (error) throwDbError(error, 'rooms.countContractsForRoom')
     return count ?? 0
   },
 
@@ -261,16 +351,17 @@ export const RoomRepository = {
     buildingId: string,
     rooms: QuickRoomInput[],
     opts: { applyInventory: boolean; actorId: string; requestId: string },
-  ): Promise<{ rooms: Room[]; replayed: boolean }> {
+  ): Promise<{ rooms: Room[]; replayed: boolean; audited?: boolean }> {
     // Authorization and scope checks are enforced in RoomService.
     const { data, error } = await serverSupabaseClient(event).rpc('create_rooms_batch_idempotent', {
       p_building_id: buildingId,
-      p_rooms: rooms.map(room => ({
+      p_rooms: rooms.map((room, index) => ({
         room_number: room.room_number,
         slug: slugifyName(room.room_number) || room.room_number.toLowerCase(),
         floor: room.floor,
         monthly_rent: room.monthly_rent,
         area: room.area,
+        ...(index === 0 && { setup_atomic_audit: true }),
       })),
       p_apply_inventory: opts.applyInventory,
       p_actor_id: opts.actorId,
@@ -280,7 +371,7 @@ export const RoomRepository = {
       throwBuildingSetupError(error)
       throwDbError(error, 'rooms.createBatch')
     }
-    const result = data as unknown as { rooms: Parameters<typeof mapRoom>[0][]; replayed: boolean }
-    return { rooms: result.rooms.map(mapRoom), replayed: result.replayed }
+    const result = data as unknown as { rooms: Parameters<typeof mapRoom>[0][]; replayed: boolean; audited?: boolean }
+    return { rooms: result.rooms.map(mapRoom), replayed: result.replayed, audited: result.audited === true }
   },
 }

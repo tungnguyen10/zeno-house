@@ -74,6 +74,14 @@ describe('building scope helpers', () => {
     await expect(canDeleteMasterData(event(), manager, 'building-a')).resolves.toBe(true)
   })
 
+  it('will not apply a manager-only destructive grant to a tenant', async () => {
+    assignmentRepoMocks.findByUserAndBuilding.mockResolvedValue({ can_delete_master_data: true })
+    const { canDeleteMasterData } = await import('../../../server/utils/scope')
+
+    await expect(canDeleteMasterData(event(), user('tenant'), 'building-a')).resolves.toBe(false)
+    expect(assignmentRepoMocks.findByUserAndBuilding).not.toHaveBeenCalled()
+  })
+
   it('grants master-data deletes to owners within their scope regardless of the flag', async () => {
     assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-a'])
     const { canDeleteMasterData } = await import('../../../server/utils/scope')

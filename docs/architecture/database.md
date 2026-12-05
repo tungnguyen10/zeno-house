@@ -256,6 +256,16 @@ All `contract_checkout_*` RPCs are `SECURITY INVOKER`, deny `anon`/`authenticate
 
 Physical return and standard final billing are available after schema deployment. The pilot settlement/cash allocation path is gated by `server/utils/checkout-feature.ts`, which reads a runtime-config enabled flag plus a per-building allowlist. Previously returned checkout records in an upgraded database are classified as read-only `legacy`; their financial records remain intact and they do not enter the new final-billing queue. Older terminated contracts are not backfilled into pilot statements.
 
+## Profit Sharing And Search (Wave 5)
+
+Migrations `20261212080000_global_search_unaccent.sql`, `20261212090000_profit_sharing_schema.sql` and `20261212100000_profit_sharing_rpcs.sql` (applied 2026-12-05, one file at a time).
+
+- **Search:** `public.search_fold` and `public.search_core_entities` are `SECURITY INVOKER`, `search_path = ''`, executable by `service_role` only. They use the installed `unaccent` extension and receive explicit building and tenant id arrays from `GlobalSearchService`; a null or empty array returns nothing.
+- **Tables (six, RLS on, `select` for `service_role` only, writes only through the RPCs):** `building_profit_shareholders`, `building_profit_share_plans`, `building_profit_share_plan_lines`, `building_profit_allocations`, `building_profit_allocation_lines`, `building_profit_distributions`. `audit_events_entity_type_check` additionally allows `building_profit_share_plan`, `building_profit_allocation` and `building_profit_distribution`.
+- **RPCs (`search_path = ''`, `service_role` execute only):** `save_profit_share_plan`, `lock_profit_allocation` and `mutate_profit_distribution` are `SECURITY DEFINER`; `profit_share_split` is `SECURITY INVOKER`. They take the per-building lock `profit-share:<building>` and, for lock and distribution writes, the report lock `operations-report:<building>:<year>:<month>` shared with report close and reopen, replay by `operation_id` and audit in the same transaction.
+- **Wave 5b (applied 2026-12-05):** `20261213080000_audit_policy_scope.sql` drops `audit_events_manager_select` / `audit_events_manager_insert` and the billing equivalents and creates `audit_events_manager_select_assigned` and `billing_audit_events_manager_select_assigned` (assigned buildings only, excluding the three profit-sharing entity types); `authenticated` has no `select` on `audit_events`, `billing_audit_events` or the profit-sharing tables. `20261213090000_list_search_match_ids.sql` adds `search_match_ids` (`SECURITY INVOKER`, `service_role` only) for accent-insensitive list filters. Reviewed rollback SQL lives in the [rollback record](../changes/zeno-house-v2-optimization/wave-5-rollback.md).
+- `app/types/database.types.ts` was regenerated on 2026-12-05 through the Supabase Management API typegen (it covers these objects and `search_match_ids`). The profit-sharing and search repositories use the generated types directly; only narrow documented casts remain where the generator omits nullability or returns `Json`.
+
 ## RLS And Security Notes
 
 - Public-schema tables should have RLS enabled.

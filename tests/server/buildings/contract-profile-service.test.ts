@@ -20,7 +20,7 @@ vi.mock('../../../server/services/audit', () => ({ AuditService: { append: appen
 
 const RAW_ID = '012345678901'
 const building = {
-  id: 'b-1', billingGenerationDay: 1, paymentDueDay: 5, electricityPricingType: 'per_kwh',
+  id: 'b-1', address: '1 Đường Giả Lập', billingGenerationDay: 1, paymentDueDay: 5, electricityPricingType: 'per_kwh',
   defaultElectricityRate: 3500, waterPricingType: 'per_m3', defaultWaterRate: 15000,
 }
 const row = {
@@ -36,6 +36,8 @@ const manager = { id: 'm-1', app_metadata: { role: 'manager' } } as AuthUser
 const ev = () => ({ context: {} }) as never
 
 beforeEach(() => {
+  // Exercise deployed mutation behavior with fixture IDs in this suite.
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
   vi.clearAllMocks()
   vi.stubGlobal('can', (user: AuthUser, cap: string) => {
     const role = String(user.app_metadata?.role)
@@ -46,7 +48,7 @@ beforeEach(() => {
   findBuilding.mockResolvedValue(building)
   assertBuildingScope.mockResolvedValue(undefined)
   findProfile.mockResolvedValue(row)
-  findInvoiceProfile.mockResolvedValue({ building_id: 'b-1' })
+  findInvoiceProfile.mockResolvedValue({ building_id: 'b-1', bank_name: 'Ngân hàng Giả Lập', account_holder: 'Chủ Tài Khoản Giả Lập', account_number: '0000000001' })
 })
 
 describe('BuildingContractProfileService.get', () => {

@@ -28,6 +28,7 @@ export type BillingPeriodOpenInput = z.infer<typeof billingPeriodOpenSchema>
 
 export const billingPeriodUnissueSchema = z.object({
   reason: z.string().min(1).max(500),
+  operation_id: z.string().uuid().optional(),
 })
 export type BillingPeriodUnissueInput = z.infer<typeof billingPeriodUnissueSchema>
 
@@ -176,6 +177,7 @@ export const invoicePaymentCreateSchema = z.object({
   paid_at: z.string(),
   payment_method: z.string().max(100).nullable().optional(),
   note: z.string().max(500).nullable().optional(),
+  operation_id: z.string().uuid().optional(),
 })
 export type InvoicePaymentCreateInput = z.infer<typeof invoicePaymentCreateSchema>
 
@@ -195,6 +197,7 @@ export type BulkPaymentItemInput = z.infer<typeof bulkPaymentItemSchema>
 
 export const bulkPaymentsBodySchema = z.object({
   payments: z.array(bulkPaymentItemSchema).min(1, 'Cần ít nhất 1 dòng thanh toán'),
+  operation_id: z.string().uuid().optional(),
 })
 export type BulkPaymentsBodyInput = z.infer<typeof bulkPaymentsBodySchema>
 

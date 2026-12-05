@@ -120,7 +120,7 @@ Cho destructive button dùng `focus-visible:ring-status-danger`. Không tắt ou
 | Dropdown choice | `UiSelect` |
 | Searchable choice | `UiCombobox` |
 | Choose-or-type domain label | `UiCombobox allow-custom` |
-| Confirm action | `UiConfirmModal` (destructive) hoặc `UiModal` |
+| Confirm action | `UiConfirmModal` (mặc định `danger`; `confirmVariant="primary"` chỉ cho cam kết cố ý, không phá huỷ, ví dụ chốt số chia lợi nhuận) hoặc `UiModal` |
 | Dense correction form | `UiModal size="lg"` (Drawer chỉ thêm khi modal không đủ) |
 | Loading rows | `UiSkeleton` (fallback) hoặc table built-in loading |
 

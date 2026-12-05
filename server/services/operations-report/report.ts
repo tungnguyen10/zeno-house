@@ -10,7 +10,7 @@ import type {
 } from '~/types/operations-report'
 import type {
   OperationsReportCloseInput,
-  OperationsReportQuery,
+  OperationsReportViewQuery,
   OperationsReportReopenInput,
 } from '~/utils/validators/operations-report'
 import {
@@ -25,8 +25,11 @@ import { OperationsReportPeriodRepository } from '../../repositories/operations-
 import { OperationsReportRepository } from '../../repositories/operations-report/report'
 import { calculateAccrualAmount, computeAccrualFormula, fixedCostApplies } from '../../utils/billing/accrual-formula'
 import { computeAccrualInputs } from './accrual'
+import { buildFinanceMetrics } from './finance-metrics'
 import { ReserveFundService } from './reserve-funds'
-import { assertBuildingScope } from '../../utils/scope'
+import { assertBuildingScope, assertReportingScopeAllowed } from '../../utils/scope'
+import { getReportingDataVersion } from '../../utils/reporting-data-version'
+import { matchesDataScope } from '~/utils/data-scope'
 import {
   cacheOperationsReport,
   getCachedOperationsReport,
@@ -102,6 +105,17 @@ async function assertBuildingReadable(
   const building = await BuildingRepository.findById(event, buildingId)
   if (!building) throwNotFound('Không tìm thấy tòa nhà')
   await assertBuildingScope(event, user, buildingId, mode)
+  return building
+}
+
+function assertDataScope(isQa: boolean, dataScope: OperationsReportViewQuery['data_scope']) {
+  if (matchesDataScope(isQa, dataScope)) return
+  throwConflict(
+    isQa
+      ? 'Tòa nhà này là tòa QA. Chọn phạm vi “Dữ liệu QA” hoặc “Tất cả” để xem báo cáo.'
+      : 'Tòa nhà này chứa dữ liệu thật. Chọn phạm vi “Dữ liệu thật” hoặc “Tất cả” để xem báo cáo.',
+    { reason: 'REPORT_DATA_SCOPE_MISMATCH' },
+  )
 }
 
 async function closeReportPeriod(
@@ -137,25 +151,42 @@ export const OperationsReportService = {
   async getReport(
     event: H3Event,
     user: AuthUser,
-    query: OperationsReportQuery,
+    query: OperationsReportViewQuery,
   ): Promise<OperationsReport> {
     if (!can(user, 'operations-report.read')) throwForbidden('Không có quyền xem báo cáo vận hành')
+    assertReportingScopeAllowed(user, query.data_scope)
 
-    await assertBuildingReadable(event, user, query.building_id, 'read')
+    const building = await assertBuildingReadable(event, user, query.building_id, 'read')
+    const isQaBuilding = building.isQa === true
+    assertDataScope(isQaBuilding, query.data_scope)
 
+    // Captured before any read so a concurrent write cannot be cached under the new version.
+    const version = getReportingDataVersion()
     const includeReserveFund = can(user, 'reserve-fund.read')
     const cacheKey = operationsReportCacheKey(
       query.building_id,
       query.period_year,
       query.period_month,
       includeReserveFund,
+      version,
     )
     const cached = getCachedOperationsReport(cacheKey)
     if (cached) return cached
 
-    const snapshot = await OperationsReportRepository.fetchSnapshot(
-      event, query.building_id, query.period_year, query.period_month,
-    )
+    const [snapshot, financeRaw] = await Promise.all([
+      OperationsReportRepository.fetchSnapshot(
+        event, query.building_id, query.period_year, query.period_month,
+      ),
+      OperationsReportRepository.fetchFinanceSnapshot(
+        event, query.building_id, query.period_year, query.period_month,
+      ).catch((error: unknown) => {
+        console.error(
+          `[operations-report] finance snapshot failed building=${query.building_id} period=${query.period_year}-${query.period_month}`,
+          (error as { message?: string })?.message ?? 'unknown error',
+        )
+        return null
+      }),
+    ])
     const { billing, fixedCosts: allFixedCosts, expenses, prepaidItems, closure } = snapshot
 
     // --- Revenue ---------------------------------------------------------
@@ -286,6 +317,10 @@ export const OperationsReportService = {
         margin: waterCollected - waterInput,
       },
       reserveFund,
+      isQaBuilding,
+      finance: financeRaw
+        ? buildFinanceMetrics({ issuedRevenue, otherIncomeProfitTotal, collectedCash, debt }, financeRaw)
+        : null,
       fixedCosts: applicableFixedCosts,
       expenses,
       prepaidItems,

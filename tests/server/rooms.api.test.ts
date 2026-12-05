@@ -8,7 +8,9 @@ const roomRepoMocks = vi.hoisted(() => ({
   insert: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
+  removeWithAudit: vi.fn(),
   countActiveContractsForRoom: vi.fn(),
+  countContractsForRoom: vi.fn(),
   countMeterReadingsForRoom: vi.fn(),
   countContractDocumentsForRoom: vi.fn(),
   softArchive: vi.fn(),
@@ -36,6 +38,8 @@ vi.mock('../../server/repositories/assignments', () => ({
   AssignmentRepository: assignmentRepoMocks,
 }))
 vi.mock('../../server/repositories/bulk-actions', () => ({ BulkActionRepository: bulkRepoMocks }))
+const matchMock = vi.hoisted(() => vi.fn(async () => null as string[] | null))
+vi.mock('../../server/services/search/list-match', () => ({ listMatchIds: matchMock }))
 
 const requireAuthMock = vi.hoisted(() => vi.fn())
 
@@ -123,8 +127,11 @@ async function expectError(promise: Promise<unknown>): Promise<ApiError> {
 }
 
 beforeEach(() => {
+  // Exercise deployed mutation behavior with fixture IDs in this suite.
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
   vi.clearAllMocks()
   buildingRepoMocks.findByIdentifier.mockResolvedValue({ id: 'b-1' })
+  roomRepoMocks.countContractsForRoom.mockResolvedValue(0)
   assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['b-1'])
   assignmentRepoMocks.findByUserAndBuilding.mockResolvedValue(null)
   bulkRepoMocks.resolveBuildingScopes.mockImplementation((_event, _entity, ids: string[]) =>
@@ -184,6 +191,18 @@ describe('GET /api/rooms', () => {
     }))
   })
 
+  it('filters by accent-insensitive match ids and keeps the scope filter', async () => {
+    asAdmin()
+    matchMock.mockResolvedValueOnce(['r-1'])
+    roomRepoMocks.findAll.mockResolvedValue({ items: [], total: 0 })
+    const { default: handler } = await import('../../server/api/rooms/index.get')
+
+    await handler(makeEvent({ query: { q: 'phong dong' } }))
+
+    expect(matchMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'room', 'phong dong')
+    expect(roomRepoMocks.findAll).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ match_ids: ['r-1'], buildingIds: null }))
+  })
+
   it('normalizes single status to array and accepts archived', async () => {
     asAdmin()
     roomRepoMocks.findAll.mockResolvedValue({ items: [], total: 0 })
@@ -215,6 +234,16 @@ describe('GET /api/rooms', () => {
 })
 
 describe('POST /api/rooms', () => {
+  it('rejects invented occupied state before any insert', async () => {
+    asAdmin()
+    const { default: handler } = await import('../../server/api/rooms/index.post')
+    const error = await expectError(handler(makeEvent({ body: {
+      building_id: '0f63f970-2f65-4a5d-9e24-1c4aa58d5e4b', room_number: '101', floor: 1,
+      monthly_rent: 3000000, status: 'occupied',
+    } })))
+    expect(error.statusCode).toBe(409)
+    expect(roomRepoMocks.insert).not.toHaveBeenCalled()
+  })
   it('creates a room and returns 201 envelope', async () => {
     asAdmin()
     roomRepoMocks.insert.mockResolvedValue(buildRoom({ id: 'new-1' }))
@@ -285,6 +314,14 @@ describe('GET room detail endpoints', () => {
 })
 
 describe('PATCH /api/rooms/[id]', () => {
+  it.each(['occupied', 'archived', 'maintenance'] as const)('does not reset %s status during a display rename', async (status) => {
+    asAdmin()
+    roomRepoMocks.findByIdentifier.mockResolvedValue(buildRoom({ id: 'r-1', status }))
+    roomRepoMocks.update.mockResolvedValue(buildRoom({ id: 'r-1', status, roomNumber: '102' }))
+    const { default: handler } = await import('../../server/api/rooms/[id].patch')
+    await handler(makeEvent({ params: { id: 'r-1' }, body: { room_number: '102' } }))
+    expect(roomRepoMocks.update).toHaveBeenCalledWith(expect.anything(), 'r-1', { room_number: '102' })
+  })
   it('updates a room', async () => {
     asAdmin()
     roomRepoMocks.findByIdentifier.mockResolvedValue(buildRoom({ id: 'r-1' }))
@@ -336,8 +373,27 @@ describe('DELETE /api/rooms/[id]', () => {
 
     const event = makeEvent({ params: { id: 'r-1' }, body: { reason: 'cleanup' } })
     await handler(event)
-    expect(roomRepoMocks.remove).toHaveBeenCalledWith(expect.anything(), 'r-1')
+    expect(roomRepoMocks.removeWithAudit).toHaveBeenCalledWith(expect.anything(), 'r-1', 'b-1', 'user-admin', 'cleanup')
+    expect(roomRepoMocks.remove).not.toHaveBeenCalled()
     expect(event.context.statusCode).toBe(204)
+  })
+
+  it('leaves a room intact when the audited delete RPC is unavailable', async () => {
+    asAdmin()
+    roomRepoMocks.findByIdentifier.mockResolvedValue(buildRoom())
+    roomRepoMocks.countActiveContractsForRoom.mockResolvedValue(0)
+    roomRepoMocks.countMeterReadingsForRoom.mockResolvedValue(0)
+    roomRepoMocks.removeWithAudit.mockRejectedValueOnce(createError({
+      statusCode: 503,
+      data: { error: { code: 'AUDITED_DELETE_UNAVAILABLE', message: 'Cần cập nhật cơ sở dữ liệu để xoá phòng.' } },
+    }))
+    const { default: handler } = await import('../../server/api/rooms/[id].delete')
+
+    const event = makeEvent({ params: { id: 'r-1' }, body: { reason: 'cleanup' } })
+    const err = await expectError(Promise.resolve(handler(event)))
+    expect(err.statusCode).toBe(503)
+    expect(roomRepoMocks.remove).not.toHaveBeenCalled()
+    expect(event.context.statusCode).toBeUndefined()
   })
 
   it('returns 409 when active contracts or meter readings exist', async () => {
@@ -350,6 +406,28 @@ describe('DELETE /api/rooms/[id]', () => {
     const err = await expectError(Promise.resolve(handler(makeEvent({ params: { id: 'r-1' }, body: { reason: 'cleanup' } }))))
     expect(err.statusCode).toBe(409)
     expect(err.data?.error?.details).toEqual({ activeContracts: 1, meterReadings: 5 })
+  })
+
+  it('preserves historical contracts by blocking hard delete and allowing explicit archive', async () => {
+    asAdmin()
+    roomRepoMocks.findByIdentifier.mockResolvedValue(buildRoom({ id: 'r-1' }))
+    roomRepoMocks.countActiveContractsForRoom.mockResolvedValue(0)
+    roomRepoMocks.countMeterReadingsForRoom.mockResolvedValue(0)
+    roomRepoMocks.countContractDocumentsForRoom.mockResolvedValueOnce(0)
+    roomRepoMocks.countContractsForRoom.mockResolvedValueOnce(1)
+    roomRepoMocks.softArchive.mockResolvedValue(buildRoom({ id: 'r-1', status: 'archived' }))
+    const { default: handler } = await import('../../server/api/rooms/[id].delete')
+    const params = { id: 'r-1' }
+    const body = { reason: 'Giữ lịch sử hợp đồng' }
+
+    await expect(handler(makeEvent({ params, body }))).rejects.toMatchObject({
+      statusCode: 409,
+      data: { error: { details: { contracts: 1 } } },
+    })
+    expect(roomRepoMocks.removeWithAudit).not.toHaveBeenCalled()
+    await expect(handler(makeEvent({ params, body, query: { force: 'true' } }))).resolves.toMatchObject({
+      data: { id: 'r-1', status: 'archived' },
+    })
   })
 
   it('force=true soft-archives and managers cannot force', async () => {
@@ -383,7 +461,7 @@ describe('DELETE /api/rooms/[id]', () => {
     assignmentRepoMocks.findByUserAndBuilding.mockResolvedValue({ can_delete_master_data: true })
     const event = makeEvent({ params: { id: 'r-1' }, body: { reason: 'cleanup' } })
     await handler(event)
-    expect(roomRepoMocks.remove).toHaveBeenCalledWith(expect.anything(), 'r-1')
+    expect(roomRepoMocks.removeWithAudit).toHaveBeenCalledWith(expect.anything(), 'r-1', 'b-1', 'user-manager', 'cleanup')
     expect(event.context.statusCode).toBe(204)
   })
 
@@ -399,7 +477,7 @@ describe('DELETE /api/rooms/[id]', () => {
       body: { reason: 'cleanup' },
     }))))
     expect(err.statusCode).toBe(403)
-    expect(roomRepoMocks.remove).not.toHaveBeenCalled()
+    expect(roomRepoMocks.removeWithAudit).not.toHaveBeenCalled()
   })
 
   it('requires a delete reason', async () => {
@@ -442,6 +520,8 @@ describe('POST /api/rooms/bulk', () => {
     }
 
     expect(res.data.succeeded).toEqual(['empty-1'])
+    expect(roomRepoMocks.removeWithAudit).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'empty-1', 'b-1', 'user-admin', 'cleanup')
+    expect(bulkRepoMocks.resolveSnapshots).not.toHaveBeenCalled()
     expect(res.data.failed).toEqual([
       { id: 'with-contract', reason: 'has_active_contracts' },
       { id: 'missing', reason: 'not_found' },

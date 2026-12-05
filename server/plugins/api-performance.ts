@@ -31,7 +31,7 @@ export default defineNitroPlugin((nitroApp) => {
     console.warn('[api-performance]', {
       requestId: result.requestId,
       method: event.method,
-      route: event.path,
+      route: event.path.split('?')[0],
       status,
       durationMs: Number(result.durationMs.toFixed(1)),
       dbRoundTrips: result.dbRoundTrips,

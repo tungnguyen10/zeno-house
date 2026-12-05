@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SetupFlow, SetupStepId } from '~/utils/building-setup-steps'
+import type { BuildingReadiness } from '~/types/building-contract-profile'
 
 const props = withDefaults(defineProps<{
   flow: SetupFlow
@@ -8,6 +9,7 @@ const props = withDefaults(defineProps<{
   buildingPath?: string
   canAddRooms?: boolean
   addRoomsPath?: string
+  readiness?: BuildingReadiness
 }>(), { setupMode: false, buildingPath: undefined, canAddRooms: false, addRoomsPath: undefined })
 
 const showAddRooms = computed(() => props.flow.ready && props.canAddRooms && !!props.addRoomsPath)
@@ -29,6 +31,11 @@ const percent = computed(() =>
         </h2>
         <p class="mt-0.5 text-xs text-ui-muted" data-test="setup-progress">
           {{ flow.requiredReady }}/{{ flow.requiredTotal }} bước bắt buộc đã xong
+        </p>
+        <p v-if="readiness" class="mt-1 text-xs text-ui-muted" data-test="operation-readiness">
+          Cấu hình hợp đồng: {{ readiness.contract.ready ? 'đủ' : `thiếu ${readiness.contract.missing.length} mục` }}
+          · Cấu hình hóa đơn: {{ readiness.billing.ready ? 'đủ' : `thiếu ${readiness.billing.missing.length} mục` }}.
+          Phòng, người thuê và dữ liệu xuất tài liệu được kiểm tra khi lập hợp đồng.
         </p>
         <p v-if="showAddRooms" class="mt-0.5 text-xs text-ui-muted" data-test="setup-no-rooms">
           Tòa nhà chưa có phòng. Thêm phòng trước khi lập hợp đồng.

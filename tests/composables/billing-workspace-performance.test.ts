@@ -55,6 +55,24 @@ describe('billing workspace request dependencies', () => {
     ])
   })
 
+  it('reuses the unissue operation id after a failed attempt and rotates it after success', async () => {
+    const { useBillingPeriodWorkspace } = await import('../../app/composables/billing/useBillingPeriodWorkspace')
+    const workspace = useBillingPeriodWorkspace('period-1')
+    const unissueBodies = () => fetchMock.mock.calls
+      .filter(call => String(call[0]).endsWith('/unissue'))
+      .map(call => (call[1] as { body: { operation_id: string } }).body.operation_id)
+    fetchMock.mockImplementationOnce(async () => { throw new Error('network lost') })
+
+    await expect(workspace.unissue('phát hành nhầm chỉ số điện')).rejects.toThrow('network lost')
+    await workspace.unissue('phát hành nhầm chỉ số điện')
+    await workspace.unissue('phát hành nhầm chỉ số điện')
+
+    const [failed, retried, next] = unissueBodies()
+    expect(failed).toMatch(/^[0-9a-f-]{36}$/)
+    expect(retried).toBe(failed)
+    expect(next).not.toBe(failed)
+  })
+
   it('loads an issue preview without mutating or reloading workspace state', async () => {
     const { useBillingPeriodWorkspace } = await import('../../app/composables/billing/useBillingPeriodWorkspace')
     const workspace = useBillingPeriodWorkspace('period-1')

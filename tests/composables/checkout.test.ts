@@ -34,4 +34,15 @@ describe('checkout requests', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/contracts/HD-1/checkout/return', { method: 'POST', body: { expected_updated_at: '2026-10-01T00:00:00Z', operation_id: expect.any(String) } })
     expect(state.bundle.value?.depositHeld).toBe(2000000)
   })
+  it('acks a deposit shortfall with the exact payload and reuses the operation id on retry', async () => {
+    const state = useContractCheckout('HD-1')
+    state.bundle.value = { ...bundle, depositShortfall: 1000000 }
+    const acked = { ...bundle, depositShortfall: 1000000, depositShortfallAck: { amount: 1000000, reason: 'Khách xin trả sau', acknowledgedBy: 'u', createdAt: 'now' } }
+    fetchMock.mockRejectedValueOnce(new Error('Lost response')).mockResolvedValue({ data: acked })
+    await expect(state.actions.ackDepositShortfall(' Khách xin trả sau ')).rejects.toThrow('Lost response')
+    await state.actions.ackDepositShortfall(' Khách xin trả sau ')
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/contracts/HD-1/checkout/deposit-shortfall-ack', { method: 'POST', body: { operation_id: expect.any(String), amount: 1000000, reason: 'Khách xin trả sau' } })
+    expect(fetchMock.mock.calls[1]![1].body.operation_id).toBe(fetchMock.mock.calls[0]![1].body.operation_id)
+    expect(state.bundle.value?.depositShortfallAck?.amount).toBe(1000000)
+  })
 })

@@ -356,19 +356,19 @@ export const BillingDraftService = {
         blockers.push({
           code: BILLING_BLOCKER_CODES.MISSING_ELECTRICITY_RATE,
           message: 'Chưa cấu hình loại giá điện',
-          meta: { room_id: contract.room_id },
+          meta: { meter_type: 'electricity', room_id: contract.room_id },
         })
       } else if (elecPricing === 'tiered') {
         blockers.push({
           code: BILLING_BLOCKER_CODES.TIERED_ELECTRICITY_UNSUPPORTED,
           message: 'Toà nhà cấu hình điện bậc thang — chưa hỗ trợ trong v1',
-          meta: { room_id: contract.room_id },
+          meta: { meter_type: 'electricity', room_id: contract.room_id },
         })
       } else if (elecRate === null) {
         blockers.push({
           code: BILLING_BLOCKER_CODES.MISSING_ELECTRICITY_RATE,
           message: 'Chưa cấu hình giá điện mặc định',
-          meta: { room_id: contract.room_id },
+          meta: { meter_type: 'electricity', room_id: contract.room_id },
         })
       } else if (elecPricing === 'fixed') {
         lines.push({
@@ -394,7 +394,7 @@ export const BillingDraftService = {
           warnings.push({
             code: BILLING_WARNING_CODES.OCCUPANT_FALLBACK_TO_CONTRACT,
             message: 'Dùng số người trên hợp đồng (không có dữ liệu occupants)',
-            meta: { contract_id: contract.id, fallback_count: elecOccupantCount },
+            meta: { meter_type: 'electricity', contract_id: contract.id, fallback_count: elecOccupantCount },
           })
         }
         else if (elecOccupantCount < contract.occupant_count) {
@@ -449,13 +449,13 @@ export const BillingDraftService = {
           warnings.push({
             code: BILLING_WARNING_CODES.USAGE_OVERRIDE_APPLIED,
             message: `Áp dụng điều chỉnh tiêu thụ điện (${elecOverride.reason})`,
-            meta: { override_id: elecOverride.id },
+            meta: { meter_type: 'electricity', override_id: elecOverride.id },
           })
         } else if (!elecCurrent) {
           blockers.push({
             code: BILLING_BLOCKER_CODES.MISSING_CURRENT_READING,
             message: 'Thiếu chỉ số điện kỳ này',
-            meta: { room_id: contract.room_id },
+            meta: { meter_type: 'electricity', room_id: contract.room_id },
           })
         } else {
           const previousRow = elecPrev ?? elecHandover
@@ -463,7 +463,7 @@ export const BillingDraftService = {
             blockers.push({
               code: BILLING_BLOCKER_CODES.MISSING_PREVIOUS_READING,
               message: 'Thiếu chỉ số điện kỳ trước (và không có handover_in)',
-              meta: { room_id: contract.room_id },
+              meta: { meter_type: 'electricity', room_id: contract.room_id },
             })
           } else {
             const usage = elecCurrent.reading_value - previousRow.reading_value
@@ -471,7 +471,7 @@ export const BillingDraftService = {
               blockers.push({
                 code: BILLING_BLOCKER_CODES.NEGATIVE_CONSUMPTION,
                 message: 'Chỉ số điện kỳ này nhỏ hơn kỳ trước — cần điều chỉnh tiêu thụ',
-                meta: { room_id: contract.room_id, current: elecCurrent.reading_value, previous: previousRow.reading_value },
+                meta: { meter_type: 'electricity', room_id: contract.room_id, current: elecCurrent.reading_value, previous: previousRow.reading_value },
               })
             } else {
               const amount = roundUpToThousand(Math.round(usage * elecRate))
@@ -480,7 +480,7 @@ export const BillingDraftService = {
                 warnings.push({
                   code: BILLING_WARNING_CODES.HANDOVER_FALLBACK_PREVIOUS,
                   message: 'Sử dụng chỉ số bàn giao đầu kỳ làm chỉ số kỳ trước',
-                  meta: { room_id: contract.room_id, handover_id: elecHandover?.id },
+                  meta: { meter_type: 'electricity', room_id: contract.room_id, handover_id: elecHandover?.id },
                 })
               }
               lines.push({
@@ -521,13 +521,13 @@ export const BillingDraftService = {
         blockers.push({
           code: BILLING_BLOCKER_CODES.MISSING_WATER_RATE,
           message: 'Chưa cấu hình loại giá nước',
-          meta: { room_id: contract.room_id },
+          meta: { meter_type: 'water', room_id: contract.room_id },
         })
       } else if (waterRate === null) {
         blockers.push({
           code: BILLING_BLOCKER_CODES.MISSING_WATER_RATE,
           message: 'Chưa cấu hình giá nước mặc định',
-          meta: { room_id: contract.room_id },
+          meta: { meter_type: 'water', room_id: contract.room_id },
         })
       } else if (waterPricing === 'fixed_per_room') {
         lines.push({
@@ -555,7 +555,7 @@ export const BillingDraftService = {
           warnings.push({
             code: BILLING_WARNING_CODES.OCCUPANT_FALLBACK_TO_CONTRACT,
             message: 'Dùng số người trên hợp đồng (không có dữ liệu occupants)',
-            meta: { contract_id: contract.id, fallback_count: occupantCount },
+            meta: { meter_type: 'water', contract_id: contract.id, fallback_count: occupantCount },
           })
         } else if (occupantCount < contract.occupant_count) {
           // Fewer active occupant rows than declared — use contract count as floor, no warning needed.
@@ -611,13 +611,13 @@ export const BillingDraftService = {
           warnings.push({
             code: BILLING_WARNING_CODES.USAGE_OVERRIDE_APPLIED,
             message: `Áp dụng điều chỉnh tiêu thụ nước (${waterOverride.reason})`,
-            meta: { override_id: waterOverride.id },
+            meta: { meter_type: 'water', override_id: waterOverride.id },
           })
         } else if (!waterCurrent) {
           blockers.push({
             code: BILLING_BLOCKER_CODES.MISSING_CURRENT_READING,
             message: 'Thiếu chỉ số nước kỳ này',
-            meta: { room_id: contract.room_id },
+            meta: { meter_type: 'water', room_id: contract.room_id },
           })
         } else {
           const previousRow = waterPrev ?? waterHandover
@@ -625,7 +625,7 @@ export const BillingDraftService = {
             blockers.push({
               code: BILLING_BLOCKER_CODES.MISSING_PREVIOUS_READING,
               message: 'Thiếu chỉ số nước kỳ trước (và không có handover_in)',
-              meta: { room_id: contract.room_id },
+              meta: { meter_type: 'water', room_id: contract.room_id },
             })
           } else {
             const usage = waterCurrent.reading_value - previousRow.reading_value
@@ -633,7 +633,7 @@ export const BillingDraftService = {
               blockers.push({
                 code: BILLING_BLOCKER_CODES.NEGATIVE_CONSUMPTION,
                 message: 'Chỉ số nước kỳ này nhỏ hơn kỳ trước — cần điều chỉnh tiêu thụ',
-                meta: { room_id: contract.room_id, current: waterCurrent.reading_value, previous: previousRow.reading_value },
+                meta: { meter_type: 'water', room_id: contract.room_id, current: waterCurrent.reading_value, previous: previousRow.reading_value },
               })
             } else {
               const amount = roundUpToThousand(Math.round(usage * waterRate))
@@ -642,7 +642,7 @@ export const BillingDraftService = {
                 warnings.push({
                   code: BILLING_WARNING_CODES.HANDOVER_FALLBACK_PREVIOUS,
                   message: 'Sử dụng chỉ số bàn giao đầu kỳ làm chỉ số kỳ trước',
-                  meta: { room_id: contract.room_id, handover_id: waterHandover?.id },
+                  meta: { meter_type: 'water', room_id: contract.room_id, handover_id: waterHandover?.id },
                 })
               }
               lines.push({

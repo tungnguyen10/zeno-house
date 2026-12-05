@@ -8,6 +8,7 @@ import type { MeterReading } from '~/types/meter-readings'
 import type { Room } from '~/types/rooms'
 import type { ContractServiceUpdateInput } from '~/utils/validators/contract-services'
 import { formatCurrency } from '~/utils/format/currency'
+import { contractCreatePath } from '~/utils/routes/context'
 import { buildingPath, contractPath, roomEditPath, roomPath } from '~/utils/routes/operational'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage, type ApiErrorLike } from '~/utils/api-error'
 import { isUuid } from '~/utils/format/slug'
@@ -69,40 +70,27 @@ watchEffect(() => {
     name: item.name, quantity: item.quantity, condition: item.condition, unit_value: item.unitValue, note: item.note,
   }))
 })
-const savingRoomInventory = ref(false)
-const roomInventoryError = ref<string | null>(null)
+const roomInventory = useRoomInventory(id, {
+  roomId: computed(() => room.value?.id ?? ''), buildingId,
+})
+const savingRoomInventory = computed(() => roomInventory.saving.value || roomInventory.loading.value)
+const roomInventoryError = roomInventory.error
 async function saveRoomInventory() {
-  savingRoomInventory.value = true
-  roomInventoryError.value = null
   try {
-    await apiFetch<ApiSuccess<InventoryItem[]>>(`/api/rooms/${encodeURIComponent(id)}/inventory`, {
-      method: 'PUT',
-      body: { items: roomInventoryDraft.value },
-    })
+    await roomInventory.save(roomInventoryDraft.value)
     await refreshRoomInventory()
-    useToast().success('Đã lưu nội thất phòng.')
+    toast.success('Đã lưu nội thất phòng.')
   }
-  catch (cause) {
-    roomInventoryError.value = getApiErrorMessage(cause, 'Không thể lưu nội thất phòng.')
-  }
-  finally {
-    savingRoomInventory.value = false
-  }
+  catch { /* the composable surfaces an actionable error */ }
 }
 async function applyRoomTemplate() {
   if (!room.value) return
-  roomInventoryError.value = null
   try {
-    await apiFetch(`/api/buildings/${encodeURIComponent(room.value.buildingId)}/inventory-template/apply`, {
-      method: 'POST',
-      body: { room_ids: [room.value.id], mode: 'merge' },
-    })
+    await roomInventory.applyTemplate()
     await refreshRoomInventory()
-    useToast().success('Đã áp dụng nội thất mẫu tòa cho phòng.')
+    toast.success('Đã áp dụng nội thất mẫu tòa cho phòng.')
   }
-  catch (cause) {
-    roomInventoryError.value = getApiErrorMessage(cause, 'Không áp dụng được nội thất mẫu.')
-  }
+  catch { /* the composable surfaces an actionable error */ }
 }
 
 const { data: contractsData } = useLazyFetch<ApiSuccess<ContractWithDetails[]> & { meta: { total: number } }>(
@@ -110,7 +98,7 @@ const { data: contractsData } = useLazyFetch<ApiSuccess<ContractWithDetails[]> &
   { query: { room_id: id, limit: 50 } },
 )
 const roomContracts = computed(() => contractsData.value?.data ?? [])
-const activeContract = computed(() => roomContracts.value.find(c => c.status === 'active') ?? null)
+const { activeContract, resolved: roomContextResolved, canCheckIn, error: roomContextError, refresh: refreshRoomContext } = useRoomContext(id)
 const occupantCount = computed(() => activeContract.value?.occupantCount ?? 0)
 
 const { data: latestReadingsData } = useLazyFetch<ApiSuccess<{ electricity: MeterReading | null; water: MeterReading | null }>>(
@@ -158,6 +146,8 @@ const deleteReasonError = ref('')
 interface ConflictDetails {
   activeContracts?: number
   meterReadings?: number
+  contractDocuments?: number
+  contracts?: number
 }
 
 const conflictDetails = ref<ConflictDetails | null>(null)
@@ -220,7 +210,7 @@ async function archiveInstead() {
     invalidateRoomListCache()
     toast.success(`Đã lưu trữ phòng ${room.value.roomNumber}`)
     conflictDetails.value = null
-    await refreshRoom()
+    await Promise.all([refreshRoom(), refreshRoomContext()])
   }
   catch {
     toast.error('Không thể lưu trữ phòng.')
@@ -284,6 +274,12 @@ if (error.value?.statusCode === 404) {
               <template v-if="conflictDetails.meterReadings">
                 Còn {{ conflictDetails.meterReadings }} chỉ số đồng hồ.
               </template>
+              <template v-if="conflictDetails.contracts && !conflictDetails.activeContracts">
+                Còn {{ conflictDetails.contracts }} hợp đồng trong lịch sử.
+              </template>
+              <template v-if="conflictDetails.contractDocuments">
+                Còn {{ conflictDetails.contractDocuments }} tài liệu hợp đồng.
+              </template>
               Bạn có thể lưu trữ phòng thay vì xoá vĩnh viễn.
             </p>
           </div>
@@ -334,13 +330,13 @@ if (error.value?.statusCode === 404) {
             <h3 class="text-sm font-semibold text-ui-primary">Nội thất</h3>
             <p class="mt-0.5 text-xs text-ui-muted">Nội thất hiện có trong phòng; dùng làm nguồn cho bàn giao hợp đồng.</p>
           </div>
-          <UiButton v-if="canEditRoomInventory" variant="secondary" size="sm" @click="applyRoomTemplate">
+          <UiButton v-if="canEditRoomInventory" variant="secondary" size="sm" :disabled="savingRoomInventory" @click="applyRoomTemplate">
             Áp dụng mẫu tòa
           </UiButton>
         </header>
         <UiAlert v-if="roomInventoryError" severity="danger" class="mb-3">{{ roomInventoryError }}</UiAlert>
         <ClientOnly>
-          <InventoryItemsEditor v-model="roomInventoryDraft" :disabled="!canEditRoomInventory" />
+          <InventoryItemsEditor v-model="roomInventoryDraft" :disabled="!canEditRoomInventory || savingRoomInventory" />
           <template #fallback>
             <UiSkeleton class="h-24 w-full" />
           </template>
@@ -356,11 +352,11 @@ if (error.value?.statusCode === 404) {
             <h3 class="text-sm font-semibold text-ui-primary">Hợp đồng hiện tại</h3>
             <p class="mt-0.5 text-xs text-ui-muted">Trạng thái thuê và thao tác nhanh.</p>
           </div>
-          <div v-if="authStore.can('contracts.create')" class="flex items-center gap-2">
+          <div v-if="roomContextResolved && authStore.can('contracts.create')" class="flex items-center gap-2">
             <UiButton
-              v-if="!activeContract && room.status !== 'maintenance'"
+              v-if="canCheckIn"
               size="sm"
-              @click="navigateTo(`/dashboard/contracts/create?room_id=${room.code}`)"
+              @click="navigateTo(contractCreatePath({ roomId: room.code }))"
             >
               Giao phòng
             </UiButton>
@@ -409,7 +405,12 @@ if (error.value?.statusCode === 404) {
             </UiButton>
           </div>
         </div>
-        <p v-else class="text-sm text-ui-muted">Phòng đang trống.</p>
+        <UiAlert v-else-if="roomContextError" severity="warning">
+          {{ getApiErrorMessage(roomContextError, 'Chưa xác minh được hợp đồng hiện tại. Vui lòng tải lại trước khi giao phòng.') }}
+          <UiButton variant="ghost" size="sm" @click="refreshRoomContext()">Thử lại</UiButton>
+        </UiAlert>
+        <p v-else-if="!roomContextResolved" class="text-sm text-ui-muted" role="status">Đang xác minh hợp đồng hiện tại…</p>
+        <p v-else class="text-sm text-ui-muted">Chưa có hợp đồng đang hiệu lực.</p>
       </UiSurfacePanel>
 
       <UiSurfacePanel id="meter-readings" as="section" class="mt-4">

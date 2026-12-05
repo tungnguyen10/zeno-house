@@ -2,7 +2,7 @@
 import type { Invoice } from '~/types/billing'
 import type { CheckoutBuildingPricing, CheckoutBundle, CheckoutDraftInput, CheckoutPreview } from '~/types/checkout'
 import type { CheckoutActions } from '~/composables/contracts/useContractCheckout'
-import { checkoutDraftSchema, checkoutRefundSchema, checkoutCreditSchema, checkoutChargeSchema, checkoutCorrectionSchema, checkoutChargeModesSchema } from '~/utils/validators/checkout'
+import { checkoutDraftSchema, checkoutRefundSchema, checkoutCreditSchema, checkoutChargeSchema, checkoutCorrectionSchema, checkoutChargeModesSchema, checkoutDepositShortfallAckSchema } from '~/utils/validators/checkout'
 import { formatCurrency } from '~/utils/format/currency'
 import { getApiErrorMessage } from '~/utils/api-error'
 import { contractPath, invoicePath } from '~/utils/routes/operational'
@@ -42,6 +42,32 @@ const correctionInvoice = ref<Invoice | null>(null)
 const correctionForm = reactive({ invoice_id: '', amount: '', label: '', reason: '' })
 const correctionOptions = computed(() => (props.bundle?.invoices ?? props.bundle?.statement?.preview.invoices ?? []).map(invoice => ({ value: invoice.id, label: invoice.code || invoice.id })))
 watch(() => correctionForm.invoice_id, () => { correctionInvoice.value = null })
+const shortfall = computed(() => props.bundle?.depositShortfall ?? 0)
+const shortfallAck = computed(() => props.bundle?.depositShortfallAck ?? null)
+const shortfallAcked = computed(() => shortfall.value > 0 && shortfallAck.value?.amount === shortfall.value)
+// A stale ack (amount no longer equals the shortfall) must be re-confirmed.
+const shortfallNeedsAck = computed(() => shortfall.value > 0 && !shortfallAcked.value)
+const showShortfall = computed(() => returned.value && settlementPilot.value && !statement.value && shortfall.value > 0)
+const ackOpen = ref(false)
+const ackReason = ref('')
+const ackError = ref<string | null>(null)
+const ackPending = ref(false)
+function openAck() { ackError.value = null; ackOpen.value = true }
+async function submitAck() {
+  if (ackPending.value) return
+  const result = checkoutDepositShortfallAckSchema.safeParse({ operation_id: crypto.randomUUID(), amount: shortfall.value, reason: ackReason.value })
+  if (!result.success) { ackError.value = result.error.issues[0]?.message ?? 'Nhập lý do xác nhận thiếu cọc'; return }
+  ackPending.value = true
+  ackError.value = null
+  try {
+    await props.actions.ackDepositShortfall(result.data.reason)
+    ackOpen.value = false
+    ackReason.value = ''
+    emit('changed')
+  } catch (err) {
+    ackError.value = getApiErrorMessage(err, 'Không thể xác nhận số cọc thực nhận. Vui lòng thử lại.')
+  } finally { ackPending.value = false }
+}
 const chargeForm = reactive({ label: '', amount: '', note: '' })
 const creditForm = reactive({ payment_id: '', amount: '', reason: '' })
 const allMeters = [{ key: 'electricity' as const, label: 'Điện', unit: 'kWh' }, { key: 'water' as const, label: 'Nước', unit: 'm³' }]
@@ -345,11 +371,19 @@ const confirmationContent = computed(() => {
           </form>
           <UiButton v-if="canIssue || (settlementPilot && bundle.settlementEnabled !== false && canSettle)" size="sm" variant="secondary" :loading="pending" :disabled="modeDirty" @click="loadPreview">Xem bảng tính cuối</UiButton>
         </div>
+        <UiAlert v-if="showShortfall && shortfallNeedsAck" severity="warning" data-testid="deposit-shortfall-callout">
+          <p class="break-words">Mới nhận {{ formatCurrency(bundle.depositReceived ?? 0) }} / {{ formatCurrency(bundle.depositAgreed ?? 0) }} tiền cọc. Ghi nhận khoản cọc còn thiếu ở mục Thanh toán, hoặc xác nhận số cọc thực nhận để tiếp tục quyết toán.</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <UiButton v-if="canRefund" size="sm" variant="secondary" :disabled="pending" @click="openAck">Xác nhận số cọc thực nhận</UiButton>
+          </div>
+        </UiAlert>
+        <p v-else-if="showShortfall && shortfallAck" class="break-words text-sm text-ui-muted" data-testid="deposit-shortfall-ack">Đã xác nhận thiếu cọc {{ formatCurrency(shortfallAck.amount) }}: {{ shortfallAck.reason }}</p>
         <div v-if="breakdown" class="space-y-4 border-t border-ui-border pt-4">
           <h3 class="text-sm font-semibold text-ui-primary">{{ statement ? `Biên bản ${statement.code}` : bundle.finalBill ? 'Đã phát hành tiền tháng cuối' : 'Đối chiếu trước khi xác nhận' }}</h3>
           <dl class="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
             <div
 v-for="row in [
+              ...(breakdown.depositAgreed != null ? [['Cọc theo hợp đồng', breakdown.depositAgreed], ['Cọc đã nhận', breakdown.depositReceived ?? 0]] : []),
               ['Cọc đang giữ', breakdown.depositHeld],
               ...(settlementPilot ? [['Tiền bù trừ đã duyệt', breakdown.creditHeld]] : []),
               ['Đã thu vào hóa đơn', breakdown.cashCollected ?? 0], ['Nợ hóa đơn cũ', breakdown.existingDebt], ['Khoản cuối chưa lập hóa đơn', breakdown.finalChargesTotal],
@@ -410,6 +444,13 @@ v-for="row in [
         </ul>
       </div>
     </UiSurfacePanel>
+    <UiConfirmModal :open="ackOpen" title="Xác nhận số cọc thực nhận" message="" confirm-label="Xác nhận" :loading="ackPending" @confirm="submitAck" @cancel="ackOpen = false">
+      <div class="space-y-3">
+        <p class="break-words text-sm text-ui-muted">Thiếu {{ formatCurrency(shortfall) }} so với hợp đồng</p>
+        <UiTextarea v-model="ackReason" label="Lý do xác nhận" :rows="3" :maxlength="500" :disabled="ackPending" required />
+        <UiAlert v-if="ackError" severity="danger" role="alert">{{ ackError }}</UiAlert>
+      </div>
+    </UiConfirmModal>
     <UiConfirmModal :open="confirmation !== null" :title="confirmationContent.title" :message="confirmationContent.message" :confirm-label="confirmationContent.label" :loading="pending" @confirm="confirmAction" @cancel="confirmation = null" />
   </UiSection>
 </template>

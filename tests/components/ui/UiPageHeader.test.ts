@@ -17,7 +17,7 @@ describe('UiPageHeader', () => {
       },
     })
 
-    expect(wrapper.classes()).toContain('lg:pr-44')
+    expect(wrapper.classes()).toContain('lg:pr-52')
     expect(wrapper.classes()).not.toContain('lg:pr-32')
     expect(wrapper.get('h1').text()).toBe('Dashboard')
   })
@@ -38,7 +38,7 @@ describe('UiPageHeader', () => {
       global: { stubs: { NuxtLink: true, IconArrowLeft: true } },
     })
 
-    expect(wrapper.classes()).not.toContain('lg:pr-44')
+    expect(wrapper.classes()).not.toContain('lg:pr-52')
   })
 
   it('renders no inline back link when backLink is false but still feeds the header back target', () => {

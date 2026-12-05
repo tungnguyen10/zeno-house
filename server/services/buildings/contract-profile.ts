@@ -8,6 +8,7 @@ import { BuildingRepository } from '../../repositories/buildings'
 import { BuildingContractProfileRepository } from '../../repositories/building-contract-profiles'
 import { BuildingInvoiceProfileRepository } from '../../repositories/building-invoice-profiles'
 import { assertBuildingScope } from '../../utils/scope'
+import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { AuditService } from '../audit'
 import { computeBuildingReadiness } from './readiness'
 
@@ -76,6 +77,7 @@ export const BuildingContractProfileService = {
     const existing = await BuildingContractProfileRepository.findByBuildingId(event, building.id)
     const changed = changedFields(existing, input)
     assertMayWritePii(user, CONTRACT_PROFILE_PII_FIELDS.some(key => changed.includes(key)))
+    await assertPhase01WriteAllowed(event, building.id)
     const saved = await BuildingContractProfileRepository.upsert(event, building.id, input, user.id)
 
     await AuditService.append(event, user, {
@@ -101,6 +103,7 @@ export const BuildingContractProfileService = {
     const existing = await BuildingContractProfileRepository.findByBuildingId(event, building.id)
     const merged = buildingContractProfileSchema.safeParse({ ...rowToInput(existing), ...patch })
     if (!merged.success) throwValidationError('Thông tin hợp đồng không hợp lệ', merged.error.flatten().fieldErrors)
+    await assertPhase01WriteAllowed(event, building.id)
     const saved = await BuildingContractProfileRepository.upsert(event, building.id, patchedValues(patch, merged.data), user.id)
 
     await AuditService.append(event, user, {
@@ -121,7 +124,10 @@ export const BuildingContractProfileService = {
       BuildingContractProfileRepository.findByBuildingId(event, building.id),
       BuildingInvoiceProfileRepository.findByBuildingId(event, building.id),
     ])
-    return computeBuildingReadiness(building, row ? mapBuildingContractProfile(row) : null, Boolean(invoiceProfile))
+    const invoice = invoiceProfile
+      ? { bankName: invoiceProfile.bank_name, accountHolder: invoiceProfile.account_holder, accountNumber: invoiceProfile.account_number }
+      : null
+    return computeBuildingReadiness(building, row ? mapBuildingContractProfile(row) : null, invoice)
   },
 
   async getUnmaskedForServer(event: H3Event, buildingId: string): Promise<BuildingContractProfile | null> {

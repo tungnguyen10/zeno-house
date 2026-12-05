@@ -21,6 +21,8 @@ const building = { id: 'building-1', managementContactPhone: null, managementCon
 
 describe('BuildingManagementContactService.update (D7)', () => {
   beforeEach(() => {
+    // Exercise deployed mutation behavior with fixture IDs in this suite.
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production' }))
     vi.clearAllMocks()
     vi.stubGlobal('requireCapability', (u: AuthUser, capability: string, message?: string) => {
       if (!hasCapability(u.app_metadata.role, capability)) throw { statusCode: 403, message }
