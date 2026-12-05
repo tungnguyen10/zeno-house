@@ -15,7 +15,7 @@ const stubs = {
   OperationsProfitShareSection: { emits: ['record', 'lock', 'relock', 'void', 'edit-plan'], template: '<div data-test="section" />' },
   OperationsProfitSharePlanModal: { props: ['open'], template: '<div v-if="open" data-test="plan-modal" />' },
   OperationsProfitDistributionModal: { props: ['open', 'balance', 'error'], emits: ['submit', 'close'], template: '<div v-if="open" data-test="distribution-modal">{{ balance?.displayName }}|{{ error }}</div>' },
-  UiConfirmModal: { props: ['open', 'loading'], emits: ['confirm', 'cancel'], template: '<div v-if="open" data-test="confirm"><slot /><button data-test="confirm-ok" @click="$emit(\'confirm\')" /></div>' },
+  UiConfirmModal: { props: ['open', 'loading', 'confirmVariant'], emits: ['confirm', 'cancel'], template: '<div v-if="open" data-test="confirm" :data-variant="confirmVariant"><slot /><button data-test="confirm-ok" @click="$emit(\'confirm\')" /></div>' },
   UiTextarea: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
 }
 const mountPanel = () => mount(OperationsProfitSharePanel, { props: { buildingId: B, periodYear: 2026, periodMonth: 11 }, global: { stubs } })
@@ -74,6 +74,17 @@ describe('OperationsProfitSharePanel', () => {
     await wrapper.get('[data-test="confirm-ok"]').trigger('click')
     await flushPromises()
     expect(api.lockAllocation).toHaveBeenLastCalledWith(expect.objectContaining({ supersede_reason: 'Sửa chi phí' }))
+  })
+
+  it('uses a primary confirm for the lock and keeps the void confirm danger', async () => {
+    const wrapper = mountPanel()
+    wrapper.findComponent(stubs.OperationsProfitShareSection).vm.$emit('lock')
+    await flushPromises()
+    expect(wrapper.get('[data-test="confirm"]').attributes('data-variant')).toBe('primary')
+    const voidWrapper = mountPanel()
+    voidWrapper.findComponent(stubs.OperationsProfitShareSection).vm.$emit('void', 'd-1')
+    await flushPromises()
+    expect(voidWrapper.get('[data-test="confirm"]').attributes('data-variant')).toBeUndefined()
   })
 
   it('voids only with a reason', async () => {

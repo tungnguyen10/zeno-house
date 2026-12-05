@@ -174,7 +174,7 @@ async function onVoid() {
       :open="lockMode !== null" :loading="busy"
       :title="lockMode === 'relock' ? 'Chốt lại số chia' : 'Chốt số chia'"
       message="Số chia được cố định theo báo cáo tháng hiện tại."
-      confirm-label="Chốt số chia"
+      confirm-label="Chốt số chia" confirm-variant="primary"
       @confirm="onLock" @cancel="closeAll"
     >
       <div class="min-w-0 space-y-3">
