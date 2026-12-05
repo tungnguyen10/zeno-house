@@ -273,4 +273,65 @@ Plan: [wave-5b-plan.md](./wave-5b-plan.md); rollback SQL: [wave-5-rollback.md](.
 - **Profit-sharing browser check (admin, QA building, `data_scope=qa`, steps 1 to 7 and 11):** deep link restored the QA building; closed QA report 11/2026 with profit 25,353,000 and reserve 0 %; saved plan 60 % remainder and 40 % gave 15,211,800 and 10,141,200 (sum 25,353,000); the lock confirm is a primary button (light theme checked); allocation lines match; over-amount shows "Số tiền vượt phần còn lại" with submit disabled, 0 is disabled, a double-click records one distribution; void without reason shows "Nhập lý do" with `aria-invalid`, with a reason it is voided and struck through; reopening the report shows "Báo cáo đã thay đổi" and hides record buttons; re-lock on an open report returns 409 "Báo cáo tháng chưa chốt. Chốt báo cáo trước khi chốt số chia."; after closing, re-lock with a reason supersedes the old allocation; viewing 10/2026 defaults the plan modal to the month after the latest allocation with a hint. Audit rows exist for clone, assignment removal, report close and reopen, plan saved, allocation locked twice, distribution recorded and voided.
 - **Access checks (API level with an owner and a manager test account assigned only to the QA building; no browser logout was possible):** both see only the QA building in `/api/buildings`; a real building report returns 404; the QA report with `data_scope=qa` returns 403 "Chỉ quản trị viên được xem dữ liệu QA." (D-12); profit-sharing returns 403 for the owner (R16/R12 default) and the manager; `/api/audit` for the QA building returns 11 rows with profit-sharing events for the owner and 6 rows with none for the manager; search `nguyen` returns only the QA building, `dao duy` nothing, and tenant items carry no PII keys; direct PostgREST on `audit_events`, `billing_audit_events`, `building_profit_allocations` and `building_profit_distributions` returns 42501 for both (R-016 holds live). The manager token read 5 buildings through `/rest/v1/buildings` (R-019). Both test users were then hard-deleted (0 live managers) and password sign-in fails; a deleted manager's old token kept reading buildings until expiry (F7, R-019). Passwords and tokens were never recorded.
 - **Findings and triage (final review):** F1 (raw English Zod text in the plan modal) and F2 (re-lock button shown on an open report) fixed in `5378489a`; rollback doc hardened in `80e05d3e` (locks first, idempotent policy restore, checks). F3 theme hydration mismatch after a theme switch, F6 plain-text password field (recheck whether components set `type=password`), F8 buildings list ignoring `include_hidden`, and the deferred minors move to Wave 6. F4 clone failure on legacy handover readings (R-020, owner: Wave 6), F5 building detail occupancy 0 versus dashboard 5/5 (R-021), F7 (R-019), Task 8 URL length (R-022) and the NOT VALID permanence (R-018 residual) are in the [risk register](./risk-register.md).
-- **Pending (not run, with reasons):** Task 13 steps 8 to 10 (Done screen, DOCX, R-008 two-tab quick-create, billing draft exception panel) need contract configuration of the QA building (15 fields) and reliable browser input; 375 px and 768 px widths (the browser tools could not resize); Excel export download (cannot be opened here); CI.
+- **Pending (not run, with reasons):** Task 13 steps 8 to 10 (Done screen, DOCX, R-008 two-tab quick-create, billing draft exception panel) need contract configuration of the QA building (15 fields) and reliable browser input; 375 px and 768 px widths (the browser tools could not resize); Excel export download (cannot be opened here); CI. **All except CI were run in the follow-up below.**
+
+### Wave 5b QA follow-up — pending checks, 2026-12-05
+
+**Setup:**
+- A temporary owner account was assigned only to the QA building `343e9488…`. The building was reactivated (unhidden by the admin, set to `active` by the owner account).
+- Through the app API, the account filled fake lessor data (14 contract profile fields) and a fake invoice profile with a QR image. Readiness then reported contract `ready` and billing `ready`.
+- It also added rooms QA901 to QA905.
+
+**Done screen (admin browser):**
+- The wizard applied the building defaults (12 months, deposit equal to one month's rent). With tenant identity missing, it warned about the DOCX and hid "Tạo & xuất DOCX".
+- Quick-creating the fictional tenant "QA Khách 5c" with a partial deposit of 1,000,000 of 3,000,000 created `hd-qa343e9488-2026-0001`.
+- The Done screen showed:
+  - deposit "Cần làm", 1,000,000 of 3,000,000 received, 2,000,000 outstanding;
+  - DOCX "Cần làm", listing the missing fields;
+  - portal account "Cần làm", linked to `?provision=qk5-2026-0001`;
+  - handover "Đã xong".
+- "Mở tài liệu" scrolled to `#documents`. Minor: the section tab bar still highlights "Tổng quan".
+
+**DOCX:**
+- After the tenant identity was filled, the issue dialog said the data was complete, and "Phát hành" issued version 1 (`issued`, 82,354 bytes).
+- The file downloaded through the signed URL:
+  - its sha256 matched the stored value and it is a valid zip;
+  - it contains the tenant, lessor, room, rent and bank values;
+  - it has no leftover `{}`, `undefined` or `null`.
+- Move-in status changed to document `done`.
+
+**R-008 (API, concurrent threads, QA rooms only):**
+- Two quick-creates with the same phone: one 201, one 409 `TENANT_DUPLICATE`.
+- A busy roommate: 409, nothing written.
+- Two tabs on the same room: one 201, one 409.
+- Two concurrent retries with the same request id: one contract, returned to both.
+- **Defect:** a sequential retry after the first request committed returned 409 from the service pre-checks instead of the replay.
+  - Fixed in `ContractService.create`, with a new `AuditOperationRepository.findByKey` lookup and service tests.
+  - Retested live: the replay returns the same contract, still one contract and one audit row; a new request id on the same room is still rejected with 409.
+  - An independent code review found no issues.
+- Browser: switching the wizard room from QA904 (3,500,000) to QA905 (4,200,000) replaced both rent and deposit.
+
+**Billing draft exception panel (QA 12/2026, opened by the temporary owner):**
+- It showed "34 lỗi chặn" (17 contracts × electricity and water), expanded by default.
+- "Nhập chỉ số" focused the matching meter input.
+- One reading autosaved: "Đã lưu 1 chỉ số", 1/34, panel at 33 blockers.
+- The "giảm hơn 50%" hint appears only while typing.
+
+**375 and 768 px:**
+- Pages were checked through a temporary same-origin page that embedded each one in an iframe; the file was deleted and not committed.
+- The billing period at 375 and 768 px and the contract detail at 375 px lay out without horizontal overflow: titles wrap and filter tabs scroll.
+- Minor: the floating AI chat button covers the start of the exception panel header at some scroll positions.
+
+**Excel export (operations report, QA building 11/2026):**
+- The temporary account was raised to admin for this step only, then set back to owner.
+- `data_scope=qa` and `all` returned an xlsx named `bao-cao-van-hanh-qa-…`; `real` returned 409 (D-12).
+- Opened with exceljs:
+  - the title carries "— DỮ LIỆU QA";
+  - the overview and the three finance blocks are present;
+  - "Cọc đang giữ" is 25,700,000, which equals the 17 deposit receipts of the building (no offsets or refunds).
+
+**Cleanup:**
+- The QA building was set `inactive` and hidden again; the assignment and the temporary user were deleted.
+- The admin's contract-create draft, which held only QA905, was deleted.
+- Real buildings, contracts, rooms, invoices, tenants and both profile tables hash the same before and after; auth users are back at 10.
+- Note on F7: the admin-role JWT issued during the export step stays valid until it expires, even though the user is deleted (R-019).
