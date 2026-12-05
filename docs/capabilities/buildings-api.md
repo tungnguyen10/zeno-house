@@ -181,7 +181,7 @@ Building list and detail API responses SHALL include `slug` and building service
 
 #### Scenario: Search by name match
 - **WHEN** authenticated user calls `GET /api/buildings?q=sunrise`
-- **THEN** response includes only buildings whose name, address, or code contains "sunrise" (case-insensitive)
+- **THEN** response includes only buildings whose name, address, or code contains "sunrise" (case-insensitive and accent-insensitive: `dao duy` finds `Đào Duy Anh`)
 
 #### Scenario: Filter by single status
 - **WHEN** authenticated user calls `GET /api/buildings?status=active`

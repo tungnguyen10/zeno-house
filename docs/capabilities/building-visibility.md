@@ -26,6 +26,13 @@ A building SHALL carry a boolean `is_hidden` flag, exposed to clients as `isHidd
 - **WHEN** a building is archived and its `status` becomes `inactive`
 - **THEN** `isHidden` remains unchanged
 
+### Requirement: Archived QA buildings are inactive and hidden
+A QA building that is no longer needed SHALL be archived (`status` `inactive`) and hidden (`isHidden` true) so it leaves pickers, search and every reporting scope, with 0 assignments and no active distributions.
+
+#### Scenario: QA building archived after verification
+- **WHEN** an admin archives and hides a QA building
+- **THEN** it is `inactive` and hidden, and global search no longer returns it
+
 ### Requirement: Only administrators change building visibility
 Changing visibility SHALL require the `buildings.visibility.manage` capability, which SHALL be granted to admin only. Owners and managers SHALL NOT change visibility even for buildings inside their assignment scope.
 

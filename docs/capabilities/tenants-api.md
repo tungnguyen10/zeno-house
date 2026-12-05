@@ -27,6 +27,7 @@ REST API for managing tenants. Full CRUD with pagination, search by name/phone, 
 - **THEN** the unassigned tenant is included while tenants associated only with hidden buildings remain omitted
 
 #### Scenario: Search by name
+- **NOTE** `q` is accent-insensitive on both sides through `search_match_ids` (`nguyen` and `Nguyễn` return the same rows); a tenant with no building ids keeps the legacy `ilike`, so scope is never widened
 - **WHEN** admin calls GET /api/tenants?q=Nguyễn
 - **THEN** returns only tenants whose full_name contains "Nguyễn" (case-insensitive)
 

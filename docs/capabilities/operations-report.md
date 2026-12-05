@@ -291,6 +291,18 @@ The operations report SHALL show "Chia lợi nhuận" for a building and month. 
 - **WHEN** a recorded amount would push a shareholder's active distributions above the allocated amount
 - **THEN** it is rejected with 409 `PROFIT_SHARE_OVER_DISTRIBUTED`
 
+#### Scenario: Plan start month defaults to the month after the latest allocation
+- **WHEN** an admin or owner opens the plan modal for a month
+- **THEN** the effective month defaults to the month after the building's latest allocation (the viewed month when there is none), with a hint explaining the default
+
+#### Scenario: Plan line validation is Vietnamese
+- **WHEN** a plan line is empty or invalid
+- **THEN** the modal shows a Vietnamese message, never raw schema text
+
+#### Scenario: Re-lock needs a closed report
+- **WHEN** the report is open
+- **THEN** the re-lock action is hidden and the server rejects it with 409 and "Báo cáo tháng chưa chốt. Chốt báo cáo trước khi chốt số chia."
+
 #### Scenario: Plan changes after allocation
 - **WHEN** a plan change would affect a month that already has an active allocation
 - **THEN** it is rejected with `PROFIT_SHARE_PERIOD_ALLOCATED`; re-locking over recorded distributions fails with `PROFIT_SHARE_HAS_DISTRIBUTIONS`

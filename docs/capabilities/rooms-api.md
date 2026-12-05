@@ -111,6 +111,7 @@ Room read APIs SHALL support lookup by UUID id and by building identifier plus r
 `server/api/rooms/index.get.ts` SHALL accept optional query params `q: string`, `status: ('available' | 'occupied' | 'maintenance' | 'archived')[]`, `sort: 'room_number' | 'floor' | 'monthly_rent' | 'created_at'` (default `floor` ascending then `room_number` ascending), `order: 'asc' | 'desc'` in addition to existing `building_id`, `floor`, `page`, `limit`. The endpoint SHALL validate query with `roomListQuerySchema`, delegate to service, and preserve the `{ data, meta }` envelope. When `status` is omitted, results SHALL exclude `status='archived'`.
 
 #### Scenario: Search by room number / code / description
+- **NOTE** `q` is accent-insensitive on both sides through `search_match_ids`, which only narrows the building scope the service passes in
 - **WHEN** authenticated user calls `GET /api/rooms?q=a101`
 - **THEN** response includes only rooms whose `room_number`, `code`, or `description` contains "a101" (case-insensitive)
 

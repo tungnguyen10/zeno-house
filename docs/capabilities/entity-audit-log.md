@@ -148,7 +148,7 @@ Response: `{ data: AuditEvent[], meta: { total: number, nextCursor: string | nul
 #### Scenario: Profit-sharing events need profit-sharing.read
 - **WHEN** a caller without `profit-sharing.read` queries `GET /api/audit`
 - **THEN** the three profit-sharing entity types are excluded from the list and the count, and an explicit `entity_type` filter for one of them returns 403 "Không có quyền xem nhật ký chia lợi nhuận"
-- **NOTE** this is an API rule; the direct-PostgREST RLS policy `audit_events_manager_select` is not yet narrowed (see the risk register)
+- **NOTE** the same rule holds for direct PostgREST: managers read audit rows only through `audit_events_manager_select_assigned` (and `billing_audit_events_manager_select_assigned`), scoped to assigned buildings and excluding the three profit-sharing entity types; the old manager insert policies were dropped and `authenticated` has no `select` on the profit-sharing tables (migration `20261213080000`, R-016 remediated). Unscoped manager RLS on other tables stays open as R-019
 
 #### Scenario: Stable cursor pagination
 - **WHEN** multiple events share the same `created_at`

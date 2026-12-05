@@ -360,7 +360,7 @@ Query params (all optional):
 - `building_id`: scope to one building
 - `period_year`, `period_month`: scope to a specific year/month
 - `status`: repeatable param, one of `issued | partial | paid | overdue | void`
-- `tenant_search`: free-text, matched against tenant name and phone (case-insensitive, substring)
+- `tenant_search`: free-text, matched against tenant name and phone (case-insensitive, accent-insensitive through `search_match_ids`, substring)
 - `page` (default 1), `page_size` (default 50, max 100)
 
 Response shape:

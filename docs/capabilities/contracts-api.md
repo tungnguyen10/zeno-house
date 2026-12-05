@@ -302,7 +302,7 @@ The server contract creation logic SHALL generate `contract_code` using the form
 
 #### Scenario: Search across contract_code, tenant name, room number
 - **WHEN** authenticated user calls `GET /api/contracts?q=nguyen`
-- **THEN** response includes contracts whose `contract_code`, primary tenant `full_name`, or room `room_number` contains "nguyen"
+- **THEN** response includes contracts whose `contract_code`, primary tenant `full_name`, or room `room_number` contains "nguyen" (accent-insensitive on both sides through `search_match_ids`, which only narrows scope)
 
 #### Scenario: Multi-status filter
 - **WHEN** authenticated user calls `GET /api/contracts?status=active&status=expired`
