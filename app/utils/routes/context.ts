@@ -59,18 +59,22 @@ export function mergeContextQuery(
   context: RouteContext,
   extra: Record<string, string | readonly string[] | undefined> = {},
 ): Record<string, string | string[]> {
+  const overrides = Object.entries({ ...contextQuery(context), ...extra })
+  const cleared = new Set(overrides
+    .filter(([, value]) => value === undefined || (Array.isArray(value) && value.length === 0))
+    .map(([key]) => key))
   const next: Record<string, string | string[]> = {}
   for (const [key, value] of Object.entries(current)) {
-    if ((LEGACY_KEYS as readonly string[]).includes(key) || value == null) continue
+    if ((LEGACY_KEYS as readonly string[]).includes(key) || value == null || cleared.has(key)) continue
     if (Array.isArray(value)) {
       const items = value.filter((item): item is string => typeof item === 'string')
       if (items.length) next[key] = items
     }
     else next[key] = value
   }
-  for (const [key, value] of Object.entries({ ...contextQuery(context), ...extra })) {
-    if (value === undefined || (Array.isArray(value) && value.length === 0)) delete next[key]
-    else next[key] = Array.isArray(value) ? [...value] : value as string
+  for (const [key, value] of overrides) {
+    if (cleared.has(key)) continue
+    next[key] = Array.isArray(value) ? [...value] : value as string
   }
   return next
 }

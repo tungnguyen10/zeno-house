@@ -16,7 +16,6 @@ import {
   type ProfitDistributionRow,
   type ProfitSharePlanLineRow,
   type ProfitSharePlanRow,
-  type ProfitShareholderRow,
 } from '~/utils/mappers/profit-sharing'
 import { db } from '../utils/db'
 
@@ -30,11 +29,8 @@ type DistributionArgs =
   | { p_action: 'void', p_distribution_id: string, p_payload: ProfitDistributionVoidInput, p_actor_id: string }
 
 type PlanRow = ProfitSharePlanRow & { building_id: string, voided_at: string | null }
-type PlanLineRow = ProfitSharePlanLineRow & { plan_id: string }
 type AllocationRow = ProfitAllocationRow & { building_id: string, period_year: number, period_month: number }
-type AllocationLineRow = ProfitAllocationLineRow & { allocation_id: string }
 type DistributionRow = ProfitDistributionRow & { building_id: string, period_year: number, period_month: number }
-type ShareholderRow = ProfitShareholderRow & { building_id: string }
 type PlanResult = PlanRow & { lines: ProfitSharePlanLineRow[] }
 type AllocationResult = AllocationRow & { lines: ProfitAllocationLineRow[] }
 
