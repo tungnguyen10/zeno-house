@@ -40,7 +40,7 @@ Inspected the existing-file diff and new document contents against the immutable
 | Supabase catalog, migrations, functions, RLS/grants | Not run; no target cloud session inspected | Platform maintainer, target project/revision and sanitized query results |
 | Shared-DB mutation guard/allowlist, clone/outbound privacy | Not run live; source scope reviewed only | Security/platform, QA target and recipient/zero-real-write proof |
 | Historical finance reconciliation/concurrency/replay | Not run; docs-only scope | Billing/finance, safe fixtures and RG-10–16/19–21 outcomes |
-| Backup entitlement/retention/RPO/RTO/restore drill | Unverified, R-013 open | Platform + approver, actual backup policy and isolated restore/reconciliation evidence |
+| Backup entitlement/retention/RPO/RTO/restore drill | Verified 2026-12-18, R-013 closed: nightly B2 backup, retention 14/56/186 days, RPO 24 h, restore drill PASS 106/106 in 1 min ([offsite-backup](../offsite-backup/verification.md)) | Platform + approver, actual backup policy and isolated restore/reconciliation evidence |
 | Auth/Storage/Vercel flags, worker/cron, browser/device, production smoke | Not run; no app rollout in this PR | Domain/platform/QA, exact deployment/config and respective scenario artifacts |
 
 These are outside Phase 00's implementation scope and remain real safety/release blockers for affected later tests, not N/A claims about system safety. Historical evidence stays attributed to its original record/date. No live data, migration, cloud setting or production branch was changed by this task.

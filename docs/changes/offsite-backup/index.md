@@ -1,6 +1,6 @@
 # Offsite backup
 
-Lập ngày 18/12/2026. Trạng thái: **source Task 1–4 xong 18/12/2026; chờ chủ dự án dựng hạ tầng và chạy thật (Task 5)**.
+Lập ngày 18/12/2026. Trạng thái: **hoàn tất 18/12/2026**: backup thật đầu tiên đã lên B2 và tập khôi phục PASS 106/106 ([xác minh](./verification.md)). R-013 đã đóng.
 
 Backup hằng đêm cho DB production và năm bucket Storage, mã hoá phía client bằng `age`, lưu trên
 Backblaze B2 ngoài Supabase, kèm workflow tập khôi phục. Đóng rủi ro R-013 và các mục S6, P10-3
