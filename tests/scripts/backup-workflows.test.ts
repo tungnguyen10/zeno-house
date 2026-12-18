@@ -16,6 +16,10 @@ function assertHardened(y: string) {
   expect(y).toMatch(/if:\s*always\(\)[\s\S]*rm -rf/)
   // Explicit `shell: bash` turns on pipefail; the implicit default is `bash -e` only.
   expect(y).toMatch(/^defaults:\s*\n\s+run:\s*\n\s+shell:\s*bash\s*$/m)
+  // The committed key is a post-quantum age1pq1 recipient: needs age >= 1.3, so a pinned, checksummed release.
+  expect(y).toContain('age-v1.4.0-linux-amd64.tar.gz')
+  expect(y).toMatch(/63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd {2}age-v1\.4\.0-linux-amd64\.tar\.gz" \| sha256sum -c/)
+  expect(y).not.toMatch(/apt-get install[^\n]*\bage\b/)
   // psql errors go to stderr (the log): never let them carry row values or context.
   for (const cmd of psqlCommands(y)) {
     expect(cmd).toMatch(/-v VERBOSITY=sqlstate/)

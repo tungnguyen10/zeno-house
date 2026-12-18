@@ -18,9 +18,11 @@ này.
 ## 1. Dựng lần đầu (chủ dự án)
 
 1. **Bật 2FA hoặc passkey** cho tài khoản GitHub sở hữu repo.
-2. **Tạo khoá `age`** trên máy mình: `age-keygen -o zeno-backup.key`. Dòng `# public key: age1...`
-   là public key. Cất `zeno-backup.key` vào password manager và một bản offline; xoá file trên
-   đĩa. Dán public key (một dòng `age1...`) thay toàn bộ nội dung
+2. **Tạo khoá `age`** (cần `age` ≥ 1.3; Homebrew cài 1.4) trên máy mình:
+   `age-keygen -o zeno-backup.key`. Mặc định là khoá hậu lượng tử: dòng `# public key: age1pq1...`
+   là public key, dòng `AGE-SECRET-KEY-PQ-1...` là private key. Workflow tự cài `age` v1.4.0 có
+   kiểm tra checksum vì Ubuntu chỉ có 1.1. Cất `zeno-backup.key` vào password manager và một bản offline; xoá file trên
+   đĩa. Dán public key (một dòng `age1pq1...`) thay toàn bộ nội dung
    `ops/backup/age-recipient.txt`, commit qua PR.
 3. **Cloudflare R2:** tạo bucket riêng (ví dụ `zeno-house-backup`), không bật public access.
    - Lifecycle rules: prefix `daily/` xoá sau 14 ngày, `weekly/` sau 56 ngày, `monthly/` sau 186
@@ -44,7 +46,7 @@ này.
 6. **GitHub → Settings → Environments → New environment `restore-drill`:**
    - Required reviewers: chủ dự án.
    - Deployment branches and tags: **Selected branches** → `main`, `develop`.
-   - Environment secrets: `AGE_SECRET_KEY` (dòng `AGE-SECRET-KEY-1...` trong file khoá),
+   - Environment secrets: `AGE_SECRET_KEY` (dòng `AGE-SECRET-KEY-PQ-1...` trong file khoá),
      `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY` (token Read
      only).
 
