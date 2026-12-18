@@ -57,22 +57,19 @@ jobs:
       - name: Download and verify archive
         env:
           ARCHIVE: ${{ inputs.archive }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          RCLONE_CONFIG_R2_TYPE: s3
-          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
-          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
-          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          RCLONE_CONFIG_B2_TYPE: b2
+          RCLONE_CONFIG_B2_ACCOUNT: ${{ secrets.B2_READ_KEY_ID }}
+          RCLONE_CONFIG_B2_KEY: ${{ secrets.B2_READ_APPLICATION_KEY }}
         run: |
           mkdir -p "$WORK"
           if [ -z "$ARCHIVE" ]; then
-            ARCHIVE="daily/$(rclone lsf "r2:$R2_BUCKET/daily/" --include '*.age' | sort | tail -n 1)"
+            ARCHIVE="daily/$(rclone lsf "b2:$B2_BUCKET/daily/" --include '*.age' | sort | tail -n 1)"
           fi
           case "$ARCHIVE" in *.age) ;; *) echo "no archive found"; exit 1 ;; esac
           NAME=$(basename "$ARCHIVE")
-          rclone copyto "r2:$R2_BUCKET/$ARCHIVE" "$WORK/$NAME" --quiet
-          rclone copyto "r2:$R2_BUCKET/$ARCHIVE.sha256" "$WORK/$NAME.sha256" --quiet
+          rclone copyto "b2:$B2_BUCKET/$ARCHIVE" "$WORK/$NAME" --quiet
+          rclone copyto "b2:$B2_BUCKET/$ARCHIVE.sha256" "$WORK/$NAME.sha256" --quiet
           (cd "$WORK" && sha256sum -c "$NAME.sha256")
           echo "NAME=$NAME" >> "$GITHUB_ENV"
 

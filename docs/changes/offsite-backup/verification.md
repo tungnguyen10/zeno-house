@@ -13,7 +13,7 @@ tags: [security, database, deployment, verification]
   `tests/scripts/backup-{naming,manifest,finalize-manifest,workflows}.test.ts` (34 test).
 - Toàn bộ suite: 711 file / 5232 test pass; `npm run typecheck` 0 lỗi; lint chỉ còn cảnh báo cũ
   `vue/no-v-html` ở `AppAiDevChat.vue`; `check:patterns` sạch.
-- Chưa chạy trên hạ tầng thật: chưa có secret, khoá `age`, bucket R2.
+- Chưa chạy trên hạ tầng thật: chưa có secret, khoá `age`, bucket B2.
 
 ## Lần chạy thật
 

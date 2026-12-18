@@ -1,4 +1,4 @@
-# Nightly encrypted backup of the production database and Storage to Cloudflare R2.
+# Nightly encrypted backup of the production database and Storage to Backblaze B2.
 # Design: docs/changes/offsite-backup/design.md. Runbook: docs/development/backup.md.
 # The repository is public: never print dump content, row counts or amounts in this log.
 name: Backup
@@ -97,21 +97,18 @@ jobs:
           rm -rf "$WORK/db" "$WORK/storage" "$WORK/manifest.json"
           echo "archive $NAME $(du -h "$WORK/out/$NAME" | cut -f1)"
 
-      - name: Upload to R2
+      - name: Upload to Backblaze B2
         env:
           NAME: ${{ steps.naming.outputs.name }}
           PREFIXES: ${{ steps.naming.outputs.prefixes }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          RCLONE_CONFIG_R2_TYPE: s3
-          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
-          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
-          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          RCLONE_CONFIG_B2_TYPE: b2
+          RCLONE_CONFIG_B2_ACCOUNT: ${{ secrets.B2_KEY_ID }}
+          RCLONE_CONFIG_B2_KEY: ${{ secrets.B2_APPLICATION_KEY }}
         run: |
           for prefix in ${PREFIXES//,/ }; do
-            rclone copyto "$WORK/out/$NAME" "r2:$R2_BUCKET/$prefix/$NAME" --quiet
-            rclone copyto "$WORK/out/$NAME.sha256" "r2:$R2_BUCKET/$prefix/$NAME.sha256" --quiet
+            rclone copyto "$WORK/out/$NAME" "b2:$B2_BUCKET/$prefix/$NAME" --quiet
+            rclone copyto "$WORK/out/$NAME.sha256" "b2:$B2_BUCKET/$prefix/$NAME.sha256" --quiet
             echo "uploaded $prefix/$NAME"
           done
 

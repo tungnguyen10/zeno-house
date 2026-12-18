@@ -20,6 +20,9 @@ function assertHardened(y: string) {
   expect(y).toContain('age-v1.4.0-linux-amd64.tar.gz')
   expect(y).toMatch(/63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd {2}age-v1\.4\.0-linux-amd64\.tar\.gz" \| sha256sum -c/)
   expect(y).not.toMatch(/apt-get install[^\n]*\bage\b/)
+  // Offsite storage is Backblaze B2 through rclone's native b2 backend (owner decision 2026-12-18).
+  expect(y).toMatch(/RCLONE_CONFIG_B2_TYPE:\s*b2/)
+  expect(y).not.toMatch(/\bR2_|r2\.cloudflarestorage/)
   // psql errors go to stderr (the log): never let them carry row values or context.
   for (const cmd of psqlCommands(y)) {
     expect(cmd).toMatch(/-v VERBOSITY=sqlstate/)
@@ -61,6 +64,11 @@ describe('backup workflow', () => {
     expect(y).not.toMatch(/AGE_SECRET_KEY/)
   })
 
+  it('uploads with the read/write B2 key', () => {
+    expect(y).toMatch(/secrets\.B2_KEY_ID\b/)
+    expect(y).toMatch(/secrets\.B2_APPLICATION_KEY\b/)
+  })
+
   it('backs up all five storage buckets', () => {
     for (const b of bucketNames()) expect(y).toContain(b)
   })
@@ -91,8 +99,9 @@ describe('restore drill workflow', () => {
 
   it('never touches production', () => {
     expect(y).not.toMatch(/SUPABASE_DB_URL|SUPABASE_S3_/)
-    expect(y).not.toMatch(/secrets\.R2_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)\b/) // read-only R2 key only
-    expect(y).toMatch(/R2_READ_ACCESS_KEY_ID/)
+    expect(y).not.toMatch(/secrets\.B2_(KEY_ID|APPLICATION_KEY)\b/) // read-only B2 key only
+    expect(y).toMatch(/secrets\.B2_READ_KEY_ID\b/)
+    expect(y).toMatch(/secrets\.B2_READ_APPLICATION_KEY\b/)
   })
 
   it('verifies the archive and compares against the manifest within the RTO', () => {

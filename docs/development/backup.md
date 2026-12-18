@@ -24,11 +24,15 @@ này.
    kiểm tra checksum vì Ubuntu chỉ có 1.1. Cất `zeno-backup.key` vào password manager và một bản offline; xoá file trên
    đĩa. Dán public key (một dòng `age1pq1...`) thay toàn bộ nội dung
    `ops/backup/age-recipient.txt`, commit qua PR.
-3. **Cloudflare R2:** tạo bucket riêng (ví dụ `zeno-house-backup`), không bật public access.
-   - Lifecycle rules: prefix `daily/` xoá sau 14 ngày, `weekly/` sau 56 ngày, `monthly/` sau 186
-     ngày.
-   - Bucket lock (nếu tài khoản có): giữ tối thiểu 14 ngày cho toàn bucket.
-   - Hai API token "Object Read & Write" và "Object Read only", **chỉ áp cho bucket này**.
+3. **Backblaze B2** (tài khoản vùng US East):
+   - **Buckets → Create a Bucket:** tên `zeno-house-backup`, Files **Private**, Default
+     Encryption **Enable**, **Object Lock: Enable** (chỉ bật được lúc tạo). Sau khi tạo: Object
+     Lock → Default Retention Policy **Governance**, **14 days**.
+   - **Lifecycle Settings → Use custom lifecycle rules**, ba dòng (file name prefix / days till
+     hide / days till delete): `daily/` 14 / 1, `weekly/` 56 / 1, `monthly/` 186 / 1.
+   - **Application Keys → Add a New Application Key**, hai lần, đều *Allow access to Bucket(s)*
+     `zeno-house-backup`: key `zeno-backup-write` (**Read and Write**) và `zeno-backup-read`
+     (**Read Only**). B2 chỉ hiện `applicationKey` một lần.
 4. **Supabase:**
    - Chuỗi kết nối: Project Settings → Database → Connection string → **Session pooler**
      (cổng 5432).
@@ -40,19 +44,18 @@ này.
    | `SUPABASE_DB_URL` | chuỗi session pooler |
    | `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | từ mục 4 |
    | `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | access key Storage |
-   | `R2_ACCOUNT_ID`, `R2_BUCKET` | ID tài khoản Cloudflare, tên bucket |
-   | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | token Read & Write |
+   | `B2_BUCKET` | `zeno-house-backup` |
+   | `B2_KEY_ID`, `B2_APPLICATION_KEY` | key `zeno-backup-write` |
 
 6. **GitHub → Settings → Environments → New environment `restore-drill`:**
    - Required reviewers: chủ dự án.
    - Deployment branches and tags: **Selected branches** → `main`, `develop`.
    - Environment secrets: `AGE_SECRET_KEY` (dòng `AGE-SECRET-KEY-PQ-1...` trong file khoá),
-     `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY` (token Read
-     only).
+     `B2_BUCKET`, `B2_READ_KEY_ID`, `B2_READ_APPLICATION_KEY` (key `zeno-backup-read`).
 
 ## 2. Chạy và kiểm tra
 
-- Chạy tay: Actions → **Backup** → Run workflow (nhánh `develop` hoặc `main`). Kỳ vọng job xanh, R2
+- Chạy tay: Actions → **Backup** → Run workflow (nhánh `develop` hoặc `main`). Kỳ vọng job xanh, B2
   có `daily/zeno-backup-YYYYMMDD.tar.zst.age` và `.sha256`.
 - Tập khôi phục: Actions → **Backup restore drill** → Run workflow, duyệt environment. Kỳ vọng mọi
   dòng `PASS`, có `counts.auth.users` và `counts.auth.identities`, thời gian dưới 240 phút.
@@ -71,7 +74,7 @@ này.
 
 Chỉ làm khi đã quyết định khôi phục; dừng mọi ghi vào hệ thống trước (tạm tắt app trên Vercel).
 
-1. Tải bản cần dùng và file `.sha256` từ R2; `sha256sum -c <tên>.sha256`.
+1. Tải bản cần dùng và file `.sha256` từ B2 (web hoặc `rclone`); `sha256sum -c <tên>.sha256`.
 2. Giải mã: `age -d -i zeno-backup.key <tên>.tar.zst.age | zstd -d | tar -x -C restore/`.
 3. Chọn đích: **project Supabase mới** (an toàn hơn, đổi URL/key trên Vercel sau) hoặc project cũ
    sau khi đã chắc chắn dữ liệu hiện tại không dùng được.

@@ -24,6 +24,10 @@ YAML.
 
 **Spec:** [design.md](./design.md)
 
+> **18/12/2026:** sau khi thực thi, chủ dự án đổi kho từ Cloudflare R2 sang Backblaze B2. Các
+> chỗ ghi R2 dưới đây là lịch sử; secret và thao tác hiện hành nằm trong design §5.4 và
+> [runbook](../../development/backup.md).
+
 ## Ràng buộc chung
 
 - Repo public: log, artifact, cache không chứa dữ liệu chưa mã hoá, số dòng hay số tiền.

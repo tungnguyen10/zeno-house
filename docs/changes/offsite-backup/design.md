@@ -52,14 +52,14 @@ và phải được chứng minh khôi phục được **trước** khi chạy E
   pooler** (cổng 5432).
 - Postgres 17 (`supabase/config.toml`); công cụ dump phải cùng major version.
 - Không chạy container trên máy của chủ dự án (AGENTS.md); Docker trên runner GitHub thì được.
-- Gói Cloudflare R2 miễn phí: 10 GB, không phí egress.
+- Backblaze B2 (tài khoản vùng US East): 10 GB miễn phí; tải về miễn phí trong hạn mức hằng ngày.
 
 ## 4. Các hướng đã cân nhắc
 
 | Hướng | Được | Mất |
 | --- | --- | --- |
 | A. Nâng Supabase Pro | Backup DB hằng ngày giữ 7 ngày, không phải code | ~25 USD/tháng; không gồm file Storage; khôi phục thường là đè lên chính project nên khó tập khôi phục độc lập |
-| **B. GitHub Actions → R2 (chọn)** | Miễn phí; gồm cả Storage; mã hoá phía client; tập khôi phục được | Khoảng 1 ngày làm; chủ dự án tạo tài khoản R2 và nhập secret |
+| **B. GitHub Actions → kho ngoài (chọn; R2, sau đổi sang Backblaze B2)** | Miễn phí; gồm cả Storage; mã hoá phía client; tập khôi phục được | Khoảng 1 ngày làm; chủ dự án tạo tài khoản R2 và nhập secret |
 | C. Cron trên Mac của chủ dự án | Dễ nhất | Chỉ chạy khi máy bật; bản backup nằm trên máy dùng hằng ngày |
 
 Chủ dự án chọn **B** ngày 18/12/2026.
@@ -80,8 +80,8 @@ Chủ dự án chọn **B** ngày 18/12/2026.
 - **Storage:** `rclone` đọc qua endpoint S3 của Supabase Storage, sao năm bucket về thư mục tạm.
 - **Đóng gói:** `tar` + `zstd`, rồi `age -r <public key>`. Tên `zeno-backup-YYYYMMDD.tar.zst.age`,
   kèm file `.sha256`. Thư mục tạm bị xoá cuối job, kể cả khi lỗi.
-- **Tải lên R2:** luôn ghi vào `daily/`; thêm `weekly/` vào Chủ nhật, `monthly/` vào ngày 1.
-- **Giữ bản:** dùng lifecycle rule của bucket R2 theo prefix: `daily/` 14 ngày, `weekly/` 56 ngày,
+- **Tải lên B2:** luôn ghi vào `daily/`; thêm `weekly/` vào Chủ nhật, `monthly/` vào ngày 1.
+- **Giữ bản:** dùng lifecycle rule của bucket B2 theo prefix (ẩn sau N ngày, xoá 1 ngày sau đó): `daily/` 14 ngày, `weekly/` 56 ngày,
   `monthly/` 186 ngày. Không viết code xoá.
 - **Log:** chỉ in tên file, kích thước, số file mỗi bucket, thời gian. Không `set -x` trên bước
   có secret; không upload artifact.
@@ -97,7 +97,7 @@ Chủ dự án chọn **B** ngày 18/12/2026.
 - Chạy tay và chạy tự động ngày 2 mỗi tháng. Gắn GitHub Environment `restore-drill` có
   **người duyệt bắt buộc** là chủ dự án; private key `age` là secret của environment này
   (xem §8, mục chờ chủ dự án xác nhận).
-- Các bước: tải bản mới nhất từ R2, kiểm tra sha256, giải mã, `supabase start` trên runner
+- Các bước: tải bản mới nhất từ B2, kiểm tra sha256, giải mã, `supabase start` trên runner
   (Docker của runner, không phải máy chủ dự án), nạp roles → schema → data, kiểm tra số file
   Storage.
 - Đối chiếu DB vừa khôi phục với `manifest.json` trong gói: số dòng từng bảng khớp chính xác,
@@ -112,14 +112,13 @@ Chủ dự án chọn **B** ngày 18/12/2026.
 | Secret | Dùng cho |
 | --- | --- |
 | `SUPABASE_DB_URL` | Chuỗi session pooler, cổng 5432 |
-| `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | Đọc Storage |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Ghi R2 |
-| `AGE_SECRET_KEY` (chỉ trong environment `restore-drill`) | Giải mã khi tập khôi phục |
+| `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | Đọc Storage |
+| `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY` | Ghi B2 (key Read and Write) |
+| `AGE_SECRET_KEY`, `B2_BUCKET`, `B2_READ_KEY_ID`, `B2_READ_APPLICATION_KEY` (chỉ trong environment `restore-drill`) | Giải mã và đọc B2 khi tập khôi phục |
 
-R2 không có token chỉ ghi: key của job backup là "Object Read & Write" giới hạn trong bucket backup;
-key của job tập khôi phục là "Object Read only" trên cùng bucket. Lộ key backup thì chỉ đọc được
-file đã mã hoá nhưng xoá được bản backup, nên bật bucket lock của R2 (giữ tối thiểu 14 ngày) nếu
-tài khoản hỗ trợ; người làm xác nhận khi dựng.
+Key B2 của job backup là "Read and Write" chỉ trên bucket backup; key của job tập khôi phục là
+"Read Only". Bucket bật Object Lock (Governance, 14 ngày) nên lộ key backup cũng không xoá được bản
+trong 14 ngày gần nhất; chỉ khoá master của chủ dự án mới vượt được Governance.
 
 ### 5.5 Bảo mật
 
@@ -136,7 +135,7 @@ tài khoản hỗ trợ; người làm xác nhận khi dựng.
 
 ### 5.6 Tài liệu
 
-- Runbook `docs/development/backup.md`: tạo khoá, tạo bucket R2 và lifecycle rule, nhập secret,
+- Runbook `docs/development/backup.md`: tạo khoá, tạo bucket B2 và lifecycle rule, nhập secret,
   chạy tay, quy trình khôi phục production từng bước (vào project mới hoặc vào chính project),
   cách nhập lại secret Vault sau khi khôi phục.
 - Cập nhật V2: D-01 (quyết định mới), R-013 (đóng sau lần tập khôi phục đầu tiên PASS), S6,
@@ -161,11 +160,12 @@ tài khoản hỗ trợ; người làm xác nhận khi dựng.
 
 ## 8. Quyết định của chủ dự án và các lựa chọn do người thiết kế đề xuất
 
-- **Chủ dự án quyết (18/12/2026):** hướng B; Playwright chạy trên toà QA của production sau khi
+- **Chủ dự án quyết (18/12/2026):** hướng B; sau đó cùng ngày đổi kho từ Cloudflare R2 sang
+  **Backblaze B2** (vùng US East), workflow dùng backend `b2` của `rclone`; Playwright chạy trên toà QA của production sau khi
   có backup.
 - **Chủ dự án quyết (18/12/2026):** private key nằm trong secret của environment `restore-drill`
   có người duyệt bắt buộc và giới hạn nhánh (§5.5). Không chọn: chủ dự án tự giải mã và tập khôi
   phục trên máy (cần Docker trên máy).
-- **Lựa chọn của người thiết kế:** giờ chạy 02:00 VN; R2 lifecycle thay vì code xoá; manifest
-  nằm trong gói mã hoá; tách key R2 cho backup và cho tập khôi phục; dùng role `postgres` qua pooler để dump (đơn giản nhất
+- **Lựa chọn của người thiết kế:** giờ chạy 02:00 VN; lifecycle của kho thay vì code xoá; manifest
+  nằm trong gói mã hoá; tách key B2 cho backup và cho tập khôi phục; dùng role `postgres` qua pooler để dump (đơn giản nhất
   để đọc được cả schema `auth`; một role chỉ đọc riêng có thể làm sau nếu dump được đầy đủ).
