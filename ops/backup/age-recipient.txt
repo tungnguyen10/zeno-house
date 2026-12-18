@@ -1,0 +1,2 @@
+# PLACEHOLDER: the owner replaces this line with the age public key (age1...) in Task 5.
+# While no key is present, `age -R` fails and the backup job stops before uploading anything.
