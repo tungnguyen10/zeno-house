@@ -1,0 +1,112 @@
+# Monthly restore drill: decrypt the latest backup, restore it into a throwaway Supabase stack on the
+# runner and compare it with the manifest stored in the backup. Never connects to production.
+# Gated by the `restore-drill` environment (required reviewer, main/develop only), which holds the
+# age private key. The repository is public: the log shows only PASS/FAIL per key and the duration.
+name: Backup restore drill
+
+on:
+  schedule:
+    - cron: '0 20 2 * *' # 03:00 Vietnam time on the 2nd
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: 'Object path in the bucket, e.g. daily/zeno-backup-20261220.tar.zst.age (default: latest daily)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240 # RTO 4 hours
+    environment: restore-drill
+    env:
+      WORK: ${{ runner.temp }}/drill
+      STACK: ${{ runner.temp }}/stack
+      LOCAL_DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age rclone zstd >/dev/null
+          echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Download and verify archive
+        env:
+          ARCHIVE: ${{ inputs.archive }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
+        run: |
+          mkdir -p "$WORK"
+          if [ -z "$ARCHIVE" ]; then
+            ARCHIVE="daily/$(rclone lsf "r2:$R2_BUCKET/daily/" --include '*.age' | sort | tail -n 1)"
+          fi
+          case "$ARCHIVE" in *.age) ;; *) echo "no archive found"; exit 1 ;; esac
+          NAME=$(basename "$ARCHIVE")
+          rclone copyto "r2:$R2_BUCKET/$ARCHIVE" "$WORK/$NAME" --quiet
+          rclone copyto "r2:$R2_BUCKET/$ARCHIVE.sha256" "$WORK/$NAME.sha256" --quiet
+          (cd "$WORK" && sha256sum -c "$NAME.sha256")
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Decrypt
+        env:
+          AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$AGE_SECRET_KEY" > "$WORK/key.txt"
+          mkdir -p "$WORK/restore"
+          age -d -i "$WORK/key.txt" "$WORK/$NAME" | zstd -q -d | tar -x -C "$WORK/restore"
+          rm -f "$WORK/key.txt" "$WORK/$NAME"
+
+      - name: Start a throwaway Supabase stack
+        run: |
+          mkdir -p "$STACK"
+          cd "$STACK"
+          supabase init --force >/dev/null
+          supabase start >/dev/null
+
+      - name: Restore
+        run: |
+          psql -X -q --single-transaction -v ON_ERROR_STOP=1 \
+            -f "$WORK/restore/db/roles.sql" \
+            -f "$WORK/restore/db/schema.sql" \
+            -c 'SET session_replication_role = replica' \
+            -f "$WORK/restore/db/data.sql" \
+            "$LOCAL_DB" >/dev/null
+
+      - name: Compare with manifest
+        run: |
+          psql -X -q -At -v ON_ERROR_STOP=1 -f scripts/backup/manifest.sql > "$WORK/actual.json" "$LOCAL_DB"
+          node -e '
+            const fs = require("node:fs"); const path = require("node:path");
+            const root = process.argv[1]; const file = process.argv[2];
+            const count = dir => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter(e => e.isFile()).length;
+            const m = JSON.parse(fs.readFileSync(file, "utf8"));
+            m.storage = Object.fromEntries(fs.readdirSync(path.join(root, "storage")).map(b => [b, count(path.join(root, "storage", b))]));
+            fs.writeFileSync(file, JSON.stringify(m));
+          ' "$WORK/restore" "$WORK/actual.json"
+          node scripts/backup/compare-manifest.mjs "$WORK/restore/manifest.json" "$WORK/actual.json"
+
+      - name: Report duration
+        run: echo "restore drill for $NAME took $(( ($(date +%s) - STARTED) / 60 )) minutes"
+
+      - name: Remove key, plaintext and stack
+        if: always()
+        run: |
+          rm -rf "$WORK"
+          if [ -d "$STACK/supabase" ]; then (cd "$STACK" && supabase stop --no-backup) || true; fi
+          rm -rf "$STACK"

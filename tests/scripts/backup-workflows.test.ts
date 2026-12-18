@@ -54,3 +54,31 @@ describe('backup workflow', () => {
     expect(y).not.toMatch(/cat [^\n]*manifest\.json/)
   })
 })
+
+describe('restore drill workflow', () => {
+  const y = readFileSync('.github/workflows/backup-restore-drill.yml', 'utf8')
+
+  it('is hardened', () => assertHardened(y))
+
+  it('is gated by the restore-drill environment and runs monthly', () => {
+    expect(y).toMatch(/environment:\s*restore-drill/)
+    expect(y).toMatch(/cron:\s*'0 20 2 \* \*'/)
+  })
+
+  it('never touches production', () => {
+    expect(y).not.toMatch(/SUPABASE_DB_URL|SUPABASE_S3_/)
+    expect(y).not.toMatch(/secrets\.R2_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)\b/) // read-only R2 key only
+    expect(y).toMatch(/R2_READ_ACCESS_KEY_ID/)
+  })
+
+  it('verifies the archive and compares against the manifest within the RTO', () => {
+    expect(y).toMatch(/sha256sum -c/)
+    expect(y).toMatch(/compare-manifest\.mjs/)
+    expect(y).toMatch(/psql -X -q -At -v ON_ERROR_STOP=1 -f scripts\/backup\/manifest\.sql > /)
+    expect(y).toMatch(/timeout-minutes:\s*240/)
+  })
+
+  it('removes the private key and plaintext even on failure', () => {
+    expect(y).toMatch(/if:\s*always\(\)[\s\S]*rm -rf[\s\S]*supabase stop --no-backup/)
+  })
+})
