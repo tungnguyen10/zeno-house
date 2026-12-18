@@ -34,6 +34,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
   const results = compareManifest(read(expectedPath), read(actualPath))
-  for (const { key, ok } of results) console.log(`${key} ${ok ? 'PASS' : 'FAIL'}`)
+  for (const { key, ok } of results) process.stdout.write(`${key} ${ok ? 'PASS' : 'FAIL'}\n`)
   process.exit(results.every(r => r.ok) ? 0 : 1)
 }

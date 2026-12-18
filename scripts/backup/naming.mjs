@@ -28,6 +28,5 @@ export function backupPrefixes(now) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const now = new Date()
-  console.log(`name=${archiveName(now)}`)
-  console.log(`prefixes=${backupPrefixes(now).join(',')}`)
+  process.stdout.write(`name=${archiveName(now)}\nprefixes=${backupPrefixes(now).join(',')}\n`)
 }
