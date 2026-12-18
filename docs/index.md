@@ -28,7 +28,7 @@ One documentation root, one specification source, one execution workflow. The re
 
 - [Architecture](./architecture/rules.md), [API](./architecture/api.md), [database](./architecture/database.md), [auth and permissions](./architecture/auth-permissions.md).
 - [Features](./features/contracts.md), [monthly billing](./features/billing.md), [tenant portal](./features/tenant-portal.md), [AI assistant](./features/ai-billing-assistant.md).
-- [Testing](./development/testing.md), [SQL/cloud rollout](./development/local-setup.md), [user guide](./user-guide/README.md), [UI design system](./ui-patterns/design-system.md).
+- [Testing](./development/testing.md), [SQL/cloud rollout](./development/local-setup.md), [backup](./development/backup.md), [user guide](./user-guide/README.md), [UI design system](./ui-patterns/design-system.md).
 
 ## Ownership
 
