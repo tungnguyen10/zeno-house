@@ -1,0 +1,112 @@
+# Nightly encrypted backup of the production database and Storage to Cloudflare R2.
+# Design: docs/changes/offsite-backup/design.md. Runbook: docs/development/backup.md.
+# The repository is public: never print dump content, row counts or amounts in this log.
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 19 * * *' # 02:00 Vietnam time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# An explicit `shell: bash` runs steps with pipefail (the implicit default is `bash -e` only).
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      WORK: ${{ runner.temp }}/backup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age rclone zstd >/dev/null
+
+      - name: Name the archive
+        id: naming
+        run: node scripts/backup/naming.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Dump database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p "$WORK/db"
+          # Outside the repository, so supabase/config.toml (and its env() references) is not loaded.
+          cd "$WORK"
+          supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f "$WORK/db/roles.sql" >/dev/null
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$WORK/db/schema.sql" >/dev/null
+          supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f "$WORK/db/data.sql" >/dev/null
+
+      - name: Read production sums and object counts
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/manifest.sql > "$WORK/manifest.json" "$SUPABASE_DB_URL"
+
+      - name: Copy Storage buckets
+        env:
+          RCLONE_CONFIG_SUPA_TYPE: s3
+          RCLONE_CONFIG_SUPA_PROVIDER: Other
+          RCLONE_CONFIG_SUPA_FORCE_PATH_STYLE: 'true'
+          RCLONE_CONFIG_SUPA_ENDPOINT: ${{ secrets.SUPABASE_S3_ENDPOINT }}
+          RCLONE_CONFIG_SUPA_REGION: ${{ secrets.SUPABASE_S3_REGION }}
+          RCLONE_CONFIG_SUPA_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_SUPA_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          for bucket in contract-documents user-avatars building-invoice-assets tenant-documents tenant-id-images; do
+            mkdir -p "$WORK/storage/$bucket"
+            rclone copy "supa:$bucket" "$WORK/storage/$bucket" --quiet
+            echo "copied $bucket"
+          done
+
+      - name: Build the expected manifest
+        run: node scripts/backup/finalize-manifest.mjs expected "$WORK"
+
+      - name: Compress and encrypt
+        env:
+          NAME: ${{ steps.naming.outputs.name }}
+        run: |
+          mkdir -p "$WORK/out"
+          tar -C "$WORK" -cf - db storage manifest.json | zstd -q -T0 -10 | age -R ops/backup/age-recipient.txt -o "$WORK/out/$NAME"
+          (cd "$WORK/out" && sha256sum "$NAME" > "$NAME.sha256")
+          rm -rf "$WORK/db" "$WORK/storage" "$WORK/manifest.json"
+          echo "archive $NAME $(du -h "$WORK/out/$NAME" | cut -f1)"
+
+      - name: Upload to R2
+        env:
+          NAME: ${{ steps.naming.outputs.name }}
+          PREFIXES: ${{ steps.naming.outputs.prefixes }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          for prefix in ${PREFIXES//,/ }; do
+            rclone copyto "$WORK/out/$NAME" "r2:$R2_BUCKET/$prefix/$NAME" --quiet
+            rclone copyto "$WORK/out/$NAME.sha256" "r2:$R2_BUCKET/$prefix/$NAME.sha256" --quiet
+            echo "uploaded $prefix/$NAME"
+          done
+
+      - name: Remove working files
+        if: always()
+        run: rm -rf "$WORK"
