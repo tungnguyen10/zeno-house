@@ -33,3 +33,9 @@ logs
 
 # Superpowers brainstorm mockups
 .superpowers/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Stray tool output
+typecheck_output.txt
