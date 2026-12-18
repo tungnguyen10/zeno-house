@@ -129,6 +129,11 @@ describe('restore drill workflow', () => {
     expect(y).toMatch(/timeout-minutes:\s*240/)
   })
 
+  it('adds the PostgreSQL apt repository before installing psql 17', () => {
+    // ubuntu-latest only ships postgresql-client-16; version 17 comes from apt.postgresql.org.
+    expect(y).toMatch(/apt\.postgresql\.org\.sh -y[\s\S]*apt-get install[^\n]*postgresql-client-17/)
+  })
+
   it('removes the private key and plaintext even on failure', () => {
     expect(y).toMatch(/if:\s*always\(\)[\s\S]*rm -rf[\s\S]*supabase stop --no-backup/)
   })

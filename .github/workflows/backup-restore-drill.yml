@@ -47,6 +47,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           # psql 17 understands the \restrict lines that recent pg_dump 17 writes into dumps.
+          # ubuntu-latest only ships postgresql-client-16, so add the official apt.postgresql.org repository.
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -qq rclone zstd postgresql-client-17 >/dev/null
           # age >= 1.3 is needed for the post-quantum (age1pq1) recipient; Ubuntu ships 1.1.
           cd "$RUNNER_TEMP"
