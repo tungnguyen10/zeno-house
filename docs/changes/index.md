@@ -20,6 +20,7 @@
 - [settings-redesign](./settings-redesign/design.md) — unified Settings area (personal, administration, building settings entry) with vertical nav, user detail drawer and page polish; implemented and verified (admin browser QA; owner/manager sessions open), capabilities promoted — see [verification](./settings-redesign/verification.md).
 
 - [harden-event-audit](./harden-event-audit/verification.md) — 12/16 tasks; atomic DB audit/contract correlation and durable cross-system intent remain incomplete.
+- [offsite-backup](./offsite-backup/index.md) — backup hằng đêm DB production và năm bucket Storage, mã hoá `age`, lưu Cloudflare R2, kèm workflow tập khôi phục; đóng R-013/S6, mở khoá P10-3; thiết kế đã duyệt 18/12/2026.
 - [zeno-house-v2-optimization](./zeno-house-v2-optimization/index.md) — Phase 00 standards, commit-pinned 2026-12-03 baseline, workflow/ownership, safety risks, regression and master roadmap 00–10; [single checklist](./zeno-house-v2-optimization/implementation-plan.md) and [verification](./zeno-house-v2-optimization/verification.md). Docs preparation does not mean phase acceptance or safety remediation.
 - [tenant-v2](./tenant-v2/spec-and-implementation-plan.md) — Original umbrella specification; Quick Create is now merged, Claude autofill merged behind flag. Review individual change verification records instead of treating the entire design as unimplemented.
 
