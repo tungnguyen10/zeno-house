@@ -27,10 +27,14 @@ jobs:
     timeout-minutes: 240 # RTO 4 hours
     environment: restore-drill
     env:
-      WORK: ${{ runner.temp }}/drill
-      STACK: ${{ runner.temp }}/stack
       LOCAL_DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     steps:
+      # `runner.temp` is not available in job-level env, so derive the paths in the first step.
+      - name: Set working paths
+        run: |
+          echo "WORK=$RUNNER_TEMP/drill" >> "$GITHUB_ENV"
+          echo "STACK=$RUNNER_TEMP/stack" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

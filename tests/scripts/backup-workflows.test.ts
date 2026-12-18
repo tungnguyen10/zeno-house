@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 
 // The repository is public: these properties keep secrets and unencrypted data out of reach.
 function assertHardened(y: string) {
@@ -27,6 +28,22 @@ function assertHardened(y: string) {
   for (const cmd of psqlCommands(y)) {
     expect(cmd).toMatch(/-v VERBOSITY=sqlstate/)
     expect(cmd).toMatch(/-v SHOW_CONTEXT=never/)
+  }
+  assertJobEnvContexts(y)
+}
+
+// GitHub refuses to parse a workflow whose job-level `env` uses a context it does not offer there
+// (for example `runner.temp`), and then neither the schedule nor "Run workflow" works.
+const JOB_ENV_CONTEXTS = ['github', 'needs', 'strategy', 'matrix', 'vars', 'secrets', 'inputs']
+function assertJobEnvContexts(y: string) {
+  const wf = parse(y) as { env?: Record<string, unknown>, jobs: Record<string, { env?: Record<string, unknown> }> }
+  const envs = [wf.env ?? {}, ...Object.values(wf.jobs).map(j => j.env ?? {})]
+  for (const env of envs) {
+    for (const value of Object.values(env)) {
+      for (const m of String(value).matchAll(/\$\{\{\s*([a-z_]+)/g)) {
+        expect(JOB_ENV_CONTEXTS).toContain(m[1])
+      }
+    }
   }
 }
 
