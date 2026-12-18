@@ -1,0 +1,116 @@
+# Monthly restore drill: decrypt the latest backup, restore it into a throwaway Supabase stack on the
+# runner and compare it with the manifest stored in the backup. Never connects to production.
+# Gated by the `restore-drill` environment (required reviewer, main/develop only), which holds the
+# age private key. The repository is public: the log shows only PASS/FAIL per key and the duration.
+name: Backup restore drill
+
+on:
+  schedule:
+    - cron: '0 20 2 * *' # 03:00 Vietnam time on the 2nd
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: 'Object path in the bucket, e.g. daily/zeno-backup-20261220.tar.zst.age (default: latest daily)'
+        required: false
+
+permissions:
+  contents: read
+
+# An explicit `shell: bash` runs steps with pipefail (the implicit default is `bash -e` only).
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240 # RTO 4 hours
+    environment: restore-drill
+    env:
+      WORK: ${{ runner.temp }}/drill
+      STACK: ${{ runner.temp }}/stack
+      LOCAL_DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          # psql 17 understands the \restrict lines that recent pg_dump 17 writes into dumps.
+          sudo apt-get install -y -qq rclone zstd postgresql-client-17 >/dev/null
+          # age >= 1.3 is needed for the post-quantum (age1pq1) recipient; Ubuntu ships 1.1.
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age-v1.4.0-linux-amd64.tar.gz" | sha256sum -c --quiet
+          tar -xzf age-v1.4.0-linux-amd64.tar.gz
+          sudo install -m 0755 age/age /usr/local/bin/age
+          rm -rf age age-v1.4.0-linux-amd64.tar.gz
+          age --version
+          echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Download and verify archive
+        env:
+          ARCHIVE: ${{ inputs.archive }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          RCLONE_CONFIG_B2_TYPE: b2
+          RCLONE_CONFIG_B2_ACCOUNT: ${{ secrets.B2_READ_KEY_ID }}
+          RCLONE_CONFIG_B2_KEY: ${{ secrets.B2_READ_APPLICATION_KEY }}
+        run: |
+          mkdir -p "$WORK"
+          if [ -z "$ARCHIVE" ]; then
+            ARCHIVE="daily/$(rclone lsf "b2:$B2_BUCKET/daily/" --include '*.age' | sort | tail -n 1)"
+          fi
+          case "$ARCHIVE" in *.age) ;; *) echo "no archive found"; exit 1 ;; esac
+          NAME=$(basename "$ARCHIVE")
+          rclone copyto "b2:$B2_BUCKET/$ARCHIVE" "$WORK/$NAME" --quiet
+          rclone copyto "b2:$B2_BUCKET/$ARCHIVE.sha256" "$WORK/$NAME.sha256" --quiet
+          (cd "$WORK" && sha256sum -c "$NAME.sha256")
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Decrypt
+        env:
+          AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$AGE_SECRET_KEY" > "$WORK/key.txt"
+          mkdir -p "$WORK/restore"
+          age -d -i "$WORK/key.txt" "$WORK/$NAME" | zstd -q -d | tar -x -C "$WORK/restore"
+          rm -f "$WORK/key.txt" "$WORK/$NAME"
+
+      - name: Start a throwaway Supabase stack
+        run: |
+          mkdir -p "$STACK"
+          cd "$STACK"
+          supabase init --force >/dev/null
+          supabase start >/dev/null
+
+      - name: Restore
+        run: |
+          psql -X -q --single-transaction -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never \
+            -f "$WORK/restore/db/roles.sql" \
+            -f "$WORK/restore/db/schema.sql" \
+            -c 'SET session_replication_role = replica' \
+            -f "$WORK/restore/db/data.sql" \
+            "$LOCAL_DB" >/dev/null
+
+      - name: Compare with manifest
+        run: |
+          psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/manifest.sql > "$WORK/actual.json" "$LOCAL_DB"
+          node scripts/backup/finalize-manifest.mjs actual "$WORK/restore" "$WORK/actual.json"
+          node scripts/backup/compare-manifest.mjs "$WORK/restore/manifest.json" "$WORK/actual.json"
+
+      - name: Report duration
+        run: echo "restore drill for $NAME took $(( ($(date +%s) - STARTED) / 60 )) minutes"
+
+      - name: Remove key, plaintext and stack
+        if: always()
+        run: |
+          rm -rf "$WORK"
+          if [ -d "$STACK/supabase" ]; then (cd "$STACK" && supabase stop --no-backup) || true; fi
+          rm -rf "$STACK"
