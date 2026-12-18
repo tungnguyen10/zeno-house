@@ -72,7 +72,7 @@ YAML.
   `node scripts/backup/naming.mjs` in hai dòng `name=<archiveName>` và
   `prefixes=<daily,weekly,...>` cho `$GITHUB_OUTPUT`.
 
-- [ ] **Bước 1: Viết test đỏ**
+- [x] **Bước 1: Viết test đỏ**
 
 ```ts
 it('uses Vietnam date across the UTC boundary', () => {
@@ -91,11 +91,11 @@ it('Sunday the 1st gets all three', () => {
 })
 ```
 
-- [ ] **Bước 2:** `npx vitest run tests/scripts/backup-naming.test.ts` → FAIL (module chưa có).
-- [ ] **Bước 3:** Viết `scripts/backup/naming.mjs`: cộng 7 giờ vào epoch rồi đọc bằng các hàm
+- [x] **Bước 2:** `npx vitest run tests/scripts/backup-naming.test.ts` → FAIL (module chưa có).
+- [x] **Bước 3:** Viết `scripts/backup/naming.mjs`: cộng 7 giờ vào epoch rồi đọc bằng các hàm
   `getUTC*`; không dùng `Intl` hay thư viện ngày. CLI chỉ chạy khi file được gọi trực tiếp.
-- [ ] **Bước 4:** Chạy lại → PASS.
-- [ ] **Bước 5: Commit** `feat(backup): archive naming and retention prefixes`.
+- [x] **Bước 4:** Chạy lại → PASS.
+- [x] **Bước 5: Commit** `feat(backup): archive naming and retention prefixes`.
 
 ### Task 2: Manifest SQL và so sánh khi tập khôi phục
 
@@ -115,7 +115,7 @@ it('Sunday the 1st gets all three', () => {
   của cả hai bên trong `counts`, `sums`, `storage`, có tiền tố `counts.`/`sums.`/`storage.`, sắp xếp); CLI `node scripts/backup/compare-manifest.mjs <expected.json>
   <actual.json>` in mỗi dòng `<key> PASS|FAIL`, exit 1 nếu có FAIL.
 
-- [ ] **Bước 1: Viết test đỏ**
+- [x] **Bước 1: Viết test đỏ**
 
 ```ts
 it('fails a table missing on either side', () => {
@@ -144,11 +144,11 @@ it('manifest.sql is read-only and covers the required sums', () => {
 })
 ```
 
-- [ ] **Bước 2:** `npx vitest run tests/scripts/backup-manifest.test.ts` → FAIL.
-- [ ] **Bước 3:** Viết `compare-manifest.mjs` và `manifest.sql`. Bọc truy vấn trong
+- [x] **Bước 2:** `npx vitest run tests/scripts/backup-manifest.test.ts` → FAIL.
+- [x] **Bước 3:** Viết `compare-manifest.mjs` và `manifest.sql`. Bọc truy vấn trong
   `begin transaction read only; ... ; rollback;` để chắc chắn không ghi.
-- [ ] **Bước 4:** Chạy lại → PASS.
-- [ ] **Bước 5: Commit** `feat(backup): read-only manifest and drill comparison`.
+- [x] **Bước 4:** Chạy lại → PASS.
+- [x] **Bước 5: Commit** `feat(backup): read-only manifest and drill comparison`.
 
 ### Task 3: Workflow backup
 
@@ -165,7 +165,7 @@ it('manifest.sql is read-only and covers the required sums', () => {
   `SUPABASE_S3_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
   `R2_BUCKET`.
 
-- [ ] **Bước 1: Viết test đỏ** (đọc text YAML, dùng chung cho Task 4 qua hàm
+- [x] **Bước 1: Viết test đỏ** (đọc text YAML, dùng chung cho Task 4 qua hàm
   `assertHardened(text: string)` trong cùng file test):
 
 ```ts
@@ -190,8 +190,8 @@ it('backup dumps the five buckets', () => {
 })
 ```
 
-- [ ] **Bước 2:** `npx vitest run tests/scripts/backup-workflows.test.ts` → FAIL.
-- [ ] **Bước 3:** Viết `backup.yml`: một job `ubuntu-latest`, `timeout-minutes: 60`,
+- [x] **Bước 2:** `npx vitest run tests/scripts/backup-workflows.test.ts` → FAIL.
+- [x] **Bước 3:** Viết `backup.yml`: một job `ubuntu-latest`, `timeout-minutes: 60`,
   `concurrency: { group: backup, cancel-in-progress: false }`. Các bước: checkout → cài Supabase
   CLI, `postgresql-client-17`, `rclone`, `age`, `zstd` → Task 1 CLI ghi output → ba lệnh
   `supabase db dump --db-url "$SUPABASE_DB_URL"` (roles `--role-only`, schema, data
@@ -200,8 +200,8 @@ it('backup dumps the five buckets', () => {
   file cấu hình) → ghép số file mỗi bucket vào khoá `storage` của `manifest.json` (bằng `node`, không in ra) → `tar | zstd | age -R ops/backup/age-recipient.txt` → `sha256sum` → upload vào
   từng prefix → in tên, kích thước, số file mỗi bucket. Bước cuối `if: always()` xoá thư mục làm
   việc. Bước có secret không echo biến.
-- [ ] **Bước 4:** Chạy lại → PASS; `npm run lint` không lỗi.
-- [ ] **Bước 5: Commit** `feat(backup): nightly encrypted backup workflow`.
+- [x] **Bước 4:** Chạy lại → PASS; `npm run lint` không lỗi.
+- [x] **Bước 5: Commit** `feat(backup): nightly encrypted backup workflow`.
 
 ### Task 4: Workflow tập khôi phục
 
@@ -214,7 +214,7 @@ it('backup dumps the five buckets', () => {
 - Secrets (environment `restore-drill`): `AGE_SECRET_KEY`, `R2_ACCOUNT_ID`,
   `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY`, `R2_BUCKET`.
 
-- [ ] **Bước 1: Thêm test đỏ**
+- [x] **Bước 1: Thêm test đỏ**
 
 ```ts
 it('drill workflow is hardened and gated', () => {
@@ -229,16 +229,16 @@ it('drill workflow is hardened and gated', () => {
 })
 ```
 
-- [ ] **Bước 2:** Chạy test → FAIL.
-- [ ] **Bước 3:** Viết workflow: tải bản mới nhất trong `daily/` (hoặc tên truyền qua input
+- [x] **Bước 2:** Chạy test → FAIL.
+- [x] **Bước 3:** Viết workflow: tải bản mới nhất trong `daily/` (hoặc tên truyền qua input
   `archive` của `workflow_dispatch`) → `sha256sum -c` → giải mã với key ghi vào file tạm quyền
   600 → `supabase init` + `supabase start` trên runner → nạp `roles.sql`, `schema.sql`,
   `data.sql` vào DB local bằng `psql -v ON_ERROR_STOP=1` → chạy `manifest.sql` lên DB local →
   `compare-manifest.mjs` → kiểm tra số file mỗi bucket bằng nhau giữa thư mục giải nén và manifest
   (in PASS/FAIL theo tên bucket) → in tổng thời gian. Bước cuối `if: always()` xoá key, dump,
   `supabase stop --no-backup`.
-- [ ] **Bước 4:** Chạy test → PASS.
-- [ ] **Bước 5: Commit** `feat(backup): gated restore drill workflow`.
+- [x] **Bước 4:** Chạy test → PASS.
+- [x] **Bước 5: Commit** `feat(backup): gated restore drill workflow`.
 
 ### Task 5: Runbook, dựng thật và lần chạy đầu (cần chủ dự án)
 
@@ -247,19 +247,19 @@ it('drill workflow is hardened and gated', () => {
 - Modify: `ops/backup/age-recipient.txt`, `docs/development/index.md` (nếu có danh mục),
   `docs/changes/zeno-house-v2-optimization/{implementation-plan.md,risk-register.md,verification.md}`
 
-- [ ] **Bước 1:** Viết runbook theo design §5.6: tạo khoá `age-keygen`, tạo bucket R2, lifecycle
+- [x] **Bước 1:** Viết runbook theo design §5.6: tạo khoá `age-keygen`, tạo bucket R2, lifecycle
   14/56/186 ngày theo prefix, bucket lock 14 ngày nếu có, hai token R2 (Read & Write / Read only,
   chỉ bucket backup), lấy chuỗi session pooler, tạo S3 access key của Supabase Storage, tạo
   environment `restore-drill` (người duyệt bắt buộc, chỉ nhánh `main` và `develop`), nhập secret,
   bật 2FA GitHub, quy trình khôi phục production từng bước, danh sách secret Vault và kiểm tra
   `cron.job` sau khôi phục.
-- [ ] **Bước 2 (chủ dự án):** làm theo runbook; dán public key vào `ops/backup/age-recipient.txt`.
-- [ ] **Bước 3:** Chạy tay `backup.yml` trên `develop`. Kỳ vọng: job xanh; R2 có object
+- [x] **Bước 2 (chủ dự án):** làm theo runbook; dán public key vào `ops/backup/age-recipient.txt`.
+- [x] **Bước 3:** Chạy tay `backup.yml` trên `develop`. Kỳ vọng: job xanh; R2 có object
   `daily/…age` và `.sha256`; log không có số liệu.
-- [ ] **Bước 4:** Chạy tay `backup-restore-drill.yml`, chủ dự án duyệt. Kỳ vọng: mọi dòng PASS,
+- [x] **Bước 4:** Chạy tay `backup-restore-drill.yml`, chủ dự án duyệt. Kỳ vọng: mọi dòng PASS,
   có `counts.auth.users` và `counts.auth.identities`, tổng thời gian dưới 4 giờ. Nếu thiếu hai
   dòng `auth`, sửa lệnh dump data cho có schema `auth` rồi chạy lại Bước 3–4.
-- [ ] **Bước 5:** Ghi `verification.md`: ngày, tên bản, PASS/FAIL, thời gian, commit. Cập nhật V2:
+- [x] **Bước 5:** Ghi `verification.md`: ngày, tên bản, PASS/FAIL, thời gian, commit. Cập nhật V2:
   D-01 theo quyết định 18/12/2026, đóng R-013, tick S6, mở khoá P10-3.
   `npm run knowledge:check` → `OKF structure verified`.
-- [ ] **Bước 6: Commit** `docs(backup): runbook and first verified restore drill`.
+- [x] **Bước 6: Commit** `docs(backup): runbook and first verified restore drill`.

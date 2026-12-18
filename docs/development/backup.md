@@ -64,6 +64,11 @@ này.
   `counts.auth.<bảng>` FAIL. Cách xử lý: nâng `version` của `supabase/setup-cli` trong
   `backup-restore-drill.yml` lên bản mới rồi chạy lại; không nới điều kiện so sánh.
   `auth.schema_migrations` đã được bỏ khỏi manifest vì mỗi phiên bản GoTrue tự ghi bảng này.
+- **Ba điều đã gặp ở lần tập đầu (18/12/2026), đã sửa trong workflow:** `runner.temp` không dùng được
+  trong `env` cấp job; runner chỉ có `postgresql-client-16` nên phải thêm apt.postgresql.org; trên
+  stack tạm, bước nạp phải chạy bằng `supabase_admin` vì `postgres` không sửa được role hệ thống
+  (lỗi `42501` ở `roles.sql`). Secret `B2_BUCKET` của environment phải đúng tên bucket mà key đọc
+  được phép dùng, nếu không B2 báo `you must use bucket ... with this application key`.
 - **Log khi lỗi kết nối** có thể hiện project ref và host pooler (GitHub chỉ che nguyên chuỗi secret).
   Hai giá trị này không phải bí mật; mật khẩu vẫn bị che.
 - Ghi mỗi lần tập vào [verification](../changes/offsite-backup/verification.md).
@@ -78,7 +83,9 @@ Chỉ làm khi đã quyết định khôi phục; dừng mọi ghi vào hệ th�
 2. Giải mã: `age -d -i zeno-backup.key <tên>.tar.zst.age | zstd -d | tar -x -C restore/`.
 3. Chọn đích: **project Supabase mới** (an toàn hơn, đổi URL/key trên Vercel sau) hoặc project cũ
    sau khi đã chắc chắn dữ liệu hiện tại không dùng được.
-4. Nạp DB (theo hướng dẫn backup/restore CLI của Supabase):
+4. Nạp DB (theo hướng dẫn backup/restore CLI của Supabase). Nếu `roles.sql` báo `42501`, role
+   đang dùng không đủ quyền sửa role hệ thống: trên stack local dùng `supabase_admin`, trên cloud
+   làm theo hướng dẫn khôi phục của Supabase cho project mới:
 
    ```bash
    psql --single-transaction -v ON_ERROR_STOP=1 \
