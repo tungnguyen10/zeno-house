@@ -54,6 +54,13 @@ này.
   có `daily/zeno-backup-YYYYMMDD.tar.zst.age` và `.sha256`.
 - Tập khôi phục: Actions → **Backup restore drill** → Run workflow, duyệt environment. Kỳ vọng mọi
   dòng `PASS`, có `counts.auth.users` và `counts.auth.identities`, thời gian dưới 240 phút.
+- **Drill FAIL vì lệch phiên bản GoTrue:** stack tạm dùng GoTrue đi kèm Supabase CLI đã ghim trong
+  workflow. Nếu production có bảng `auth` mà bản local chưa có, bước Restore lỗi hoặc dòng
+  `counts.auth.<bảng>` FAIL. Cách xử lý: nâng `version` của `supabase/setup-cli` trong
+  `backup-restore-drill.yml` lên bản mới rồi chạy lại; không nới điều kiện so sánh.
+  `auth.schema_migrations` đã được bỏ khỏi manifest vì mỗi phiên bản GoTrue tự ghi bảng này.
+- **Log khi lỗi kết nối** có thể hiện project ref và host pooler (GitHub chỉ che nguyên chuỗi secret).
+  Hai giá trị này không phải bí mật; mật khẩu vẫn bị che.
 - Ghi mỗi lần tập vào [verification](../changes/offsite-backup/verification.md).
 - Job lỗi: GitHub gửi email cho người kích hoạt hoặc người sửa workflow gần nhất; kiểm tra
   Actions mỗi tuần cho tới khi đã quen.

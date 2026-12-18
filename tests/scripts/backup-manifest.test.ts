@@ -86,4 +86,13 @@ describe('manifest.sql', () => {
     expect(sql).toMatch(/payment_type/)
     expect(sql).not.toMatch(/reltuples/)
   })
+
+  it('skips auth.schema_migrations, which the dump excludes and each GoTrue version fills itself', () => {
+    expect(sql).toMatch(/not \(t\.table_schema = 'auth' and t\.table_name = 'schema_migrations'\)/)
+  })
+
+  it('records production object counts for the five buckets', () => {
+    expect(sql).toMatch(/'objects'/)
+    expect(sql).toMatch(/from storage\.objects/)
+  })
 })

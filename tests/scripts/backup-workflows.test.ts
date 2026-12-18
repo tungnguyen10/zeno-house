@@ -14,6 +14,18 @@ function assertHardened(y: string) {
   expect(y).not.toMatch(/upload-artifact|actions\/cache|cache:/)
   expect(y).not.toMatch(/set -x|set -o xtrace/)
   expect(y).toMatch(/if:\s*always\(\)[\s\S]*rm -rf/)
+  // Explicit `shell: bash` turns on pipefail; the implicit default is `bash -e` only.
+  expect(y).toMatch(/^defaults:\s*\n\s+run:\s*\n\s+shell:\s*bash\s*$/m)
+  // psql errors go to stderr (the log): never let them carry row values or context.
+  for (const cmd of psqlCommands(y)) {
+    expect(cmd).toMatch(/-v VERBOSITY=sqlstate/)
+    expect(cmd).toMatch(/-v SHOW_CONTEXT=never/)
+  }
+}
+
+function psqlCommands(y: string) {
+  const logical = y.replace(/\\\n\s*/g, ' ').split('\n')
+  return logical.filter(line => /(^|\s)psql\s/.test(line) && !line.trim().startsWith('#'))
 }
 
 function bucketNames() {
@@ -50,8 +62,16 @@ describe('backup workflow', () => {
   })
 
   it('keeps the manifest out of the log', () => {
-    expect(y).toMatch(/psql -X -q -At -v ON_ERROR_STOP=1 -f scripts\/backup\/manifest\.sql > /)
+    expect(y).toMatch(/psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts\/backup\/manifest\.sql > /)
     expect(y).not.toMatch(/cat [^\n]*manifest\.json/)
+  })
+
+  it('derives expected row counts from the dump itself and checks storage was copied', () => {
+    expect(y).toMatch(/node scripts\/backup\/finalize-manifest\.mjs expected "\$WORK"/)
+  })
+
+  it('runs the dump outside the repository so supabase/config.toml is not loaded', () => {
+    expect(y).toMatch(/cd "\$WORK"[\s\S]*supabase db dump/)
   })
 })
 
@@ -74,7 +94,8 @@ describe('restore drill workflow', () => {
   it('verifies the archive and compares against the manifest within the RTO', () => {
     expect(y).toMatch(/sha256sum -c/)
     expect(y).toMatch(/compare-manifest\.mjs/)
-    expect(y).toMatch(/psql -X -q -At -v ON_ERROR_STOP=1 -f scripts\/backup\/manifest\.sql > /)
+    expect(y).toMatch(/psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts\/backup\/manifest\.sql > /)
+    expect(y).toMatch(/node scripts\/backup\/finalize-manifest\.mjs actual "\$WORK\/restore"/)
     expect(y).toMatch(/timeout-minutes:\s*240/)
   })
 

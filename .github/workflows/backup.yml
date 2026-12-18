@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# An explicit `shell: bash` runs steps with pipefail (the implicit default is `bash -e` only).
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: backup
   cancel-in-progress: false
@@ -44,10 +49,16 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           mkdir -p "$WORK/db"
+          # Outside the repository, so supabase/config.toml (and its env() references) is not loaded.
+          cd "$WORK"
           supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f "$WORK/db/roles.sql" >/dev/null
           supabase db dump --db-url "$SUPABASE_DB_URL" -f "$WORK/db/schema.sql" >/dev/null
           supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f "$WORK/db/data.sql" >/dev/null
-          psql -X -q -At -v ON_ERROR_STOP=1 -f scripts/backup/manifest.sql > "$WORK/manifest.json" "$SUPABASE_DB_URL"
+
+      - name: Read production sums and object counts
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/manifest.sql > "$WORK/manifest.json" "$SUPABASE_DB_URL"
 
       - name: Copy Storage buckets
         env:
@@ -64,14 +75,9 @@ jobs:
             rclone copy "supa:$bucket" "$WORK/storage/$bucket" --quiet
             echo "copied $bucket"
           done
-          node -e '
-            const fs = require("node:fs"); const path = require("node:path");
-            const root = process.argv[1]; const file = path.join(root, "manifest.json");
-            const count = dir => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter(e => e.isFile()).length;
-            const m = JSON.parse(fs.readFileSync(file, "utf8"));
-            m.storage = Object.fromEntries(fs.readdirSync(path.join(root, "storage")).map(b => [b, count(path.join(root, "storage", b))]));
-            fs.writeFileSync(file, JSON.stringify(m));
-          ' "$WORK"
+
+      - name: Build the expected manifest
+        run: node scripts/backup/finalize-manifest.mjs expected "$WORK"
 
       - name: Compress and encrypt
         env:

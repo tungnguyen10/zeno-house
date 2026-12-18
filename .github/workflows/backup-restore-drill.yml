@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+# An explicit `shell: bash` runs steps with pipefail (the implicit default is `bash -e` only).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   drill:
     runs-on: ubuntu-latest
@@ -37,7 +42,8 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq age rclone zstd >/dev/null
+          # psql 17 understands the \restrict lines that recent pg_dump 17 writes into dumps.
+          sudo apt-get install -y -qq age rclone zstd postgresql-client-17 >/dev/null
           echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Download and verify archive
@@ -81,7 +87,7 @@ jobs:
 
       - name: Restore
         run: |
-          psql -X -q --single-transaction -v ON_ERROR_STOP=1 \
+          psql -X -q --single-transaction -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never \
             -f "$WORK/restore/db/roles.sql" \
             -f "$WORK/restore/db/schema.sql" \
             -c 'SET session_replication_role = replica' \
@@ -90,15 +96,8 @@ jobs:
 
       - name: Compare with manifest
         run: |
-          psql -X -q -At -v ON_ERROR_STOP=1 -f scripts/backup/manifest.sql > "$WORK/actual.json" "$LOCAL_DB"
-          node -e '
-            const fs = require("node:fs"); const path = require("node:path");
-            const root = process.argv[1]; const file = process.argv[2];
-            const count = dir => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter(e => e.isFile()).length;
-            const m = JSON.parse(fs.readFileSync(file, "utf8"));
-            m.storage = Object.fromEntries(fs.readdirSync(path.join(root, "storage")).map(b => [b, count(path.join(root, "storage", b))]));
-            fs.writeFileSync(file, JSON.stringify(m));
-          ' "$WORK/restore" "$WORK/actual.json"
+          psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/manifest.sql > "$WORK/actual.json" "$LOCAL_DB"
+          node scripts/backup/finalize-manifest.mjs actual "$WORK/restore" "$WORK/actual.json"
           node scripts/backup/compare-manifest.mjs "$WORK/restore/manifest.json" "$WORK/actual.json"
 
       - name: Report duration

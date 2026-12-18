@@ -1,5 +1,8 @@
--- Backup manifest: exact row counts for every table in `public` and `auth`, plus key money sums.
--- Read-only; prints one JSON value. Run with: psql -X -q -At -v ON_ERROR_STOP=1 -f manifest.sql
+-- Backup manifest: exact row counts for every table in `public` and `auth`, key money sums and
+-- production object counts for the five backed-up Storage buckets.
+-- Read-only; prints one JSON value. Run with:
+--   psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f manifest.sql
+-- auth.schema_migrations is skipped: the dump excludes it and each GoTrue version fills its own.
 -- Amounts are text so no precision is lost. Never print this output in CI logs (public repo).
 begin transaction read only;
 
@@ -15,6 +18,7 @@ select json_build_object(
     from information_schema.tables t
     where t.table_schema in ('public', 'auth')
       and t.table_type = 'BASE TABLE'
+      and not (t.table_schema = 'auth' and t.table_name = 'schema_migrations')
   ),
   'sums', (
     select coalesce(json_object_agg(s.k, s.v order by s.k), '{}'::json)
@@ -27,6 +31,15 @@ select json_build_object(
       from public.contract_payments
       group by payment_type
     ) s
+  ),
+  'objects', (
+    select coalesce(json_object_agg(o.bucket_id, o.n order by o.bucket_id), '{}'::json)
+    from (
+      select bucket_id, count(*) as n
+      from storage.objects
+      where bucket_id in ('contract-documents', 'user-avatars', 'building-invoice-assets', 'tenant-documents', 'tenant-id-images')
+      group by bucket_id
+    ) o
   )
 );
 
