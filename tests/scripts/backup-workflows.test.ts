@@ -134,6 +134,11 @@ describe('restore drill workflow', () => {
     expect(y).toMatch(/apt\.postgresql\.org\.sh -y[\s\S]*apt-get install[^\n]*postgresql-client-17/)
   })
 
+  it('restores as supabase_admin, since postgres is not a superuser and cannot alter reserved roles', () => {
+    expect(y).toMatch(/ADMIN_DB:\s*postgresql:\/\/supabase_admin:postgres@127\.0\.0\.1:54322\/postgres/)
+    expect(y).toMatch(/-f "\$WORK\/restore\/db\/data\.sql" \\\s*\n\s*"\$ADMIN_DB"/)
+  })
+
   it('removes the private key and plaintext even on failure', () => {
     expect(y).toMatch(/if:\s*always\(\)[\s\S]*rm -rf[\s\S]*supabase stop --no-backup/)
   })

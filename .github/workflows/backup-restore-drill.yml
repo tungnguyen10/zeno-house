@@ -28,6 +28,8 @@ jobs:
     environment: restore-drill
     env:
       LOCAL_DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # The restore must run as the stack's real superuser: postgres cannot alter Supabase's reserved roles.
+      ADMIN_DB: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
     steps:
       # `runner.temp` is not available in job-level env, so derive the paths in the first step.
       - name: Set working paths
@@ -104,7 +106,7 @@ jobs:
             -f "$WORK/restore/db/schema.sql" \
             -c 'SET session_replication_role = replica' \
             -f "$WORK/restore/db/data.sql" \
-            "$LOCAL_DB" >/dev/null
+            "$ADMIN_DB" >/dev/null
 
       - name: Compare with manifest
         run: |
