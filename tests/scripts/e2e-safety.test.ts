@@ -107,6 +107,13 @@ describe('readE2eEnv', () => {
     expect(readE2eEnv(['X'], file)).toEqual({ X: '1' })
   })
 
+  it('strips surrounding quotes and stray whitespace like dotenv', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-env-'))
+    const file = join(dir, '.env.e2e.local')
+    writeFileSync(file, 'A="quoted value"\nB=\'single\'\r\nC=  spaced  \n')
+    expect(readE2eEnv(['A', 'B', 'C'], file)).toEqual({ A: 'quoted value', B: 'single', C: 'spaced' })
+  })
+
   it('names the missing keys and how to create them', () => {
     const dir = mkdtempSync(join(tmpdir(), 'e2e-env-'))
     const file = join(dir, '.env.e2e.local')

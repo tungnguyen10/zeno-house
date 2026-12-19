@@ -3,11 +3,16 @@ import { resolve } from 'node:path'
 
 export const E2E_ENV_FILE = resolve(process.cwd(), '.env.e2e.local')
 
+function unquote(value: string): string {
+  const quoted = value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]
+  return quoted ? value.slice(1, -1) : value
+}
+
 function parse(text: string): Record<string, string> {
   const values: Record<string, string> = {}
   for (const line of text.split('\n')) {
     const index = line.indexOf('=')
-    if (index > 0 && !line.trimStart().startsWith('#')) values[line.slice(0, index)] = line.slice(index + 1)
+    if (index > 0 && !line.trimStart().startsWith('#')) values[line.slice(0, index).trim()] = unquote(line.slice(index + 1).trim())
   }
   return values
 }
