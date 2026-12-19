@@ -49,3 +49,9 @@ Chủ dự án chọn tài khoản admin riêng cho test. App cố ý không cho
 mật khẩu trong file và trên Supabase lệch nhau ("Invalid login credentials"), rồi thiếu `role`
 (đăng nhập vào `/auth/pending`, API trả 404). Sau khi sửa: smoke 4/4 pass (admin, quản lý, người
 thuê chính, người ở ghép).
+
+## Task 6: smoke production chỉ đọc (19/12/2026)
+
+`npm run e2e:smoke` trên `https://home.zenocorp.vn` (v1.1.3): trang đăng nhập có form; trang chủ và
+`sitemap.xml` trả 200; `/api/users/me`, `/api/buildings`, `/api/tenant/me`, `/api/invoices` từ chối
+khi chưa đăng nhập. 3/3 pass. Không đăng nhập, không ghi.

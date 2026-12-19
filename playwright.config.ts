@@ -57,7 +57,7 @@ export default defineConfig({
     {
       name: 'prod-smoke',
       testMatch: /prod-smoke\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: process.env.E2E_PROD_URL },
+      use: { ...devices['Desktop Chrome'], baseURL: process.env.E2E_PROD_URL ?? 'https://home.zenocorp.vn', trace: 'off' },
     },
   ],
 })

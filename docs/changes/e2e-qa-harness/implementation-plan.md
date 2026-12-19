@@ -100,5 +100,5 @@ test được tạo qua API của app bằng phiên admin dùng một lần.
 
 **Files:** `tests/e2e/prod-smoke.spec.ts` (project `prod-smoke`, `baseURL` từ `E2E_PROD_URL`)
 
-- [ ] Trang chủ và `/login` trả 200, có tiêu đề; `/api/health` hoặc trang công khai tương đương; không đăng nhập, không ghi.
-- [ ] Commit; ghi vào P10-3.
+- [x] Trang chủ và `/login` trả 200, có tiêu đề; `/api/health` hoặc trang công khai tương đương; không đăng nhập, không ghi.
+- [x] Commit; ghi vào P10-3.
