@@ -20,8 +20,10 @@ const ATTEMPTS = 3
  * /login re-navigates a few times right after load (hydration, query cleanup), which can swallow
  * the first submit; each attempt therefore re-fills the form, and stops early on a visible error.
  */
-export async function loginViaUi(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/login')
+export async function loginViaUi(page: Page, email: string, password: string, options: { navigate?: boolean } = {}): Promise<void> {
+  // `navigate: false` keeps the running SPA (as after an in-app logout) instead of reloading /login.
+  if (options.navigate === false) await page.waitForURL(/\/login/)
+  else await page.goto('/login')
   await page.waitForLoadState('networkidle')
   // Clicking before Vue hydrates submits the form natively and reloads /login.
   await page.waitForFunction(() => Boolean((document.querySelector('#__nuxt') as { __vue_app__?: unknown } | null)?.__vue_app__))
@@ -46,9 +48,9 @@ const ROLE_KEYS: Record<E2eRole, ['E2E_MANAGER_EMAIL' | 'E2E_PRIMARY_EMAIL' | 'E
   roommate: ['E2E_ROOMMATE_EMAIL', 'E2E_ROOMMATE_PASSWORD'],
 }
 
-export async function loginAs(page: Page, role: E2eRole): Promise<void> {
+export async function loginAs(page: Page, role: E2eRole, options: { navigate?: boolean } = {}): Promise<void> {
   const [emailKey, passwordKey] = ROLE_KEYS[role]
   const env = readE2eEnv([emailKey, passwordKey])
-  await loginViaUi(page, env[emailKey], env[passwordKey])
+  await loginViaUi(page, env[emailKey], env[passwordKey], options)
   await expect(page).not.toHaveURL(/\/login/)
 }
