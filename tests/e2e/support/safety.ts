@@ -14,20 +14,29 @@ export interface BuildingLite {
   id: string
   name: string
   isQa: boolean
+  isHidden?: boolean
 }
 
 export function pickQaBuilding(buildings: BuildingLite[], overrideId?: string): { id: string, name: string } {
+  let chosen: BuildingLite
   if (overrideId) {
     const found = buildings.find(b => b.id === overrideId)
     if (!found) throw new Error(`E2E_QA_BUILDING_ID: không tìm thấy toà ${overrideId}.`)
     if (!found.isQa) throw new Error(`E2E_QA_BUILDING_ID: toà "${found.name}" không phải toà QA.`)
-    return { id: found.id, name: found.name }
+    chosen = found
   }
-  const qa = buildings.filter(b => b.isQa)
-  if (qa.length !== 1) {
-    throw new Error(`Cần đúng một toà QA, đang thấy ${qa.length}. Đặt E2E_QA_BUILDING_ID để chọn toà.`)
+  else {
+    const qa = buildings.filter(b => b.isQa)
+    if (qa.length !== 1) {
+      throw new Error(`Cần đúng một toà QA, đang thấy ${qa.length}. Đặt E2E_QA_BUILDING_ID để chọn toà.`)
+    }
+    chosen = qa[0]!
   }
-  return { id: qa[0]!.id, name: qa[0]!.name }
+  // Contract and room lists skip hidden buildings, so tests could never see its data.
+  if (chosen.isHidden) {
+    throw new Error(`Toà QA "${chosen.name}" đang bị ẩn. Bỏ ẩn toà này trong màn Toà nhà rồi chạy lại.`)
+  }
+  return { id: chosen.id, name: chosen.name }
 }
 
 export interface OccupantLite {

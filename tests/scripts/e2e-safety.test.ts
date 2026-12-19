@@ -43,6 +43,10 @@ describe('pickQaBuilding', () => {
     expect(() => pickQaBuilding([real, qa], 'r1')).toThrow(/không phải toà QA/)
     expect(() => pickQaBuilding([real, qa], 'missing')).toThrow(/không tìm thấy/)
   })
+
+  it('refuses a hidden QA building, whose contracts the list endpoints skip', () => {
+    expect(() => pickQaBuilding([{ ...qa, isHidden: true }])).toThrow(/đang bị ẩn/)
+  })
 })
 
 describe('pickContractWithRoommate', () => {
