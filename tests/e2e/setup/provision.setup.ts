@@ -50,7 +50,8 @@ async function finishTenantOnboarding(browser: Browser, baseURL: string, role: T
   const prefix = PREFIX[role]
   const email = envValue(`${prefix}_EMAIL`)!
   const tempPassword = envValue(`${prefix}_TEMP_PASSWORD`)!
-  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })
+  // An explicit empty state: otherwise the project's admin storageState is applied to this context too.
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } })
   try {
     const page = await context.newPage()
     log(`- ${role}: đăng nhập bằng mật khẩu tạm`)
