@@ -55,3 +55,26 @@ thuê chính, người ở ghép).
 `npm run e2e:smoke` trên `https://home.zenocorp.vn` (v1.1.3): trang đăng nhập có form; trang chủ và
 `sitemap.xml` trả 200; `/api/users/me`, `/api/buildings`, `/api/tenant/me`, `/api/invoices` từ chối
 khi chưa đăng nhập. 3/3 pass. Không đăng nhập, không ghi.
+
+## Task 4: R-008 và W5b-3 (19/12/2026)
+
+**R-008** (`tests/e2e/r008-quick-create.spec.ts`, chạy thường xuyên): hai tab cùng mở trang tạo hợp
+đồng cho một phòng trống của toà QA, cùng tạo nhanh một khách cùng tên và số điện thoại. Tab 1 tạo
+được; tab 2 hiện "Đã có khách với Số điện thoại này" kèm nút "Dùng khách này"; API chỉ có một khách
+với số đó. Không tạo hợp đồng; khách test được xoá (có lý do) sau mỗi lần chạy. Pass.
+
+**Màn Done, DOCX, 375/768 px** (`tests/e2e/w5b3-move-in-done.spec.ts`, chỉ chạy khi
+`E2E_ALLOW_PERMANENT=1` vì để lại phòng, hợp đồng và DOCX không xoá được): tạo phòng `E2E-<mã>`,
+tạo nhanh khách có đủ giấy tờ giả, cọc một phần 1.000.000/3.000.000, chỉ số bàn giao, "Tạo & xuất
+DOCX". Màn Done: cọc "Cần làm" với liên kết `#payments`; DOCX đã xuất và tải về được (`.docx`,
+> 1 KB); "Cấp tài khoản" với `?provision=` mở đúng hộp thoại; bàn giao "Đã xong". Không tràn ngang ở
+375 và 768 px (ảnh đính kèm trong báo cáo Playwright). Pass.
+
+**Lỗi tìm thấy (chưa sửa):** nút "Tạo & xuất DOCX" hiện cả khi kết quả kiểm tra đủ dữ liệu DOCX chưa
+về hoặc bị lỗi (`docReadiness?.ready !== false` cho `null` đi qua), nhưng `create(true)` chỉ xuất khi
+`docReadiness?.ready` là `true`. Bấm sớm thì hợp đồng được tạo mà không xuất DOCX và không có thông
+báo. Tái hiện ba lần (hợp đồng 0004–0006 của toà QA); khi chờ kết quả kiểm tra thì DOCX được xuất
+(0007, 0008).
+
+**Dữ liệu để lại trong toà QA:** năm phòng `E2E-*` có hợp đồng đang hiệu lực (sinh ra khi dựng test);
+phòng và khách không có hợp đồng đã xoá.
