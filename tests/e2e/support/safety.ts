@@ -70,6 +70,7 @@ export function pickContractWithRoommate(
 }
 
 export const E2E_ACCOUNTS = {
+  admin: 'zeno-e2e-admin@example.com',
   manager: 'zeno-e2e-manager@example.com',
   primary: 'zeno-e2e-primary@example.com',
   roommate: 'zeno-e2e-roommate@example.com',

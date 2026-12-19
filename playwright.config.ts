@@ -49,7 +49,8 @@ export default defineConfig({
       name: 'qa',
       testMatch: /.*\.spec\.ts/,
       testIgnore: /prod-smoke\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
+      // No traces: they record filled values, including the admin test password.
+      use: { ...devices['Desktop Chrome'], trace: 'off' },
       // The dev server compiles pages on first visit.
       timeout: 2 * 60_000,
     },

@@ -72,7 +72,25 @@ function needsOnboarding(role: TenantRole): boolean {
 }
 
 function missingRoles(): string[] {
-  return ['E2E_MANAGER', ...Object.values(PREFIX)].filter(prefix => !envValue(`${prefix}_PASSWORD`))
+  return ['E2E_ADMIN', 'E2E_MANAGER', ...Object.values(PREFIX)].filter(prefix => !envValue(`${prefix}_PASSWORD`))
+}
+
+async function provisionStaff(api: APIRequestContext, role: 'admin' | 'manager', buildingIds: string[]): Promise<void> {
+  const prefix = role === 'admin' ? 'E2E_ADMIN' : 'E2E_MANAGER'
+  const email = E2E_ACCOUNTS[role]
+  if (envValue(`${prefix}_PASSWORD`)) {
+    log(`- ${role} ${email}: đã có`)
+    return
+  }
+  const password = generatePassword()
+  const fullName = role === 'admin' ? 'E2E Quản trị' : 'E2E Quản lý'
+  const response = await api.post('/api/users', { data: { email, password, full_name: fullName, role, building_ids: buildingIds } })
+  if (response.status() === 409) {
+    throw new Error(`${email} đã tồn tại nhưng .env.e2e.local không có mật khẩu. Xoá tài khoản này trong màn quản lý người dùng rồi chạy lại.`)
+  }
+  await json(response, `Tạo ${role}`)
+  saveEnv({ [`${prefix}_EMAIL`]: email, [`${prefix}_PASSWORD`]: password })
+  log(`- ${role} ${email}: tạo mới`)
 }
 
 async function provisionTenant(api: APIRequestContext, role: TenantRole, tenantId: string): Promise<string> {
@@ -103,7 +121,7 @@ test('tạo tài khoản E2E trong toà QA', async ({ page, browser, baseURL }) 
       if (needsOnboarding(role)) await finishTenantOnboarding(browser, baseURL!, role)
     }
     if (missingRoles().length === 0 && process.env.E2E_ROTATE !== '1') {
-      log('Đủ ba tài khoản E2E, không cần phiên admin.')
+      log('Đủ tài khoản E2E, không cần phiên admin.')
       return
     }
     if (!existsSync(ADMIN_STATE)) {
@@ -129,21 +147,9 @@ test('tạo tài khoản E2E trong toà QA', async ({ page, browser, baseURL }) 
     const pick = pickContractWithRoommate(contracts, occupants)
     saveEnv({ E2E_QA_BUILDING_ID: qa.id, E2E_CONTRACT_ID: pick.contractId })
 
-    if (envValue('E2E_MANAGER_PASSWORD')) {
-      log(`- quản lý ${E2E_ACCOUNTS.manager}: đã có`)
-    }
-    else {
-      const managerPassword = generatePassword()
-      const manager = await api.post('/api/users', {
-        data: { email: E2E_ACCOUNTS.manager, password: managerPassword, full_name: 'E2E Quản lý', role: 'manager', building_ids: [qa.id] },
-      })
-      if (manager.status() === 409) {
-        throw new Error(`${E2E_ACCOUNTS.manager} đã tồn tại nhưng .env.e2e.local không có mật khẩu. Xoá tài khoản này trong màn quản lý người dùng rồi chạy lại.`)
-      }
-      await json(manager, 'Tạo quản lý')
-      saveEnv({ E2E_MANAGER_EMAIL: E2E_ACCOUNTS.manager, E2E_MANAGER_PASSWORD: managerPassword })
-      log(`- quản lý ${E2E_ACCOUNTS.manager}: tạo mới`)
-    }
+    // Owner decision 2026-12-19: a dedicated global admin test account, so admin-only specs run unattended.
+    await provisionStaff(api, 'admin', [])
+    await provisionStaff(api, 'manager', [qa.id])
 
     log(`- primary: ${await provisionTenant(api, 'primary', pick.primaryTenantId)}`)
     log(`- roommate: ${await provisionTenant(api, 'roommate', pick.roommateTenantId)}`)
@@ -158,5 +164,5 @@ test('tạo tài khoản E2E trong toà QA', async ({ page, browser, baseURL }) 
   }
   const missing = missingRoles()
   expect(missing, `Còn thiếu mật khẩu: ${missing.join(', ')}`).toEqual([])
-  log('Đủ ba tài khoản E2E.')
+  log('Đủ tài khoản E2E.')
 })

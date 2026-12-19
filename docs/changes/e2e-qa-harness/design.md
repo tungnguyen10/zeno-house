@@ -58,8 +58,18 @@ Tạo bằng chính API của app (có kiểm tra quyền và ghi audit), không
    quyền `600`), rồi **xoá file phiên admin**. Script chỉ in email và vai trò, không in mật khẩu.
 3. Chạy lại script thì bỏ qua tài khoản đã có; `--rotate` đặt lại mật khẩu.
 
-Phiên admin chỉ dùng một lần để tạo tài khoản; các bài test chạy bằng tài khoản quản lý chỉ có
-quyền ở toà QA.
+Phiên admin chỉ dùng một lần để tạo tài khoản.
+
+**Quyết định 19/12/2026 của chủ dự án:** thêm tài khoản admin dành riêng cho test
+(`zeno-e2e-admin@example.com`) để các bài cần quyền admin (thu hồi tài khoản người thuê, báo cáo và
+Excel ở phạm vi QA) chạy không cần người. Chủ dự án đã được báo rủi ro: đây là admin toàn cục của
+production, lộ `.env.e2e.local` là lộ quyền vào mọi toà thật. Giảm thiểu:
+
+- Mật khẩu ngẫu nhiên, chỉ nằm trong `.env.e2e.local` quyền `600`, không lên git, không in ra log.
+- Project `qa` tắt trace (trace ghi lại giá trị đã điền, kể cả mật khẩu).
+- Mọi spec dừng nếu không chạy trên `localhost`; ở local, chặn ghi chỉ cho ghi vào toà QA.
+- Các bài không cần quyền admin vẫn chạy bằng tài khoản quản lý chỉ có quyền ở toà QA.
+- Gỡ quyền: xoá tài khoản này trong màn quản lý người dùng.
 
 ## 4. Cấu trúc
 

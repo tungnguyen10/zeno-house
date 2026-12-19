@@ -77,6 +77,7 @@ describe('pickContractWithRoommate', () => {
 describe('accounts and passwords', () => {
   it('uses the fixed example.com emails', () => {
     expect(E2E_ACCOUNTS).toEqual({
+      admin: 'zeno-e2e-admin@example.com',
       manager: 'zeno-e2e-manager@example.com',
       primary: 'zeno-e2e-primary@example.com',
       roommate: 'zeno-e2e-roommate@example.com',

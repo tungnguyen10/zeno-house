@@ -42,14 +42,16 @@ export async function loginViaUi(page: Page, email: string, password: string, op
   throw new Error(`Đăng nhập ${email} không rời /login sau ${ATTEMPTS} lần thử (URL: ${page.url()}).`)
 }
 
-const ROLE_KEYS: Record<E2eRole, ['E2E_MANAGER_EMAIL' | 'E2E_PRIMARY_EMAIL' | 'E2E_ROOMMATE_EMAIL', 'E2E_MANAGER_PASSWORD' | 'E2E_PRIMARY_PASSWORD' | 'E2E_ROOMMATE_PASSWORD']> = {
-  manager: ['E2E_MANAGER_EMAIL', 'E2E_MANAGER_PASSWORD'],
-  primary: ['E2E_PRIMARY_EMAIL', 'E2E_PRIMARY_PASSWORD'],
-  roommate: ['E2E_ROOMMATE_EMAIL', 'E2E_ROOMMATE_PASSWORD'],
+const ROLE_PREFIX: Record<E2eRole, string> = {
+  admin: 'E2E_ADMIN',
+  manager: 'E2E_MANAGER',
+  primary: 'E2E_PRIMARY',
+  roommate: 'E2E_ROOMMATE',
 }
 
 export async function loginAs(page: Page, role: E2eRole, options: { navigate?: boolean } = {}): Promise<void> {
-  const [emailKey, passwordKey] = ROLE_KEYS[role]
+  const emailKey = `${ROLE_PREFIX[role]}_EMAIL`
+  const passwordKey = `${ROLE_PREFIX[role]}_PASSWORD`
   const env = readE2eEnv([emailKey, passwordKey])
   await loginViaUi(page, env[emailKey], env[passwordKey], options)
   await expect(page).not.toHaveURL(/\/login/)
