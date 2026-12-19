@@ -39,3 +39,8 @@ logs
 
 # Stray tool output
 typecheck_output.txt
+
+# Playwright E2E (docs/changes/e2e-qa-harness)
+tests/e2e/.auth/
+test-results/
+playwright-report/

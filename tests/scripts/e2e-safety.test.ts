@@ -1,0 +1,110 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  E2E_ACCOUNTS,
+  assertLocalBaseUrl,
+  generatePassword,
+  mergeEnvFile,
+  pickContractWithRoommate,
+  pickQaBuilding,
+} from '../e2e/support/safety'
+import { readE2eEnv } from '../e2e/support/env'
+
+describe('assertLocalBaseUrl', () => {
+  it('allows localhost and 127.0.0.1', () => {
+    expect(() => assertLocalBaseUrl('https://localhost:3000')).not.toThrow()
+    expect(() => assertLocalBaseUrl('https://127.0.0.1:3000/login')).not.toThrow()
+  })
+
+  it('blocks any other host', () => {
+    expect(() => assertLocalBaseUrl('https://zeno-house.vercel.app')).toThrow(/localhost/)
+    expect(() => assertLocalBaseUrl('https://localhost.evil.test')).toThrow(/localhost/)
+  })
+})
+
+describe('pickQaBuilding', () => {
+  const real = { id: 'r1', name: 'Toà thật', isQa: false }
+  const qa = { id: 'q1', name: 'Toà QA', isQa: true }
+  const qa2 = { id: 'q2', name: 'Toà QA 2', isQa: true }
+
+  it('picks the single QA building', () => {
+    expect(pickQaBuilding([real, qa])).toEqual({ id: 'q1', name: 'Toà QA' })
+  })
+
+  it('refuses zero or several QA buildings without an override', () => {
+    expect(() => pickQaBuilding([real])).toThrow(/E2E_QA_BUILDING_ID/)
+    expect(() => pickQaBuilding([qa, qa2])).toThrow(/E2E_QA_BUILDING_ID/)
+  })
+
+  it('accepts an override only when it points at a QA building', () => {
+    expect(pickQaBuilding([qa, qa2], 'q2')).toEqual({ id: 'q2', name: 'Toà QA 2' })
+    expect(() => pickQaBuilding([real, qa], 'r1')).toThrow(/không phải toà QA/)
+    expect(() => pickQaBuilding([real, qa], 'missing')).toThrow(/không tìm thấy/)
+  })
+})
+
+describe('pickContractWithRoommate', () => {
+  it('picks the first contract with a primary and a current roommate', () => {
+    const result = pickContractWithRoommate(
+      [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }],
+      {
+        c1: [{ tenantId: 't1', role: 'primary', moveOutDate: null }],
+        c2: [
+          { tenantId: 't2', role: 'primary', moveOutDate: null },
+          { tenantId: 't3', role: 'roommate', moveOutDate: '2026-01-01' },
+        ],
+        c3: [
+          { tenantId: 't4', role: 'primary', moveOutDate: null },
+          { tenantId: 't5', role: 'roommate', moveOutDate: null },
+        ],
+      },
+    )
+    expect(result).toEqual({ contractId: 'c3', primaryTenantId: 't4', roommateTenantId: 't5' })
+  })
+
+  it('explains what data is missing when nothing fits', () => {
+    expect(() => pickContractWithRoommate([{ id: 'c1' }], { c1: [] })).toThrow(/người ở ghép/)
+  })
+})
+
+describe('accounts and passwords', () => {
+  it('uses the fixed example.com emails', () => {
+    expect(E2E_ACCOUNTS).toEqual({
+      manager: 'zeno-e2e-manager@example.com',
+      primary: 'zeno-e2e-primary@example.com',
+      roommate: 'zeno-e2e-roommate@example.com',
+    })
+  })
+
+  it('generates distinct 24-character passwords', () => {
+    const a = generatePassword()
+    const b = generatePassword()
+    expect(a).toHaveLength(24)
+    expect(a).not.toBe(b)
+  })
+})
+
+describe('mergeEnvFile', () => {
+  it('keeps existing keys and overrides the given ones', () => {
+    const merged = mergeEnvFile('A=1\nB=2\n', { B: '3', C: '4' })
+    expect(merged).toBe('A=1\nB=3\nC=4\n')
+  })
+})
+
+describe('readE2eEnv', () => {
+  it('returns the requested keys from the file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-env-'))
+    const file = join(dir, '.env.e2e.local')
+    writeFileSync(file, 'X=1\nY=2\n')
+    expect(readE2eEnv(['X'], file)).toEqual({ X: '1' })
+  })
+
+  it('names the missing keys and how to create them', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-env-'))
+    const file = join(dir, '.env.e2e.local')
+    writeFileSync(file, 'X=1\n')
+    expect(() => readE2eEnv(['X', 'Y', 'Z'], file)).toThrow(/Y, Z[\s\S]*e2e:provision/)
+  })
+})

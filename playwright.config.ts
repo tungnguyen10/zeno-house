@@ -1,0 +1,58 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const LOCAL_URL = 'https://localhost:3000'
+
+/**
+ * E2E runs against the local app, which points at the production database but may only write
+ * to QA buildings (local write guard). It never runs in CI. See docs/changes/e2e-qa-harness.
+ */
+export default defineConfig({
+  testDir: './tests/e2e',
+  workers: 1,
+  fullyParallel: false,
+  forbidOnly: true,
+  retries: 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: LOCAL_URL,
+    ignoreHTTPSErrors: true,
+    locale: 'vi-VN',
+    timezoneId: 'Asia/Ho_Chi_Minh',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  webServer: process.env.E2E_SKIP_WEBSERVER
+    ? undefined
+    : {
+        command: 'npm run dev',
+        url: LOCAL_URL,
+        ignoreHTTPSErrors: true,
+        reuseExistingServer: true,
+        timeout: 180_000,
+      },
+  projects: [
+    {
+      name: 'admin-login',
+      testMatch: /setup\/admin-login\.setup\.ts/,
+      use: { ...devices['Desktop Chrome'], headless: false },
+      timeout: 6 * 60_000,
+    },
+    {
+      name: 'provision',
+      testMatch: /setup\/provision\.setup\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      timeout: 3 * 60_000,
+    },
+    {
+      name: 'qa',
+      testMatch: /.*\.spec\.ts/,
+      testIgnore: /prod-smoke\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'prod-smoke',
+      testMatch: /prod-smoke\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: process.env.E2E_PROD_URL },
+    },
+  ],
+})

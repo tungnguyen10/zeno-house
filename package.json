@@ -19,6 +19,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "e2e": "playwright test --project=qa",
+    "e2e:admin-login": "playwright test --project=admin-login",
+    "e2e:provision": "playwright test --project=provision",
+    "e2e:smoke": "E2E_SKIP_WEBSERVER=1 playwright test --project=prod-smoke",
     "knowledge:check": "node scripts/check-okf.mjs"
   },
   "dependencies": {

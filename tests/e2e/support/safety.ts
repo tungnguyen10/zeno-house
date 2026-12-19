@@ -1,0 +1,80 @@
+import { randomBytes } from 'node:crypto'
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+
+/** Specs that write data run only against the local app, where the write guard limits writes to QA buildings. */
+export function assertLocalBaseUrl(url: string): void {
+  const { hostname } = new URL(url)
+  if (!LOCAL_HOSTS.has(hostname)) {
+    throw new Error(`E2E ghi dữ liệu chỉ chạy trên localhost, không chạy trên ${hostname}.`)
+  }
+}
+
+export interface BuildingLite {
+  id: string
+  name: string
+  isQa: boolean
+}
+
+export function pickQaBuilding(buildings: BuildingLite[], overrideId?: string): { id: string, name: string } {
+  if (overrideId) {
+    const found = buildings.find(b => b.id === overrideId)
+    if (!found) throw new Error(`E2E_QA_BUILDING_ID: không tìm thấy toà ${overrideId}.`)
+    if (!found.isQa) throw new Error(`E2E_QA_BUILDING_ID: toà "${found.name}" không phải toà QA.`)
+    return { id: found.id, name: found.name }
+  }
+  const qa = buildings.filter(b => b.isQa)
+  if (qa.length !== 1) {
+    throw new Error(`Cần đúng một toà QA, đang thấy ${qa.length}. Đặt E2E_QA_BUILDING_ID để chọn toà.`)
+  }
+  return { id: qa[0]!.id, name: qa[0]!.name }
+}
+
+export interface OccupantLite {
+  tenantId: string
+  role: 'primary' | 'roommate'
+  moveOutDate: string | null
+}
+
+export interface E2eContractPick {
+  contractId: string
+  primaryTenantId: string
+  roommateTenantId: string
+}
+
+export function pickContractWithRoommate(
+  contracts: { id: string }[],
+  occupants: Record<string, OccupantLite[]>,
+): E2eContractPick {
+  for (const contract of contracts) {
+    const current = (occupants[contract.id] ?? []).filter(o => o.moveOutDate === null)
+    const primary = current.find(o => o.role === 'primary')
+    const roommate = current.find(o => o.role === 'roommate')
+    if (primary && roommate) {
+      return { contractId: contract.id, primaryTenantId: primary.tenantId, roommateTenantId: roommate.tenantId }
+    }
+  }
+  throw new Error('Toà QA cần một hợp đồng đang hiệu lực có người thuê chính và ít nhất một người ở ghép chưa dọn đi.')
+}
+
+export const E2E_ACCOUNTS = {
+  manager: 'zeno-e2e-manager@example.com',
+  primary: 'zeno-e2e-primary@example.com',
+  roommate: 'zeno-e2e-roommate@example.com',
+} as const
+
+export type E2eRole = keyof typeof E2E_ACCOUNTS
+
+export function generatePassword(): string {
+  return randomBytes(18).toString('base64url')
+}
+
+export function mergeEnvFile(existing: string, values: Record<string, string>): string {
+  const entries = new Map<string, string>()
+  for (const line of existing.split('\n')) {
+    const index = line.indexOf('=')
+    if (index > 0 && !line.trimStart().startsWith('#')) entries.set(line.slice(0, index), line.slice(index + 1))
+  }
+  for (const [key, value] of Object.entries(values)) entries.set(key, value)
+  return [...entries].map(([key, value]) => `${key}=${value}`).join('\n') + '\n'
+}
