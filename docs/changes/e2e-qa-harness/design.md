@@ -69,7 +69,17 @@ production, lộ `.env.e2e.local` là lộ quyền vào mọi toà thật. Giả
 - Project `qa` tắt trace (trace ghi lại giá trị đã điền, kể cả mật khẩu).
 - Mọi spec dừng nếu không chạy trên `localhost`; ở local, chặn ghi chỉ cho ghi vào toà QA.
 - Các bài không cần quyền admin vẫn chạy bằng tài khoản quản lý chỉ có quyền ở toà QA.
-- Gỡ quyền: xoá tài khoản này trong màn quản lý người dùng.
+- Gỡ quyền: xoá tài khoản này trong Supabase (Authentication → Users).
+
+App cố ý không cho vai trò nào tạo admin (`users.create.admin`; admin được tạo ngoài app), nên
+`e2e:provision` không tạo tài khoản này. Chủ dự án tạo một lần:
+
+1. Supabase Dashboard → Authentication → Users → **Add user** → **Create new user**: email
+   `zeno-e2e-admin@example.com`, mật khẩu ngẫu nhiên từ trình quản lý mật khẩu, bật **Auto Confirm User**.
+2. SQL Editor: `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'::jsonb where email = 'zeno-e2e-admin@example.com';`
+3. Thêm vào `.env.e2e.local` hai dòng `E2E_ADMIN_EMAIL=zeno-e2e-admin@example.com` và
+   `E2E_ADMIN_PASSWORD=<mật khẩu>` (sửa bằng trình soạn thảo ngoài VS Code hoặc lệnh shell, không
+   bôi đen trong VS Code).
 
 ## 4. Cấu trúc
 
