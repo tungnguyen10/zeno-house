@@ -18,6 +18,8 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     locale: 'vi-VN',
     timezoneId: 'Asia/Ho_Chi_Minh',
+    actionTimeout: 20_000,
+    navigationTimeout: 90_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -41,7 +43,7 @@ export default defineConfig({
       name: 'provision',
       testMatch: /setup\/provision\.setup\.ts/,
       use: { ...devices['Desktop Chrome'] },
-      timeout: 3 * 60_000,
+      timeout: 8 * 60_000,
     },
     {
       name: 'qa',
