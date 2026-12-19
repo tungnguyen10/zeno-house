@@ -50,6 +50,8 @@ export default defineConfig({
       testMatch: /.*\.spec\.ts/,
       testIgnore: /prod-smoke\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
+      // The dev server compiles pages on first visit.
+      timeout: 2 * 60_000,
     },
     {
       name: 'prod-smoke',

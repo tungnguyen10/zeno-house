@@ -9,3 +9,4 @@ và phần phía server của P07-1. Điều kiện trước đã xong: [offsite
 
 - [Thiết kế](./design.md)
 - [Kế hoạch triển khai](./implementation-plan.md)
+- [Xác minh](./verification.md)
