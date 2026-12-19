@@ -51,8 +51,12 @@ async function clientState(page: Page): Promise<string> {
   })
 }
 
-async function openPortal(page: Page): Promise<void> {
-  const bootstrap = page.waitForResponse(r => r.url().includes('/api/tenant/bootstrap') && r.ok())
+/** Start waiting for the portal bootstrap before logging in: login may already land on /portal and load it. */
+function bootstrapLoaded(page: Page) {
+  return page.waitForResponse(r => r.url().includes('/api/tenant/bootstrap') && r.ok())
+}
+
+async function openPortal(page: Page, bootstrap: ReturnType<typeof bootstrapLoaded>): Promise<void> {
   if (!page.url().includes('/portal')) await page.goto('/portal')
   await bootstrap
   await page.waitForLoadState('networkidle')
@@ -66,8 +70,9 @@ async function logoutInApp(page: Page): Promise<void> {
 }
 
 test('P07-2: phiên A→B→A trên cùng thiết bị không lộ dữ liệu của người trước', async ({ page }) => {
+  let ready = bootstrapLoaded(page)
   await loginAs(page, 'primary')
-  await openPortal(page)
+  await openPortal(page, ready)
   const a = await profile(page)
   const aMarkers = privateMarkers(a)
   expect(aMarkers.length, 'Người thuê chính cần ít nhất một trường riêng để đối chiếu').toBeGreaterThan(0)
@@ -80,8 +85,9 @@ test('P07-2: phiên A→B→A trên cùng thiết bị không lộ dữ liệu c
   expect(aMarkers.some(m => stateAsA0.includes(m)), 'Đối chứng: dữ liệu riêng của A phải có trong phiên của A').toBe(true)
 
   await logoutInApp(page)
+  ready = bootstrapLoaded(page)
   await loginAs(page, 'roommate', { navigate: false })
-  await openPortal(page)
+  await openPortal(page, ready)
   const b = await profile(page)
   expect(b.id).not.toBe(a.id)
   await page.goto('/portal/profile')
@@ -93,8 +99,9 @@ test('P07-2: phiên A→B→A trên cùng thiết bị không lộ dữ liệu c
   }
 
   await logoutInApp(page)
+  ready = bootstrapLoaded(page)
   await loginAs(page, 'primary', { navigate: false })
-  await openPortal(page)
+  await openPortal(page, ready)
   expect((await profile(page)).id).toBe(a.id)
   await page.goto('/portal/profile')
   await page.waitForLoadState('networkidle')

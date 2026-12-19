@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { loginAs } from './support/auth'
 import { readE2eEnv } from './support/env'
+import { expectQaBuilding } from './support/qa-target'
 import { assertLocalBaseUrl } from './support/safety'
 
 test.beforeEach(({ baseURL }) => assertLocalBaseUrl(baseURL!))
@@ -36,6 +37,7 @@ test('R-008: tạo nhanh cùng một khách từ hai tab chỉ tạo một khác
   const name = `E2E Khách ${runId}`
   const phone = `0100${runId}`
   await loginAs(page, 'admin')
+  await expectQaBuilding(page.request, qa)
 
   const rooms = (await (await page.request.get(`/api/rooms?building_id=${qa}&limit=200`)).json() as { data: Room[] }).data
   const room = rooms.find(r => r.status === 'available')

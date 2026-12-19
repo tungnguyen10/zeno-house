@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { loginAs } from './support/auth'
 import { readE2eEnv } from './support/env'
+import { expectQaBuilding } from './support/qa-target'
 import { assertLocalBaseUrl } from './support/safety'
 
 test.beforeEach(({ baseURL }) => assertLocalBaseUrl(baseURL!))
@@ -11,6 +12,7 @@ interface PeriodRow { period: { periodYear: number, periodMonth: number, status:
 test('W5b-3: panel ngoại lệ của kỳ nháp liệt kê lỗi chặn trước cảnh báo, nhãn dễ đọc, mỗi dòng một hành động', async ({ page }) => {
   const { E2E_QA_BUILDING_ID: qa } = readE2eEnv(['E2E_QA_BUILDING_ID'])
   await loginAs(page, 'admin')
+  await expectQaBuilding(page.request, qa)
   const periods = (await (await page.request.get(`/api/billing/periods?building_id=${qa}&limit=50`)).json() as { data: PeriodRow[] }).data
   const draft = periods.map(p => p.period).find(p => p.status === 'draft')
   expect(draft, 'Toà QA cần một kỳ đang nháp').toBeTruthy()

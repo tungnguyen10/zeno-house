@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { loginAs } from './support/auth'
 import { readE2eEnv } from './support/env'
+import { expectQaBuilding } from './support/qa-target'
 import { assertLocalBaseUrl } from './support/safety'
 
 test.beforeEach(({ baseURL }) => assertLocalBaseUrl(baseURL!))
@@ -56,15 +57,25 @@ test('P07-1: người thuê chính và người ở ghép đăng ký thiết b�
   }
   finally {
     await primary.request.delete('/api/tenant/push-subscriptions', { data: { endpoint: mine.endpoint } })
+    await primary.request.delete('/api/tenant/push-subscriptions', { data: { endpoint: 'https://example.com/push' } })
     await roommate.request.delete('/api/tenant/push-subscriptions', { data: { endpoint: theirs.endpoint } })
   }
   expect(await devices(primary.request)).toBe(before.primary)
   expect(await devices(roommate.request)).toBe(before.roommate)
+  await primary.context().close()
+  await roommate.context().close()
 })
 
-interface Period { period: { id: string, status: string } }
+interface Period { period: { id: string, status: string, periodYear: number, periodMonth: number } }
 interface Preview { snapshotHash: string, operationId: string, issuableCount: number, exclusions: { reason: string, messages: string[] }[] }
-interface InboxItem { id: string, kind?: string, invoiceId?: string | null }
+interface InboxItem { id: string, kind: string }
+interface InboxDetail { invoice: { invoiceId: string, periodYear: number, periodMonth: number } | null }
+
+async function inboxIds(request: APIRequestContext): Promise<string[]> {
+  const response = await request.get('/api/tenant/notifications?limit=50')
+  expect(response.ok(), `Hộp thư: HTTP ${response.status()}`).toBe(true)
+  return (await response.json() as { data: InboxItem[] }).data.filter(item => item.kind === 'invoice.issued').map(item => item.id)
+}
 
 /**
  * Issues one real invoice in the QA building, so it runs only when asked:
@@ -75,6 +86,7 @@ test('P07-1: phát hành hoá đơn QA thì cả người thuê chính và ngư�
   test.skip(process.env.E2E_ALLOW_PERMANENT !== '1' || process.env.E2E_PUSH_PILOT !== '1', 'Cần E2E_ALLOW_PERMANENT=1 và E2E_PUSH_PILOT=1')
   const { E2E_QA_BUILDING_ID: qa, E2E_CONTRACT_ID: contractId } = readE2eEnv(['E2E_QA_BUILDING_ID', 'E2E_CONTRACT_ID'])
   await loginAs(page, 'admin')
+  await expectQaBuilding(page.request, qa)
   const periods = (await (await page.request.get(`/api/billing/periods?building_id=${qa}&limit=50`)).json() as { data: Period[] }).data
   const draft = periods.map(p => p.period).find(p => p.status === 'draft')
   expect(draft, 'Toà QA cần một kỳ đang nháp').toBeTruthy()
@@ -84,16 +96,28 @@ test('P07-1: phát hành hoá đơn QA thì cả người thuê chính và ngư�
   const preview = (await previewResponse.json() as { data: Preview }).data
   expect(preview.issuableCount, `Hợp đồng QA chưa phát hành được: ${preview.exclusions.flatMap(e => e.messages).join('; ')}`).toBe(1)
 
+  // Open both inboxes first, so only a notification created by this issue counts.
+  const tenants = { primary: await tenantPage(browser, 'primary'), roommate: await tenantPage(browser, 'roommate') }
+  const seen = { primary: await inboxIds(tenants.primary.request), roommate: await inboxIds(tenants.roommate.request) }
+
   const issued = await page.request.post(`/api/billing/periods/${draft!.id}/issue`, {
     data: { contract_ids: [contractId], snapshot_hash: preview.snapshotHash, operation_id: preview.operationId },
   })
   expect(issued.ok(), `issue: HTTP ${issued.status()}`).toBe(true)
 
+  const invoiceIds: string[] = []
   for (const role of ['primary', 'roommate'] as const) {
-    const tenant = await tenantPage(browser, role)
+    const request = tenants[role].request
+    let fresh: string | undefined
     await expect.poll(async () => {
-      const inbox = (await (await tenant.request.get('/api/tenant/notifications?limit=20')).json() as { data: InboxItem[] }).data
-      return inbox.length
-    }, { message: `${role} phải có thông báo hoá đơn mới (đã bật thông báo hoá đơn cho toà QA chưa?)`, timeout: 30_000 }).toBeGreaterThan(0)
+      fresh = (await inboxIds(request)).find(id => !seen[role].includes(id))
+      return Boolean(fresh)
+    }, { message: `${role} phải nhận thông báo hoá đơn mới (đã bật thông báo hoá đơn cho toà QA chưa?)`, timeout: 30_000 }).toBe(true)
+    const detail = (await (await request.get(`/api/tenant/notifications/${fresh}`)).json() as { data: InboxDetail }).data
+    expect(detail.invoice, `${role}: thông báo phải gắn với hoá đơn đọc được`).not.toBeNull()
+    expect([detail.invoice!.periodYear, detail.invoice!.periodMonth]).toEqual([draft!.periodYear, draft!.periodMonth])
+    invoiceIds.push(detail.invoice!.invoiceId)
+    await tenants[role].context().close()
   }
+  expect(invoiceIds[0], 'Hai người phải nhận thông báo của cùng một hoá đơn').toBe(invoiceIds[1])
 })

@@ -20,7 +20,8 @@ export default defineConfig({
     timezoneId: 'Asia/Ho_Chi_Minh',
     actionTimeout: 20_000,
     navigationTimeout: 90_000,
-    trace: 'retain-on-failure',
+    // Traces record action arguments, including the password set during login: keep them off.
+    trace: 'off',
     screenshot: 'only-on-failure',
   },
   webServer: process.env.E2E_SKIP_WEBSERVER
@@ -29,7 +30,10 @@ export default defineConfig({
         command: 'npm run dev',
         url: LOCAL_URL,
         ignoreHTTPSErrors: true,
-        reuseExistingServer: true,
+        // Never reuse a server started elsewhere: its env may say production, which turns the local
+        // write guard off. A busy port makes the run fail instead. These values win over .env files.
+        reuseExistingServer: false,
+        env: { NUXT_DEPLOYMENT_ENV: 'e2e-local', VERCEL_ENV: '' },
         timeout: 180_000,
       },
   projects: [

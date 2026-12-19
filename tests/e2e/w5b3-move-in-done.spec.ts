@@ -2,6 +2,7 @@ import { statSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { loginAs } from './support/auth'
 import { readE2eEnv } from './support/env'
+import { expectQaBuilding } from './support/qa-target'
 import { assertLocalBaseUrl } from './support/safety'
 
 // Leaves a room, an active contract and an issued DOCX in the QA building: active contracts and
@@ -20,6 +21,7 @@ test('W5b-3: màn Done sau khi tạo hợp đồng, tải DOCX, liên kết và 
     if (r.url().includes('/api/contract-documents')) process.stdout.write(`DOC ${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}\n`)
   })
   await loginAs(page, 'admin')
+  await expectQaBuilding(page.request, qa)
 
   const roomResponse = await page.request.post('/api/rooms', {
     data: { building_id: qa, room_number: `E2E-${runId}`, floor: 9, monthly_rent: 3_000_000 },

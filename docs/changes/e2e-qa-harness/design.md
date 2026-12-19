@@ -28,9 +28,21 @@ trợ năng bằng trình đọc màn hình.
 
 - App chạy local (`https://localhost:3000`), trỏ vào DB production như hiện nay. Ở local, chặn ghi
   chỉ cho ghi vào toà `is_qa = true` và đóng chặn khi không tra được
-  ([local-setup](../../development/local-setup.md)). Đây là lớp bảo vệ chính.
-- Lớp thứ hai trong bộ test: mọi spec có ghi dữ liệu dừng ngay nếu `baseURL` không phải
-  `localhost`, hoặc toà được dùng không có `isQa = true`.
+  ([local-setup](../../development/local-setup.md)). **Giới hạn (review 19/12/2026):** chặn ghi chỉ
+  có ở các service toà nhà, phòng, kho, dịch vụ, báo cáo, phát hành hoá đơn, trả phòng và thông báo.
+  Các service khách thuê, tài khoản khách thuê, hợp đồng, người dùng, tài liệu hợp đồng, phiếu thu và
+  chỉ số **không có** chặn ghi; với các thao tác đó, an toàn dựa vào các kiểm tra trong bộ test dưới đây.
+- Playwright luôn tự khởi động app local (`reuseExistingServer: false`) với
+  `NUXT_DEPLOYMENT_ENV=e2e-local` và `VERCEL_ENV` rỗng; biến này thắng file `.env`, nên chặn ghi luôn
+  bật. Cổng 3000 đang bận thì lần chạy dừng thay vì dùng một server không rõ môi trường. Spec ghi dữ
+  liệu từ chối chạy khi đặt `E2E_SKIP_WEBSERVER`.
+- Trong bộ test: mọi spec ghi dữ liệu dừng nếu `baseURL` không phải `localhost`; spec đụng toà QA
+  đọc lại toà qua API và dừng nếu toà đó không phải toà QA hoặc đang ẩn (`expectQaBuilding`); test
+  thu hồi chỉ tắt tài khoản sau khi xác nhận tenant đó đúng là người ở ghép test (cùng mã hồ sơ, cùng
+  email test), rồi khôi phục đúng trạng thái ban đầu.
+- Mật khẩu không vào báo cáo: mật khẩu được đặt qua DOM thay vì `fill()` (Playwright ghi giá trị
+  `fill()` vào tiêu đề bước, báo cáo HTML giữ cả bước của test pass); trace tắt cho mọi project. Một
+  unit test chặn việc truyền mật khẩu vào `fill`/`type`/`pressSequentially`.
 - Bản production chỉ nhận các bài **smoke chỉ đọc** (project riêng `prod-smoke`), phục vụ phần
   sign-off còn lại của P10-3.
 - Đã có backup hằng đêm và tập khôi phục PASS, nên nếu có sự cố vẫn khôi phục được.
@@ -84,8 +96,8 @@ App cố ý không cho vai trò nào tạo admin (`users.create.admin`; admin đ
 ## 4. Cấu trúc
 
 - `playwright.config.ts`: project `qa` (Chromium, `ignoreHTTPSErrors`, `baseURL`
-  `https://localhost:3000`, `webServer: npm run dev` với `reuseExistingServer`), project
-  `prod-smoke` (chỉ đọc). Trace và ảnh chỉ lưu khi test lỗi.
+  `https://localhost:3000`, `webServer: npm run dev` không dùng lại server có sẵn), project
+  `prod-smoke` (chỉ đọc). Trace tắt; ảnh chỉ lưu khi test lỗi.
 - `tests/e2e/**`: spec và fixture đăng nhập theo vai trò, nạp từ `.env.e2e.local`.
 - `scripts/e2e/`: `admin-login` và `provision`.
 - Vitest loại `tests/e2e/**`; `.gitignore` thêm `tests/e2e/.auth/`, `test-results/`,

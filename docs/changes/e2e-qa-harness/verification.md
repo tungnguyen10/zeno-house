@@ -108,3 +108,25 @@ chạy.** Cần trước:
    App chưa có màn hình hay API cho cài đặt này; chỉ bật bằng SQL.
 2. Hợp đồng QA903 phát hành được: preview (chỉ đọc) hiện báo "Thiếu chỉ số điện kỳ này", "Thiếu chỉ
    số nước kỳ này" cho kỳ 2026-12.
+
+## Review toàn nhánh (19/12/2026)
+
+Reviewer độc lập (model mạnh nhất) soát 19 commit. Đã sửa:
+
+- **Nghiêm trọng: mật khẩu test nằm trong báo cáo HTML.** Playwright đặt giá trị `fill()` vào tiêu đề
+  bước, báo cáo giữ cả bước của test pass, nên mỗi lần đăng nhập để lại mật khẩu (kể cả admin test)
+  trong `playwright-report/` trên máy. Báo cáo chưa bao giờ được commit hay chia sẻ (thư mục bị
+  `.gitignore`), đã xoá. Sửa: đặt mật khẩu qua DOM; trace tắt cho mọi project; unit test chặn tái
+  phạm (đỏ trước khi sửa, xanh sau). Kiểm tra báo cáo mới: chỉ còn bước điền email.
+- Chặn ghi không phủ mọi service: ghi lại giới hạn trong thiết kế §2; thêm `expectQaBuilding` cho mọi
+  spec đụng toà QA; test thu hồi xác nhận đúng tài khoản test trước khi tắt và khôi phục đúng trạng
+  thái cũ, báo lỗi rõ nếu khôi phục thất bại.
+- Server dùng lại có thể đang ở môi trường production: Playwright giờ luôn tự khởi động server với môi
+  trường ép là `e2e-local`; spec ghi dữ liệu từ chối `E2E_SKIP_WEBSERVER` (unit test đỏ → xanh).
+- Test hộp thư P07-1 từng chấp nhận thông báo cũ: giờ chỉ tính thông báo mới xuất hiện sau khi phát
+  hành, và cả hai người phải nhận cùng một hoá đơn của đúng kỳ.
+- `openPortal` có thể lỡ phản hồi bootstrap: chờ được đăng ký trước khi đăng nhập.
+- Test thiết bị P07-1 đóng các phiên và dọn cả endpoint bị từ chối.
+
+Sau khi sửa: unit 17/17 cho bộ an toàn, E2E 10 pass + 2 bỏ qua (cần bật tay), smoke production 3/3.
+Các điểm nhỏ còn lại ghi trong báo cáo cho chủ dự án.

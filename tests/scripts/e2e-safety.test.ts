@@ -22,6 +22,11 @@ describe('assertLocalBaseUrl', () => {
     expect(() => assertLocalBaseUrl('https://zeno-house.vercel.app')).toThrow(/localhost/)
     expect(() => assertLocalBaseUrl('https://localhost.evil.test')).toThrow(/localhost/)
   })
+
+  it('blocks runs that reuse a server Playwright did not start with the forced non-production env', () => {
+    expect(() => assertLocalBaseUrl('https://localhost:3000', { E2E_SKIP_WEBSERVER: '1' })).toThrow(/E2E_SKIP_WEBSERVER/)
+    expect(() => assertLocalBaseUrl('https://localhost:3000', {})).not.toThrow()
+  })
 })
 
 describe('pickQaBuilding', () => {

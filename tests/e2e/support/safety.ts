@@ -2,11 +2,18 @@ import { randomBytes } from 'node:crypto'
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 
-/** Specs that write data run only against the local app, where the write guard limits writes to QA buildings. */
-export function assertLocalBaseUrl(url: string): void {
+/**
+ * Specs that write data run only against the local app that Playwright started itself with a forced
+ * non-production NUXT_DEPLOYMENT_ENV (playwright.config.ts), where the write guard limits writes to
+ * QA buildings. A server started elsewhere (E2E_SKIP_WEBSERVER) may run with the guard off.
+ */
+export function assertLocalBaseUrl(url: string, env: Record<string, string | undefined> = process.env): void {
   const { hostname } = new URL(url)
   if (!LOCAL_HOSTS.has(hostname)) {
     throw new Error(`E2E ghi dữ liệu chỉ chạy trên localhost, không chạy trên ${hostname}.`)
+  }
+  if (env.E2E_SKIP_WEBSERVER) {
+    throw new Error('E2E ghi dữ liệu không chạy với E2E_SKIP_WEBSERVER: chỉ server do Playwright khởi động mới chắc chắn bật cơ chế chặn ghi.')
   }
 }
 
