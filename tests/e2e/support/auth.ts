@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { readE2eEnv } from './env'
 import type { E2eRole } from './safety'
 
@@ -20,6 +20,20 @@ const ATTEMPTS = 3
  * /login re-navigates a few times right after load (hydration, query cleanup), which can swallow
  * the first submit; each attempt therefore re-fills the form, and stops early on a visible error.
  */
+/**
+ * Playwright titles a fill/type step with its value and the HTML report keeps the steps of passing
+ * tests, so a password typed with fill() lands in playwright-report/. Set it through the DOM instead:
+ * the step is titled "Evaluate" and the value travels only as an argument.
+ */
+async function setSecretValue(input: Locator, value: string): Promise<void> {
+  await input.evaluate((el, secret) => {
+    const field = el as HTMLInputElement
+    field.value = secret
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+  }, value)
+}
+
 export async function loginViaUi(page: Page, email: string, password: string, options: { navigate?: boolean } = {}): Promise<void> {
   // `navigate: false` keeps the running SPA (as after an in-app logout) instead of reloading /login.
   if (options.navigate === false) await page.waitForURL(/\/login/)
@@ -31,7 +45,7 @@ export async function loginViaUi(page: Page, email: string, password: string, op
   const alert = page.getByRole('alert').first()
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     await page.locator('input[type="email"]').fill(email)
-    await page.locator('input[autocomplete="current-password"]').fill(password)
+    await setSecretValue(page.locator('input[autocomplete="current-password"]'), password)
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
     const left = page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: ATTEMPT_TIMEOUT }).then(() => 'left' as const)
     const failed = alert.waitFor({ state: 'visible', timeout: ATTEMPT_TIMEOUT }).then(() => 'alert' as const)

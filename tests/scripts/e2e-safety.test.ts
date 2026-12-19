@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -119,5 +119,26 @@ describe('readE2eEnv', () => {
     const file = join(dir, '.env.e2e.local')
     writeFileSync(file, 'X=1\n')
     expect(() => readE2eEnv(['X', 'Y', 'Z'], file)).toThrow(/Y, Z[\s\S]*e2e:provision/)
+  })
+})
+
+describe('secrets in Playwright reports', () => {
+  // Playwright titles fill/type/pressSequentially steps with the value, and the HTML report keeps
+  // steps of passing tests, so a password passed to them ends up in playwright-report/.
+  it('never passes a password to a step that puts its value in the step title', () => {
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) { if (name !== '.auth') walk(path) }
+        else if (path.endsWith('.ts')) files.push(path)
+      }
+    }
+    walk('tests/e2e')
+    const offenders = files.flatMap(file => readFileSync(file, 'utf8').split('\n')
+      .map((line, index) => ({ file, line: index + 1, text: line }))
+      .filter(({ text }) => /\.(fill|type|pressSequentially)\([^)]*(password|Password|PASSWORD|secret)/.test(text)
+        || /current-password|new-password|type="password"/.test(text) && /\.(fill|type|pressSequentially)\(/.test(text)))
+    expect(offenders.map(o => `${o.file}:${o.line}`)).toEqual([])
   })
 })
