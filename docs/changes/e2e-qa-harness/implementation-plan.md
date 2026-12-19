@@ -78,8 +78,8 @@ test được tạo qua API của app bằng phiên admin dùng một lần.
 **Files:** `tests/e2e/p07-session.spec.ts`
 
 - [x] A→B→A trong cùng context: đăng nhập người thuê chính, đọc tên/hợp đồng trong portal; đăng xuất; đăng nhập người ở ghép; khẳng định trang, `localStorage`, `sessionStorage` và cache của service worker không chứa tên người thuê chính; đăng xuất; đăng nhập lại người thuê chính thấy đúng dữ liệu.
-- [ ] Thu hồi: context 1 quản lý, context 2 người ở ghép đang ở portal; quản lý tắt tài khoản người ở ghép (`PATCH /api/tenants/:id/account` `{status:'disabled'}` qua UI nếu có); context 2 tải lại hoặc gọi API → bị đưa về `/login` hoặc 401/403; cuối test bật lại `active`.
-- [ ] Chạy đỏ trước khi selector đúng, chạy xanh; commit; cập nhật P07-2 trong V2.
+- [x] Thu hồi: context 1 quản lý, context 2 người ở ghép đang ở portal; quản lý tắt tài khoản người ở ghép (`PATCH /api/tenants/:id/account` `{status:'disabled'}` qua UI nếu có); context 2 tải lại hoặc gọi API → bị đưa về `/login` hoặc 401/403; cuối test bật lại `active`.
+- [x] Chạy đỏ trước khi selector đúng, chạy xanh; commit; cập nhật P07-2 trong V2.
 
 ### Task 4: R-008 và W5b-3
 

@@ -38,4 +38,14 @@ phòng được thấy tên nhau.
 - Pass hai lần (43–48 giây).
 - Đối chứng: dữ liệu riêng của mỗi người có mặt trong phiên của chính họ.
 - Phá thử: cài dữ liệu của A vào `localStorage` trước khi đăng xuất → test đỏ đúng thông báo; đã gỡ.
-- **Chưa làm:** thu hồi người ở ghép (tắt tài khoản cần quyền admin hoặc chủ nhà, quản lý không có).
+- **Thu hồi người ở ghép** (`tests/e2e/p07-revocation.spec.ts`): người ở ghép đăng nhập; admin test tắt
+  tài khoản ở phiên khác; request kế tiếp của phiên đang mở bị chặn (trước đó đọc được hồ sơ); cuối
+  test luôn bật lại và người ở ghép đăng nhập lại được. Pass.
+
+## Tài khoản admin test (19/12/2026)
+
+Chủ dự án chọn tài khoản admin riêng cho test. App cố ý không cho tạo admin, nên chủ dự án tạo
+`zeno-e2e-admin@example.com` trên Supabase và gán `role = admin` bằng SQL. Hai lỗi lúc dựng:
+mật khẩu trong file và trên Supabase lệch nhau ("Invalid login credentials"), rồi thiếu `role`
+(đăng nhập vào `/auth/pending`, API trả 404). Sau khi sửa: smoke 4/4 pass (admin, quản lý, người
+thuê chính, người ở ghép).
