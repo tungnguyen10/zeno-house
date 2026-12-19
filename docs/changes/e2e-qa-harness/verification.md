@@ -70,7 +70,7 @@ DOCX". Màn Done: cọc "Cần làm" với liên kết `#payments`; DOCX đã xu
 > 1 KB); "Cấp tài khoản" với `?provision=` mở đúng hộp thoại; bàn giao "Đã xong". Không tràn ngang ở
 375 và 768 px (ảnh đính kèm trong báo cáo Playwright). Pass.
 
-**Lỗi tìm thấy (chưa sửa):** nút "Tạo & xuất DOCX" hiện cả khi kết quả kiểm tra đủ dữ liệu DOCX chưa
+**Lỗi tìm thấy (đã sửa ở PR #60, 19/12/2026):** nút "Tạo & xuất DOCX" hiện cả khi kết quả kiểm tra đủ dữ liệu DOCX chưa
 về hoặc bị lỗi (`docReadiness?.ready !== false` cho `null` đi qua), nhưng `create(true)` chỉ xuất khi
 `docReadiness?.ready` là `true`. Bấm sớm thì hợp đồng được tạo mà không xuất DOCX và không có thông
 báo. Tái hiện ba lần (hợp đồng 0004–0006 của toà QA); khi chờ kết quả kiểm tra thì DOCX được xuất
