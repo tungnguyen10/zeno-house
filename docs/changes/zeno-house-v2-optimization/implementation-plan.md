@@ -120,7 +120,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 
 ### Phase 07 — Tenant Portal & Communication (mostly Keep; gaps are device/runtime)
 
-- [ ] P07-1 ver/qa: Push pilot in the QA building first (D-09): Vercel secrets, function duration ≥35 s, kill switch, primary + roommate test devices.
+- [ ] P07-1 ver/qa: Push pilot in the QA building first (D-09): Vercel secrets, function duration ≥35 s, kill switch, primary + roommate test devices. Server side partly verified 2026-12-19: per-tenant device registration for primary and roommate ([evidence](../e2e-qa-harness/verification.md)); inbox-on-issue test written but waits for the QA building's invoice-notification setting and QA903 readings.
 - [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices. A→B→A and roommate revocation verified by Playwright 2026-12-19 ([e2e-qa-harness](../e2e-qa-harness/verification.md)).
 
 ### Phase 08 — Management Experience
@@ -130,7 +130,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 - [x] P08-3 impl: Scoped search for core entities reusing existing APIs/PostgreSQL (D-10). (source; migration `20261212080000` applied 2026-12-05; browser check: partial (admin only: dialog and accent-insensitive building match; owner, 375 px and other entity types pending); CI pending)
 - [x] W5b-1 impl/ver: Manager audit RLS scoped to assigned buildings (R-016), AI telemetry without query string (R-017), rollback SQL (R-018), accent-insensitive list filters (R4), `confirmVariant`, regenerated types; migrations `20261213080000`, `20261213090000` applied 2026-12-05; fixtures and dry-runs passed; vitest 707 files / 5196 tests, vue-tsc 0 errors (see verification.md "Wave 5b"; CI pending)
 - [x] W5b-2 qa: QA building clone, profit-sharing browser steps 1 to 7 and 11, API-level owner and manager checks, test accounts removed, QA building archived (inactive and hidden)
-- [ ] W5b-3 qa (pending): Done screen, DOCX, R-008 two-tab quick-create and billing draft exception panel (need QA contract configuration and reliable browser input); 375 and 768 px widths; Excel export download
+- [x] W5b-3 qa: Done screen, DOCX, R-008 two-tab quick-create, billing draft exception panel, 375 and 768 px widths and Excel export verified by Playwright 2026-12-19 ([evidence](../e2e-qa-harness/verification.md)); found defect: "Tạo & xuất DOCX" can create the contract without exporting while the readiness check is pending
 - [ ] W5b-4 follow-up (Wave 6): R-019 revoke unused `authenticated` grants, revoke sessions on user delete, shorter token lifetime; R-020 clone of legacy handover readings; R-021 occupancy count; F3 theme hydration, F6 password field type, F8 `include_hidden`; Task 8 and 9 minors
 - [ ] P08-4 ver: Keyboard/focus/accessibility and mobile pass on representative management flows, with before/after step counts.
 

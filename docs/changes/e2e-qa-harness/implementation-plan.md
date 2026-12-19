@@ -85,16 +85,16 @@ test được tạo qua API của app bằng phiên admin dùng một lần.
 
 **Files:** `tests/e2e/r008-quick-create.spec.ts`, `tests/e2e/w5b3-*.spec.ts`
 
-- [ ] R-008: hai tab cùng context quản lý, gửi tạo nhanh cùng lúc với cùng dữ liệu hậu tố `e2e-<runId>`; khẳng định chỉ một bản ghi được tạo, tab còn lại nhận thông báo trùng.
-- [ ] W5b-3: màn Done hiện sau luồng move-in; tải DOCX (`download.suggestedFilename()` đuôi `.docx`, kích thước > 0); panel ngoại lệ của hoá đơn nháp hiển thị; tải Excel (`.xlsx`, > 0); ảnh chụp ở 375 và 768 px cho các màn trên, không có tràn ngang (`scrollWidth <= clientWidth`).
-- [ ] Commit; cập nhật W5b-3 và R-008 trong V2.
+- [x] R-008: hai tab cùng context quản lý, gửi tạo nhanh cùng lúc với cùng dữ liệu hậu tố `e2e-<runId>`; khẳng định chỉ một bản ghi được tạo, tab còn lại nhận thông báo trùng.
+- [x] W5b-3: màn Done hiện sau luồng move-in; tải DOCX (`download.suggestedFilename()` đuôi `.docx`, kích thước > 0); panel ngoại lệ của hoá đơn nháp hiển thị; tải Excel (`.xlsx`, > 0); ảnh chụp ở 375 và 768 px cho các màn trên, không có tràn ngang (`scrollWidth <= clientWidth`).
+- [x] Commit; cập nhật W5b-3 và R-008 trong V2.
 
 ### Task 5: P07-1 phía server
 
 **Files:** `tests/e2e/p07-push.spec.ts`
 
-- [ ] Người thuê chính và người ở ghép đăng ký push trong hai context (cấp quyền `notifications`); khẳng định `GET /api/tenant/push-subscriptions` có bản ghi; quản lý phát hành hoá đơn nháp của hợp đồng QA; khẳng định cả hai nhận thông báo trong hộp thư portal. Banner thật trên điện thoại do chủ dự án xem.
-- [ ] Commit; cập nhật P07-1 trong V2 (phần server).
+- [x] (phần đăng ký thiết bị; phần phát hành chờ bật thông báo hoá đơn cho toà QA và chỉ số QA903, xem verification) Người thuê chính và người ở ghép đăng ký push trong hai context (cấp quyền `notifications`); khẳng định `GET /api/tenant/push-subscriptions` có bản ghi; quản lý phát hành hoá đơn nháp của hợp đồng QA; khẳng định cả hai nhận thông báo trong hộp thư portal. Banner thật trên điện thoại do chủ dự án xem.
+- [x] Commit; cập nhật P07-1 trong V2 (phần server).
 
 ### Task 6: Smoke production chỉ đọc
 

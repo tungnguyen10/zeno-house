@@ -78,3 +78,33 @@ báo. Tái hiện ba lần (hợp đồng 0004–0006 của toà QA); khi chờ 
 
 **Dữ liệu để lại trong toà QA:** năm phòng `E2E-*` có hợp đồng đang hiệu lực (sinh ra khi dựng test);
 phòng và khách không có hợp đồng đã xoá.
+
+**Panel ngoại lệ của kỳ nháp** (`tests/e2e/w5b3-billing-exceptions.spec.ts`, chỉ đọc, chạy bằng
+admin test): mở kỳ đang nháp của toà QA (2026-12, 43 lỗi chặn). Panel "Cần xử lý trước khi phát
+hành" hiển thị; lỗi chặn đứng trước cảnh báo; mỗi dòng có đúng một hành động; nhãn là chữ cho người
+đọc, không có mã lỗi dạng `ABC_DEF`. Ở 375 px, bấm "Nhập chỉ số" đầu tiên đưa con trỏ vào ô nhập và ô
+đó nằm trong màn hình; không tràn ngang. Không lưu gì. Pass.
+
+**Xuất Excel phạm vi QA** (`tests/e2e/w5b3-excel-export.spec.ts`, admin test): báo cáo vận hành
+tháng 11/2026 của toà QA với phạm vi QA, "Thêm hành động" → "Xuất Excel"; file `.xlsx` đọc được,
+ô A1 có hậu tố "DỮ LIỆU QA". Pass.
+
+## Task 5: P07-1 phía server (19/12/2026)
+
+**Đăng ký thiết bị** (`tests/e2e/p07-push.spec.ts`, chạy thường xuyên): người thuê chính và người ở
+ghép, mỗi người một phiên riêng, đăng ký một thiết bị giả (endpoint `fcm.googleapis.com` không trỏ
+tới trình duyệt nào). Mỗi người thấy số thiết bị tăng đúng 1; đăng ký lại cùng thiết bị không tăng
+thêm; người ở ghép gỡ thiết bị của người thuê chính thì không có tác dụng; endpoint ngoài danh sách
+dịch vụ push bị từ chối (422). Cuối test gỡ cả hai thiết bị, số thiết bị trở về như trước. Pass.
+
+**Vì sao không đăng ký bằng trình duyệt thật:** trên `https://localhost` (chứng chỉ tự ký) Chromium
+coi trang không đủ an toàn: quyền thông báo luôn `denied` dù đã cấp, và không có service worker. Ngoài
+ra app local chưa có khoá VAPID công khai. Đăng ký bằng trình duyệt và banner thật vẫn cần điện thoại.
+
+**Thông báo trong hộp thư khi phát hành hoá đơn** (cùng file, test thứ hai): chỉ chạy khi
+`E2E_ALLOW_PERMANENT=1` và `E2E_PUSH_PILOT=1`, vì phát hành một hoá đơn thật trong toà QA. **Chưa
+chạy.** Cần trước:
+1. Bật thông báo hoá đơn cho toà QA (`building_tenant_notification_settings.invoice_notifications_enabled`).
+   App chưa có màn hình hay API cho cài đặt này; chỉ bật bằng SQL.
+2. Hợp đồng QA903 phát hành được: preview (chỉ đọc) hiện báo "Thiếu chỉ số điện kỳ này", "Thiếu chỉ
+   số nước kỳ này" cho kỳ 2026-12.
