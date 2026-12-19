@@ -12,11 +12,17 @@ describe('contract create — DOCX readiness integration', () => {
 
   it('swaps the primary button on readiness and shows missing items', () => {
     expect(page).toContain('data-test="create-and-export"')
-    expect(page).toContain("docReadiness?.ready !== false")
+    expect(page).toContain('offersDocxExport(docReadiness)')
     expect(page).toContain('data-test="docx-missing"')
   })
 
   it('issues the document after a "Tạo & xuất DOCX" create', () => {
     expect(page).toContain('documentsApi.issue')
+  })
+
+  // Regression: the click must use the same rule as the button, or a pending check skips the DOCX.
+  it('decides the export with the same rule that shows the button', () => {
+    expect(page).toContain('shouldIssueDocxAfterCreate(exportDocx, docReadiness.value)')
+    expect(page).not.toContain('exportDocx && docReadiness.value?.ready')
   })
 })
