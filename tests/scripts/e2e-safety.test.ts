@@ -46,26 +46,27 @@ describe('pickQaBuilding', () => {
 })
 
 describe('pickContractWithRoommate', () => {
-  it('picks the first contract with a primary and a current roommate', () => {
+  it('takes the primary from the contract and a current roommate from its occupants', () => {
     const result = pickContractWithRoommate(
-      [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }],
+      [{ id: 'c1', tenantId: 't1' }, { id: 'c2', tenantId: 't2' }, { id: 'c3', tenantId: 't4' }],
       {
-        c1: [{ tenantId: 't1', role: 'primary', moveOutDate: null }],
-        c2: [
-          { tenantId: 't2', role: 'primary', moveOutDate: null },
-          { tenantId: 't3', role: 'roommate', moveOutDate: '2026-01-01' },
-        ],
-        c3: [
-          { tenantId: 't4', role: 'primary', moveOutDate: null },
-          { tenantId: 't5', role: 'roommate', moveOutDate: null },
-        ],
+        c1: [],
+        c2: [{ tenantId: 't3', role: 'roommate', moveOutDate: '2026-01-01' }],
+        c3: [{ tenantId: 't5', role: 'roommate', moveOutDate: null }],
       },
     )
     expect(result).toEqual({ contractId: 'c3', primaryTenantId: 't4', roommateTenantId: 't5' })
   })
 
+  it('never picks the primary tenant as the roommate', () => {
+    expect(() => pickContractWithRoommate(
+      [{ id: 'c1', tenantId: 't1' }],
+      { c1: [{ tenantId: 't1', role: 'primary', moveOutDate: null }] },
+    )).toThrow(/người ở ghép/)
+  })
+
   it('explains what data is missing when nothing fits', () => {
-    expect(() => pickContractWithRoommate([{ id: 'c1' }], { c1: [] })).toThrow(/người ở ghép/)
+    expect(() => pickContractWithRoommate([{ id: 'c1', tenantId: 't1' }], { c1: [] })).toThrow(/người ở ghép/)
   })
 })
 

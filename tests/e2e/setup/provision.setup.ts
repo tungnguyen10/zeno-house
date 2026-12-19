@@ -87,7 +87,7 @@ test('tạo tài khoản E2E trong toà QA', async ({ page, browser, baseURL }) 
     const buildings = await json<BuildingLite[]>(await api.get('/api/buildings?include_hidden=true&limit=100'), 'Danh sách toà')
     const qa = pickQaBuilding(buildings, process.env.E2E_QA_BUILDING_ID)
 
-    const contracts = await json<{ id: string }[]>(
+    const contracts = await json<{ id: string, tenantId: string }[]>(
       await api.get(`/api/contracts?building_id=${qa.id}&status=active&limit=200`),
       'Hợp đồng toà QA',
     )

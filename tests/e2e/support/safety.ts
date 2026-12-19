@@ -42,19 +42,19 @@ export interface E2eContractPick {
   roommateTenantId: string
 }
 
+/** The primary tenant is the contract's own tenant; occupants list only the people living with them. */
 export function pickContractWithRoommate(
-  contracts: { id: string }[],
+  contracts: { id: string, tenantId: string }[],
   occupants: Record<string, OccupantLite[]>,
 ): E2eContractPick {
   for (const contract of contracts) {
-    const current = (occupants[contract.id] ?? []).filter(o => o.moveOutDate === null)
-    const primary = current.find(o => o.role === 'primary')
-    const roommate = current.find(o => o.role === 'roommate')
-    if (primary && roommate) {
-      return { contractId: contract.id, primaryTenantId: primary.tenantId, roommateTenantId: roommate.tenantId }
+    const roommate = (occupants[contract.id] ?? []).find(o =>
+      o.role === 'roommate' && o.moveOutDate === null && o.tenantId !== contract.tenantId)
+    if (roommate) {
+      return { contractId: contract.id, primaryTenantId: contract.tenantId, roommateTenantId: roommate.tenantId }
     }
   }
-  throw new Error('Toà QA cần một hợp đồng đang hiệu lực có người thuê chính và ít nhất một người ở ghép chưa dọn đi.')
+  throw new Error(`Toà QA cần một hợp đồng đang hiệu lực có ít nhất một người ở ghép chưa dọn đi (đã xem ${contracts.length} hợp đồng).`)
 }
 
 export const E2E_ACCOUNTS = {
