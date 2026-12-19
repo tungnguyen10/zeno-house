@@ -19,6 +19,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "e2e": "playwright test --project=qa",
+    "e2e:admin-login": "playwright test --project=admin-login",
+    "e2e:provision": "playwright test --project=provision",
+    "e2e:smoke": "E2E_SKIP_WEBSERVER=1 playwright test --project=prod-smoke",
     "knowledge:check": "node scripts/check-okf.mjs"
   },
   "dependencies": {
@@ -55,6 +59,7 @@
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",
+    "@playwright/test": "^1.66.1",
     "@types/pdfkit": "^0.17.6",
     "@types/web-push": "^3.6.4",
     "@vite-pwa/assets-generator": "^1.0.2",
