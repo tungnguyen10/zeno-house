@@ -63,7 +63,10 @@ export function pickContractWithRoommate(
       return { contractId: contract.id, primaryTenantId: contract.tenantId, roommateTenantId: roommate.tenantId }
     }
   }
-  throw new Error(`Toà QA cần một hợp đồng đang hiệu lực có ít nhất một người ở ghép chưa dọn đi (đã xem ${contracts.length} hợp đồng).`)
+  const rows = Object.values(occupants).flat()
+  const roommates = rows.filter(o => o.role === 'roommate')
+  const movedOut = roommates.filter(o => o.moveOutDate !== null).length
+  throw new Error(`Toà QA cần một hợp đồng đang hiệu lực có ít nhất một người ở ghép chưa dọn đi (đã xem ${contracts.length} hợp đồng, ${rows.length} dòng người ở, ${roommates.length} người ở ghép, ${movedOut} đã dọn đi).`)
 }
 
 export const E2E_ACCOUNTS = {
