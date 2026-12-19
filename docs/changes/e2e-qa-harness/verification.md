@@ -26,3 +26,16 @@ tags: [testing, verification]
 5. Bấm trước khi Vue hydrate làm form gửi kiểu HTML và tải lại `/login`; `/login` còn tự điều hướng vài lần sau khi tải. Đăng nhập giờ chờ hydrate và mạng yên, và thử lại tối đa ba lần.
 6. Dev server dịch trang lần đầu lâu; giới hạn mỗi test của project `qa` là 2 phút.
 7. Mật khẩu tạm được lưu trước bước đặt mật khẩu, nên lỗi ở bước này không cần phiên admin mới.
+
+## Task 3: P07-2 phiên A→B→A (19/12/2026)
+
+`tests/e2e/p07-session.spec.ts`: người thuê chính đăng nhập, xem portal, đăng xuất trong app; người ở
+ghép đăng nhập trên cùng SPA (không tải lại trang), rồi quay lại người thuê chính. Kiểm tra chữ trên
+trang, payload Nuxt, `localStorage`, `sessionStorage` và Cache Storage không còn dữ liệu riêng
+(mã, CCCD, địa chỉ, ngày sinh, số khẩn cấp) của người trước. Tên không dùng làm dấu vì người ở cùng
+phòng được thấy tên nhau.
+
+- Pass hai lần (43–48 giây).
+- Đối chứng: dữ liệu riêng của mỗi người có mặt trong phiên của chính họ.
+- Phá thử: cài dữ liệu của A vào `localStorage` trước khi đăng xuất → test đỏ đúng thông báo; đã gỡ.
+- **Chưa làm:** thu hồi người ở ghép (tắt tài khoản cần quyền admin hoặc chủ nhà, quản lý không có).

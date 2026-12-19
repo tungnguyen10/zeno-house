@@ -121,7 +121,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 ### Phase 07 — Tenant Portal & Communication (mostly Keep; gaps are device/runtime)
 
 - [ ] P07-1 ver/qa: Push pilot in the QA building first (D-09): Vercel secrets, function duration ≥35 s, kill switch, primary + roommate test devices.
-- [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices.
+- [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices. A→B→A verified by Playwright 2026-12-19 ([e2e-qa-harness](../e2e-qa-harness/verification.md)); revocation pending.
 
 ### Phase 08 — Management Experience
 
