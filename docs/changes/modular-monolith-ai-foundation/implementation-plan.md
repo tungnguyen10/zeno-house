@@ -1003,8 +1003,8 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
 - `InvoiceFilterBar`: v-model `allYears`; ô Năm có lựa chọn đầu "Tất cả năm"; khi chọn, ô Tháng và công tắc "Tất cả tháng trong năm" bị vô hiệu; `activeFilterCount` đếm một bộ lọc.
 - Donut: tiêu đề "Tỷ lệ thu hóa đơn tháng này".
 
-- [ ] **Step 1: Đọc theo UI polish workflow** (`docs/architecture/frontend.md`, `docs/ui-patterns/design-system.md`, SKILL.md của `frontend-design` và Hallmark). Hướng: giữ nguyên bố cục, chỉ đổi đích và nhãn; trạng thái bị ảnh hưởng: mặc định, focus-visible, disabled của ô Tháng, rỗng của danh sách khi lọc mọi năm, 360 px.
-- [ ] **Step 2: Viết test thất bại.**
+- [x] **Step 1: Đọc theo UI polish workflow** (`docs/architecture/frontend.md`, `docs/ui-patterns/design-system.md`, SKILL.md của `frontend-design` và Hallmark). Hướng: giữ nguyên bố cục, chỉ đổi đích và nhãn; trạng thái bị ảnh hưởng: mặc định, focus-visible, disabled của ô Tháng, rỗng của danh sách khi lọc mọi năm, 360 px.
+- [x] **Step 2: Viết test thất bại.**
   - `operational-routes`: mục quá hạn → URL trên; `missing_readings` giữ `/dashboard/billing/toa-a/2026-06`.
   - `DashboardPendingList`/`Popover`: `href` của mục quá hạn trỏ danh sách hóa đơn; nhãn "Từ 10/2026" khi `periodCount 2`, "10/2026" khi 1.
   - `invoice-filter-all-years`: mount trang với `?status=overdue&period_year=all` → request `/api/invoices` không có `period_year`/`period_month`; ô Tháng `disabled`; đặt lại bộ lọc → năm hiện tại.
@@ -1012,10 +1012,10 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
     gọi `InvoiceQueryService.list`; mục Vĩnh Tân ra đúng 1 dòng phòng 101, `period_year 2026`, `period_month 10`, `balance_amount 3_200_000`;
     URL `/dashboard/invoices?status=overdue&period_year=all` (không tòa) ra đúng 3 dòng, tổng `balance_amount` 9.500.000.
   - Donut: tiêu đề mới.
-- [ ] **Step 3:** Chạy `npx vitest run tests/utils/operational-routes.test.ts tests/components tests/server/dashboard/bi-02-drilldown.test.ts`. Kết quả mong đợi: FAIL ở các test mới.
-- [ ] **Step 4:** Cài đặt bằng primitive hiện có (`UiSelect`, `UiToggle`); không thêm token hay primitive. Rà Hallmark: nhãn trung thực ("Tất cả năm", "Từ 10/2026"), không màu là tín hiệu duy nhất.
-- [ ] **Step 5:** Chạy lại Step 3 rồi `npm run typecheck`. Kết quả mong đợi: PASS. Kiểm tra trên trình duyệt 360/1440 px: PENDING (không có phiên), ghi cho Task 35.
-- [ ] **Step 6:** Commit với message `fix(dashboard): overdue alerts open the all-years overdue invoice list (BI-02, D1)`.
+- [x] **Step 3:** Chạy `npx vitest run tests/utils/operational-routes.test.ts tests/components tests/server/dashboard/bi-02-drilldown.test.ts`. Kết quả mong đợi: FAIL ở các test mới.
+- [x] **Step 4:** Cài đặt bằng primitive hiện có (`UiSelect`, `UiToggle`); không thêm token hay primitive. Rà Hallmark: nhãn trung thực ("Tất cả năm", "Từ 10/2026"), không màu là tín hiệu duy nhất.
+- [x] **Step 5:** Chạy lại Step 3 rồi `npm run typecheck`. Kết quả mong đợi: PASS. Kiểm tra trên trình duyệt 360/1440 px: PENDING (không có phiên), ghi cho Task 35.
+- [x] **Step 6:** Commit với message `fix(dashboard): overdue alerts open the all-years overdue invoice list (BI-02, D1)`.
 
 ### Task 33: Quy tắc Finance thuần và fixture
 

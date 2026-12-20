@@ -161,4 +161,19 @@ describe('DashboardOperationsPopover', () => {
     expect(arrow.defaultPrevented).toBe(false)
     expect(document.activeElement).toBe(outside)
   })
+
+  it('opens overdue items on the all-years invoice list and labels the oldest period', async () => {
+    const overdue: PendingOperation = {
+      ...buildItem(0), period: '2026-10', periodCount: 2,
+    }
+    const wrapper = mountPopover({ items: [overdue] })
+    await wrapper.get('[data-operations-trigger]').trigger('click')
+    const link = wrapper.get('[data-operation-item]')
+    expect(link.attributes('href')).toBe('/dashboard/invoices?building_id=b0&status=overdue&period_year=all')
+    expect(link.text()).toContain('Từ 10/2026')
+
+    const single = mountPopover({ items: [{ ...overdue, periodCount: 1 }] })
+    await single.get('[data-operations-trigger]').trigger('click')
+    expect(single.get('[data-operation-item]').text()).not.toContain('Từ 10/2026')
+  })
 })

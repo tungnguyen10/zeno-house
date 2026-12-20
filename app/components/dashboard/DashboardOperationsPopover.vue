@@ -4,9 +4,9 @@ import type { ComponentPublicInstance } from 'vue'
 import type { PendingOperation } from '~/types/dashboard'
 import { pendingOperationPath } from '~/utils/routes/operational'
 import { formatCurrency } from '~/utils/format/currency'
-import { formatPeriodDisplay } from '~/utils/format/period'
 import {
   pendingOperationLabel,
+  pendingOperationPeriodLabel,
   pendingOperationSeverityDotClass,
 } from '~/utils/constants/dashboard-operations'
 
@@ -180,7 +180,7 @@ onKeyStroke('ArrowUp', (event) => {
                 {{ pendingOperationLabel(item.type) }} · {{ item.building.name }}
               </span>
               <span class="mt-0.5 block text-xs text-ui-muted">
-                {{ formatPeriodDisplay(item.period) }} · {{ item.count }} mục
+                {{ pendingOperationPeriodLabel(item) }} · {{ item.count }} mục
               </span>
             </span>
             <span class="flex items-center gap-1 text-xs tabular-nums text-ui-muted group-hover:text-ui-primary">
