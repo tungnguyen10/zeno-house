@@ -10,6 +10,8 @@ function maskSource(source) {
   const blank = (i) => {
     if (out[i] !== '\n' && out[i] !== '\r') out[i] = ' '
   }
+  const regexPrefix = '(,=:[!&|?{};+-*%<>~^'
+  let lastSig = ''
   let i = 0
   while (i < n) {
     const c = source[i]
@@ -27,11 +29,29 @@ function maskSource(source) {
     } else if (c === '\'' || c === '"' || c === '`') {
       i++
       while (i < n && source[i] !== c) {
+        // Single and double quoted strings cannot span lines; stop at an unescaped newline.
+        if (c !== '`' && source[i] === '\n') break
         if (source[i] === '\\') blank(i++)
         if (i < n) blank(i++)
       }
+      if (source[i] === c) i++
+      lastSig = c
+    } else if (c === '/' && (lastSig === '' || regexPrefix.includes(lastSig))) {
+      // Regex literal: mask its body so quotes inside it cannot open a bogus string.
       i++
+      let inClass = false
+      while (i < n && source[i] !== '\n') {
+        const r = source[i]
+        if (r === '\\') blank(i++)
+        else if (r === '[') inClass = true
+        else if (r === ']') inClass = false
+        else if (r === '/' && !inClass) break
+        if (i < n) blank(i++)
+      }
+      if (source[i] === '/') i++
+      lastSig = ')'
     } else {
+      if (!/\s/.test(c)) lastSig = c
       i++
     }
   }

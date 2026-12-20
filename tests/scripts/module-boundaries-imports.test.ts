@@ -49,6 +49,18 @@ describe('extractImports', () => {
     expect(edges).toEqual([{ specifier: './after', kind: 'static', typeOnly: false, line: 4 }])
   })
 
+  it('does not let quotes inside regex literals hide later imports', () => {
+    const dynamic = extractImports(`v.replace(/"/g, '""')\nconst m = await import('./lazy')`)
+    expect(dynamic).toEqual([{ specifier: './lazy', kind: 'dynamic', typeOnly: false, line: 2 }])
+    const stat = extractImports(`const r = /['"]/g\nimport { a } from './later'`)
+    expect(stat).toEqual([{ specifier: './later', kind: 'static', typeOnly: false, line: 2 }])
+  })
+
+  it('ends quoted strings at an unescaped newline', () => {
+    const edges = extractImports(`const s = 'broken\nimport x from './after'`)
+    expect(edges).toEqual([{ specifier: './after', kind: 'static', typeOnly: false, line: 2 }])
+  })
+
   it('reads side-effect imports', () => {
     expect(extractImports(`import './side-effect'`)).toEqual([
       { specifier: './side-effect', kind: 'static', typeOnly: false, line: 1 }
