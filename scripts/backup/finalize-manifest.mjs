@@ -8,7 +8,8 @@
 //       tables  = every table production had, so the drill can tell a lost table from a new empty one
 //     reads <work>/manifest.before.json (read before the dump) to list keys that changed during the backup,
 //     and <work>/objects-after-copy.json (production counted again after the copy).
-//     exits 1 on `table missing from dump` or `bucket copied short`.
+//     never exits 1 for `table missing from dump` or `bucket copied short`: it records them in the manifest
+//     (`incomplete`) and in <work>/incomplete.txt so the workflow still encrypts and uploads, then fails afterwards.
 //   actual <restoreDir> <file.json> (restore drill) adds storage file counts and bytes to the restored-DB manifest.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -88,6 +89,7 @@ export function buildExpected({ before, prod, objectsAfterCopy, copyCounts, stor
     const bytes = Math.min(n(prod.objectBytes, b), n(objectsAfterCopy.objectBytes, b))
     return n(storage.files, b) < files || n(storage.bytes, b) < bytes
   }).sort()
+  const incomplete = [...missingTables.map(t => `table:${t}`), ...shortBuckets.map(b => `bucket:${b}`)]
   return {
     manifest: {
       version: 2,
@@ -98,6 +100,7 @@ export function buildExpected({ before, prod, objectsAfterCopy, copyCounts, stor
       changed: changedKeys(before, prod),
       storage: storage.files,
       storageBytes: storage.bytes,
+      ...(incomplete.length ? { incomplete } : {}),
     },
     missingTables,
     shortBuckets,
@@ -133,7 +136,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const key of manifest.changed) process.stderr.write(`changed during backup: ${key}\n`)
     for (const key of missingTables) process.stderr.write(`table missing from dump: ${key}\n`)
     for (const bucket of shortBuckets) process.stderr.write(`bucket copied short: ${bucket}\n`)
-    process.exit(missingTables.length || shortBuckets.length ? 1 : 0)
+    // A gap is flagged, not fatal here: an archive with a flagged gap beats no archive. The workflow fails after upload.
+    if (manifest.incomplete) writeFileSync(join(a, 'incomplete.txt'), `${manifest.incomplete.join('\n')}\n`)
+    process.exit(0)
   }
   else if (mode === 'actual' && a && b) {
     const manifest = readJson(b)

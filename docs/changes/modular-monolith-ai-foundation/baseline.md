@@ -432,7 +432,7 @@ cập nhật tại task gốc.
 | MM-G21 | R-022 | V2 W5b-4 | Mở |
 | MM-G22 | liên quan R-009, P06-1 | PR 07; phần AI là mới | Mở; ba cách lấy phạm vi khác nhau (§2.2, §2.3) |
 | MM-G23 | mới | PR 07 | Mở; `server/repositories/ai/buildings.ts:43` |
-| MM-G24 | liên quan P08-1 | PR 05/07; phần đa instance là mới | Một phần: giới hạn trễ đã đo bằng test hai instance (PR 02); cache vẫn trong bộ nhớ (`server/services/dashboard/index.ts:19`), sửa ở PR 05/07 |
+| MM-G24 | liên quan P08-1 | PR 05/07; phần đa instance là mới | Một phần: giới hạn trễ đã đo bằng test hai instance (PR 02); cache vẫn trong bộ nhớ (`server/services/dashboard/index.ts:22`), sửa ở PR 05/07 |
 
 ## 8. Gán tạm
 

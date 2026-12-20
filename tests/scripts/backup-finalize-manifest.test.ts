@@ -66,6 +66,12 @@ describe('buildExpected', () => {
     expect(run({ before: b2 }).manifest.changed).toEqual(['digests.public.invoices'])
   })
 
+  it('records gaps in the manifest so the archive can still be uploaded', () => {
+    const p = { ...prod, counts: { ...prod.counts, 'auth.users': 3 } }
+    expect(run({ prod: p }).manifest.incomplete).toEqual(['table:auth.users'])
+    expect(run().manifest).not.toHaveProperty('incomplete')
+  })
+
   it('reports auth.users missing from the dump', () => {
     const p = { ...prod, counts: { 'public.invoices': 99, 'auth.users': 3 } }
     expect(run({ prod: p }).missingTables).toEqual(['auth.users'])

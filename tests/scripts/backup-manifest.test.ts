@@ -18,6 +18,12 @@ describe('compareManifest', () => {
     ])
   })
 
+  it('skips storageBytes and digests when the expected manifest predates them', () => {
+    const v1 = { counts: { 'public.a': 1 }, sums: {}, storage: { docs: 1 } }
+    const actual = { ...structuredClone(v1), storageBytes: { docs: 10 }, digests: { 'public.a': 'x' } }
+    expect(compareManifest(v1, actual).every(r => r.verdict === 'PASS')).toBe(true)
+  })
+
   it('fails a table missing on either side', () => {
     const r = compareManifest({ ...empty, counts: { 'public.a': 1 } }, { ...empty, counts: { 'public.b': 1 } })
     expect(r).toEqual([{ key: 'counts.public.a', ok: false, verdict: 'FAIL' }, { key: 'counts.public.b', ok: false, verdict: 'FAIL' }])

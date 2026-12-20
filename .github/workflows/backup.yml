@@ -126,6 +126,14 @@ jobs:
             echo "uploaded $prefix/$NAME"
           done
 
+      # Runs after the upload so a flagged gap raises the alert without losing that night's archive.
+      - name: Fail if the backup is incomplete
+        run: |
+          if [ -s "$WORK/incomplete.txt" ]; then
+            echo "::error::Backup uploaded but incomplete (table missing from dump or bucket copied short); see the step log above."
+            exit 1
+          fi
+
       - name: Remove working files
         if: always()
         run: rm -rf "$WORK"

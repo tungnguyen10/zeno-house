@@ -133,6 +133,15 @@ describe('Phase 01 guard on real service entry points', () => {
     expect(repos.audit.append).not.toHaveBeenCalled()
   })
 
+  it('tells the caller to set NUXT_NONPROD_DB_REF when the target DB is unconfirmed', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodDbRef: '', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
+    await expect(RoomService.update(event(), manager, 'room-id', {} as never)).rejects.toMatchObject({
+      statusCode: 403,
+      data: { error: { code: 'NONPROD_WRITE_BLOCKED', message: expect.stringContaining('NUXT_NONPROD_DB_REF') } },
+    })
+    expect(repos.room.update).not.toHaveBeenCalled()
+  })
+
   it('requires both role capability and scope before checking QA', async () => {
     await expect(BuildingService.update(event(), manager, QA, {})).rejects.toMatchObject(forbidden)
     await expect(BuildingService.update(event(), owner, OUTSIDE_SCOPE, {})).rejects.toMatchObject(forbidden)

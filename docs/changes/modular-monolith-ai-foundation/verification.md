@@ -165,7 +165,7 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | Dữ liệu | Giới hạn trễ | Bằng chứng |
 |---|---|---|
 | Dashboard | 20 giây | test: B trả số cũ ở 19 999 ms, số mới ở 20 001 ms |
-| Báo cáo vận hành đang mở | 15 giây | giới hạn thiết kế; test báo cáo mở nằm trong helper của Task 19 |
+| Báo cáo vận hành đang mở | 15 giây | giá trị trong source (`server/services/operations-report/cache.ts:5`, 15 giây); test: PENDING |
 | Báo cáo đã chốt | 300 giây | test: cũ ở 299 999 ms, mới ở 300 001 ms |
 | Danh mục | 300 giây | giá trị trong source; PENDING test (Task 19 không có test riêng) |
 | Tài khoản (xóa, khóa, đổi role) | 15 giây | test: instance ấm cho qua ở 14 999 ms, 404 ở 15 001 ms; instance lạnh 404 ngay |
@@ -198,16 +198,17 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ### Điều kiện trước rollout
 
-- `NUXT_NONPROD_DB_REF` là điều kiện bắt buộc cho dev và E2E: thiếu biến này guard từ chối ghi thử ngoài production (`[NONPROD_DB_UNKNOWN]`).
+- `NUXT_NONPROD_DB_REF` là điều kiện bắt buộc cho dev và E2E: thiếu biến này guard từ chối ghi của route `qa-guard` ngoài production (`[NONPROD_DB_UNKNOWN]`). Hiện local và E2E đang trỏ vào DB production (DB riêng: BLOCKED, DEC-08), nên giá trị đúng hôm nay là project ref của production. Guard chỉ xác nhận DB đích, không ngăn ghi vào production, và 110 route `residual-real-write` không qua guard này.
+- Khi áp migration thủ công cho PR 05/07, BỎ QUA `20261220150000_r019_revoke_client_grants.sql` cho đến khi W5b-4 được duyệt.
 - Migration R-019 (`20261220150000_r019_revoke_client_grants.sql`) chỉ là file, CHƯA ÁP. Áp, chạy fixture và chụp snapshot đang PENDING chủ dự án theo V2 W5b-4, gồm quyết định về dòng revoke EXECUTE toàn cục khỏi PUBLIC đang để dạng comment.
 - Manifest backup v2 và digest: chạy backup và drill thật là PENDING sau merge.
 
 ### Checklist cho chủ dự án
 
 - [ ] Sau merge: GitHub Actions, workflow backup, `Run workflow` (`workflow_dispatch`), rồi chạy drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`.
-- [ ] Đặt `NUXT_NONPROD_DB_REF=<project ref của DB thử>` trên máy dev và máy chạy E2E.
+- [ ] Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production.
 - [ ] Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng.
 - [ ] Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
 - [ ] Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
-- [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab.
+- [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại.
 - [ ] Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05).

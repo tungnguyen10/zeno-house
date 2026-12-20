@@ -73,7 +73,7 @@ này.
   Hai giá trị này không phải bí mật; mật khẩu vẫn bị che.
 - Ghi mỗi lần tập vào [verification](../changes/offsite-backup/verification.md).
 - Job báo `table missing from dump: <bảng>`: production có bảng mà bản dump không chứa (thường do
-  quyền của vai trò dump hoặc bảng mới). Không dùng bản này để khôi phục; xem lại dump rồi chạy lại job.
+  quyền của vai trò dump hoặc bảng mới). Archive vẫn được mã hóa và tải lên (manifest có trường `incomplete`), rồi bước cuối `Fail if the backup is incomplete` làm job đỏ. Không dùng bản này để khôi phục; xem lại dump rồi chạy lại job.
 - Job báo `bucket copied short: <bucket>`: số file hoặc số byte chép được ít hơn production (so với
   lần đếm lại sau khi chép, nên upload/xóa trong lúc chép không gây lỗi). Chạy lại job; nếu vẫn lỗi,
   kiểm tra khóa S3 và quyền đọc bucket đó.
@@ -81,7 +81,7 @@ này.
   manifest trước và sau khi dump (backup chạy lúc 02:00 nhưng vẫn có thể có ghi). Dump vẫn nhất quán
   vì chạy trong một snapshot; chỉ so sánh nội dung của khóa đó không còn ý nghĩa. Chạy drill trên
   archive của đêm khác; nếu hai đêm liền đều có `CHANGED` cùng khóa thì điều tra nguồn ghi đó.
-  Kiểm tra digest chỉ áp dụng cho archive tạo sau thay đổi này; archive cũ không có `digests` thì bỏ qua mục đó.
+  Kiểm tra digest chỉ áp dụng cho archive tạo sau thay đổi này; archive cũ không có `digests` hoặc `storageBytes` thì bỏ qua các mục đó (chỉ `counts` luôn được so).
   Job backup in `changed during backup: <khóa>` ra stderr nhưng không fail.
 - Job lỗi: GitHub gửi email cho người kích hoạt hoặc người sửa workflow gần nhất; kiểm tra
   Actions mỗi tuần cho tới khi đã quen.

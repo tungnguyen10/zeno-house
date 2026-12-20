@@ -118,6 +118,18 @@ describe('backup workflow', () => {
     expect(y).toMatch(/rm -rf[^\n]*objects-after-copy\.json/)
   })
 
+  it('uploads before failing on an incomplete backup', () => {
+    const encrypt = y.indexOf('name: Compress and encrypt')
+    const upload = y.indexOf('name: Upload to Backblaze B2')
+    const fail = y.indexOf('name: Fail if the backup is incomplete')
+    expect(fail).toBeGreaterThan(-1)
+    expect(y.indexOf('finalize-manifest.mjs expected')).toBeLessThan(encrypt)
+    expect(encrypt).toBeLessThan(upload)
+    expect(upload).toBeLessThan(fail)
+    expect(fail).toBeLessThan(y.indexOf('name: Remove working files'))
+    expect(y).toContain('incomplete.txt')
+  })
+
   it('reads the manifest before and after the dump', () => {
     const before = y.indexOf('> "$WORK/manifest.before.json"')
     const dump = y.indexOf('supabase db dump')

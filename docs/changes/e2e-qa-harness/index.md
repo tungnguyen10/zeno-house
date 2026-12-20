@@ -12,6 +12,6 @@ và phần phía server của P07-1. Điều kiện trước đã xong: [offsite
 - [Xác minh](./verification.md)
 
 **Biến cần đặt trước khi chạy E2E:** `NUXT_NONPROD_DB_REF` (mã project 20 ký tự trong URL Supabase,
-`https://<mã>.supabase.co`) và `NUXT_DEPLOYMENT_ENV` khác `production`. Thiếu hoặc sai mã thì chặn ghi
-local từ chối mọi thao tác ghi với `NONPROD_WRITE_BLOCKED`. Xem
+`https://<mã>.supabase.co`) và `NUXT_DEPLOYMENT_ENV` khác `production`. Thiếu hoặc sai mã thì các route ghi
+phân loại `qa-guard` bị từ chối với `NONPROD_WRITE_BLOCKED`; 110 route `residual-real-write` không đi qua guard này và vẫn ghi được. Xem
 [local-setup](../../development/local-setup.md#production-database-write-guard).
