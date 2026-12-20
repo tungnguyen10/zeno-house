@@ -822,11 +822,11 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
 - Hai lượt cho mỗi trang (`/dashboard?data_scope=qa`, `/dashboard/buildings/<qa>`): lượt 1 cold, lượt 2 sau `page.reload()`. Ghi `performance.getEntriesByType('navigation')[0]` (`responseStart`, `domContentLoadedEventEnd`, `loadEventEnd`), số request `/api/`, tổng `encodedBodySize` của `/api/`, `server-timing` `app` và round-trip của từng response `/api/`. Ghi file JSON vào `testInfo.outputPath('mm03-perf.json')` với route template (`/dashboard`, `/dashboard/buildings/:id`), không ghi id tòa.
 - Chỉ đọc: không click nút ghi, không gửi form.
 
-- [ ] **Step 1: Viết test tĩnh thất bại** trong `e2e-safety.test.ts` › `mm03 perf spec is read-only and redacts ids`: đọc nội dung spec; có `assertLocalBaseUrl`, `expectQaBuilding`; không có `method: 'POST'|'PUT'|'PATCH'|'DELETE'`, `.fill(`, `getByRole('button'`; chuỗi ghi ra file không nội suy biến `qa`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/e2e-safety.test.ts`. Kết quả mong đợi: FAIL (file chưa có).
-- [ ] **Step 3:** Viết spec. Không chạy (cần phiên thật). Chạy `npx playwright test --list --project=qa mm03-perf-timing` để kiểm biên dịch; nếu lệnh đòi biến môi trường hay trình duyệt chưa cài thì ghi PENDING, không cài gì.
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `test(e2e): read-only browser timing spec for dashboard and building detail`.
+- [x] **Step 1: Viết test tĩnh thất bại** trong `e2e-safety.test.ts` › `mm03 perf spec is read-only and redacts ids`: đọc nội dung spec; có `assertLocalBaseUrl`, `expectQaBuilding`; không có `method: 'POST'|'PUT'|'PATCH'|'DELETE'`, `.fill(`, `getByRole('button'`; chuỗi ghi ra file không nội suy biến `qa`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/e2e-safety.test.ts`. Kết quả mong đợi: FAIL (file chưa có).
+- [x] **Step 3:** Viết spec. Không chạy (cần phiên thật). Chạy `npx playwright test --list --project=qa mm03-perf-timing` để kiểm biên dịch; nếu lệnh đòi biến môi trường hay trình duyệt chưa cài thì ghi PENDING, không cài gì.
+- [x] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `test(e2e): read-only browser timing spec for dashboard and building detail`.
 
 ### Task 28: Đóng PR 03
 

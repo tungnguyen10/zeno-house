@@ -147,3 +147,18 @@ describe('secrets in Playwright reports', () => {
     expect(offenders.map(o => `${o.file}:${o.line}`)).toEqual([])
   })
 })
+
+describe('mm03 perf spec', () => {
+  it('mm03 perf spec is read-only and redacts ids', () => {
+    const source = readFileSync('tests/e2e/mm03-perf-timing.spec.ts', 'utf8')
+    expect(source).toContain('assertLocalBaseUrl')
+    expect(source).toContain('expectQaBuilding')
+    expect(source).not.toMatch(/method:\s*['"](POST|PUT|PATCH|DELETE)['"]/)
+    expect(source).not.toContain('.fill(')
+    expect(source).not.toContain("getByRole('button'")
+    // The JSON written to disk must carry route templates, never the QA building id.
+    expect(source).not.toMatch(/writeFile[^\n]*\$\{qa\}/)
+    expect(source).not.toMatch(/route:\s*`[^`]*\$\{qa\}/)
+    expect(source).toContain("'/dashboard/buildings/:id'")
+  })
+})
