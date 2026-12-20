@@ -158,6 +158,9 @@ Specifier không phân giải được thì báo `UNRESOLVED`, không bỏ qua. 
 - **Chế độ kiểm tra** (mặc định, cho CI): fail nếu có cạnh vi phạm không nằm trong baseline, có file
   `UNOWNED` hoặc `UNRESOLVED` mới, có vòng phụ thuộc mới ở cấp module, **hoặc có mục baseline không
   còn xảy ra**. Mục cuối là cơ chế ratchet: sửa xong vi phạm thì phải xoá dòng baseline.
+  Giới hạn hiện tại: mục `cycle` duy nhất trong baseline gồm cả 11 module, nên hôm nay kiểm tra chu trình
+  không phát hiện chu trình mới giữa các module đã có; chỉ deep import, `UNOWNED` và `UNRESOLVED` thực sự bị chặn.
+  Mỗi dòng lỗi kèm gợi ý sửa (khai báo `owns`/`apiRoots`, import điểm vào công khai, xoá dòng stale, trường thiếu).
 - **Chế độ báo cáo** (`--report`): in ma trận module × module, số cạnh hợp lệ/vi phạm/chưa phân giải
   và danh sách chu trình. MM-00 dùng chính đầu ra này cho biểu đồ phụ thuộc, nên chỉ số "Phụ thuộc"
   trong brief §11 có một mẫu số duy nhất.
@@ -167,7 +170,9 @@ Specifier không phân giải được thì báo `UNRESOLVED`, không bỏ qua. 
 `scripts/module-boundaries/baseline.json`. Mỗi mục gồm `from`, `to`, `kind`
 (`deep-import`|`cycle`|`unowned`), `owner`, `reason`, `removeBy` (mã PR/MM hoặc ngày). Mục không đủ
 trường thì checker fail. Baseline ban đầu sinh ra một lần từ chế độ báo cáo ở commit kiểm kê; sau đó chỉ
-được sửa tay để xoá dòng, hoặc thêm dòng kèm lý do được duyệt trong PR.
+được sửa tay để xoá dòng, hoặc thêm dòng kèm lý do được duyệt trong PR. `--write-baseline` gộp theo khoá
+(`kind|from|to`): mục đã có giữ `owner`, `reason`, `removeBy`; chỉ khoá mới nhận giá trị `TBD`; khoá không
+còn xảy ra bị bỏ.
 
 ### 6.4. Cờ chuyển caller
 
@@ -259,7 +264,11 @@ Kiểu đặt ở `app/types/property.ts` (`Occupancy`, `BuildingSummary`), mapp
   Detail trên số liệu thực của tòa đó, không đòi đúng 14/16. Phần trợ lý của BI-01 nghiệm thu ở PR 07.
 - BI-03, BI-04, BI-05 ở phạm vi Property.
 - Unit test cho `rules.ts`; service test cho scope (admin, owner, manager một tòa/nhiều tòa/không được
-  gán, tenant bị từ chối); `check:boundaries` xanh và baseline Property giảm.
+  gán, tenant bị từ chối); `check:boundaries` xanh.
+- Baseline: PR 04 thêm facade; baseline Property chỉ giảm nhờ chuyển helper `list-match` sang
+  `server/utils/list-match.ts` (shared). Các cạnh Property còn lại đổi `removeBy` sang mốc của module đích
+  (`MM-04B` cho tenancy/leasing/documents, `MM-04C` cho utilities/billing/finance, `MM-04D` cho
+  operations/notifications, còn lại `MM-09`), giữ `owner: "property"`.
 - R-021 đóng khi parity Dashboard ↔ Detail có test.
 
 ## 8. MM-00: kiểm kê chỉ đọc (PR 01)
