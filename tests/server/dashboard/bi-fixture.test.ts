@@ -30,6 +30,23 @@ type Snapshot = ReturnType<typeof toDashboardSnapshot>
 async function summaryAt(instant: string, snapshot: Snapshot = toDashboardSnapshot()) {
   vi.setSystemTime(new Date(instant))
   rpc.mockResolvedValue({ data: snapshot, error: null })
+  return runSummary()
+}
+
+/**
+ * Flag NUXT_DASHBOARD_SNAPSHOT_V2 on: v2 answers with `v2`, v1 with `v1`, so the test proves which
+ * RPC the repository called.
+ */
+async function summaryV2At(instant: string, currentYear: number) {
+  vi.setSystemTime(new Date(instant))
+  vi.stubGlobal('useRuntimeConfig', () => ({ dashboardSnapshotV2: true, public: {} }))
+  const v1 = toDashboardSnapshot({ currentYear, rpc: 'v1' })
+  const v2 = toDashboardSnapshot({ currentYear, rpc: 'v2' })
+  rpc.mockImplementation(async (name: string) => ({ data: name === 'dashboard_source_snapshot_v2' ? v2 : v1, error: null }))
+  return runSummary()
+}
+
+async function runSummary() {
   const { DashboardRepository } = await import('../../../server/repositories/dashboard')
   const event = { method: 'GET', context: {} } as unknown as H3Event
   return (await DashboardRepository.getSummary(event, null)).summary
@@ -56,6 +73,7 @@ describe('Dashboard BI fixture characterization', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     holder.fake = null
+    vi.stubGlobal('useRuntimeConfig', () => ({ dashboardSnapshotV2: false, public: {} }))
     vi.useFakeTimers()
   })
 
@@ -109,17 +127,19 @@ describe('Dashboard BI fixture characterization', () => {
     expect(overdueItem(summary, propertyFixture.vinhTan.id)?.period).toBe('2026-10')
   })
 
-  // PR 05 lật test này (design §13.3 D2)
-  it.fails('December debt keeps its amount in January', async () => {
-    // v1 simulation: the SQL drops the 2026 periods in January 2027 (fixed by v2, Task 31).
-    const summary = await summaryAt('2027-01-10T03:00:00.000Z', toDashboardSnapshot({ currentYear: 2027 }))
+  // D2 (design §13.3) fixed by `dashboard_source_snapshot_v2` behind NUXT_DASHBOARD_SNAPSHOT_V2 (Task 31).
+  it('December debt keeps its amount in January', async () => {
+    const summary = await summaryV2At('2027-01-10T03:00:00.000Z', 2027)
+    expect(rpc).toHaveBeenCalledWith('dashboard_source_snapshot_v2', expect.anything())
     const item = overdueItem(summary, propertyFixture.binhThanh.id)
     const counted = biFinanceFixture.invoices.filter(i =>
       i.building_id === propertyFixture.binhThanh.id
       && i.status !== 'void' && i.balance_amount > 0 && i.overdue_date < '2027-01-10')
-    expect(counted.length).toBeGreaterThan(0)
     expect(item?.amount).toBe(sum(counted.map(i => i.balance_amount)))
-    expect(item?.amount).not.toBe(0)
+    expect(item?.amount).toBe(5_000_000)
+    expect(item?.count).toBe(2)
+    expect(item?.period).toBe('2026-11')
+    expect(item?.periodCount).toBe(2)
   })
 
   it('uses the Vietnam business day', async () => {
@@ -146,7 +166,8 @@ describe('Dashboard BI fixture characterization', () => {
   })
 
   it('partial overdue invoices appear in the drill-down', async () => {
-    const summary = await summaryAt('2027-01-10T03:00:00.000Z')
+    // January 2027 with the v2 snapshot, consistent with what the SQL returns in that month.
+    const summary = await summaryV2At('2027-01-10T03:00:00.000Z', 2027)
     const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
     const fake = createFakeSupabase({
       tables: {

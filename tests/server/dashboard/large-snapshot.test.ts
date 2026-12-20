@@ -10,6 +10,7 @@ vi.mock('#supabase/server', () => ({
 describe('DashboardRepository snapshot performance', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubGlobal('useRuntimeConfig', () => ({ dashboardSnapshotV2: false, public: {} }))
     rpc.mockResolvedValue({
       data: {
         buildings: [{ id: 'building-1', slug: 'one', name: 'One' }],

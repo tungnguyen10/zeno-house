@@ -970,7 +970,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   CHECK 1 hóa đơn còn nợ năm trước có mặt; CHECK 2 hóa đơn đã trả năm trước vắng mặt; CHECK 3 `void` năm trước vắng mặt;
   CHECK 4 tòa ngoài `p_building_ids` vắng mặt; CHECK 5 khóa dòng hóa đơn đúng tập 7 khóa. Ghi chú negative control: bỏ nhánh `union` thì FAIL ở CHECK 1.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `dashboard-snapshot-v2-migration.test.ts` (tĩnh, đọc file): có `security invoker`, `set search_path = ''`, `revoke all on function public.dashboard_source_snapshot_v2`,
     `grant execute ... to service_role`, không có `to_jsonb(i)`, không chứa `dashboard_source_snapshot(` không hậu tố trong lệnh `create`; có điều kiện `balance_amount > 0`.
     Test tĩnh R-019 hiện có (`tests/server/security/r019-grants-migration.test.ts`) phải PASS với file mới.
@@ -979,10 +979,10 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - `snapshot-version.test.ts`: cờ tắt → gọi `dashboard_source_snapshot`; cờ bật → `_v2`; v2 trả `{ code: 'PGRST202' }` → gọi v1, cảnh báo một lần qua hai request; lỗi `XX000` → 500.
   - `query-budget.test.ts`: chạy `dashboard.summary` với cờ tắt và bật; cả hai `<= 4` và bằng nhau ở BI, S, M, L.
   - Ghi kích thước: `[mm05-snapshot-bytes] v1 S=… M=… L=… v2 S=… M=… L=…` (chỉ số byte).
-- [ ] **Step 2:** Chạy `npx vitest run tests/config/dashboard-snapshot-v2-migration.test.ts tests/server/dashboard`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Viết migration, SQL test, cờ, nhánh repository. Không chạy SQL ở đâu cả.
-- [ ] **Step 4:** Chạy lại Step 2, rồi `npx vitest run tests/server/performance tests/server/security`. Kết quả mong đợi: PASS; ghi dòng `[mm05-snapshot-bytes]` cho Task 35.
-- [ ] **Step 5:** Commit với message `feat(dashboard): flagged snapshot v2 keeps prior-year debt, migration file only (D2)`.
+- [x] **Step 2:** Chạy `npx vitest run tests/config/dashboard-snapshot-v2-migration.test.ts tests/server/dashboard`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Viết migration, SQL test, cờ, nhánh repository. Không chạy SQL ở đâu cả.
+- [x] **Step 4:** Chạy lại Step 2, rồi `npx vitest run tests/server/performance tests/server/security`. Kết quả mong đợi: PASS; ghi dòng `[mm05-snapshot-bytes]` cho Task 35.
+- [x] **Step 5:** Commit với message `feat(dashboard): flagged snapshot v2 keeps prior-year debt, migration file only (D2)`.
 
 ### Task 32: Liên kết drill-down và "Tất cả năm" ở danh sách hóa đơn (BI-02, UI)
 

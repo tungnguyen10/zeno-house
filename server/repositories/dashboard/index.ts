@@ -3,6 +3,7 @@ import type { DashboardSummary, BuildingRoomStats, PendingOperation, RevenueCate
 import { db } from '../../utils/db'
 import { vietnamDateISO } from '../../utils/date'
 import { isOverdueInvoice } from '~/utils/billing/overdue'
+import { dashboardSnapshotV2Enabled } from '../../services/dashboard/flags'
 
 function emptyRoomStats(): BuildingRoomStats {
   return { total: 0, available: 0, occupied: 0, maintenance: 0 }
@@ -139,6 +140,14 @@ export function aggregateOverdueByBuilding(
 /** Raw room rows kept beside the legacy counters so the service can apply the Property rule per request. */
 export type DashboardRoomRow = { building_id: string, status: string }
 
+/** PostgREST `PGRST202` (function not in the schema cache) or Postgres `42883` (undefined function). */
+function isMissingFunction(error: { code?: string } | null): boolean {
+  return error?.code === 'PGRST202' || error?.code === '42883'
+}
+
+/** One warning per server instance when the flag is on but `dashboard_source_snapshot_v2` is not deployed. */
+let warnedSnapshotV2Missing = false
+
 const SEVERITY_WEIGHT: Record<PendingOperation['severity'], number> = {
   danger: 3,
   warning: 2,
@@ -190,14 +199,26 @@ export const DashboardRepository = {
     const expiringUrgentDate = clock.expiringUrgent
     const { startYear, startMonth } = trendWindowStart(currentYear, currentMonth)
 
-    const { data, error } = await client.rpc('dashboard_source_snapshot' as never, {
+    const args = {
       p_building_ids: scopedBuildingIds,
       p_current_year: currentYear,
       p_current_month: currentMonth,
       p_today: today,
       p_expiring_soon: expiringSoonDate,
       p_expiring_urgent: expiringUrgentDate,
-    } as never)
+    }
+    const useSnapshotV2 = dashboardSnapshotV2Enabled()
+    let { data, error } = useSnapshotV2
+      ? await client.rpc('dashboard_source_snapshot_v2' as never, args as never)
+      : await client.rpc('dashboard_source_snapshot' as never, args as never)
+    if (error && useSnapshotV2 && isMissingFunction(error)) {
+      // Flag on before the v2 migration is applied: serve v1 (prior-year debt is lost, D2) instead of failing.
+      if (!warnedSnapshotV2Missing) {
+        warnedSnapshotV2Missing = true
+        console.warn('[dashboard] SNAPSHOT_V2_MISSING')
+      }
+      ;({ data, error } = await client.rpc('dashboard_source_snapshot' as never, args as never))
+    }
     if (error) throwInternal(error, 'dashboard.repository.snapshot')
     const snapshot = data as unknown as DashboardSourceSnapshot
     const buildings = snapshot.buildings ?? []
