@@ -9,4 +9,5 @@ Intelligence (Dashboard, Building Detail, trợ lý chỉ đọc). Task đã có
 
 - [Brief kỹ thuật 2.1](./brief.md)
 - [Thiết kế](./design.md)
+- [Baseline MM-00](./baseline.md)
 - [Kế hoạch triển khai PR 01 và PR 04](./implementation-plan.md)
