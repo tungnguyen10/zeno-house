@@ -10,7 +10,7 @@
 //     and <work>/objects-after-copy.json (production counted again after the copy).
 //     exits 1 on `table missing from dump` or `bucket copied short`.
 //   actual <restoreDir> <file.json> (restore drill) adds storage file counts and bytes to the restored-DB manifest.
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -105,6 +105,10 @@ export function buildExpected({ before, prod, objectsAfterCopy, copyCounts, stor
 }
 
 function readJson(path) {
+  if (!existsSync(path)) {
+    process.stderr.write(`manifest missing: ${path}\n`)
+    process.exit(1)
+  }
   try {
     return JSON.parse(readFileSync(path, 'utf8'))
   }

@@ -81,6 +81,7 @@ này.
   manifest trước và sau khi dump (backup chạy lúc 02:00 nhưng vẫn có thể có ghi). Dump vẫn nhất quán
   vì chạy trong một snapshot; chỉ so sánh nội dung của khóa đó không còn ý nghĩa. Chạy drill trên
   archive của đêm khác; nếu hai đêm liền đều có `CHANGED` cùng khóa thì điều tra nguồn ghi đó.
+  Kiểm tra digest chỉ áp dụng cho archive tạo sau thay đổi này; archive cũ không có `digests` thì bỏ qua mục đó.
   Job backup in `changed during backup: <khóa>` ra stderr nhưng không fail.
 - Job lỗi: GitHub gửi email cho người kích hoạt hoặc người sửa workflow gần nhất; kiểm tra
   Actions mỗi tuần cho tới khi đã quen.

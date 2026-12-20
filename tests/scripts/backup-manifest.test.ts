@@ -75,6 +75,12 @@ describe('compareManifest digests and changed keys', () => {
     expect(r).toContainEqual({ key: 'counts.public.invoices', ok: true, verdict: 'PASS' })
   })
 
+  it('skips digests for archives without digests', () => {
+    const base = { counts: { 'public.invoices': 3 }, sums: {}, storage: {} }
+    const r = compareManifest(base, { ...base, digests: { 'public.invoices': 'bbb' } })
+    expect(r).toEqual([{ key: 'counts.public.invoices', ok: true, verdict: 'PASS' }])
+  })
+
   it('marks a key listed in expected.changed as CHANGED even when it differs', () => {
     const r = compareManifest(
       { ...empty, sums: { 'invoices.paid_amount': '1.00' }, changed: ['sums.invoices.paid_amount'] },

@@ -12,6 +12,8 @@ export function compareManifest(expected, actual) {
   const results = []
   const changed = new Set(Array.isArray(expected.changed) ? expected.changed : [])
   for (const section of SECTIONS) {
+    // Archives made before digests existed have none: skip the section instead of failing every key.
+    if (section === 'digests' && expected.digests === undefined) continue
     const e = expected[section] ?? {}
     const a = actual[section] ?? {}
     for (const name of new Set([...Object.keys(e), ...Object.keys(a)])) {
