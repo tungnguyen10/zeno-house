@@ -713,7 +713,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
 - Mock `#supabase/server` như `large-snapshot.test.ts`; `vi.useFakeTimers()` + `vi.setSystemTime(...)`.
 - Đặt `process.env.TZ = 'UTC'` trong `beforeAll` (giống runtime Vercel, vitest hiện không cố định TZ) và khôi phục trong `afterAll`; nếu không, D3 phụ thuộc múi giờ máy chạy test.
 
-- [ ] **Step 1: Viết test**, tại `BI_AS_OF_INSTANT` (tháng hiện tại 12/2026):
+- [x] **Step 1: Viết test**, tại `BI_AS_OF_INSTANT` (tháng hiện tại 12/2026):
   - Test thường, mong đợi PASS ngay (đặc tả):
     - `revenueBreakdown.totalIssued` là 142.700.000, `totalPaid` là 124.500.000.
     - Tổng `outstandingAmount` trên `billingTrend` là 18.200.000; tổng `overdueAmount` là 9.500.000.
@@ -725,9 +725,9 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
     - D2 `December debt keeps its amount in January`: đặt giờ `2027-01-10T03:00:00Z`; mục quá hạn Bình Thạnh có `amount` bằng tổng số dư của các hóa đơn được đếm (≠ 0).
     - D3 `uses the Vietnam business day`: thêm hóa đơn `issued` có `overdue_date = '2026-12-19'`, đặt giờ `2026-12-19T18:00:00Z` (01:00 ngày 20/12 giờ Việt Nam); `deriveInvoiceListStatus(row, '2026-12-20')` là `'overdue'` và Dashboard cũng đếm nó.
     - D4 `partial overdue invoices appear in the drill-down`: tại `2027-01-10`, `count` của mục quá hạn Vĩnh Tân trên Dashboard (hiện là 2: phòng 101 và phòng 102 `partial`) bằng số dòng `toInvoiceBrowseRows({ status: 'overdue', today: '2027-01-10' })` của cùng tòa (hiện là 1).
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/dashboard/bi-fixture.test.ts`. Kết quả mong đợi: PASS (test thường đạt, bốn `it.fails` đạt vì assertion bên trong FAIL). Nếu một test thường FAIL thì đó là lệch fixture hoặc lỗi mới: dừng, ghi vào `verification.md`, không sửa code nghiệp vụ trong PR 03.
-- [ ] **Step 3:** Tạm bỏ `.fails` của từng test D1–D4, chạy lại để xác nhận từng assertion thật sự FAIL vì đúng lỗi đó (không phải lỗi dựng dữ liệu); ghi thông báo lỗi ngắn vào commit message; trả lại `.fails`.
-- [ ] **Step 4:** Commit với message `test(dashboard): characterize BI fixture totals and overdue defects D1-D4`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard/bi-fixture.test.ts`. Kết quả mong đợi: PASS (test thường đạt, bốn `it.fails` đạt vì assertion bên trong FAIL). Nếu một test thường FAIL thì đó là lệch fixture hoặc lỗi mới: dừng, ghi vào `verification.md`, không sửa code nghiệp vụ trong PR 03.
+- [x] **Step 3:** Tạm bỏ `.fails` của từng test D1–D4, chạy lại để xác nhận từng assertion thật sự FAIL vì đúng lỗi đó (không phải lỗi dựng dữ liệu); ghi thông báo lỗi ngắn vào commit message; trả lại `.fails`.
+- [x] **Step 4:** Commit với message `test(dashboard): characterize BI fixture totals and overdue defects D1-D4`.
 
 ### Task 24: Telemetry theo route template và mẫu đại diện
 
