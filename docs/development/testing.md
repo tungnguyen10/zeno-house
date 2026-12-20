@@ -66,7 +66,7 @@ npm run perf:measure -- run --base-url https://localhost:3000 --routes routes.js
   --iterations 30 --i-confirm-isolated-environment
 ```
 
-Host khác `localhost`/`127.0.0.1` cần thêm `--allow-host <host>` trùng host của URL. Thiếu `--i-confirm-isolated-environment` hoặc `--base-url` thì script từ chối trước mọi request. Cookie chỉ đọc từ `MEASURE_COOKIE` và không bao giờ được in. Mẫu đầu của mỗi route là cold, các mẫu sau là warm.
+Host khác `localhost`/`127.0.0.1` cần thêm `--allow-host <host>` trùng host của URL. Thiếu `--i-confirm-isolated-environment` hoặc `--base-url` thì script từ chối trước mọi request. Script luôn từ chối `*.supabase.co`, `*.vercel.app`, host của `NUXT_PUBLIC_SITE_URL` và các host trong `MEASURE_DENY_HOSTS` (danh sách phân tách bằng dấu phẩy; hãy đặt tên miền production vào đây), kể cả khi có `--allow-host`. Đường dẫn trong `routes.json` phải bắt đầu bằng một dấu `/`. Redirect không được theo dõi và được tính là mẫu lỗi. Cookie chỉ đọc từ `MEASURE_COOKIE` và không bao giờ được in. Mẫu đầu của mỗi route là cold, các mẫu sau là warm.
 
 Ví dụ `routes.json` (báo cáo chỉ in `template`, không in `path`):
 

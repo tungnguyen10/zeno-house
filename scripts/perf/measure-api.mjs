@@ -5,12 +5,13 @@ import { pathToFileURL } from 'node:url'
 
 const CONFIRM_FLAG = '--i-confirm-isolated-environment'
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+const BUILTIN_DENY_SUFFIXES = ['supabase.co', 'vercel.app']
 const LOG_PREFIX = '[api-performance]'
 
 export function percentile(values, p) {
   if (!values.length) return null
   const sorted = [...values].sort((a, b) => a - b)
-  const rank = Math.ceil((p / 100) * sorted.length)
+  const rank = Math.ceil((p * sorted.length) / 100)
   return sorted[Math.min(sorted.length - 1, Math.max(0, rank - 1))]
 }
 
@@ -88,7 +89,16 @@ export function summarize(records) {
   })
 }
 
-export function assertRunAllowed({ baseUrl, confirmIsolated, allowHost, routes }) {
+function denyList(env) {
+  const extra = (env.MEASURE_DENY_HOSTS ?? '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean)
+  try {
+    if (env.NUXT_PUBLIC_SITE_URL) extra.push(new URL(env.NUXT_PUBLIC_SITE_URL).hostname.toLowerCase())
+  }
+  catch { /* ignore malformed site url */ }
+  return [...BUILTIN_DENY_SUFFIXES, ...extra]
+}
+
+export function assertRunAllowed({ baseUrl, confirmIsolated, allowHost, routes, env = process.env }) {
   if (!confirmIsolated) {
     throw new Error(`Refusing to run: pass ${CONFIRM_FLAG} to confirm an isolated environment (never production or shared data)`)
   }
@@ -100,16 +110,20 @@ export function assertRunAllowed({ baseUrl, confirmIsolated, allowHost, routes }
   catch {
     throw new Error('Refusing to run: --base-url is not a valid URL')
   }
+  const host = url.hostname.toLowerCase()
+  if (denyList(env).some(d => host === d || host.endsWith(`.${d}`))) {
+    throw new Error(`Refusing to run: ${host} is on the production deny list (supabase.co, vercel.app, NUXT_PUBLIC_SITE_URL, MEASURE_DENY_HOSTS)`)
+  }
   if (!LOCAL_HOSTS.has(url.hostname)) {
     if (!allowHost || allowHost !== url.hostname) {
       throw new Error(`Refusing to run: host ${url.hostname} is not local; pass --allow-host ${url.hostname} to confirm`)
     }
-    if (/(^|\.)supabase\.co$/.test(url.hostname)) {
-      throw new Error('Refusing to run: Supabase cloud hosts are never valid measurement targets')
-    }
   }
   for (const route of routes ?? []) {
     if ((route.method ?? 'GET') !== 'GET') throw new Error('Refusing to run: only GET routes are allowed')
+    if (typeof route.path !== 'string' || !/^\/(?!\/)/.test(route.path) || route.path.includes('\\')) {
+      throw new Error('Refusing to run: route path must start with a single "/" (no absolute or protocol-relative URLs)')
+    }
     if (typeof route.template !== 'string' || /\d/.test(route.template)) {
       throw new Error('Refusing to run: route template must not contain digits')
     }
@@ -122,16 +136,21 @@ export async function runSequential({ url, routes, iterations, cookie, fetchImpl
   for (const route of routes) {
     for (let index = 0; index < iterations; index += 1) {
       const started = performance.now()
-      const response = await fetchImpl(new URL(route.path, url), {
+      const target = new URL(route.path, url)
+      if (target.origin !== url.origin) throw new Error('Refusing to request: route path leaves the guarded origin')
+      const response = await fetchImpl(target, {
         method: 'GET',
+        redirect: 'manual',
         headers: cookie ? { cookie } : {},
       })
       const body = await response.arrayBuffer()
+      const redirected = response.status >= 300 && response.status < 400
       const timing = parseServerTiming(response.headers.get('server-timing') ?? '')
       samples.push({
         template: route.template,
         ms: performance.now() - started,
-        status: response.status,
+        status: redirected ? 599 : response.status,
+        redirect: redirected,
         bytes: body.byteLength,
         appMs: timing.appMs,
         dbRoundTrips: timing.dbRoundTrips,

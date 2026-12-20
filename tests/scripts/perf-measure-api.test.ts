@@ -91,6 +91,21 @@ describe('assertRunAllowed', () => {
     expect(() => assertRunAllowed({ ...foreign, allowHost: 'other.example.com' })).toThrow(/allow-host/)
     expect(assertRunAllowed({ ...foreign, allowHost: 'app.example.com' }).hostname).toBe('app.example.com')
   })
+  it('refuses absolute and protocol-relative route paths', () => {
+    for (const path of ['https://evil.example/x', '//evil.example/x', 'api/x']) {
+      expect(() => assertRunAllowed({ ...ok, routes: [{ template: '/api/x', path }] })).toThrow(/path/)
+    }
+  })
+  it('refuses production hosts even with a matching allow-host', () => {
+    for (const host of ['abc.supabase.co', 'zeno.vercel.app', 'prod.example.com', 'www.site.example.org']) {
+      expect(() => assertRunAllowed({
+        ...ok,
+        baseUrl: `https://${host}`,
+        allowHost: host,
+        env: { MEASURE_DENY_HOSTS: 'prod.example.com', NUXT_PUBLIC_SITE_URL: 'https://www.site.example.org' },
+      })).toThrow(/deny list/)
+    }
+  })
   it('refuses non-GET methods', () => {
     expect(() => assertRunAllowed({ ...ok, routes: [{ ...route, method: 'POST' }] })).toThrow(/GET/)
   })
@@ -100,6 +115,23 @@ describe('assertRunAllowed', () => {
 })
 
 describe('runSequential', () => {
+  it('refuses a path that escapes the guarded origin before fetching', async () => {
+    const fetchImpl = vi.fn()
+    await expect(runSequential({
+      url: new URL('https://localhost:3000'),
+      routes: [{ template: '/api/x', path: '//evil.example/x' }],
+      iterations: 1,
+      cookie: 'secret',
+      fetchImpl,
+    })).rejects.toThrow(/guarded origin/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+  it('treats redirects as error samples without following them', async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 302, headers: { location: 'https://evil.example' } }))
+    const [sample] = await runSequential({ url: new URL('https://localhost:3000'), routes: [route], iterations: 1, cookie: 'c', fetchImpl })
+    expect(sample.status).toBe(599)
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ redirect: 'manual' })
+  })
   it('never prints the concrete path or cookie, and marks the first sample cold', async () => {
     const fetchImpl = vi.fn(async () => new Response('{"a":1}', {
       status: 200,
