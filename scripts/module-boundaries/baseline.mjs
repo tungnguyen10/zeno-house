@@ -10,7 +10,9 @@ export function collectViolations(result) {
     if (!map.has(keyOf(v))) map.set(keyOf(v), v)
   }
   for (const e of result.edges) {
-    if (e.kind === 'deep-import') add({ kind: 'deep-import', from: e.from, to: e.to, line: e.line })
+    if (e.kind === 'deep-import') {
+      add({ kind: 'deep-import', from: e.from, to: e.to, line: e.line, toModule: e.toModule })
+    }
   }
   for (const f of result.unowned) add({ kind: 'unowned', from: f, to: '' })
   for (const u of result.unresolved) {
@@ -47,6 +49,56 @@ export function buildBaseline(result, sha) {
     reason: `pre-existing at ${sha}`,
     removeBy: 'MM-09'
   }))
+}
+
+/**
+ * Rebuild the baseline from the current violations without losing triage: a key already in
+ * `existing` keeps its owner, reason and removeBy; only new keys get TBD seed values; keys that
+ * no longer occur are dropped.
+ */
+export function mergeBaseline(result, existing, sha) {
+  const known = new Map(existing.map((e) => [keyOf(e), e]))
+  return buildBaseline(result, sha).map((seed) => {
+    const old = known.get(keyOf(seed))
+    return old ? { ...seed, owner: old.owner, reason: old.reason, removeBy: old.removeBy } : seed
+  })
+}
+
+const HINT_UNOWNED = 'add the file to `owns`/`apiRoots` in scripts/module-boundaries/modules.mjs'
+const HINT_STALE = 'remove this entry from scripts/module-boundaries/baseline.json'
+
+function hintFor(v) {
+  if (v.kind === 'unowned') return HINT_UNOWNED
+  if (v.kind === 'deep-import') {
+    const entry = v.toModule ? `server/domains/${v.toModule}/index.ts` : 'server/domains/<module>/index.ts'
+    return `import the target module's public entry ${entry} instead`
+  }
+  if (v.kind === 'unresolved') return 'fix the import path, or use a literal specifier the checker can resolve'
+  if (v.kind === 'cycle') return 'break the cycle by removing one of the module edges'
+  return ''
+}
+
+/** Check-mode output lines (with remediation hints) for a compareBaseline() result. */
+export function formatFindings({ newViolations, stale, invalid }) {
+  const lines = []
+  const arrow = (v) => `${v.to || '(none)'} (${v.kind})`
+  for (const v of newViolations) {
+    const where = v.line ? `${v.from}:${v.line}` : v.from
+    const hint = hintFor(v)
+    lines.push(`NEW ${where} → ${arrow(v)}${hint ? `: ${hint}` : ''}`)
+  }
+  for (const s of stale) lines.push(`STALE ${s.from} → ${arrow(s)}: no longer occurs; ${HINT_STALE}`)
+  for (const i of invalid) {
+    const missing = ['owner', 'reason', 'removeBy'].filter((f) => blank(i[f]))
+    const problems = []
+    if (missing.length) problems.push(`missing ${missing.join(', ')}`)
+    if (i.owner === 'TBD') problems.push('owner is TBD; set the owning module')
+    lines.push(`INVALID ${i.from} → ${arrow(i)}: ${problems.join('; ')}`)
+  }
+  if (lines.length) {
+    lines.push(`Module boundaries: ${newViolations.length} new, ${stale.length} stale, ${invalid.length} invalid`)
+  }
+  return lines
 }
 
 export function serializeBaseline(entries) {

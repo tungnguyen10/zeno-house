@@ -30,6 +30,10 @@ describe('ownerOf', () => {
     expect(ownerOf('server/other/z.ts', config)).toBeNull()
   })
 
+  it('treats the root shared/ folder as shared in the default config', () => {
+    expect(ownerOf('shared/utils/money.ts')).toBe('shared')
+  })
+
   it('longest glob wins and equal-length ties throw', () => {
     const cfg = {
       modules: {

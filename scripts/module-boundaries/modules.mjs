@@ -244,6 +244,8 @@ export const SHARED = [
   'server/assets/**',
   'app/types/**',
   'app/utils/**',
+  // Nuxt 4 root shared/ folder (imported as ~~/shared/**), if the project adds one.
+  'shared/**',
   // Audit is shared infrastructure (brief §3): every module writes audit events.
   'server/services/audit.ts',
   'server/services/audit-operations.ts',

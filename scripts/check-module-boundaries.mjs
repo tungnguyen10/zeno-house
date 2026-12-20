@@ -5,8 +5,9 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { analyze } from './module-boundaries/analyze.mjs'
 import {
-  buildBaseline,
   compareBaseline,
+  formatFindings,
+  mergeBaseline,
   renderReport,
   serializeBaseline
 } from './module-boundaries/baseline.mjs'
@@ -25,13 +26,15 @@ function walk(dir, out) {
 }
 
 const all = []
-for (const dir of ['app', 'server']) walk(dir, all)
+// shared/ only feeds the existence set (~~/shared/** targets); it is not scanned as a source.
+for (const dir of ['app', 'server', 'shared']) if (existsSync(join(root, dir))) walk(dir, all)
 all.sort()
 const isSource = (p) => p.startsWith('server/') && /\.(ts|mjs)$/.test(p)
 const sources = all.filter(isSource).map((path) => ({ path, source: readFileSync(join(root, path), 'utf8') }))
 const result = analyze(sources, { root: '.', extraFiles: all })
 
 const args = new Set(process.argv.slice(2))
+const readBaseline = () => (existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')) : [])
 
 if (args.has('--report')) {
   process.stdout.write(renderReport(result))
@@ -40,21 +43,16 @@ if (args.has('--report')) {
 
 if (args.has('--write-baseline')) {
   const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim()
-  writeFileSync(baselinePath, serializeBaseline(buildBaseline(result, sha)))
+  // Merge by key so owners, reasons and removeBy survive a rewrite.
+  writeFileSync(baselinePath, serializeBaseline(mergeBaseline(result, readBaseline(), sha)))
   process.stdout.write(`Wrote ${relative(root, baselinePath)}\n`)
   process.exit(0)
 }
 
-const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')) : []
-const { newViolations, stale, invalid } = compareBaseline(result, baseline, { allowTbd: false })
-for (const v of newViolations) {
-  const where = v.line ? `${v.from}:${v.line}` : v.from
-  console.error(`NEW ${where} → ${v.to || '(none)'} (${v.kind})`)
-}
-for (const s of stale) console.error(`STALE ${s.from} → ${s.to || '(none)'} (${s.kind}): no longer occurs, remove it from the baseline`)
-for (const i of invalid) console.error(`INVALID ${i.from} → ${i.to || '(none)'} (${i.kind}): owner, reason and removeBy are required`)
-if (newViolations.length || stale.length || invalid.length) {
-  console.error(`Module boundaries: ${newViolations.length} new, ${stale.length} stale, ${invalid.length} invalid`)
+const findings = compareBaseline(result, readBaseline(), { allowTbd: false })
+const lines = formatFindings(findings)
+if (lines.length) {
+  for (const line of lines) console.error(line)
   process.exit(1)
 }
 process.stdout.write('Module boundaries OK\n')
