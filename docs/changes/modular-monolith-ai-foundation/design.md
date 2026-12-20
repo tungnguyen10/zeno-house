@@ -624,11 +624,13 @@ trên). Số nhà cung cấp chỉ ghi trong PR 08.
 PostgREST từ cùng hằng số; `deriveInvoiceListStatus`, Dashboard, portal và Finance gọi cùng hàm. Hóa đơn
 `partial` quá hạn hiển thị badge "Quá hạn" ở danh sách nội bộ, như portal.
 
+**Đối soát Finance.** Đối soát chỉ cảnh báo với hóa đơn đã trả trước ngày 1 của kỳ và với các khoản điều chỉnh.
+
 **Ngày nghiệp vụ.** Mọi `today`, kỳ hiện tại, ngày hết hạn hợp đồng (+7, +30 ngày) và ngày trong khóa cache
 Dashboard lấy từ `vietnamDateISO()` (`server/utils/date.ts`) và cộng ngày trên chuỗi ngày, không qua
 `toISOString`. Ranh giới kỳ của khoản thu: `paid_at` đổi sang ngày Việt Nam trước khi so.
 
-**Dashboard.** Một vòng duyệt hóa đơn: biểu đồ và doanh thu giữ phạm vi năm (brief §5.2); quá hạn theo tòa
+**Dashboard.** Một lượt duyệt cho mỗi mối quan tâm (biểu đồ/doanh thu, quá hạn), không có vòng tòa × hóa đơn: biểu đồ và doanh thu giữ phạm vi năm (brief §5.2); quá hạn theo tòa
 tính cho mọi hóa đơn snapshot trả về. Mục `overdue_invoices` có `period` = kỳ cũ nhất còn quá hạn,
 `periodCount` = số kỳ khác nhau, `count`, `amount`. Nhãn kỳ: một kỳ thì "10/2026"; nhiều kỳ thì "Từ 10/2026".
 Liên kết: `/dashboard/invoices?building_id=<id>&status=overdue&period_year=all`. Hai loại việc còn lại giữ

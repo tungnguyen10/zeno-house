@@ -930,7 +930,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   `v2` theo design §13.5 (thêm kỳ và hóa đơn còn nợ của năm trước, `invoice_charges: []` cho hóa đơn ngoài năm).
 - Repository: `businessClock(now = new Date())` (export) trả `{ today, year, month, expiringSoon, expiringUrgent }` theo
   `vietnamDateISO`; cộng ngày bằng `Date.UTC` trên chuỗi ngày. Hàm thuần `aggregateOverdueByBuilding(invoices, periodById, today)`
-  (export) trả `Map<buildingId, { count, amount, oldestPeriod, periodCount }>` trong một vòng, dùng `isOverdueInvoice`.
+  (export) trả `Map<buildingId, { count, amount, oldestPeriod, periodCount }>` trong một lượt riêng (không có vòng tòa × hóa đơn), dùng `isOverdueInvoice`.
 - Mục `overdue_invoices`: `period = oldestPeriod`, `periodCount`, `count`, `amount`. Quá hạn không còn phụ thuộc cửa sổ năm.
 - `dashboardCacheKey` dùng `vietnamDateISO(now)`.
 
@@ -944,7 +944,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - `legacy snapshot drops previous-year debt`: tại `2027-01-10`, `rpc: 'v1'` → không có mục quá hạn Bình Thạnh (giới hạn đã biết, chỉ v2 sửa).
   - `cache.test.ts`: khóa ở `2026-12-19T18:00:00Z` chứa ngày `2026-12-20`.
 - [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard`. Kết quả mong đợi: D1 FAIL `expected '2026-12' to be '2026-10'`, D3 FAIL `expected 1 to be 2`, test mới FAIL.
-- [x] **Step 3:** Cài đặt: một vòng duyệt cho biểu đồ, doanh thu và quá hạn; xóa vòng `buildings × invoices`; nhánh phạm vi rỗng dùng `businessClock`.
+- [x] **Step 3:** Cài đặt: một lượt cho mỗi mối quan tâm (biểu đồ/doanh thu, quá hạn); xóa vòng `buildings × invoices`; nhánh phạm vi rỗng dùng `businessClock`.
   Test số chuẩn của PR 03 (142.700.000, 124.500.000, 18.200.000, 9.500.000) không được đổi.
 - [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/performance tests/server/security/multi-instance-cache.test.ts`.
   Kết quả mong đợi: PASS; D2 vẫn `it.fails`; `dashboard.summary` vẫn 4.

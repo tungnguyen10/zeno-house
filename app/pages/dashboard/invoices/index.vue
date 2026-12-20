@@ -184,6 +184,7 @@ async function sendSelectedInvoices() {
 
         <InvoiceListTable
           :rows="invoices"
+          :all-years="allYears"
           :loading="isLoading && invoices.length === 0"
           :selected-ids="selectedIds"
           @open="openInvoice"

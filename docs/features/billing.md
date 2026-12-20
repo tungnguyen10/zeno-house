@@ -63,11 +63,22 @@ After a period is open, the assistant can preview deterministic meter paste, pla
 - `overdue`
 - `void`
 
-An invoice counts as overdue by one shared rule (`isOverdueInvoice`): status `issued`, `partial` or `overdue`, positive
-remaining balance, and `overdue_date` before today's Vietnam calendar date. Draft and void never count. The invoice list
-badge and `overdue` filter, the tenant portal and the Dashboard all use it, so a past-due partially paid invoice is overdue
-everywhere. A Dashboard overdue alert opens the invoice list with the period filter set to **Tất cả năm** and the oldest
-counted period as "Từ MM/YYYY", so the rows match the count.
+An invoice counts as overdue by one shared rule (`isOverdueInvoice`, `app/utils/billing/overdue.ts`): status `issued`,
+`partial` or `overdue`, positive remaining balance, and `overdue_date` before today's Vietnam calendar date. Draft and
+void never count.
+
+Surfaces that use the shared rule: the invoice list badge and `overdue` filter (`server/services/billing/invoice-query.ts`),
+the tenant portal (`app/utils/tenant-portal/invoice-statement.ts`, `server/services/tenant-portal/invoices.ts`), tenant
+notifications, invoice e-mail documents, invoice print, the Dashboard (`server/repositories/dashboard/index.ts`) and the
+building Finance block. On these surfaces a past-due partially paid invoice is overdue.
+
+**Known exception:** `app/components/billing/BillingPaymentsStep.vue` (`deriveBucket`) keeps its own rule. It shows a
+part-paid past-due invoice under "partial" and compares against the UTC date. Follow-up: migrate it to the shared rule.
+
+A Dashboard overdue alert opens the invoice list with the period filter set to **Tất cả năm** and the oldest counted
+period as "Từ MM/YYYY". The rows match the alert count only once migration `20261221090000` is applied and
+`NUXT_DASHBOARD_SNAPSHOT_V2` is on. With the v1 snapshot the alert ignores earlier-year debt while the link still opens
+all years, so the list can show more rows than the alert counts (finding D2).
 
 ## Draft Calculation
 
