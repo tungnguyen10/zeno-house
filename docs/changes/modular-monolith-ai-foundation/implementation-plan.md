@@ -364,7 +364,7 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
 - `manifest.sql`: `objects` lấy theo `BACKUP_BUCKETS`; thêm `'objectBytes'` là `sum(coalesce((metadata->>'size')::bigint, 0))` theo bucket. `objects.sql` chỉ đọc, in `{ objects, objectBytes }` cho cùng danh sách.
 - `backup.yml`: vòng chép dùng sáu bucket; sau bước chép thêm bước `Count production objects after the copy` chạy `psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/objects.sql > "$WORK/objects-after-copy.json" "$SUPABASE_DB_URL"`; bước nén xóa thêm file này.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `backup-workflows.test.ts` › `backs up every bucket the migrations create`: lấy id từ mọi `insert into storage.buckets (...) values ('<id>'` trong `supabase/migrations/*.sql`; mỗi id phải có trong `BACKUP_BUCKETS`, `backup.yml`, `manifest.sql`, `objects.sql`. Mong đợi FAIL ở `expense-receipts`.
   - `backup-workflows.test.ts` › `counts production objects again after the copy`: `backup.yml` có lệnh `objects.sql` ở trên và lệnh này đứng sau `rclone copy`, trước `finalize-manifest.mjs expected`.
   - `backup-finalize-manifest.test.ts`:
@@ -381,10 +381,10 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
     - `compares storage bytes per bucket`.
     - `keeps the v1 rule for archives without a version`.
     - `manifest.sql` › `lists exactly BACKUP_BUCKETS and sums object bytes`; `objects.sql` › `is read-only` (cùng regex với `manifest.sql`).
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/backup-finalize-manifest.test.ts tests/scripts/backup-manifest.test.ts tests/scripts/backup-workflows.test.ts`. Kết quả mong đợi: các test mới FAIL, test cũ PASS.
-- [ ] **Step 3:** Cài đặt theo Interfaces. Sửa `docs/development/backup.md`: "năm bucket" thành "sáu bucket", liệt kê `expense-receipts`, mô tả hai lỗi mới của job và cách xử lý (xem bảng bị thiếu hoặc bucket chép thiếu, chạy lại job).
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS, `assertHardened` vẫn đạt cho cả hai workflow.
-- [ ] **Step 5:** Commit với message `fix(backup): cover expense-receipts and detect missing tables and short copies`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/backup-finalize-manifest.test.ts tests/scripts/backup-manifest.test.ts tests/scripts/backup-workflows.test.ts`. Kết quả mong đợi: các test mới FAIL, test cũ PASS.
+- [x] **Step 3:** Cài đặt theo Interfaces. Sửa `docs/development/backup.md`: "năm bucket" thành "sáu bucket", liệt kê `expense-receipts`, mô tả hai lỗi mới của job và cách xử lý (xem bảng bị thiếu hoặc bucket chép thiếu, chạy lại job).
+- [x] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS, `assertHardened` vẫn đạt cho cả hai workflow.
+- [x] **Step 5:** Commit với message `fix(backup): cover expense-receipts and detect missing tables and short copies`.
 
 ### Task 13: Backup — so nội dung và dữ liệu đổi trong lúc backup (MM-G16, phần 2)
 
