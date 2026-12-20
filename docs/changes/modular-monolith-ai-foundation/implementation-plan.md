@@ -934,7 +934,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
 - Mục `overdue_invoices`: `period = oldestPeriod`, `periodCount`, `count`, `amount`. Quá hạn không còn phụ thuộc cửa sổ năm.
 - `dashboardCacheKey` dùng `vietnamDateISO(now)`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - Sửa D2 để gọi `toDashboardSnapshot({ currentYear: 2027 })` (giả lập v1); vẫn `it.fails`.
   - Bỏ `.fails` của D1 và D3.
   - `overdue-aggregation.test.ts`: `aggregateOverdueByBuilding` với tòa có quá hạn ở kỳ 2026-10 và 2026-11 → `oldestPeriod '2026-10'`,
@@ -943,12 +943,12 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - `businessClock(new Date('2026-12-31T17:30:00Z'))` → `today '2027-01-01'`, `year 2027`, `month 1`, `expiringUrgent '2027-01-08'`.
   - `legacy snapshot drops previous-year debt`: tại `2027-01-10`, `rpc: 'v1'` → không có mục quá hạn Bình Thạnh (giới hạn đã biết, chỉ v2 sửa).
   - `cache.test.ts`: khóa ở `2026-12-19T18:00:00Z` chứa ngày `2026-12-20`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/dashboard`. Kết quả mong đợi: D1 FAIL `expected '2026-12' to be '2026-10'`, D3 FAIL `expected 1 to be 2`, test mới FAIL.
-- [ ] **Step 3:** Cài đặt: một vòng duyệt cho biểu đồ, doanh thu và quá hạn; xóa vòng `buildings × invoices`; nhánh phạm vi rỗng dùng `businessClock`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard`. Kết quả mong đợi: D1 FAIL `expected '2026-12' to be '2026-10'`, D3 FAIL `expected 1 to be 2`, test mới FAIL.
+- [x] **Step 3:** Cài đặt: một vòng duyệt cho biểu đồ, doanh thu và quá hạn; xóa vòng `buildings × invoices`; nhánh phạm vi rỗng dùng `businessClock`.
   Test số chuẩn của PR 03 (142.700.000, 124.500.000, 18.200.000, 9.500.000) không được đổi.
-- [ ] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/performance tests/server/security/multi-instance-cache.test.ts`.
+- [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/performance tests/server/security/multi-instance-cache.test.ts`.
   Kết quả mong đợi: PASS; D2 vẫn `it.fails`; `dashboard.summary` vẫn 4.
-- [ ] **Step 5:** Commit với message `fix(dashboard): Vietnam business day and one-pass overdue by oldest period (D1, D3, MM-G20)`.
+- [x] **Step 5:** Commit với message `fix(dashboard): Vietnam business day and one-pass overdue by oldest period (D1, D3, MM-G20)`.
 
 ### Task 31: `dashboard_source_snapshot_v2` sau cờ, sửa D2
 

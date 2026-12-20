@@ -45,6 +45,12 @@ describe('DashboardService scope-safe cache', () => {
     expect((third.data as unknown as { scope: string[] }).scope).toEqual(['c'])
   })
 
+  it('keys the cache on the Vietnam business day', async () => {
+    const { dashboardCacheKey } = await import('../../../server/services/dashboard')
+    const key = dashboardCacheKey({ buildingIds: ['a'], dataScope: 'real', role: 'owner', version: 1, now: new Date('2026-12-19T18:00:00Z') })
+    expect(key).toContain(':2026-12-20:')
+  })
+
   it('passes exactly the resolved ids to the repository', async () => {
     const { DashboardService } = await import('../../../server/services/dashboard')
     getReportingScope.mockResolvedValueOnce(scope(['a']))

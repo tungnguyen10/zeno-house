@@ -104,15 +104,15 @@ describe('Dashboard BI fixture characterization', () => {
     expect(summary.rooms.occupied).toBe(42)
   })
 
-  // PR 05 lật test này (design §13.3 D1)
-  it.fails('overdue alert points at the invoice period, not the current period', async () => {
+  it('overdue alert points at the invoice period, not the current period', async () => {
     const summary = await summaryAt(BI_AS_OF_INSTANT)
     expect(overdueItem(summary, propertyFixture.vinhTan.id)?.period).toBe('2026-10')
   })
 
   // PR 05 lật test này (design §13.3 D2)
   it.fails('December debt keeps its amount in January', async () => {
-    const summary = await summaryAt('2027-01-10T03:00:00.000Z')
+    // v1 simulation: the SQL drops the 2026 periods in January 2027 (fixed by v2, Task 31).
+    const summary = await summaryAt('2027-01-10T03:00:00.000Z', toDashboardSnapshot({ currentYear: 2027 }))
     const item = overdueItem(summary, propertyFixture.binhThanh.id)
     const counted = biFinanceFixture.invoices.filter(i =>
       i.building_id === propertyFixture.binhThanh.id
@@ -122,8 +122,7 @@ describe('Dashboard BI fixture characterization', () => {
     expect(item?.amount).not.toBe(0)
   })
 
-  // PR 05 lật test này (design §13.3 D3)
-  it.fails('uses the Vietnam business day', async () => {
+  it('uses the Vietnam business day', async () => {
     const vt = propertyFixture.vinhTan
     const base = biFinanceFixture.invoices.find(i => i.building_id === vt.id && i.room_number === '102')!
     const extra: BiInvoice = {
@@ -146,7 +145,6 @@ describe('Dashboard BI fixture characterization', () => {
     expect(overdueItem(withExtra, vt.id)?.count).toBe((overdueItem(baseline, vt.id)?.count ?? 0) + 1)
   })
 
-  // PR 05 lật test này (design §13.3 D4)
   it('partial overdue invoices appear in the drill-down', async () => {
     const summary = await summaryAt('2027-01-10T03:00:00.000Z')
     const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
@@ -171,5 +169,37 @@ describe('Dashboard BI fixture characterization', () => {
     expect(rows.map(r => r.id)).toContain('bi-inv-vinh-tan-102-202612')
     expect(overdueItem(summary, propertyFixture.vinhTan.id)?.count).toBe(meta.total)
     expect(meta.total).toBe(rows.length)
+  })
+
+  it('legacy snapshot drops previous-year debt', async () => {
+    const summary = await summaryAt('2027-01-10T03:00:00.000Z', toDashboardSnapshot({ currentYear: 2027, rpc: 'v1' }))
+    expect(overdueItem(summary, propertyFixture.binhThanh.id)).toBeUndefined()
+  })
+
+  it('keeps the December debt in January when the snapshot carries it (v2)', async () => {
+    const summary = await summaryAt('2027-01-10T03:00:00.000Z', toDashboardSnapshot({ currentYear: 2027, rpc: 'v2' }))
+    const item = overdueItem(summary, propertyFixture.binhThanh.id)
+    expect(item?.amount).toBe(5_000_000)
+  })
+
+  it('does not count a past-due DRAFT invoice as overdue', async () => {
+    const vt = propertyFixture.vinhTan
+    const base = biFinanceFixture.invoices.find(i => i.building_id === vt.id && i.room_number === '102')!
+    const draft: BiInvoice = {
+      ...base,
+      id: 'bi-inv-draft-extra',
+      invoice_code: 'BI-DRAFT-EXTRA',
+      status: 'draft',
+      total_amount: 1_000_000,
+      paid_amount: 0,
+      balance_amount: 1_000_000,
+      overdue_date: '2026-11-01',
+      invoice_charges: [{ charge_type: 'rent', amount: 1_000_000 }],
+    }
+    const withDraft = await summaryAt(BI_AS_OF_INSTANT, toDashboardSnapshot({ extraInvoices: [draft] }))
+    const baseline = await summaryAt(BI_AS_OF_INSTANT)
+    expect(overdueItem(withDraft, vt.id)?.count).toBe(overdueItem(baseline, vt.id)?.count)
+    expect(overdueItem(withDraft, vt.id)?.amount).toBe(overdueItem(baseline, vt.id)?.amount)
+    expect(sum(withDraft.billingTrend.map(b => b.overdueAmount))).toBe(sum(baseline.billingTrend.map(b => b.overdueAmount)))
   })
 })

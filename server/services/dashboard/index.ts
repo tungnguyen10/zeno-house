@@ -7,6 +7,7 @@ import type { DataScope } from '~/utils/constants/data-scope'
 import type { DashboardSummaryQuery } from '~/utils/validators/data-scope'
 import { DashboardRepository, type DashboardRoomRow } from '../../repositories/dashboard'
 import { computeOccupancy, propertySummaryV2Enabled } from '../../domains/property'
+import { vietnamDateISO } from '../../utils/date'
 import { roleOf } from '../../utils/roles'
 import { getReportingDataVersion } from '../../utils/reporting-data-version'
 import { getReportingScope } from '../../utils/scope'
@@ -67,8 +68,8 @@ export function dashboardCacheKey(input: {
   version: number
   now?: Date
 }): string {
-  // Same UTC day the repository uses for `today` / expiring windows.
-  const day = (input.now ?? new Date()).toISOString().slice(0, 10)
+  // Same Vietnam business day the repository uses for `today` / expiring windows.
+  const day = vietnamDateISO(input.now ?? new Date())
   const scope = createHash('sha256').update(dashboardScopeFingerprint(input.buildingIds)).digest('hex')
   return ['dashboard', 'v2', day, input.dataScope, input.role, `v${input.version}`, scope].join(':')
 }

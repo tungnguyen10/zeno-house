@@ -1,6 +1,8 @@
 import type { H3Event } from 'h3'
 import type { DashboardSummary, BuildingRoomStats, PendingOperation, RevenueCategoryKey, RevenueCategoryAmounts } from '~/types/dashboard'
 import { db } from '../../utils/db'
+import { vietnamDateISO } from '../../utils/date'
+import { isOverdueInvoice } from '~/utils/billing/overdue'
 
 function emptyRoomStats(): BuildingRoomStats {
   return { total: 0, available: 0, occupied: 0, maintenance: 0 }
@@ -85,6 +87,55 @@ function buildFullTrend(buckets: Map<string, TrendBucket>, currentYear: number, 
   return out
 }
 
+/** Adds days to a YYYY-MM-DD string without going through the host timezone. */
+function addDaysISO(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10)
+}
+
+/** Business day (Asia/Ho_Chi_Minh) every dashboard date derives from. */
+export function businessClock(now = new Date()) {
+  const today = vietnamDateISO(now)
+  return {
+    today,
+    year: Number(today.slice(0, 4)),
+    month: Number(today.slice(5, 7)),
+    expiringSoon: addDaysISO(today, 30),
+    expiringUrgent: addDaysISO(today, 7),
+  }
+}
+
+export interface OverdueByBuilding {
+  count: number
+  amount: number
+  oldestPeriod: string
+  periodCount: number
+}
+
+/** Single pass over the invoices; each invoice looks its period up exactly once. */
+export function aggregateOverdueByBuilding(
+  invoices: ReadonlyArray<Pick<DashboardSourceSnapshot['invoices'][number], 'billing_period_id' | 'status' | 'balance_amount' | 'overdue_date'>>,
+  periodById: ReadonlyMap<string, { building_id: string, period_year: number, period_month: number }>,
+  today: string,
+): Map<string, OverdueByBuilding> {
+  const result = new Map<string, OverdueByBuilding & { periods: Set<string> }>()
+  for (const invoice of invoices) {
+    const period = periodById.get(invoice.billing_period_id)
+    if (!period) continue
+    const balance = Number(invoice.balance_amount ?? 0)
+    if (!isOverdueInvoice({ status: invoice.status, balance, overdueDate: invoice.overdue_date }, today)) continue
+    const token = periodToken(period.period_year, period.period_month)
+    const entry = result.get(period.building_id) ?? { count: 0, amount: 0, oldestPeriod: token, periodCount: 0, periods: new Set<string>() }
+    entry.count += 1
+    entry.amount += balance
+    if (token < entry.oldestPeriod) entry.oldestPeriod = token
+    entry.periods.add(token)
+    entry.periodCount = entry.periods.size
+    result.set(period.building_id, entry)
+  }
+  return result
+}
+
 /** Raw room rows kept beside the legacy counters so the service can apply the Property rule per request. */
 export type DashboardRoomRow = { building_id: string, status: string }
 
@@ -103,6 +154,7 @@ export const DashboardRepository = {
     const scopedBuildingIds = buildingIds ?? null
 
     if (scopedBuildingIds && scopedBuildingIds.length === 0) {
+      const empty = businessClock()
       return {
         summary: {
           buildings: { total: 0 },
@@ -111,7 +163,7 @@ export const DashboardRepository = {
           contracts: { active: 0, expiringSoon: 0, expiringUrgent: 0 },
           billing: {
             currentMonth: {
-              period: periodToken(new Date().getFullYear(), new Date().getMonth() + 1),
+              period: periodToken(empty.year, empty.month),
               invoiceTotal: 0,
               paidAmount: 0,
               outstandingAmount: 0,
@@ -120,7 +172,7 @@ export const DashboardRepository = {
             },
           },
           buildingBreakdown: [],
-          billingTrend: buildFullTrend(new Map(), new Date().getFullYear(), new Date().getMonth() + 1),
+          billingTrend: buildFullTrend(new Map(), empty.year, empty.month),
           revenueBreakdown: { totalIssued: 0, totalPaid: 0, categories: [] },
           pendingOperations: [],
         },
@@ -129,17 +181,13 @@ export const DashboardRepository = {
       }
     }
 
-    const now = new Date()
-    const currentYear = now.getFullYear()
-    const currentMonth = now.getMonth() + 1
+    const clock = businessClock()
+    const currentYear = clock.year
+    const currentMonth = clock.month
     const currentPeriod = periodToken(currentYear, currentMonth)
-    const today = now.toISOString().slice(0, 10)
-    const expiringSoon = new Date(now)
-    expiringSoon.setDate(expiringSoon.getDate() + 30)
-    const expiringSoonDate = expiringSoon.toISOString().slice(0, 10)
-    const expiringUrgent = new Date(now)
-    expiringUrgent.setDate(expiringUrgent.getDate() + 7)
-    const expiringUrgentDate = expiringUrgent.toISOString().slice(0, 10)
+    const today = clock.today
+    const expiringSoonDate = clock.expiringSoon
+    const expiringUrgentDate = clock.expiringUrgent
     const { startYear, startMonth } = trendWindowStart(currentYear, currentMonth)
 
     const { data, error } = await client.rpc('dashboard_source_snapshot' as never, {
@@ -202,7 +250,6 @@ export const DashboardRepository = {
     let windowIssuedTotal = 0
     let windowPaidTotal = 0
     const trendByPeriod = new Map<string, TrendBucket>()
-    const overdueAmountByBuilding = new Map<string, number>()
     const revenueByCategory = new Map<RevenueCategoryKey, number>()
     const windowStartToken = startYear * 12 + startMonth
     const windowEndToken = windowStartToken + TREND_WINDOW_MONTHS - 1
@@ -226,7 +273,7 @@ export const DashboardRepository = {
       const total = Number(invoice.total_amount ?? 0)
       const paid = Number(invoice.paid_amount ?? 0)
       const balance = Number(invoice.balance_amount ?? 0)
-      const isOverdue = balance > 0 && Boolean(invoice.overdue_date && invoice.overdue_date < today)
+      const isOverdue = isOverdueInvoice({ status: invoice.status, balance, overdueDate: invoice.overdue_date }, today)
 
       trend.invoiceTotal += total
       trend.paidAmount += paid
@@ -254,11 +301,6 @@ export const DashboardRepository = {
         revenueByCategory.set(key, (revenueByCategory.get(key) ?? 0) + amount)
         trend.categories[key] += amount
         buildingBucket.categories[key] += amount
-      }
-
-      if (isOverdue) {
-        const accum = overdueAmountByBuilding.get(period.building_id) ?? 0
-        overdueAmountByBuilding.set(period.building_id, accum + balance)
       }
 
       if (currentPeriodIds.has(invoice.billing_period_id)) {
@@ -304,24 +346,19 @@ export const DashboardRepository = {
       }
     }
 
+    const overdueByBuilding = aggregateOverdueByBuilding(allInvoices, periodById, today)
     for (const building of buildings) {
-      const overdueCount = allInvoices.filter((invoice) => {
-        const period = periodById.get(invoice.billing_period_id)
-        return period?.building_id === building.id
-          && invoice.status !== 'void'
-          && Number(invoice.balance_amount ?? 0) > 0
-          && Boolean(invoice.overdue_date && invoice.overdue_date < today)
-      }).length
-      if (overdueCount > 0) {
-        pendingOperations.push({
-          type: 'overdue_invoices',
-          building: { id: building.id, slug: building.slug, name: building.name },
-          period: currentPeriod,
-          count: overdueCount,
-          severity: 'danger',
-          amount: overdueAmountByBuilding.get(building.id) ?? 0,
-        })
-      }
+      const overdue = overdueByBuilding.get(building.id)
+      if (!overdue) continue
+      pendingOperations.push({
+        type: 'overdue_invoices',
+        building: { id: building.id, slug: building.slug, name: building.name },
+        period: overdue.oldestPeriod,
+        periodCount: overdue.periodCount,
+        count: overdue.count,
+        severity: 'danger',
+        amount: overdue.amount,
+      })
     }
 
     pendingOperations.sort((a, b) => {
