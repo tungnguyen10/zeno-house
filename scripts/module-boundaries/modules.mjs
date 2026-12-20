@@ -250,6 +250,8 @@ export const SHARED = [
   'server/services/audit-enrichment.ts',
   'server/repositories/audit.ts',
   'server/repositories/audit-operations.ts',
+  // Accent-insensitive list filter RPC used by every list `q` (server/utils/list-match.ts).
+  'server/repositories/list-match.ts',
   // Public, domain-free route.
   'server/routes/sitemap.xml.get.ts'
 ]

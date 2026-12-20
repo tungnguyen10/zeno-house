@@ -528,14 +528,6 @@
     "removeBy": "MM-04C"
   },
   {
-    "from": "server/services/billing/invoice-query.ts",
-    "to": "server/services/search/list-match.ts",
-    "kind": "deep-import",
-    "owner": "billing",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04C"
-  },
-  {
     "from": "server/services/billing/invoices.ts",
     "to": "server/repositories/billing/payments.ts",
     "kind": "deep-import",
@@ -720,20 +712,12 @@
     "removeBy": "MM-04C"
   },
   {
-    "from": "server/services/buildings/index.ts",
-    "to": "server/services/search/list-match.ts",
-    "kind": "deep-import",
-    "owner": "property",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
-  },
-  {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/repositories/assignments.ts",
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-09"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
@@ -741,7 +725,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
@@ -749,7 +733,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
@@ -757,7 +741,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
@@ -765,7 +749,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
@@ -773,7 +757,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
@@ -781,7 +765,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/checkout.ts",
@@ -930,14 +914,6 @@
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/repositories/tenants/index.ts",
-    "kind": "deep-import",
-    "owner": "leasing",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04B"
-  },
-  {
-    "from": "server/services/contracts/index.ts",
-    "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
     "owner": "leasing",
     "reason": "pre-existing at b5d11252",
@@ -1173,15 +1149,7 @@
     "kind": "deep-import",
     "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
-  },
-  {
-    "from": "server/services/rooms/index.ts",
-    "to": "server/services/search/list-match.ts",
-    "kind": "deep-import",
-    "owner": "property",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04A"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/search/index.ts",
@@ -1194,14 +1162,6 @@
   {
     "from": "server/services/search/index.ts",
     "to": "server/services/tenants/index.ts",
-    "kind": "deep-import",
-    "owner": "operations",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04D"
-  },
-  {
-    "from": "server/services/search/list-match.ts",
-    "to": "server/repositories/buildings/visibility.ts",
     "kind": "deep-import",
     "owner": "operations",
     "reason": "pre-existing at b5d11252",
@@ -1378,14 +1338,6 @@
   {
     "from": "server/services/tenants/index.ts",
     "to": "server/repositories/bulk-actions.ts",
-    "kind": "deep-import",
-    "owner": "tenancy",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-04B"
-  },
-  {
-    "from": "server/services/tenants/index.ts",
-    "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
     "owner": "tenancy",
     "reason": "pre-existing at b5d11252",

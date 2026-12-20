@@ -12,6 +12,14 @@ const tenantLinkRepoMocks = vi.hoisted(() => ({
 vi.mock('../../../server/repositories/assignments', () => ({
   AssignmentRepository: assignmentRepoMocks,
 }))
+const visibilityRepoMocks = vi.hoisted(() => ({
+  findVisibleIds: vi.fn(),
+  findHiddenIds: vi.fn(),
+  findQaIds: vi.fn(),
+}))
+vi.mock('../../../server/repositories/buildings/visibility', () => ({
+  BuildingVisibilityRepository: visibilityRepoMocks,
+}))
 vi.mock('../../../server/repositories/tenant-portal/links', () => ({
   getTenantIdForAuthUser: tenantLinkRepoMocks.getTenantIdForAuthUser,
 }))
@@ -179,5 +187,24 @@ describe('tenant scope resolver', () => {
       .resolves.toBe('linked-tenant')
     expect(tenantLinkRepoMocks.getTenantIdForAuthUser)
       .toHaveBeenCalledWith(requestEvent, 'auth-user')
+  })
+})
+
+describe('listUnscopedBuildingIds', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    visibilityRepoMocks.findVisibleIds.mockResolvedValue(['b-1', 'b-2'])
+    visibilityRepoMocks.findHiddenIds.mockResolvedValue(['b-h'])
+  })
+
+  it('returns visible ids only by default', async () => {
+    const { listUnscopedBuildingIds } = await import('../../../server/utils/scope')
+    await expect(listUnscopedBuildingIds(event())).resolves.toEqual(['b-1', 'b-2'])
+    expect(visibilityRepoMocks.findHiddenIds).not.toHaveBeenCalled()
+  })
+
+  it('appends hidden ids when asked', async () => {
+    const { listUnscopedBuildingIds } = await import('../../../server/utils/scope')
+    await expect(listUnscopedBuildingIds(event(), { includeHidden: true })).resolves.toEqual(['b-1', 'b-2', 'b-h'])
   })
 })

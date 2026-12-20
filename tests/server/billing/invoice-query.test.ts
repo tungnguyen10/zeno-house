@@ -17,7 +17,7 @@ vi.mock('../../../server/repositories/buildings', () => ({
   },
 }))
 
-vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds }))
+vi.mock('../../../server/utils/list-match', () => ({ listMatchIds }))
 
 vi.mock('../../../server/utils/scope', () => ({
   getVisibleBuildingIds,

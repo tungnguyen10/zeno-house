@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser } from '~/types/auth'
 
 const m = vi.hoisted(() => ({ visible: vi.fn(), assigned: vi.fn(), findVisibleIds: vi.fn(), findHiddenIds: vi.fn(), matchIds: vi.fn() }))
-vi.mock('../../../server/utils/scope', () => ({ getVisibleBuildingIds: m.visible, getAssignedBuildingIds: m.assigned }))
-vi.mock('../../../server/repositories/buildings/visibility', () => ({
-  BuildingVisibilityRepository: { findVisibleIds: m.findVisibleIds, findHiddenIds: m.findHiddenIds },
+vi.mock('../../../server/utils/scope', () => ({
+  getVisibleBuildingIds: m.visible,
+  getAssignedBuildingIds: m.assigned,
+  listUnscopedBuildingIds: async (_event: unknown, opts: { includeHidden?: boolean } = {}) => [
+    ...await m.findVisibleIds(),
+    ...(opts.includeHidden ? await m.findHiddenIds() : []),
+  ],
 }))
-vi.mock('../../../server/repositories/search', () => ({ SearchRepository: { matchIds: m.matchIds } }))
+vi.mock('../../../server/repositories/list-match', () => ({ ListMatchRepository: { matchIds: m.matchIds } }))
 
 const event = { context: {} } as never
 const admin = { id: 'a-1', app_metadata: { role: 'admin' } } as AuthUser
@@ -21,7 +25,7 @@ beforeEach(() => {
   m.matchIds.mockResolvedValue(['r-1'])
 })
 
-const load = async () => (await import('../../../server/services/search/list-match')).listMatchIds
+const load = async () => (await import('../../../server/utils/list-match')).listMatchIds
 
 describe('listMatchIds', () => {
   it('passes explicit visible ids for an unscoped admin and returns the matched ids', async () => {
