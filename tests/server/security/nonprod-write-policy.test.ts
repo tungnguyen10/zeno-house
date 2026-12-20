@@ -7,6 +7,56 @@ import type { NonprodWritePolicy } from '../../../server/utils/nonprod-write-pol
 // Number of residual-real-write routes when the registry was written. It may only go down.
 const RESIDUAL_ROUTE_BASELINE = 110
 
+// Exact qa-guard routes. A new route under a broad qa-guard prefix must be added here on purpose,
+// after confirming its service calls the guard.
+const QA_GUARD_ROUTES = [
+  'billing/invoices/[id]/email-deliveries/resend.post.ts',
+  'billing/invoices/[id]/reissue.post.ts',
+  'billing/invoices/email-deliveries.post.ts',
+  'billing/periods/[id]/issue-and-pay.post.ts',
+  'billing/periods/[id]/issue.post.ts',
+  'building-fixed-costs/[id].patch.ts',
+  'building-fixed-costs/index.post.ts',
+  'building-services/[id].delete.ts',
+  'building-services/[id].patch.ts',
+  'building-services/index.post.ts',
+  'buildings/[id].delete.ts',
+  'buildings/[id].patch.ts',
+  'buildings/[id]/announcements/index.post.ts',
+  'buildings/[id]/announcements/preview.post.ts',
+  'buildings/[id]/contract-profile/index.patch.ts',
+  'buildings/[id]/contract-profile/index.put.ts',
+  'buildings/[id]/inventory-template/apply.post.ts',
+  'buildings/[id]/inventory-template/index.put.ts',
+  'buildings/[id]/invoice-email-settings/index.put.ts',
+  'buildings/[id]/invoice-profile/index.put.ts',
+  'buildings/[id]/management-contact.put.ts',
+  'buildings/[id]/rooms/batch.post.ts',
+  'buildings/[id]/visibility.patch.ts',
+  'buildings/bulk.post.ts',
+  'contract-services/[id].delete.ts',
+  'contract-services/[id].patch.ts',
+  'contract-services/sync.post.ts',
+  'contracts/[id]/checkout/confirm.post.ts',
+  'contracts/[id]/checkout/issue-final.post.ts',
+  'prepaid-expenses/[id].delete.ts',
+  'prepaid-expenses/[id].patch.ts',
+  'prepaid-expenses/index.post.ts',
+  'recurring-expenses/[id].delete.ts',
+  'recurring-expenses/[id].patch.ts',
+  'recurring-expenses/[id]/dismiss.post.ts',
+  'recurring-expenses/[id]/record.post.ts',
+  'recurring-expenses/index.post.ts',
+  'reserve-fund-rates/[id].patch.ts',
+  'reserve-fund-rates/index.post.ts',
+  'rooms/[id].delete.ts',
+  'rooms/[id].patch.ts',
+  'rooms/[id]/inventory.put.ts',
+  'rooms/bulk.post.ts',
+  'rooms/index.post.ts',
+  'service-catalog/index.post.ts',
+]
+
 const root = process.cwd()
 const apiRoot = join(root, 'server/api')
 
@@ -27,6 +77,24 @@ function policyFor(route: string): NonprodWritePolicy | undefined {
 }
 
 describe('nonprod write policy registry', () => {
+  it('only contains handler files whose method the registry enumerates', () => {
+    const odd = files(apiRoot).map(path => relative(apiRoot, path)).filter(path => !/\.(get|post|put|patch|delete)\.ts$/.test(path))
+    expect(odd).toEqual([])
+  })
+
+  it('matches every route to exactly one best policy', () => {
+    for (const route of mutations) {
+      const matches = NONPROD_WRITE_POLICIES.filter(policy => route.startsWith(policy.routePrefix))
+      const longest = Math.max(...matches.map(policy => policy.routePrefix.length))
+      expect(matches.filter(policy => policy.routePrefix.length === longest), route).toHaveLength(1)
+    }
+  })
+
+  it('keeps the qa-guard route list explicit', () => {
+    const routes = mutations.filter(route => policyFor(route)?.kind === 'qa-guard').sort()
+    expect(routes).toEqual([...QA_GUARD_ROUTES].sort())
+  })
+
   it('classifies every mutating API route', () => {
     expect(mutations.filter(route => !policyFor(route))).toEqual([])
   })
@@ -50,11 +118,10 @@ describe('nonprod write policy registry', () => {
     const routes = mutations.filter(route => policyFor(route)?.kind === 'worker-secret')
     expect(routes.length).toBeGreaterThan(0)
     for (const route of routes) {
-      const policy = policyFor(route)!
       const source = readFileSync(join(apiRoot, route), 'utf8')
-      // A route either calls internalSecretMatches or names its own check in backticks in the reason.
-      const declared = [...policy.reason.matchAll(/`([^`]+)`/g)].map(match => match[1]!)
-      const ok = source.includes('internalSecretMatches') || declared.some(token => source.includes(token))
+      // Either internalSecretMatches(...) or a header compared with the secret, followed by a throw.
+      const inline = /get(?:Request)?Header\([^)]*\)\s*!==\s*secret[\s\S]{0,200}?throw/
+      const ok = source.includes('internalSecretMatches(') || inline.test(source) || (route.startsWith('webhooks/') && /webhooks\.verify\(/.test(source))
       expect(ok, route).toBe(true)
     }
   })
@@ -77,6 +144,6 @@ describe('nonprod write policy registry', () => {
 
   it('residual routes never grow', () => {
     const count = mutations.filter(route => policyFor(route)?.kind === 'residual-real-write').length
-    expect(count).toBeLessThanOrEqual(RESIDUAL_ROUTE_BASELINE)
+    expect(count, 'lower or raise RESIDUAL_ROUTE_BASELINE to match').toBe(RESIDUAL_ROUTE_BASELINE)
   })
 })
