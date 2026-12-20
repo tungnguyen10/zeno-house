@@ -18,10 +18,12 @@ describe('BI finance fixture', () => {
     expect(sum(live.map(i => i.total_amount))).toBe(BI_CANONICAL.issuedVnd)
     expect(sum(live.map(i => i.paid_amount))).toBe(BI_CANONICAL.collectedVnd)
     expect(sum(live.map(i => i.balance_amount))).toBe(BI_CANONICAL.outstandingVnd)
-    // Exact ratio is 0.87245...; the brief canonical value 0.8724 is the 4-digit truncation (87,2% at one digit either way).
-    expect(Math.floor((BI_CANONICAL.collectedVnd / BI_CANONICAL.issuedVnd) * 10_000) / 10_000).toBe(0.8724)
-    expect(Math.round((BI_CANONICAL.collectedVnd / BI_CANONICAL.issuedVnd) * 1_000) / 1_000).toBe(0.872)
-    expect(BI_CANONICAL.collectionRate).toBe(0.8724)
+    const rate = BI_CANONICAL.collectedVnd / BI_CANONICAL.issuedVnd
+    expect(BI_CANONICAL.collectionRate).toBe(sum(live.map(i => i.paid_amount)) / sum(live.map(i => i.total_amount)))
+    expect(BI_CANONICAL.collectionRate).toBeCloseTo(rate, 12)
+    // Brief §5.3: 87,2% rounded to one decimal; occupancy 87,5%.
+    expect(Math.round(BI_CANONICAL.collectionRate * 1000) / 10).toBe(87.2)
+    expect(Math.round((BI_CANONICAL.occupancy.occupied / BI_CANONICAL.occupancy.total) * 1000) / 10).toBe(87.5)
     expect(BI_CANONICAL.occupancy).toEqual({ total: 48, occupied: 42 })
   })
 
@@ -67,6 +69,7 @@ describe('BI finance fixture', () => {
     expect(voided[0]!.id.endsWith('-void')).toBe(true)
     const dec2026 = all.filter(i => i.period_year === 2026 && i.period_month === 12 && i.due_date.startsWith('2027'))
     expect(dec2026).toHaveLength(1)
+    expect(dec2026[0]!.overdue_date.startsWith('2027')).toBe(true)
     for (const invoice of all) {
       const paid = sum(biFinanceFixture.payments.filter(p => p.invoice_id === invoice.id).map(p => p.amount))
       expect(paid).toBe(invoice.paid_amount)
@@ -114,6 +117,10 @@ describe('BI finance fixture', () => {
       expect(a.snapshot.invoices).toHaveLength(expected[size].invoices)
       expect(a.browseRows).toHaveLength(expected[size].invoices)
     }
+    const rows = buildScaleFixture('S').snapshot
+    expect(rows.rooms).toHaveLength(100)
+    const keys = new Set(buildScaleFixture('S').browseRows.map(r => `${r.room_id}|${r.period_year}-${r.period_month}`))
+    expect(keys.size).toBe(2_400)
     expect(buildScaleFixture('S')).toEqual(buildScaleFixture('S'))
   })
 

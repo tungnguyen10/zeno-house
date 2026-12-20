@@ -165,6 +165,8 @@ export const biFinanceFixture: { periods: BiPeriod[], invoices: BiInvoice[], pay
   payments,
 }
 
+const biLive = invoices.filter(i => i.status !== 'void')
+
 export const BI_CANONICAL = {
   asOf: BI_AS_OF,
   occupancy: { total: 48, occupied: 42 },
@@ -174,7 +176,8 @@ export const BI_CANONICAL = {
   overdueVnd: 9_500_000,
   overdueCount: 3,
   unpaidCount: 6,
-  collectionRate: 0.8724,
+  /** Exact ratio collected / issued; displays as 87,2% at one decimal (brief §5.3). */
+  collectionRate: biLive.reduce((a, i) => a + i.paid_amount, 0) / biLive.reduce((a, i) => a + i.total_amount, 0),
   byBuilding: {
     vinhTan: { total: 16, occupied: 14, available: 1, maintenance: 1, collectedVnd: 52_500_000, outstandingVnd: 6_200_000, overdueVnd: 3_200_000 },
     thaoDien: { total: 12, occupied: 10, available: 2, maintenance: 0, collectedVnd: 30_000_000, outstandingVnd: 7_000_000, overdueVnd: 3_500_000 },
@@ -248,7 +251,6 @@ export interface BiBrowseRow {
 export function toBrowseRow(invoice: BiInvoice): BiBrowseRow {
   const key = BUILDING_KEYS.find(k => propertyFixture[k].id === invoice.building_id)
   const building = key ? propertyFixture[key] : null
-  const roomSuffix = invoice.id.split('-').slice(-1)[0]
   return {
     id: invoice.id,
     invoice_code: invoice.invoice_code,
@@ -265,7 +267,7 @@ export function toBrowseRow(invoice: BiInvoice): BiBrowseRow {
     overdue_date: invoice.overdue_date,
     issued_at: invoice.status === 'draft' ? null : `2026-${String(invoice.period_month).padStart(2, '0')}-01T03:00:00.000Z`,
     voided_at: invoice.status === 'void' ? '2026-12-15T03:00:00.000Z' : null,
-    void_reason: invoice.status === 'void' ? (roomSuffix === 'void' ? 'Re-issued with corrected amount' : null) : null,
+    void_reason: invoice.status === 'void' ? 'Re-issued with corrected amount' : null,
     notes: null,
     period_year: invoice.period_year,
     period_month: invoice.period_month,

@@ -660,7 +660,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
 
 ### Review Focus
 
-1. **Fixture khớp brief §5.3:** test tự kiểm của fixture phải ra đúng 142.700.000 / 124.500.000 / 18.200.000 / 9.500.000, 6 và 3 hóa đơn, `0.8724`. Task 22.
+1. **Fixture khớp brief §5.3:** test tự kiểm của fixture phải ra đúng 142.700.000 / 124.500.000 / 18.200.000 / 9.500.000, 6 và 3 hóa đơn, tỷ lệ thu hiển thị 87,2% và lấp đầy 87,5%. Task 22.
 2. **`it.fails` đúng chỗ:** chỉ D1–D4 dùng `.fails`; số chuẩn của Dashboard là test thường và PASS. Task 23.
 3. **Không rò định danh:** log telemetry và báo cáo script chỉ có route template; test với path chứa UUID và slug. Task 24, 26.
 4. **Budget không nhân theo kích thước:** cùng số round-trip ở S, M, L cho cả năm route. Task 25.
@@ -682,14 +682,14 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - `BiInvoice = { id, invoice_code, billing_period_id, building_id, room_id, room_number, period_year, period_month, status: InvoiceStatus, total_amount, paid_amount, balance_amount, due_date, overdue_date, supersedes_invoice_id: string | null, superseded_by_invoice_id: string | null, tenant_name, invoice_charges: Array<{ charge_type: 'rent', amount }> }`.
   - `BiPayment = { id, invoice_id, amount, paid_at }`.
   - `biFinanceFixture: { periods: BiPeriod[], invoices: BiInvoice[], payments: BiPayment[] }` đúng bảng design §13.3; id dạng `bi-inv-<tòa>-<phòng>-<yyyymm>`, hóa đơn `void` có hậu tố `-void`.
-  - `BI_CANONICAL = { asOf: BI_AS_OF, occupancy: { total: 48, occupied: 42 }, issuedVnd: 142_700_000, collectedVnd: 124_500_000, outstandingVnd: 18_200_000, overdueVnd: 9_500_000, overdueCount: 3, unpaidCount: 6, collectionRate: 0.8724, byBuilding: { vinhTan: {...}, thaoDien: {...}, binhThanh: {...} } }` theo bảng brief §5.3.
+  - `BI_CANONICAL = { asOf: BI_AS_OF, occupancy: { total: 48, occupied: 42 }, issuedVnd: 142_700_000, collectedVnd: 124_500_000, outstandingVnd: 18_200_000, overdueVnd: 9_500_000, overdueCount: 3, unpaidCount: 6, collectionRate: collected ÷ issued (tỷ lệ chính xác, hiển thị 87,2%), byBuilding: { vinhTan: {...}, thaoDien: {...}, binhThanh: {...} } }` theo bảng brief §5.3.
   - `BI_02_TARGET = { buildingId: 'building-vinh-tan', roomNumber: '101', period: '2026-10', balanceVnd: 3_200_000 }`.
   - `toDashboardSnapshot(options?: { buildings?: ..., extraInvoices?: BiInvoice[] })`: trả đúng dạng `DashboardSourceSnapshot` của repository (buildings `{ id, slug, name }`, rooms, `tenant_count`, ba số hợp đồng, periods, invoices có `invoice_charges`).
   - `toInvoiceBrowseRows(filter?: { status?: 'overdue', today?: string })`: trả dòng dạng `invoice_browse_rows` mà `mapInvoiceBrowseRow` đọc được; `status: 'overdue'` lọc theo đúng điều kiện hiện tại của repository (`issued`, `overdue_date < today`, `balance > 0`).
 - `scale.ts`: `buildScaleFixture(size: 'S' | 'M' | 'L')` trả `{ snapshot, browseRows, counts: { buildings, rooms, invoices } }`; số tòa/phòng/hóa đơn theo brief §8.3 (S 5/100/2.400, M 20/500/12.000, L 50/1.500/36.000); sinh tất định từ chỉ số vòng lặp, không `Math.random`, không `Date.now`.
 
 - [x] **Step 1: Viết test thất bại** `finance-fixture.test.ts`:
-  - `matches the canonical totals of brief §5.3`: cộng từ `biFinanceFixture.invoices` (bỏ `void`) ra đúng `issuedVnd`, `collectedVnd`, `outstandingVnd`; tỷ lệ làm tròn 4 chữ số bằng `0.8724`.
+  - `matches the canonical totals of brief §5.3`: cộng từ `biFinanceFixture.invoices` (bỏ `void`) ra đúng `issuedVnd`, `collectedVnd`, `outstandingVnd`; tỷ lệ thu chính xác, làm tròn một chữ số thập phân bằng 87,2%, lấp đầy 87,5%.
   - `has six unpaid invoices of which three are overdue on 19/12/2026`: lọc `balance_amount > 0` ra 6; thêm `overdue_date < BI_AS_OF` ra 3, tổng 9.500.000.
   - `matches each building row`: từng tòa khớp đã thu, còn thu, quá hạn của bảng brief §5.3.
   - `keeps BI-02 room 101 Vĩnh Tân in period 10/2026 with 3.200.000 outstanding`.

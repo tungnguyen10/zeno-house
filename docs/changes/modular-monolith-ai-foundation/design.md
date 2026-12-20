@@ -519,7 +519,7 @@ thuộc V2 W5b-4.
 
 Kết quả chuẩn `BI_CANONICAL` tại `2026-12-19` (giờ Việt Nam): tổng phát hành không tính `void` 142.700.000,
 đã thu 124.500.000, còn thu 18.200.000, quá hạn 9.500.000 trên 3 hóa đơn, 6 hóa đơn chưa trả đủ, tỷ lệ thu
-`124.5/142.7` làm tròn 4 chữ số là `0.8724`, lấp đầy 42/48. Fixture xuất bộ chuyển đổi sang dạng snapshot
+`124.5/142.7` (tỷ lệ chính xác, hiển thị 87,2% khi làm tròn một chữ số thập phân), lấp đầy 42/48. Fixture xuất bộ chuyển đổi sang dạng snapshot
 `dashboard_source_snapshot` và dạng dòng `invoice_browse_rows`, để test không tự dựng dữ liệu riêng.
 
 **Bộ sinh S/M/L** (`tests/__fixtures__/property/scale.ts`): theo bảng brief §8.3 (tòa, phòng, hóa đơn), sinh

@@ -8,7 +8,7 @@ const SIZES = {
   L: { buildings: 50, rooms: 1_500, invoices: 36_000 },
 } as const
 
-const MONTHS_PER_YEAR = 12
+/** One invoice per room per period: periods = invoices per building / rooms per building (24 for S, M, L). */
 
 function roomStatus(index: number): 'occupied' | 'available' | 'maintenance' {
   const slot = index % 10
@@ -23,7 +23,7 @@ function pad(n: number, width = 2): string {
 export function buildScaleFixture(size: 'S' | 'M' | 'L') {
   const spec = SIZES[size]
   const roomsPerBuilding = spec.rooms / spec.buildings
-  const invoicesPerPeriod = spec.invoices / (spec.buildings * MONTHS_PER_YEAR)
+  const periodCount = spec.invoices / spec.buildings / roomsPerBuilding
 
   const buildings: Array<{ id: string, slug: string, name: string }> = []
   const rooms: Array<{ id: string, status: string, building_id: string, room_number: string }> = []
@@ -36,24 +36,26 @@ export function buildScaleFixture(size: 'S' | 'M' | 'L') {
     for (let r = 0; r < roomsPerBuilding; r++) {
       rooms.push({ id: `${buildingId}-room-${r + 1}`, status: roomStatus(r), building_id: buildingId, room_number: String(101 + r) })
     }
-    for (let m = 1; m <= MONTHS_PER_YEAR; m++) {
-      const pid = `${buildingId}-per-${pad(m)}`
-      periods.push({ id: pid, building_id: buildingId, period_year: 2026, period_month: m, status: m <= 11 ? 'closed' : 'collecting' })
-      for (let k = 0; k < invoicesPerPeriod; k++) {
-        const roomIndex = k % roomsPerBuilding
+    for (let p = 0; p < periodCount; p++) {
+      const year = 2025 + Math.floor(p / 12)
+      const m = (p % 12) + 1
+      const pid = `${buildingId}-per-${year}${pad(m)}`
+      periods.push({ id: pid, building_id: buildingId, period_year: year, period_month: m, status: p < periodCount - 1 ? 'closed' : 'collecting' })
+      for (let k = 0; k < roomsPerBuilding; k++) {
+        const roomIndex = k
         const total = 3_000_000 + (k % 5) * 500_000
         const slot = k % 10
         const status: InvoiceStatus = slot < 6 ? 'paid' : slot === 6 ? 'partial' : 'issued'
         const paid = status === 'paid' ? total : status === 'partial' ? Math.floor(total / 2) : 0
-        const due = `2026-${pad(m)}-25`
+        const due = `${year}-${pad(m)}-25`
         invoices.push({
-          id: `${buildingId}-inv-${pad(m)}-${pad(k, 3)}`,
-          invoice_code: `SC-${pad(b, 3)}-${pad(m)}-${pad(k, 3)}`,
+          id: `${buildingId}-inv-${year}${pad(m)}-${pad(k, 3)}`,
+          invoice_code: `SC-${pad(b, 3)}-${year}${pad(m)}-${pad(k, 3)}`,
           billing_period_id: pid,
           building_id: buildingId,
           room_id: `${buildingId}-room-${roomIndex + 1}`,
           room_number: String(101 + roomIndex),
-          period_year: 2026,
+          period_year: year,
           period_month: m,
           status,
           total_amount: total,
