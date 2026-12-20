@@ -1,3 +1,4 @@
+import type { ReceivableInvoice, ReceivablePayment } from '~/types/finance'
 import type { BillingPeriodStatus, InvoiceStatus } from '~/utils/constants/billing'
 import { propertyFixture } from './buildings'
 
@@ -306,4 +307,39 @@ export function toBrowseRow(invoice: BiInvoice): BiBrowseRow {
 /** All invoices as browse-view rows; filtering belongs to the repository query under test. */
 export function toInvoiceBrowseRows(): BiBrowseRow[] {
   return invoices.map(toBrowseRow)
+}
+
+/** Expected `BuildingFinance` per building at BI_AS_OF, period 2026-12 (design §13.5). */
+export const BI_FINANCE_EXPECTED: Record<BiBuildingKey, {
+  openingBalanceVnd: number
+  netBilledVnd: number
+  netCollectedVnd: number
+  closingBalanceVnd: number
+  overdueVnd: number
+  overdueCount: number
+}> = {
+  vinhTan: { openingBalanceVnd: 3_200_000, netBilledVnd: 21_500_000, netCollectedVnd: 18_500_000, closingBalanceVnd: 6_200_000, overdueVnd: 3_200_000, overdueCount: 1 },
+  thaoDien: { openingBalanceVnd: 3_500_000, netBilledVnd: 3_500_000, netCollectedVnd: 0, closingBalanceVnd: 7_000_000, overdueVnd: 3_500_000, overdueCount: 1 },
+  binhThanh: { openingBalanceVnd: 2_800_000, netBilledVnd: 2_200_000, netCollectedVnd: 0, closingBalanceVnd: 5_000_000, overdueVnd: 2_800_000, overdueCount: 1 },
+}
+
+/** Fixture invoices and payments of one building, mapped to the Finance rule input shapes. */
+export function toReceivableInputs(key: BiBuildingKey): { invoices: ReceivableInvoice[], payments: ReceivablePayment[] } {
+  const buildingId = propertyFixture[key].id
+  const own = invoices.filter(i => i.building_id === buildingId)
+  const ids = new Set(own.map(i => i.id))
+  return {
+    invoices: own.map(i => ({
+      id: i.id,
+      status: i.status,
+      periodYear: i.period_year,
+      periodMonth: i.period_month,
+      totalVnd: i.total_amount,
+      balanceVnd: i.balance_amount,
+      overdueDate: i.overdue_date,
+    })),
+    payments: payments
+      .filter(p => ids.has(p.invoice_id))
+      .map(p => ({ invoiceId: p.invoice_id, amountVnd: p.amount, paidAt: p.paid_at, deleted: false })),
+  }
 }

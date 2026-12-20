@@ -1036,7 +1036,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   Thảo Điền `{ 3_500_000, 3_500_000, 0, 7_000_000, 3_500_000, 1 }`, Bình Thạnh `{ 2_800_000, 2_200_000, 0, 5_000_000, 2_800_000, 1 }`
   (thứ tự trường như `BuildingFinance`). `toReceivableInputs(buildingKey)` chuyển hóa đơn và khoản thu của fixture.
 
-- [ ] **Step 1: Viết test thất bại** `rules.test.ts`:
+- [x] **Step 1: Viết test thất bại** `rules.test.ts`:
   - `matches BI_FINANCE_EXPECTED for each building`; tổng `closingBalanceVnd` ba tòa là 18.200.000 (= `BI_CANONICAL.outstandingVnd`).
   - `reconciles opening + billed − collected to closing` cho mỗi tòa.
   - `BI-06 at 2027-01-10`: Bình Thạnh kỳ `2027-01` → opening 5.000.000, billed 0, collected 0, closing 5.000.000, overdue 5.000.000, count 2.
@@ -1047,10 +1047,10 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - `flags a mismatch without fixing it`: một hóa đơn có `balanceVnd` lệch 1 → `reconciles: false`, số trả về giữ nguyên.
   - `returns null when nothing is in scope`; `returns zeros, not null, when billed and fully collected in the period`.
   - `toSafeVnd`: `'1000'` → 1000; `1.5`, `2 ** 53`, `'abc'`, `null` → `RangeError`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/finance/rules.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
-- [ ] **Step 3:** Cài đặt. Chỉ hàm thuần, không import Nuxt hay repository.
-- [ ] **Step 4:** Chạy lại Step 2 và `npm run check:boundaries`. Kết quả mong đợi: PASS, không mục baseline mới.
-- [ ] **Step 5:** Commit với message `feat(finance): pure building receivable rules with BI fixture reconciliation`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/finance/rules.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt. Chỉ hàm thuần, không import Nuxt hay repository.
+- [x] **Step 4:** Chạy lại Step 2 và `npm run check:boundaries`. Kết quả mong đợi: PASS, không mục baseline mới.
+- [x] **Step 5:** Commit với message `feat(finance): pure building receivable rules with BI fixture reconciliation`.
 
 ### Task 34: Repository, facade Finance và `finance` trong summary
 
