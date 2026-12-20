@@ -77,6 +77,11 @@ này.
 - Job báo `bucket copied short: <bucket>`: số file hoặc số byte chép được ít hơn production (so với
   lần đếm lại sau khi chép, nên upload/xóa trong lúc chép không gây lỗi). Chạy lại job; nếu vẫn lỗi,
   kiểm tra khóa S3 và quyền đọc bucket đó.
+- **Drill báo CHANGED:** dòng `<khóa> CHANGED` nghĩa là production đã đổi giá trị đó giữa lần đọc
+  manifest trước và sau khi dump (backup chạy lúc 02:00 nhưng vẫn có thể có ghi). Dump vẫn nhất quán
+  vì chạy trong một snapshot; chỉ so sánh nội dung của khóa đó không còn ý nghĩa. Chạy drill trên
+  archive của đêm khác; nếu hai đêm liền đều có `CHANGED` cùng khóa thì điều tra nguồn ghi đó.
+  Job backup in `changed during backup: <khóa>` ra stderr nhưng không fail.
 - Job lỗi: GitHub gửi email cho người kích hoạt hoặc người sửa workflow gần nhất; kiểm tra
   Actions mỗi tuần cho tới khi đã quen.
 

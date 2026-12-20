@@ -401,17 +401,17 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
   - CLI in `changed during backup: <key>` ra stderr cho từng khóa, không làm exit khác 0.
 - `compareManifest` thêm mục `digests`. Khóa nằm trong `expected.changed` cho `{ key, ok: false, verdict: 'CHANGED' }`; các khóa khác có `verdict` là `'PASS'` hoặc `'FAIL'`. CLI in `<key> <verdict>`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `backup-manifest.test.ts` › `detects the same row count with different content`: `counts` bằng nhau, `digests['public.invoices']` khác nhau. Mong đợi `{ key: 'digests.public.invoices', ok: false, verdict: 'FAIL' }`.
   - `backup-manifest.test.ts` › `reports a key that changed during the backup as CHANGED`: `expected.changed = ['sums.invoices.paid_amount']`; CLI exit 1, stdout có dòng `sums.invoices.paid_amount CHANGED` và không có chuỗi số nào của dữ liệu.
   - `backup-finalize-manifest.test.ts` › `lists sums and digests that differ before and after the dump`: `before.sums['invoices.paid_amount'] = '10.00'`, `prod` là `'12.00'`; `before.digests` bằng `prod`. `manifest.changed` là `['sums.invoices.paid_amount']`.
   - `backup-manifest.test.ts` › `manifest.sql` › `pins UTC and digests the money and identity tables`: có `set local timezone = 'utc'`, có đủ sáu tên bảng, `auth.users` chỉ lấy `id`, `email`, `raw_app_meta_data`, không có `encrypted_password`.
   - `backup-workflows.test.ts` › `reads the manifest before and after the dump`: thứ tự `manifest.before.json` → `supabase db dump` → `manifest.json`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/backup-finalize-manifest.test.ts tests/scripts/backup-manifest.test.ts tests/scripts/backup-workflows.test.ts`. Kết quả mong đợi: các test mới FAIL.
-- [ ] **Step 3:** Cài đặt. Trong `docs/development/backup.md`, thêm mục "Drill báo CHANGED": dump vẫn nhất quán; chạy drill trên archive của đêm khác; nếu hai đêm liền đều có `CHANGED` cùng khóa thì điều tra.
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2, rồi chạy `npx vitest run tests/scripts`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Ghi vào `docs/changes/offsite-backup/verification.md` một dòng "manifest v2, chưa chạy thật: PENDING `workflow_dispatch` backup rồi drill sau merge".
-- [ ] **Step 6:** Commit với message `feat(backup): content digests and changed-during-backup detection in the manifest`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/backup-finalize-manifest.test.ts tests/scripts/backup-manifest.test.ts tests/scripts/backup-workflows.test.ts`. Kết quả mong đợi: các test mới FAIL.
+- [x] **Step 3:** Cài đặt. Trong `docs/development/backup.md`, thêm mục "Drill báo CHANGED": dump vẫn nhất quán; chạy drill trên archive của đêm khác; nếu hai đêm liền đều có `CHANGED` cùng khóa thì điều tra.
+- [x] **Step 4:** Chạy lại lệnh ở Step 2, rồi chạy `npx vitest run tests/scripts`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Ghi vào `docs/changes/offsite-backup/verification.md` một dòng "manifest v2, chưa chạy thật: PENDING `workflow_dispatch` backup rồi drill sau merge".
+- [x] **Step 6:** Commit với message `feat(backup): content digests and changed-during-backup detection in the manifest`.
 
 ### Task 14: Từ chối ghi thử khi không rõ DB đích (MM-G04)
 

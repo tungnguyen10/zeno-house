@@ -118,6 +118,16 @@ describe('backup workflow', () => {
     expect(y).toMatch(/rm -rf[^\n]*objects-after-copy\.json/)
   })
 
+  it('reads the manifest before and after the dump', () => {
+    const before = y.indexOf('> "$WORK/manifest.before.json"')
+    const dump = y.indexOf('supabase db dump')
+    const after = y.indexOf('> "$WORK/manifest.json"')
+    expect(before).toBeGreaterThan(-1)
+    expect(before).toBeLessThan(dump)
+    expect(dump).toBeLessThan(after)
+    expect(y).toMatch(/rm -rf[^\n]*manifest\.before\.json/)
+  })
+
   it('keeps the manifest out of the log', () => {
     expect(y).toMatch(/psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts\/backup\/manifest\.sql > /)
     expect(y).not.toMatch(/cat [^\n]*manifest\.json/)

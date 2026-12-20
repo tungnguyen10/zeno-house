@@ -54,6 +54,13 @@ jobs:
         id: naming
         run: node scripts/backup/naming.mjs >> "$GITHUB_OUTPUT"
 
+      - name: Read production manifest before the dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p "$WORK"
+          psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/manifest.sql > "$WORK/manifest.before.json" "$SUPABASE_DB_URL"
+
       - name: Dump database
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -101,7 +108,7 @@ jobs:
           mkdir -p "$WORK/out"
           tar -C "$WORK" -cf - db storage manifest.json | zstd -q -T0 -10 | age -R ops/backup/age-recipient.txt -o "$WORK/out/$NAME"
           (cd "$WORK/out" && sha256sum "$NAME" > "$NAME.sha256")
-          rm -rf "$WORK/db" "$WORK/storage" "$WORK/manifest.json" "$WORK/objects-after-copy.json"
+          rm -rf "$WORK/db" "$WORK/storage" "$WORK/manifest.json" "$WORK/manifest.before.json" "$WORK/objects-after-copy.json"
           echo "archive $NAME $(du -h "$WORK/out/$NAME" | cut -f1)"
 
       - name: Upload to Backblaze B2

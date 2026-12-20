@@ -6,7 +6,8 @@
 //       sums    = money sums read from production by manifest.sql
 //       storage / storageBytes = files and bytes copied per bucket under <work>/storage
 //       tables  = every table production had, so the drill can tell a lost table from a new empty one
-//     reads <work>/objects-after-copy.json (production counted again after the copy).
+//     reads <work>/manifest.before.json (read before the dump) to list keys that changed during the backup,
+//     and <work>/objects-after-copy.json (production counted again after the copy).
 //     exits 1 on `table missing from dump` or `bucket copied short`.
 //   actual <restoreDir> <file.json> (restore drill) adds storage file counts and bytes to the restored-DB manifest.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -58,8 +59,22 @@ export function countFiles(storageDir) {
   return countStorage(storageDir).files
 }
 
+// Keys of sums.* and digests.* whose value differs between the read before the dump and the read after it.
+export function changedKeys(before, prod) {
+  const keys = []
+  for (const section of ['sums', 'digests']) {
+    const b = before?.[section] ?? {}
+    const p = prod?.[section] ?? {}
+    for (const name of new Set([...Object.keys(b), ...Object.keys(p)])) {
+      if (String(b[name]) !== String(p[name])) keys.push(`${section}.${name}`)
+    }
+  }
+  return keys.sort()
+}
+
+// before: manifest.before.json read before the dump;
 // prod: manifest.json read after the dump; objectsAfterCopy: { objects, objectBytes } read after the copy.
-export function buildExpected({ prod, objectsAfterCopy, copyCounts, storage }) {
+export function buildExpected({ before, prod, objectsAfterCopy, copyCounts, storage }) {
   const tables = Object.keys(prod.counts ?? {}).sort()
   const missingTables = tables.filter(t => !Object.hasOwn(copyCounts, t) && !DUMP_EXCLUDED_TABLES.includes(t))
   // Production changes during the copy, so the copy must cover the smaller of the two readings.
@@ -79,6 +94,8 @@ export function buildExpected({ prod, objectsAfterCopy, copyCounts, storage }) {
       tables,
       counts: copyCounts,
       sums: prod.sums ?? {},
+      digests: prod.digests ?? {},
+      changed: changedKeys(before, prod),
       storage: storage.files,
       storageBytes: storage.bytes,
     },
@@ -102,12 +119,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [mode, a, b] = process.argv.slice(2)
   if (mode === 'expected' && a) {
     const { manifest, missingTables, shortBuckets } = buildExpected({
+      before: readJson(join(a, 'manifest.before.json')),
       prod: readJson(join(a, 'manifest.json')),
       objectsAfterCopy: readJson(join(a, 'objects-after-copy.json')),
       copyCounts: countCopyRows(readFileSync(join(a, 'db', 'data.sql'), 'utf8')),
       storage: countStorage(join(a, 'storage')),
     })
     writeFileSync(join(a, 'manifest.json'), JSON.stringify(manifest))
+    for (const key of manifest.changed) process.stderr.write(`changed during backup: ${key}\n`)
     for (const key of missingTables) process.stderr.write(`table missing from dump: ${key}\n`)
     for (const bucket of shortBuckets) process.stderr.write(`bucket copied short: ${bucket}\n`)
     process.exit(missingTables.length || shortBuckets.length ? 1 : 0)

@@ -32,13 +32,14 @@ describe('buildExpected', () => {
   const prod = {
     counts: { 'public.invoices': 99 },
     sums: { 'invoices.total_amount': '10.00' },
+    digests: { 'public.invoices': 'abc' },
     objects: { docs: 10, avatars: 0 },
     objectBytes: { docs: 1000, avatars: 0 },
   }
   const after = { objects: { docs: 10, avatars: 0 }, objectBytes: { docs: 1000, avatars: 0 } }
   const full = { files: { docs: 10, avatars: 0 }, bytes: { docs: 1000, avatars: 0 } }
   const run = (over: Record<string, unknown> = {}) => buildExpected({
-    prod, objectsAfterCopy: after, copyCounts: { 'public.invoices': 5 }, storage: full, ...over,
+    before: prod, prod, objectsAfterCopy: after, copyCounts: { 'public.invoices': 5 }, storage: full, ...over,
   } as never)
 
   it('builds a version 2 manifest from the dump counts, production sums and copied storage', () => {
@@ -48,11 +49,21 @@ describe('buildExpected', () => {
       tables: ['public.invoices'],
       counts: { 'public.invoices': 5 },
       sums: { 'invoices.total_amount': '10.00' },
+      digests: { 'public.invoices': 'abc' },
+      changed: [],
       storage: { docs: 10, avatars: 0 },
       storageBytes: { docs: 1000, avatars: 0 },
     })
     expect(missingTables).toEqual([])
     expect(shortBuckets).toEqual([])
+  })
+
+  it('lists sums and digests that differ before and after the dump', () => {
+    const before = { ...prod, sums: { 'invoices.paid_amount': '10.00' }, digests: prod.digests }
+    const after2 = { ...prod, sums: { 'invoices.paid_amount': '12.00' } }
+    expect(run({ before, prod: after2 }).manifest.changed).toEqual(['sums.invoices.paid_amount'])
+    const b2 = { ...prod, digests: { 'public.invoices': 'old' } }
+    expect(run({ before: b2 }).manifest.changed).toEqual(['digests.public.invoices'])
   })
 
   it('reports auth.users missing from the dump', () => {

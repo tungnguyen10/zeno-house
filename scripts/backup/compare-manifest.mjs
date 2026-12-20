@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Compares the manifest stored inside a backup with one computed on the restored database.
-// The repository is public, so output is limited to `<key> PASS|FAIL`: never counts or amounts.
+// The repository is public, so output is limited to `<key> PASS|FAIL|CHANGED`: never counts or amounts.
 //
 // Usage: node scripts/backup/compare-manifest.mjs <expected.json> <actual.json>  (exit 1 on any FAIL)
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const SECTIONS = ['counts', 'sums', 'storage', 'storageBytes']
+const SECTIONS = ['counts', 'sums', 'digests', 'storage', 'storageBytes']
 
 export function compareManifest(expected, actual) {
   const results = []
+  const changed = new Set(Array.isArray(expected.changed) ? expected.changed : [])
   for (const section of SECTIONS) {
     const e = expected[section] ?? {}
     const a = actual[section] ?? {}
@@ -22,7 +23,10 @@ export function compareManifest(expected, actual) {
       const ok = inE && inA
         ? String(e[name]) === String(a[name])
         : !inE && section === 'counts' && Number(a[name]) === 0 && !inProd
-      results.push({ key: `${section}.${name}`, ok })
+      const key = `${section}.${name}`
+      // Production changed this value while the backup ran, so a difference proves nothing.
+      if (changed.has(key)) results.push({ key, ok: false, verdict: 'CHANGED' })
+      else results.push({ key, ok, verdict: ok ? 'PASS' : 'FAIL' })
     }
   }
   return results.sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))
@@ -36,6 +40,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
   const results = compareManifest(read(expectedPath), read(actualPath))
-  for (const { key, ok } of results) process.stdout.write(`${key} ${ok ? 'PASS' : 'FAIL'}\n`)
+  for (const { key, verdict } of results) process.stdout.write(`${key} ${verdict}\n`)
   process.exit(results.every(r => r.ok) ? 0 : 1)
 }
