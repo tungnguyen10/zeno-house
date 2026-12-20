@@ -9,12 +9,20 @@ import {
   type BiInvoice,
 } from '../../__fixtures__/property/finance'
 import { propertyFixture } from '../../__fixtures__/property/buildings'
+import type { AuthUser } from '~/types/auth'
+import { createFakeSupabase } from '../performance/fake-supabase'
+import { applyPostgrestOps } from '../performance/postgrest-eval'
 import { deriveInvoiceListStatus } from '../../../server/services/billing/invoice-query'
 
+// tests/setup.ts stubs visibility; the drill-down needs the real repository.
+vi.mock('../../../server/repositories/buildings/visibility', async () => vi.importActual('../../../server/repositories/buildings/visibility'))
+
 const rpc = vi.hoisted(() => vi.fn())
+const holder = vi.hoisted(() => ({ fake: null as unknown }))
 
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => holder.fake ?? { rpc }),
+  serverSupabaseClient: vi.fn(() => holder.fake ?? { rpc }),
 }))
 
 type Snapshot = ReturnType<typeof toDashboardSnapshot>
@@ -47,6 +55,7 @@ describe('Dashboard BI fixture characterization', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    holder.fake = null
     vi.useFakeTimers()
   })
 
@@ -138,12 +147,29 @@ describe('Dashboard BI fixture characterization', () => {
   })
 
   // PR 05 lật test này (design §13.3 D4)
-  it.fails('partial overdue invoices appear in the drill-down', async () => {
+  it('partial overdue invoices appear in the drill-down', async () => {
     const summary = await summaryAt('2027-01-10T03:00:00.000Z')
-    const rows = toInvoiceBrowseRows({ status: 'overdue', today: '2027-01-10' })
-      .filter(r => r.building_id === propertyFixture.vinhTan.id)
+    const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
+    const fake = createFakeSupabase({
+      tables: {
+        user_building_assignments: [{ building_id: propertyFixture.vinhTan.id }],
+        buildings: ops => applyPostgrestOps([{
+          id: propertyFixture.vinhTan.id, slug: 'vinh-tan', code: 'VINH-TAN', name: 'Vĩnh Tân', address: 'Địa chỉ mẫu',
+          description: null, status: 'active', is_hidden: false, is_qa: false, rooms: [{ count: 10 }],
+        }], ops),
+        building_services: [],
+        invoice_browse_rows: ops => applyPostgrestOps(toInvoiceBrowseRows() as never, ops),
+      },
+    })
+    holder.fake = fake
+    const owner = { id: 'bi-owner', app_metadata: { role: 'owner' } } as unknown as AuthUser
+    const event = { method: 'GET', context: {} } as unknown as H3Event
+    const { data: rows, meta } = await InvoiceQueryService.list(event, owner, {
+      status: ['overdue'], building_id: propertyFixture.vinhTan.slug, page: 1, page_size: 50,
+    } as never)
     expect(overdueItem(summary, propertyFixture.vinhTan.id)?.count).toBe(2)
     expect(rows.map(r => r.id)).toContain('bi-inv-vinh-tan-102-202612')
-    expect(overdueItem(summary, propertyFixture.vinhTan.id)?.count).toBe(rows.length)
+    expect(overdueItem(summary, propertyFixture.vinhTan.id)?.count).toBe(meta.total)
+    expect(meta.total).toBe(rows.length)
   })
 })

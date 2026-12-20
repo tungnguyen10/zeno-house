@@ -6,6 +6,7 @@ import type {
   InvoiceListQuery,
 } from '~/utils/validators/invoices'
 import type { InvoiceStatus } from '~/utils/constants/billing'
+import { isOverdueInvoice } from '~/utils/billing/overdue'
 import { BuildingRepository } from '../../repositories/buildings'
 import { CrossPeriodInvoiceRepository } from '../../repositories/invoices'
 import { getVisibleBuildingIds } from '../../utils/scope'
@@ -24,7 +25,7 @@ export function deriveInvoiceListStatus(
   item: Pick<InvoiceListItem, 'status' | 'overdue_date' | 'balance_amount'>,
   today = todayInHoChiMinh(),
 ): InvoiceStatus {
-  if (item.status === 'issued' && item.overdue_date && item.overdue_date < today && item.balance_amount > 0) {
+  if (isOverdueInvoice({ status: item.status, balance: item.balance_amount, overdueDate: item.overdue_date }, today)) {
     return 'overdue'
   }
   return item.status

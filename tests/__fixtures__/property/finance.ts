@@ -282,11 +282,7 @@ export function toBrowseRow(invoice: BiInvoice): BiBrowseRow {
   }
 }
 
-/** `status: 'overdue'` mirrors the repository filter: issued, overdue_date < today, balance > 0. */
-export function toInvoiceBrowseRows(filter: { status?: 'overdue', today?: string } = {}): BiBrowseRow[] {
-  const today = filter.today ?? BI_AS_OF
-  return invoices
-    .filter(i => filter.status !== 'overdue'
-      || (i.status === 'issued' && i.overdue_date < today && i.balance_amount > 0))
-    .map(toBrowseRow)
+/** All invoices as browse-view rows; filtering belongs to the repository query under test. */
+export function toInvoiceBrowseRows(): BiBrowseRow[] {
+  return invoices.map(toBrowseRow)
 }

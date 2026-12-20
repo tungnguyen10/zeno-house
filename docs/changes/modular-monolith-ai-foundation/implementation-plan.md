@@ -898,7 +898,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   `col.op.value`, `col.in.(a,b)`, `and(...)`; nhiều lời gọi `or` nối bằng AND như PostgREST. Toán tử lạ ném lỗi, không bỏ qua.
 - `toInvoiceBrowseRows(): BiBrowseRow[]` không còn `filter`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `billing-overdue.test.ts`: `partial` có số dư và quá hạn → `true`; `issued` ngày quá hạn bằng `today` → `false`;
     `paid`, `void`, `draft` → `false`; số dư 0 → `false`; `overdueDate` null → `false`; `overdueInvoiceFilter('2026-12-19')` đúng chuỗi trên;
     `overdueInvoiceFilter('19/12/2026')` ném `RangeError`.
@@ -907,14 +907,14 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
     với `createFakeSupabase` có `invoice_browse_rows: ops => applyPostgrestOps(toInvoiceBrowseRows(), ops)` và giờ hệ thống
     `2027-01-10T03:00:00.000Z`; giữ các assertion: Dashboard `count` 2, danh sách chứa `bi-inv-vinh-tan-102-202612`, `count` bằng số dòng.
   - `invoice-query` test mới `derives overdue for a part-paid invoice`: `partial`, số dư 3.000.000, quá hạn hôm qua → `'overdue'`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/utils/billing-overdue.test.ts tests/server/dashboard/bi-fixture.test.ts`. Kết quả mong đợi: FAIL (module chưa có; D4 ra `expected 2 to be 1`).
-- [ ] **Step 3:** Cài đặt. `invoiceStatusFilter` dùng `overdueInvoiceFilter(today)`; `deriveInvoiceListStatus` và
+- [x] **Step 2:** Chạy `npx vitest run tests/utils/billing-overdue.test.ts tests/server/dashboard/bi-fixture.test.ts`. Kết quả mong đợi: FAIL (module chưa có; D4 ra `expected 2 to be 1`).
+- [x] **Step 3:** Cài đặt. `invoiceStatusFilter` dùng `overdueInvoiceFilter(today)`; `deriveInvoiceListStatus` và
   `isOverdueTenantInvoice` gọi `isOverdueInvoice` (portal giữ nhánh `status === 'overdue'` lưu sẵn, test portal cũ phải PASS
   nguyên trạng). Sửa `finance-fixture.test.ts` (3 dòng = lọc `isOverdueInvoice` trên `toInvoiceBrowseRows()`) và
   `query-budget.test.ts` (trang BI = cùng phép lọc).
-- [ ] **Step 4:** Chạy `npx vitest run tests/utils tests/server/billing tests/server/dashboard tests/server/property tests/server/performance tests/components/invoices`.
+- [x] **Step 4:** Chạy `npx vitest run tests/utils tests/server/billing tests/server/dashboard tests/server/property tests/server/performance tests/components/invoices`.
   Kết quả mong đợi: PASS; `invoices.listOverdue` vẫn 3 round-trip; D1–D3 vẫn là `it.fails`.
-- [ ] **Step 5:** Commit với message `fix(billing): one overdue rule for list, badge, portal and dashboard (D4)`.
+- [x] **Step 5:** Commit với message `fix(billing): one overdue rule for list, badge, portal and dashboard (D4)`.
 
 ### Task 30: Dashboard theo ngày Việt Nam, đếm quá hạn một lượt (D1, D3, MM-G20)
 

@@ -4,6 +4,7 @@ import type { AuthUser } from '~/types/auth'
 import { buildScaleFixture } from '../../__fixtures__/property/scale'
 import { biFinanceFixture, toDashboardSnapshot, toInvoiceBrowseRows, BI_AS_OF_INSTANT, type BiInvoice } from '../../__fixtures__/property/finance'
 import { createFakeSupabase, type FakeSupabase, type FakeSupabaseConfig } from './fake-supabase'
+import { isOverdueInvoice } from '~/utils/billing/overdue'
 import { QUERY_BUDGET } from './budgets'
 
 const holder = vi.hoisted(() => ({ fake: null as unknown }))
@@ -27,7 +28,9 @@ interface Dataset {
 
 function dataset(size: SizeKey): Dataset {
   if (size === 'BI') {
-    const browse = toInvoiceBrowseRows({ status: 'overdue' })
+    const today = BI_AS_OF_INSTANT.slice(0, 10)
+    const browse = toInvoiceBrowseRows().filter(r =>
+      isOverdueInvoice({ status: r.status, balance: r.balance_amount, overdueDate: r.overdue_date }, today))
     return { snapshot: toDashboardSnapshot(), browseRows: browse, invoiceTotal: browse.length }
   }
   const scale = buildScaleFixture(size)
