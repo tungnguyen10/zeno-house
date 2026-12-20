@@ -458,16 +458,16 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
   - `worker-secret`: `internal/**`, `webhooks/**` dùng `internalSecretMatches` hoặc chữ ký webhook.
   - `residual-real-write`: rủi ro còn lại đã chấp nhận, như thanh toán, void, sửa hợp đồng; bắt buộc `reason` và `removeBy`.
 
-- [ ] **Step 1: Viết test thất bại** (file registry chưa tồn tại):
+- [x] **Step 1: Viết test thất bại** (file registry chưa tồn tại):
   - `classifies every mutating API route`: mọi file `*.post|put|patch|delete.ts` dưới `server/api` khớp đúng một chính sách theo tiền tố dài nhất. Danh sách chưa phân loại phải là `[]`.
   - `qa-guard entries point at a service that calls the guard`: mỗi file trong `guardFiles` tồn tại và chứa `assertPhase01WriteAllowed(`, `assertTenantFacingWriteAllowed(` hoặc `isTenantFacingWriteAllowed(`.
   - `worker-secret routes check the secret`: mỗi route khớp chứa `internalSecretMatches` hoặc gọi hàm xác thực chữ ký đã khai báo trong `reason`.
   - `residual entries carry a reason and a removal milestone`: `removeBy` khớp `/^(MM-\d|DEC-08)/`.
   - `residual routes never grow`: số route khớp `residual-real-write` ≤ `RESIDUAL_ROUTE_BASELINE`. Hằng số này khai báo trong test, bằng số đếm lúc viết registry.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/nonprod-write-policy.test.ts`. Kết quả mong đợi: FAIL (thiếu module).
-- [ ] **Step 3:** Viết registry. Phân loại dựa trên mã nguồn thật, đọc service đứng sau từng nhóm route. Không đoán: route nào chưa rõ thì ghi `residual-real-write` với lý do "chưa xác minh".
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2 và `npm run check:boundaries`. Kết quả mong đợi: PASS. Ghi `RESIDUAL_ROUTE_BASELINE` và danh sách tiền tố residual vào `verification.md` (Task 21).
-- [ ] **Step 5:** Commit với message `test(write-guard): classify every mutating route for nonproduction writes`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/security/nonprod-write-policy.test.ts`. Kết quả mong đợi: FAIL (thiếu module).
+- [x] **Step 3:** Viết registry. Phân loại dựa trên mã nguồn thật, đọc service đứng sau từng nhóm route. Không đoán: route nào chưa rõ thì ghi `residual-real-write` với lý do "chưa xác minh".
+- [x] **Step 4:** Chạy lại lệnh ở Step 2 và `npm run check:boundaries`. Kết quả mong đợi: PASS. Ghi `RESIDUAL_ROUTE_BASELINE` và danh sách tiền tố residual vào `verification.md` (Task 21).
+- [x] **Step 5:** Commit với message `test(write-guard): classify every mutating route for nonproduction writes`.
 
 ### Task 16: Xóa dữ liệu riêng phía client khi logout và đổi người dùng (MM-G11)
 
