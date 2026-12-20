@@ -6,6 +6,7 @@ import {
   PRIVATE_LOCAL_STORAGE_PREFIXES,
   PRIVATE_SESSION_STORAGE_KEYS,
   SESSION_OWNER_KEY,
+  TAB_OWNER_KEY,
   claimSessionOwner,
   clearPrivateClientState,
 } from '../../app/utils/auth/private-client-state'
@@ -24,14 +25,15 @@ function makeStore(initial: Record<string, string> = {}): Storage {
 
 describe('clearPrivateClientState', () => {
   it('removes prefixed drafts, the AI conversation id and the owner, but keeps preferences', () => {
-    const local = makeStore({ 'tenant-form:create': '{}', 'room-form:edit:1': '{}', 'dashboard-theme-preference': 'dark' })
-    const session = makeStore({ [AI_CONVERSATION_STORAGE_KEY]: 'c1', [SESSION_OWNER_KEY]: 'a' })
+    const local = makeStore({ 'tenant-form:create': '{}', 'room-form:edit:1': '{}', 'dashboard-theme-preference': 'dark', [SESSION_OWNER_KEY]: 'a' })
+    const session = makeStore({ [AI_CONVERSATION_STORAGE_KEY]: 'c1', [TAB_OWNER_KEY]: 'a' })
     clearPrivateClientState({ local, session })
     expect(local.getItem('tenant-form:create')).toBeNull()
     expect(local.getItem('room-form:edit:1')).toBeNull()
     expect(local.getItem('dashboard-theme-preference')).toBe('dark')
     expect(session.getItem(AI_CONVERSATION_STORAGE_KEY)).toBeNull()
-    expect(session.getItem(SESSION_OWNER_KEY)).toBeNull()
+    expect(local.getItem(SESSION_OWNER_KEY)).toBeNull()
+    expect(session.getItem(TAB_OWNER_KEY)).toBeNull()
   })
 
   it('ignores storage errors', () => {
@@ -45,24 +47,40 @@ describe('claimSessionOwner', () => {
     const local = makeStore({ 'tenant-form:create': '{}' })
     const session = makeStore()
     expect(claimSessionOwner('a', { local, session })).toBe(false)
-    expect(session.getItem(SESSION_OWNER_KEY)).toBe('a')
+    expect(local.getItem(SESSION_OWNER_KEY)).toBe('a')
+    expect(session.getItem(TAB_OWNER_KEY)).toBe('a')
     expect(local.getItem('tenant-form:create')).toBe('{}')
   })
 
   it('keeps state for the same owner', () => {
-    const local = makeStore({ 'tenant-form:create': '{}' })
-    const session = makeStore({ [SESSION_OWNER_KEY]: 'a' })
+    const local = makeStore({ 'tenant-form:create': '{}', [SESSION_OWNER_KEY]: 'a' })
+    const session = makeStore({ [TAB_OWNER_KEY]: 'a' })
     expect(claimSessionOwner('a', { local, session })).toBe(false)
     expect(local.getItem('tenant-form:create')).toBe('{}')
   })
 
   it('clears state and takes over when another user signs in', () => {
-    const local = makeStore({ 'tenant-form:create': '{}' })
-    const session = makeStore({ [SESSION_OWNER_KEY]: 'a', [AI_CONVERSATION_STORAGE_KEY]: 'c1' })
+    const local = makeStore({ 'tenant-form:create': '{}', [SESSION_OWNER_KEY]: 'a' })
+    const session = makeStore({ [TAB_OWNER_KEY]: 'a', [AI_CONVERSATION_STORAGE_KEY]: 'c1' })
     expect(claimSessionOwner('b', { local, session })).toBe(true)
     expect(local.getItem('tenant-form:create')).toBeNull()
     expect(session.getItem(AI_CONVERSATION_STORAGE_KEY)).toBeNull()
-    expect(session.getItem(SESSION_OWNER_KEY)).toBe('b')
+    expect(local.getItem(SESSION_OWNER_KEY)).toBe('b')
+    expect(session.getItem(TAB_OWNER_KEY)).toBe('b')
+  })
+
+  it("new tab after a different user clears the previous user's drafts", () => {
+    const local = makeStore({ 'tenant-form:create': '{}', [SESSION_OWNER_KEY]: 'a' })
+    const session = makeStore()
+    expect(claimSessionOwner('b', { local, session })).toBe(true)
+    expect(local.getItem('tenant-form:create')).toBeNull()
+  })
+
+  it("an open tab clears its own AI conversation id when another tab already made the new user owner", () => {
+    const local = makeStore({ [SESSION_OWNER_KEY]: 'b' })
+    const session = makeStore({ [TAB_OWNER_KEY]: 'a', [AI_CONVERSATION_STORAGE_KEY]: 'c1' })
+    expect(claimSessionOwner('b', { local, session })).toBe(true)
+    expect(session.getItem(AI_CONVERSATION_STORAGE_KEY)).toBeNull()
   })
 })
 
@@ -87,7 +105,7 @@ const CLASSIFICATION: Record<string, { kind: Classification, reason: string }> =
   'utils/contracts/prefill-defaults.ts': { kind: 'device-preference', reason: 'Numeric contract defaults keyed by account and building, no personal data.' },
   'utils/theme/portal-theme-bootstrap.ts': { kind: 'device-preference', reason: 'Reads the theme choice.' },
   'utils/theme/dashboard-theme-bootstrap.ts': { kind: 'device-preference', reason: 'Reads the theme choice.' },
-  'utils/auth/private-client-state.ts': { kind: 'private', reason: 'The cleaner itself.' },
+  'utils/auth/private-client-state.ts': { kind: 'private', reason: 'The cleaner itself; stores the device and tab owner markers.' },
 }
 
 function walk(dir: string): string[] {
@@ -117,9 +135,9 @@ describe('browser storage classification', () => {
       if (CLASSIFICATION[file]?.kind !== 'private' || file === 'utils/auth/private-client-state.ts') continue
       // Generic helper: its callers pass the prefixed keys (checked below).
       if (file === 'composables/useLocalFormDraft.ts') continue
-      expect(clearable.some(key => source.includes(key) || source.includes('AI_CONVERSATION_STORAGE_KEY')), file).toBe(true)
+      expect(clearable.some(key => source.includes(`'${key}`) || source.includes(`\`${key}`)) || source.includes('AI_CONVERSATION_STORAGE_KEY'), file).toBe(true)
     }
-    for (const caller of ['buildings/useBuildingForm', 'tenants/useTenantForm', 'rooms/useRoomForm']) {
+    for (const caller of ['buildings/useBuildingForm', 'tenants/useTenantForm', 'rooms/useRoomForm', 'contracts/useContractForm']) {
       const source = readFileSync(join(appDir, `composables/${caller}.ts`), 'utf8')
       expect(PRIVATE_LOCAL_STORAGE_PREFIXES.some(prefix => source.includes(prefix)), caller).toBe(true)
     }

@@ -30,7 +30,7 @@ describe('portal session cache invalidation', () => {
     scope.stop()
     user.value = null
     localStorage.setItem('tenant-form:create', '{}')
-    sessionStorage.setItem('zeno.session-owner', 'tenant-a')
+    localStorage.setItem('zeno.session-owner', 'tenant-a')
     sessionStorage.setItem('zeno-ai-conversation-id', 'c1')
     clearNuxtData.mockClear()
     scope = effectScope()
@@ -42,7 +42,7 @@ describe('portal session cache invalidation', () => {
   })
 
   it('keeps drafts when the same user signs in again after expiry', () => {
-    sessionStorage.setItem('zeno.session-owner', 'tenant-a')
+    localStorage.setItem('zeno.session-owner', 'tenant-a')
     localStorage.setItem('tenant-form:create', '{}')
     user.value = null
     user.value = { sub: 'tenant-a' }
