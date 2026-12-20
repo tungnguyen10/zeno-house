@@ -3,6 +3,7 @@ import { expect, test, type Page, type Response } from '@playwright/test'
 import { loginAs } from './support/auth'
 import { readE2eEnv } from './support/env'
 import { expectQaBuilding } from './support/qa-target'
+import { redactApiPath } from './support/redact-api-path'
 import { assertLocalBaseUrl } from './support/safety'
 
 // MM-03 browser timing. Read-only: navigates and reloads two pages and records timings.
@@ -10,19 +11,13 @@ import { assertLocalBaseUrl } from './support/safety'
 
 test.beforeEach(({ baseURL }) => assertLocalBaseUrl(baseURL!))
 
-interface ApiSample { route: string, status: number, roundTripMs: number | null, encodedBodySize: number, serverTimingApp: number | null }
+interface ApiSample { route: string, status: number, roundTripMs: number | null, encodedBodySize: number | null, serverTimingApp: number | null }
 interface PassSample {
   pass: 'cold' | 'reload'
   navigation: { responseStart: number, domContentLoadedEventEnd: number, loadEventEnd: number }
   apiRequestCount: number
   apiEncodedBytes: number
   api: ApiSample[]
-}
-
-// Strips query strings and uuid segments so no building id reaches the output file.
-function apiTemplate(url: string): string {
-  const path = new URL(url).pathname
-  return path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id')
 }
 
 function parseServerTimingApp(header: string | undefined): number | null {
@@ -32,11 +27,17 @@ function parseServerTimingApp(header: string | undefined): number | null {
 
 async function sample(page: Page, pass: PassSample['pass'], action: () => Promise<unknown>): Promise<PassSample> {
   const responses: Response[] = []
-  const onResponse = (r: Response) => { if (new URL(r.url()).pathname.startsWith('/api/')) responses.push(r) }
+  const onResponse = (r: Response) => {
+    if (new URL(r.url()).pathname.startsWith('/api/') && r.request().method() === 'GET') responses.push(r)
+  }
   page.on('response', onResponse)
-  await action()
-  await page.waitForLoadState('networkidle')
-  page.off('response', onResponse)
+  try {
+    await action()
+    await page.waitForLoadState('networkidle')
+  }
+  finally {
+    page.off('response', onResponse)
+  }
 
   const navigation = await page.evaluate(() => {
     const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming
@@ -50,10 +51,10 @@ async function sample(page: Page, pass: PassSample['pass'], action: () => Promis
     const sizes = await request.sizes().catch(() => null)
     const headers = await response.allHeaders().catch(() => ({} as Record<string, string>))
     api.push({
-      route: apiTemplate(response.url()),
+      route: redactApiPath(new URL(response.url()).pathname),
       status: response.status(),
       roundTripMs: timing.responseEnd >= 0 ? Math.round(timing.responseEnd) : null,
-      encodedBodySize: sizes?.responseBodySize ?? 0,
+      encodedBodySize: sizes ? sizes.responseBodySize : null,
       serverTimingApp: parseServerTimingApp(headers['server-timing']),
     })
   }
@@ -61,7 +62,7 @@ async function sample(page: Page, pass: PassSample['pass'], action: () => Promis
     pass,
     navigation,
     apiRequestCount: api.length,
-    apiEncodedBytes: api.reduce((sum, a) => sum + a.encodedBodySize, 0),
+    apiEncodedBytes: api.reduce((sum, a) => sum + (a.encodedBodySize ?? 0), 0),
     api,
   }
 }
@@ -70,6 +71,15 @@ test('MM-03: đo thời gian trình duyệt của dashboard và chi tiết toà 
   const { E2E_QA_BUILDING_ID: qa } = readE2eEnv(['E2E_QA_BUILDING_ID'])
   await loginAs(page, 'admin')
   await expectQaBuilding(page.request, qa)
+
+  // Runtime read-only guard, installed after login (login needs its own writes). No write is allowed.
+  const blockedWrites: string[] = []
+  await page.route('**/api/**', (route) => {
+    const method = route.request().method()
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return route.continue()
+    blockedWrites.push(`${method} ${redactApiPath(new URL(route.request().url()).pathname)}`)
+    return route.abort()
+  })
 
   const pages = [
     { route: '/dashboard', url: '/dashboard?data_scope=qa' },
@@ -84,5 +94,6 @@ test('MM-03: đo thời gian trình duyệt của dashboard và chi tiết toà 
     results.push({ route: target.route, passes: [cold, reload] })
   }
 
+  expect(blockedWrites, 'Spec chỉ đọc: không được có request ghi').toEqual([])
   writeFileSync(testInfo.outputPath('mm03-perf.json'), JSON.stringify({ scope: 'qa', results }, null, 2))
 })

@@ -11,6 +11,7 @@ import {
   pickQaBuilding,
 } from '../e2e/support/safety'
 import { readE2eEnv } from '../e2e/support/env'
+import { redactApiPath } from '../e2e/support/redact-api-path'
 
 describe('assertLocalBaseUrl', () => {
   it('allows localhost and 127.0.0.1', () => {
@@ -160,5 +161,19 @@ describe('mm03 perf spec', () => {
     expect(source).not.toMatch(/writeFile[^\n]*\$\{qa\}/)
     expect(source).not.toMatch(/route:\s*`[^`]*\$\{qa\}/)
     expect(source).toContain("'/dashboard/buildings/:id'")
+    expect(source).not.toContain('.click(')
+    expect(source).not.toContain('.press(')
+    expect(source).not.toMatch(/\.request\.(post|put|patch|delete)\(/)
+    expect(source).toContain("page.route('**/api/**'")
+    expect(source).toContain('route.abort()')
+    expect(source).toContain('blockedWrites')
+  })
+
+  it('redacts uuid, numeric and slug segments from api paths', () => {
+    expect(redactApiPath('/api/buildings/0b9c7a52-1d2e-4f3a-8b6c-1234567890ab/dashboard')).toBe('/api/buildings/:id/dashboard')
+    expect(redactApiPath('/api/buildings/toa-nha-a/overview')).toBe('/api/buildings/:id/overview')
+    expect(redactApiPath('/api/invoices/12345')).toBe('/api/invoices/:id')
+    expect(redactApiPath('/api/dashboard?building_id=abc')).toBe('/api/dashboard')
+    expect(redactApiPath('/other/x')).toBe('/:unknown')
   })
 })
