@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -11,6 +11,22 @@ const snapshot = read('supabase/verification/r019_client_grants_snapshot.sql')
 
 function withoutComments(sql: string): string {
   return sql.replace(/--.*$/gm, '')
+}
+
+/**
+ * Public functions created in `sql` without a matching `revoke ... on function public.<name> ... from` that names
+ * public, anon and authenticated. EXECUTE to PUBLIC is a global default that R-019's per-schema default
+ * revoke cannot remove, so each later migration has to revoke it itself.
+ */
+export function unrevokedPublicFunctions(sql: string): string[] {
+  const code = withoutComments(sql.toLowerCase())
+  const names = [...code.matchAll(/create\s+(?:or\s+replace\s+)?function\s+public\.("?)(\w+)\1\s*\(/g)].map(match => match[2]!)
+  const revokes = [...code.matchAll(/revoke\s+(?:all|execute)(?:\s+privileges)?\s+on\s+function\s+([^;]*?)\s+from\s+([^;]*);/g)]
+  return [...new Set(names)].filter(name => !revokes.some(([, target, from]) => {
+    const roles = from!.split(',').map(role => role.trim())
+    return new RegExp(`(^|,\\s*)public\\."?${name}"?\\s*\\(`).test(target!)
+      && ['public', 'anon', 'authenticated'].every(role => roles.includes(role))
+  }))
 }
 
 function statements(sql: string): string[] {
@@ -73,6 +89,17 @@ describe('R-019 client grant revocation migration', () => {
     for (const kind of ['table', 'sequence', 'function']) expect(snapshot).toContain(`'${kind}'`)
   })
 
+  it('states that the per-schema default revoke does not cover PUBLIC on future functions', () => {
+    expect(raw).toContain('does not cover public')
+    expect(raw).toContain('r019-grants-migration.test.ts')
+  })
+
+  it('keeps the global PUBLIC default revoke commented out as an owner decision', () => {
+    expect(raw).toContain('owner decision at apply time (w5b-4)')
+    expect(raw).toMatch(/^-- alter default privileges for role postgres revoke execute on functions from public;$/m)
+    expect(withoutComments(raw)).not.toMatch(/alter default privileges for role postgres revoke/)
+  })
+
   it('ships a rollback-only fixture with CHECK 1-4 and a negative control', () => {
     expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
     expect(withoutComments(fixture)).not.toMatch(/\bcommit\b/)
@@ -82,5 +109,43 @@ describe('R-019 client grant revocation migration', () => {
     expect(fixture).toContain('insufficient_privilege')
     expect(fixture).toContain('public.buildings')
     for (const check of [1, 2, 3, 4]) expect(fixture).toContain(`check ${check} failed`)
+  })
+
+  it('runs CHECK 2 first so the negative control fails on CHECK 2', () => {
+    const code = withoutComments(fixture)
+    const body = code.indexOf('check 2 failed')
+    expect(body).toBeGreaterThan(-1)
+    expect(body).toBeLessThan(code.indexOf('check 1 failed'))
+    expect(body).toBeLessThan(code.indexOf('check 3 failed'))
+    expect(fixture).toContain('the first and only error must be')
+    // CHECK 1 and CHECK 3 collect failures and raise once.
+    expect(code).toContain('failures := failures ||')
+    expect(code).toContain('raise exception \'%\', array_to_string(failures')
+    expect(code).not.toMatch(/raise exception 'check [13] failed/)
+  })
+
+  it('checks every table privilege kind and column-level grants in CHECK 1', () => {
+    expect(fixture).toContain('select, insert, update, delete, truncate, references, trigger')
+    expect(fixture).toContain('has_any_column_privilege')
+  })
+})
+
+describe('R-019 future public functions', () => {
+  const R019 = '20261220150000'
+  const dir = resolve(ROOT, 'supabase/migrations')
+
+  it('detects a public function without its own revoke', () => {
+    expect(unrevokedPublicFunctions('create function public.f(a int) returns int language sql as $$ select a $$;')).toEqual(['f'])
+    expect(unrevokedPublicFunctions(`create or replace function public.f(a int) returns int language sql as $$ select a $$;
+      revoke all on function public.f(int) from anon, authenticated;`)).toEqual(['f'])
+    expect(unrevokedPublicFunctions(`create or replace function public.f(a int) returns int language sql as $$ select a $$;
+      revoke execute on function public.f(int) from public, anon, authenticated;`)).toEqual([])
+    expect(unrevokedPublicFunctions(read('supabase/migrations/20261213090000_list_search_match_ids.sql'))).toEqual([])
+  })
+
+  it('every migration after R-019 revokes EXECUTE on the public functions it creates', () => {
+    const later = readdirSync(dir).filter(file => file.endsWith('.sql') && file.slice(0, 14) > R019)
+    const offenders = later.flatMap(file => unrevokedPublicFunctions(readFileSync(resolve(dir, file), 'utf8')).map(name => `${file}: public.${name}`))
+    expect(offenders).toEqual([])
   })
 })

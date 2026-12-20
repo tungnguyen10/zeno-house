@@ -58,6 +58,24 @@ describe('R-019 precondition: no client-role data access', () => {
       if (/\bsupabase\s*\.\s*(?:from|rpc|channel|storage|functions)\b/.test(text) && !text.includes('useSupabaseClient')) {
         offenders.push(`${file}: data call on a Supabase client of unknown origin`)
       }
+      // Every `useSupabaseClient()` call is either followed by `.auth` or assigned to a plain variable (checked
+      // above). Destructuring (`const { from } = useSupabaseClient()`) or passing it as an argument is flagged.
+      for (const match of text.matchAll(/(.{0,40})useSupabaseClient(?:<[^>]*>)?\(\)(\s*\.\s*\w+)?/g)) {
+        const before = match[1]!
+        const after = match[2]
+        if (after) continue
+        if (!/(?:const|let)\s+\w+\s*=\s*(?:await\s+)?$/.test(before)) offenders.push(`${file}: useSupabaseClient() used other than .auth or a named variable`)
+      }
+      if (/\$supabase\b/.test(text)) offenders.push(`${file}: $supabase`)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('server code builds no other Supabase client that could carry a user token', () => {
+    const offenders: string[] = []
+    for (const { file, text } of sources('server')) {
+      if (/\b(?:createClient|createServerClient|createBrowserClient)\s*(?:<[^>]*>)?\s*\(/.test(text)) offenders.push(`${file}: builds a Supabase client`)
+      if (/\$supabase\b/.test(text)) offenders.push(`${file}: $supabase`)
     }
     expect(offenders).toEqual([])
   })

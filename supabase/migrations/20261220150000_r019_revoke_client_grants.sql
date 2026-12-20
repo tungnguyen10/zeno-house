@@ -22,6 +22,14 @@
 -- Scope: schema public only. Nothing is revoked from service_role; the storage and auth schemas are not
 -- touched. Functions keep EXECUTE for service_role (granted explicitly because PUBLIC loses it). Objects
 -- owned by another role (for example extension functions) may only emit a warning; the fixture reports them.
+-- `all functions` does not include procedures; schema public has none today (fixture CHECK 3 covers both).
+--
+-- Future functions: the per-schema default-privilege revoke below removes the per-schema `anon`/`authenticated`
+-- EXECUTE defaults, but it does NOT cover PUBLIC. EXECUTE to PUBLIC is a global built-in default, and a
+-- per-schema REVOKE cannot remove a global default. Every function created later in public is therefore
+-- executable through PUBLIC unless its own migration revokes it. Until the owner decides otherwise, every
+-- later migration that creates a public function must `revoke ... from public, anon, authenticated` in the
+-- same file; tests/server/security/r019-grants-migration.test.ts enforces this.
 --
 -- Rollback: re-grant exactly what the snapshot recorded, see docs/changes/zeno-house-v2-optimization/
 -- wave-5-rollback.md section "R-019 client grants".
@@ -36,5 +44,11 @@ grant execute on all functions in schema public to service_role;
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on functions from public, anon, authenticated;
+
+-- OWNER DECISION AT APPLY TIME (W5b-4): to also stop PUBLIC EXECUTE on functions postgres creates in the
+-- future, in every schema, uncomment the statement below. It is global (no `in schema`), deviates from the
+-- reviewed brief and needs its own rollback (`alter default privileges for role postgres grant execute on
+-- functions to public;`). Left commented out on purpose.
+-- alter default privileges for role postgres revoke execute on functions from public;
 
 commit;

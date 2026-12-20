@@ -1,81 +1,21 @@
 -- R-019 fixture. Run in ONE transaction after the body of 20261220150000_r019_revoke_client_grants.sql
 -- (paste the statements between its `begin;` and `commit;` where marked below); this file ends with ROLLBACK,
 -- so nothing persists. It creates no rows. Run only on a database approved for fixtures, never on the shared
--- production database without the owner's approval.
+-- production database without the owner's approval. Requires `postgres` to be a member of `authenticated` and
+-- `service_role` (standard on Supabase) for `set local role`.
 --
--- Negative control: run this file WITHOUT the migration body. CHECK 2 must fail (Supabase's default grants
--- let `authenticated` select public.buildings; RLS then only filters rows), and CHECK 1 and CHECK 3 should
--- fail as well. If CHECK 2 passes without the migration body, the fixture is not testing anything.
+-- Order: CHECK 2 runs first and raises on its own. CHECK 1 and CHECK 3 then collect every failure into one
+-- list and raise once, after both have run, so a single run reports all remaining client grants.
+--
+-- Negative control: run this file WITHOUT the migration body. The first and only error must be
+-- `CHECK 2 FAILED` (Supabase's default grants let `authenticated` select public.buildings; RLS then only
+-- filters rows). If CHECK 2 passes without the migration body, the fixture is not testing anything. To see
+-- the CHECK 1/3 collection fail as well, run the negative control again with the CHECK 2 block removed.
 begin;
 set local statement_timeout = '30s';
 set local lock_timeout = '5s';
 
 -- >>> migration body goes here (omit for the negative control) <<<
-
-do $$
-declare
-  offenders text;
-begin
-  -- CHECK 1: anon and authenticated have no table privilege (incl. via PUBLIC) on any relation in public,
-  -- and no privilege on any public sequence.
-  select string_agg(format('%s on %I.%I', r.role_name, n.nspname, c.relname), ', ')
-    into offenders
-  from pg_class c
-  join pg_namespace n on n.oid = c.relnamespace
-  cross join (values ('anon'), ('authenticated')) as r(role_name)
-  where n.nspname = 'public'
-    and c.relkind in ('r', 'p', 'v', 'm', 'f')
-    and has_table_privilege(r.role_name, c.oid, 'select, insert, update, delete');
-  if offenders is not null then
-    raise exception 'CHECK 1 FAILED: client table privilege remains: %', offenders;
-  end if;
-
-  select string_agg(format('%s on %I.%I', r.role_name, n.nspname, c.relname), ', ')
-    into offenders
-  from pg_class c
-  join pg_namespace n on n.oid = c.relnamespace
-  cross join (values ('anon'), ('authenticated')) as r(role_name)
-  where n.nspname = 'public'
-    and c.relkind = 'S'
-    and has_sequence_privilege(r.role_name, c.oid, 'usage, select, update');
-  if offenders is not null then
-    raise exception 'CHECK 1 FAILED: client sequence privilege remains: %', offenders;
-  end if;
-  raise notice 'CHECK 1 ok';
-end $$;
-
-do $$
-declare
-  offenders text;
-  foreign_owned text;
-begin
-  -- CHECK 3: authenticated and anon cannot execute any public function, including through PUBLIC.
-  -- Functions owned by another role (extension members such as unaccent) cannot be changed by the
-  -- migration's role; they are reported, not failed, and must be reviewed by hand.
-  select string_agg(format('%s: %s', r.role_name, p.oid::regprocedure), ', ')
-    into offenders
-  from pg_proc p
-  join pg_namespace n on n.oid = p.pronamespace
-  cross join (values ('anon'), ('authenticated')) as r(role_name)
-  where n.nspname = 'public'
-    and pg_has_role(current_user, p.proowner, 'usage')
-    and has_function_privilege(r.role_name, p.oid, 'execute');
-  if offenders is not null then
-    raise exception 'CHECK 3 FAILED: client execute privilege remains: %', offenders;
-  end if;
-
-  select string_agg(format('%s (owner %s)', p.oid::regprocedure, pg_get_userbyid(p.proowner)), ', ')
-    into foreign_owned
-  from pg_proc p
-  join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public'
-    and not pg_has_role(current_user, p.proowner, 'usage')
-    and has_function_privilege('authenticated', p.oid, 'execute');
-  if foreign_owned is not null then
-    raise notice 'CHECK 3 review: functions owned by another role still executable by authenticated: %', foreign_owned;
-  end if;
-  raise notice 'CHECK 3 ok';
-end $$;
 
 -- CHECK 2: a manager JWT (role authenticated) cannot read public.buildings at all: 42501, not an empty result.
 select set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated',
@@ -92,6 +32,76 @@ begin
   raise exception 'CHECK 2 FAILED: authenticated can still select public.buildings';
 end $$;
 reset role;
+
+-- CHECK 1 and CHECK 3 share one failure list; it is raised once at the end of this block.
+do $$
+declare
+  failures text[] := '{}';
+  offenders text;
+  foreign_owned text;
+begin
+  -- CHECK 1: anon and authenticated have no table privilege of any kind (incl. via PUBLIC and column-level
+  -- grants) on any relation in public, and no privilege on any public sequence.
+  select string_agg(format('%s on %I.%I', r.role_name, n.nspname, c.relname), ', ')
+    into offenders
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('anon'), ('authenticated')) as r(role_name)
+  where n.nspname = 'public'
+    and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    and (has_table_privilege(r.role_name, c.oid, 'select, insert, update, delete, truncate, references, trigger')
+      or has_any_column_privilege(r.role_name, c.oid, 'select, insert, update, references'));
+  if offenders is not null then
+    failures := failures || ('CHECK 1 FAILED: client table privilege remains: ' || offenders);
+  end if;
+
+  select string_agg(format('%s on %I.%I', r.role_name, n.nspname, c.relname), ', ')
+    into offenders
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('anon'), ('authenticated')) as r(role_name)
+  where n.nspname = 'public'
+    and c.relkind = 'S'
+    and has_sequence_privilege(r.role_name, c.oid, 'usage, select, update');
+  if offenders is not null then
+    failures := failures || ('CHECK 1 FAILED: client sequence privilege remains: ' || offenders);
+  end if;
+  if cardinality(failures) = 0 then
+    raise notice 'CHECK 1 ok';
+  end if;
+
+  -- CHECK 3: authenticated and anon cannot execute any public function or procedure, including through
+  -- PUBLIC. Routines owned by a role the runner cannot use (extension members such as unaccent) cannot be
+  -- changed by the migration's role; they are reported, not failed, and must be reviewed by hand.
+  select string_agg(format('%s: %s', r.role_name, p.oid::regprocedure), ', ')
+    into offenders
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  cross join (values ('anon'), ('authenticated')) as r(role_name)
+  where n.nspname = 'public'
+    and pg_has_role(current_user, p.proowner, 'usage')
+    and has_function_privilege(r.role_name, p.oid, 'execute');
+  if offenders is not null then
+    failures := failures || ('CHECK 3 FAILED: client execute privilege remains: ' || offenders);
+  else
+    raise notice 'CHECK 3 ok';
+  end if;
+
+  select string_agg(format('%s (owner %s)', p.oid::regprocedure, pg_get_userbyid(p.proowner)), ', ')
+    into foreign_owned
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and not pg_has_role(current_user, p.proowner, 'usage')
+    and has_function_privilege('authenticated', p.oid, 'execute');
+  if foreign_owned is not null then
+    raise notice 'CHECK 3 review: routines owned by another role still executable by authenticated: %', foreign_owned;
+  end if;
+
+  if cardinality(failures) > 0 then
+    raise exception '%', array_to_string(failures, E'\n');
+  end if;
+end $$;
 
 -- CHECK 4: service_role keeps table access and can execute an RPC the server uses (search_match_ids calls
 -- search_fold, so both functions are exercised).
