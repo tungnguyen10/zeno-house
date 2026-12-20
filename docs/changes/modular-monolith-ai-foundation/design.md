@@ -460,3 +460,120 @@ thuộc V2 W5b-4.
 - PENDING: áp migration R-019 và chạy fixture trong transaction rollback (W5b-4, cần duyệt); thời hạn access
   token trên cloud; backup và drill thật với manifest v2; xác nhận `VERCEL=1` ở runtime production; kiểm tra
   MM-G11 trên thiết bị thật (P07-2); phiên manager thật cho ma trận actor.
+
+## 13.3 PR 03 — MM-03: fixture BI, telemetry và baseline đo lường
+
+### Phạm vi
+
+| Gap / mục | Việc PR 03 làm trong repo | Còn lại (trạng thái) | Liên kết |
+|---|---|---|---|
+| Fixture BI (brief §5.3) | Fixture tài chính xác định cho ba tòa mẫu, khớp kết quả chuẩn ngày 19/12/2026; gồm ca BI-02 và BI-06; bộ sinh dữ liệu S/M/L (brief §8.3) | PR 05 và PR 07 dùng lại, không tạo fixture thứ hai | brief §5.3 |
+| Lỗi Dashboard cần sửa cùng pilot | Test đặc tả bằng fixture, đánh dấu `it.fails` để PR 05 bắt buộc lật | Sửa truy vấn và điều hướng: PR 05 | MM-G20, brief §4 |
+| MM-G09 baseline tải | Telemetry đủ trường §8.1, ghi mẫu đại diện có cờ, script tổng hợp p50/p95/p99 và script đo tuần tự có chặn | Số thật trên môi trường tách biệt: BLOCKED (DEC-08) | V2 P09-4 (R-014) |
+| MM-G14 query budget | Test đếm DB round-trip của Dashboard, Building Detail và danh sách công nợ; số round-trip không đổi khi số tòa, phòng, hóa đơn tăng | So trước/sau trên DB thật: BLOCKED (DEC-08) | V2 P09-4 |
+| MM-G17 egress | Ghi phương pháp đo; test đo kích thước snapshot RPC theo S/M/L | Số egress nhà cung cấp: PR 08, BLOCKED (DEC-08) | — |
+| Trình duyệt | Spec Playwright đo một lượt điều hướng Dashboard và Building Detail trên tòa QA | Chạy spec: PENDING (cần phiên thật) | `tests/e2e` |
+
+### Ngoài phạm vi
+
+- Thử tải, burst, soak hay stress (brief §8.3) và forecast năng lực: PR 08, cần môi trường tách biệt (DEC-08).
+- Sửa lỗi drill-down quá hạn, gom đếm một lượt, trường `finance` trong summary: PR 05.
+- Thêm dependency (k6, autocannon…), APM bên ngoài, bảng lưu telemetry trong DB.
+- `scripts/dashboard-spike*.mjs` đọc `.env` và gọi service role vào DB dùng chung; PR 03 không dùng và không
+  sửa chúng, chỉ ghi trong runbook rằng không được dùng để lấy baseline.
+- Không có thay đổi hiển thị. Không cần quy trình UI polish.
+
+### Phát hiện khi lập plan
+
+1. Log `[api-performance]` (`server/plugins/api-performance.ts`) ghi `route: event.path.split('?')[0]`, tức là
+   path thật có slug tòa, mã hóa đơn hay UUID. Trái brief §8.1 (không ghi URL chứa định danh). h3 đặt
+   `event.context.matchedRoute.path` (dạng `/api/buildings/:id/summary`) trước `beforeResponse`.
+2. Log chỉ có request chậm hoặc 5xx, nên không tính được p95 (brief §8.1). Không có mẫu đại diện.
+3. `scripts/benchmark-api-performance.mjs` đọc số round-trip bằng regex `db;[^,]*;dur=`, không khớp header
+   `db;dur=…;desc="N round-trips"`, nên `maxDbRoundTrips` luôn `null`; script không có cold/warm, p99, chặn môi
+   trường, và in route thật.
+4. Dashboard (`server/repositories/dashboard/index.ts`):
+   - D1: mục `overdue_invoices` luôn mang `period` hiện tại dù hóa đơn quá hạn thuộc kỳ khác (lỗi brief §4).
+   - D2: số lượng quá hạn đếm mọi hóa đơn trong snapshot, còn số tiền chỉ cộng hóa đơn trong cửa sổ năm
+     dương lịch. Sang tháng 1, nợ tháng 12 vẫn được đếm nhưng số tiền là 0.
+   - D3: `today` lấy theo UTC (`toISOString`), còn danh sách hóa đơn dùng ngày Asia/Ho_Chi_Minh
+     (`server/services/billing/invoice-query.ts`). Từ 00:00 đến 07:00 giờ Việt Nam hai màn hình lệch một ngày;
+     ngày 01/01 còn lệch cả năm của cửa sổ.
+   - D4: danh sách lọc `overdue` yêu cầu `status = 'issued'`, Dashboard chỉ xét `balance > 0`. Hóa đơn `partial`
+     quá hạn có trong Dashboard nhưng không có trong drill-down.
+   - Vòng đếm quá hạn theo từng tòa duyệt toàn bộ hóa đơn (O(tòa × hóa đơn), MM-G20).
+5. Đã có mẫu test đếm round-trip qua `event.context.apiPerformance.dbRoundTrips` với `#supabase/server` mock
+   (`tests/server/dashboard/large-snapshot.test.ts`); PR 03 mở rộng mẫu này thay vì dựng công cụ mới.
+
+### Quy tắc và hợp đồng
+
+**Fixture tài chính** (`tests/__fixtures__/property/finance.ts`). Phòng trong `buildings.ts` có thêm
+`room_number` (101, 102, … theo thứ tự hiện có). Kỳ 10, 11, 12/2026 cho mỗi tòa. `gracePeriodDays = 0`,
+`overdue_date = due_date`. Không tên người thuê thật; tên người thuê dạng `Người thuê mẫu NN`.
+
+| Tòa | Hóa đơn chưa trả đủ (phòng, kỳ, tổng, đã trả, còn, hạn) | Hóa đơn đã trả đủ |
+|---|---|---|
+| Vĩnh Tân | 101, 10/2026, 3.200.000, 0, 3.200.000, 05/11/2026 (quá hạn, BI-02); 102, 12/2026, 4.500.000, 1.500.000, 3.000.000, 25/12/2026 (`partial`) | 3 × 17.000.000 (kỳ 10, 11, 12) |
+| Thảo Điền | 103, 11/2026, 3.500.000, 0, 3.500.000, 05/12/2026 (quá hạn); 104, 12/2026, 3.500.000, 0, 3.500.000, 28/12/2026, phát hành lại thay hóa đơn `void` 3.800.000 | 2 × 15.000.000 (kỳ 10, 11) |
+| Bình Thạnh | 105, 11/2026, 2.800.000, 0, 2.800.000, 10/12/2026 (quá hạn); 106, 12/2026, 2.200.000, 0, 2.200.000, 05/01/2027 (nợ tháng 12 sang tháng 1) | 2 × 21.000.000 (kỳ 10, 11) |
+
+Kết quả chuẩn `BI_CANONICAL` tại `2026-12-19` (giờ Việt Nam): tổng phát hành không tính `void` 142.700.000,
+đã thu 124.500.000, còn thu 18.200.000, quá hạn 9.500.000 trên 3 hóa đơn, 6 hóa đơn chưa trả đủ, tỷ lệ thu
+`124.5/142.7` làm tròn 4 chữ số là `0.8724`, lấp đầy 42/48. Fixture xuất bộ chuyển đổi sang dạng snapshot
+`dashboard_source_snapshot` và dạng dòng `invoice_browse_rows`, để test không tự dựng dữ liệu riêng.
+
+**Bộ sinh S/M/L** (`tests/__fixtures__/property/scale.ts`): theo bảng brief §8.3 (tòa, phòng, hóa đơn), sinh
+tất định không dùng `Math.random`, tỷ lệ trạng thái phòng và hóa đơn cố định. Chỉ dùng trong test và script
+cục bộ, không ghi vào DB.
+
+**Lỗi đặc tả.** D1–D4 viết thành test theo hành vi đích, đánh dấu `it.fails` kèm comment `PR 05 lật test này`.
+Khi PR 05 sửa, test chuyển đỏ cho tới khi bỏ `.fails`. Số chuẩn (tổng, đã thu, quá hạn) là test thường.
+
+**Telemetry (§8.1).**
+- `apiRouteTemplate(event)`: dùng `event.context.matchedRoute?.path`; không có thì chỉ giữ hai đoạn đầu
+  (`/api/<nhóm>/*`). Log không bao giờ chứa path thật hay query.
+- Bản ghi có `kind: 'slow' | 'error' | 'sample'`. Request không chậm và không lỗi được ghi với xác suất
+  `NUXT_API_PERF_SAMPLE_RATE` (0–1, mặc định 0, giá trị sai coi là 0). Production không đổi khi không đặt biến.
+- Trường: `requestId`, `method`, `route` (template), `status`, `durationMs`, `coldStart`, `region`,
+  `dbRoundTrips`, `storageRoundTrips`, `externalRoundTrips`, `timings`, `responseBytes`. Không thêm định danh
+  người dùng.
+
+**Query budget (MM-G14).** `tests/server/performance/budgets.ts` giữ số round-trip tối đa cho
+`GET /api/dashboard/summary`, `GET /api/buildings/:id`, `GET /api/buildings/:id/summary`,
+`GET /api/rooms?building_id`, `GET /api/invoices?status=overdue` theo vai trò owner, ghi bằng số đo khi viết
+test (ratchet: chỉ được giảm). Mỗi route phải cho cùng số round-trip ở S, M, L. Payload Dashboard không được
+đổi khi chỉ tăng số hóa đơn; kích thước snapshot RPC theo S/M/L được ghi vào `verification.md` làm đầu vào
+MM-G20 và MM-G17.
+
+**Script đo** (`scripts/perf/measure-api.mjs`, Node thuần, thay `benchmark-api-performance.mjs`):
+- `summarize --log <file>`: đọc NDJSON bản ghi `[api-performance]`, nhóm theo `method route`, xuất count,
+  p50/p95/p99, tỷ lệ 5xx, số 429, số cold start, p95 và max của round-trip và bytes. Dòng có route chứa UUID
+  hoặc chữ số bị loại và đếm vào `rejectedRoutes`.
+- `run`: chỉ GET, tuần tự, một kết nối; bắt buộc `--i-confirm-isolated-environment` và `--base-url` tường
+  minh; host khác `localhost`/`127.0.0.1` cần thêm `--allow-host <host>` trùng host của URL. Cookie lấy từ
+  `MEASURE_COOKIE`, không bao giờ in. Danh sách route là JSON `{ template, path }`; báo cáo chỉ in `template`.
+  Lần đầu mỗi route là cold, còn lại là warm.
+- Không có chế độ đồng thời; tải thuộc PR 08.
+
+**Egress (MM-G17), phương pháp.** Ba số tách nhau: byte response ứng dụng (`responseBytes` của telemetry),
+byte DB→ứng dụng (kích thước JSON kết quả RPC/PostgREST, đo trong test với S/M/L và trên môi trường tách biệt
+bằng script), egress nhà cung cấp (bảng usage của Supabase và Vercel theo ngày, đối chiếu với tổng hai số
+trên). Số nhà cung cấp chỉ ghi trong PR 08.
+
+### Quyết định của người lập plan (chờ chủ dự án xác nhận)
+
+- Fixture tài chính nằm cạnh fixture occupancy (`tests/__fixtures__/property/`), dạng snake_case của snapshot
+  và browse rows. Sai thì PR 05 phải viết adapter thêm; chi phí nhỏ.
+- Lỗi D1–D4 ghi bằng `it.fails` thay vì sửa ngay, để PR 03 không đổi hành vi. Nếu chủ dự án muốn sửa D3 (múi
+  giờ) sớm, có thể kéo vào PR 05 Task đầu.
+- Ghi mẫu bằng biến môi trường, mặc định tắt. Nếu bật ở production với tỷ lệ cao, log tăng theo tỷ lệ.
+- Budget là số đo hiện tại, không phải mục tiêu. Mục tiêu P95 theo brief §8.1 chỉ áp sau khi có số thật.
+- Xóa `scripts/benchmark-api-performance.mjs` (không có tham chiếu trong docs hay package.json) thay vì sửa.
+
+### BLOCKED và PENDING
+
+- BLOCKED (DEC-08): p50/p95/p99, RPS, lỗi, egress và so query budget trên DB thật cho Dashboard, Building
+  Detail, danh sách công nợ; mọi thử tải.
+- PENDING: chạy spec Playwright đo trình duyệt trên tòa QA (`npm run e2e -- mm03-perf-timing`); đặt
+  `NUXT_API_PERF_SAMPLE_RATE` trên môi trường tách biệt khi có; xác nhận `matchedRoute.path` có mặt trên
+  runtime Vercel qua một dòng log mẫu.
