@@ -8,6 +8,7 @@ import { vietnamDateISO } from '../../utils/date'
 import { computeOccupancy } from './rules'
 
 export { computeOccupancy, sumOccupancy } from './rules'
+export { propertySummaryV2Enabled } from './flags'
 
 export const listBuildings = BuildingService.list
 export const getBuilding = BuildingService.get
