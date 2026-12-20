@@ -13,6 +13,7 @@ Reviewed rollback blocks for the Wave 5 migrations and the two Wave 5b migration
 
 Use only after an owner decision, one block per approval, newest first:
 
+0. R-019 client grants (`20261220150000`, not applied yet; see section 9)
 1. `20261213090000` list search (`search_match_ids`)
 2. R-016 policies (`20261213080000`)
 3. Profit-sharing RPCs (`20261212100000`)
@@ -137,3 +138,37 @@ commit;
 ## 8. Dry-run checks (controller)
 
 After each block with `commit;` replaced by `rollback;`, run from section 7 the opposite expectations: every Wave 5 object still exists, `audit_events_entity_type_check` still contains the profit-sharing clause, `has_table_privilege('authenticated', 'public.audit_events', 'select') = false`, and row counts are unchanged. If a QA allocation exists, the schema block must stop with `R018_TABLES_NOT_EMPTY`; record that the guard works.
+
+## 9. R-019 client grants (`20261220150000`)
+
+Status: file only, not applied (W5b-4 awaits the owner's approval). Revoking grants destroys no data, but it does lose the exact previous grant set, so the rollback input is captured first.
+
+Before applying:
+
+1. Run `supabase/verification/r019_client_grants_snapshot.sql` (read-only) and store its full output outside the repository, for example as `r019-grants-before.csv`. Do not commit it.
+2. Run `supabase/tests/r019-client-grants.sql` with the migration body in a rolled-back transaction on a suitable database, then its negative control (without the body: CHECK 2 must fail).
+
+Rollback restores exactly the captured rows, nothing wider. Load the stored snapshot into a temporary table and generate the statements; review the generated text before running it:
+
+```sql
+begin;
+set local lock_timeout = '5s';
+create temporary table r019_before (
+  object_kind text, object text, grantee text, privilege_type text, is_grantable boolean, owner text
+) on commit drop;
+-- \copy r019_before from 'r019-grants-before.csv' with (format csv, header true)
+select case
+  when object_kind in ('table', 'sequence') then format('grant %s on %s %s to %s;', privilege_type, object_kind, object, grantee)
+  when object_kind = 'function' then format('grant %s on function %s to %s;', privilege_type, object, grantee)
+  else format('alter default privileges for role %s in schema public grant %s on %s to %s;',
+    owner, privilege_type, split_part(split_part(object_kind, ': ', 2), ' ', 1), grantee)
+end as statement
+from r019_before
+where grantee in ('anon', 'authenticated', 'public')
+order by object_kind, object, grantee, privilege_type;
+rollback;
+```
+
+Run the generated statements in one `begin; set local lock_timeout = '5s'; … commit;` block. `service_role` rows need no restore because the migration never revokes from `service_role`.
+
+Post-rollback check: run the snapshot again; the `anon`, `authenticated` and `public` rows must match the stored "before" output row for row. Still open after R-019, outside this migration: shorter token lifetime and session revocation on user delete (W5b-4).

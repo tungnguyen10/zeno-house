@@ -1,0 +1,115 @@
+-- R-019 fixture. Run in ONE transaction after the body of 20261220150000_r019_revoke_client_grants.sql
+-- (paste the statements between its `begin;` and `commit;` where marked below); this file ends with ROLLBACK,
+-- so nothing persists. It creates no rows. Run only on a database approved for fixtures, never on the shared
+-- production database without the owner's approval.
+--
+-- Negative control: run this file WITHOUT the migration body. CHECK 2 must fail (Supabase's default grants
+-- let `authenticated` select public.buildings; RLS then only filters rows), and CHECK 1 and CHECK 3 should
+-- fail as well. If CHECK 2 passes without the migration body, the fixture is not testing anything.
+begin;
+set local statement_timeout = '30s';
+set local lock_timeout = '5s';
+
+-- >>> migration body goes here (omit for the negative control) <<<
+
+do $$
+declare
+  offenders text;
+begin
+  -- CHECK 1: anon and authenticated have no table privilege (incl. via PUBLIC) on any relation in public,
+  -- and no privilege on any public sequence.
+  select string_agg(format('%s on %I.%I', r.role_name, n.nspname, c.relname), ', ')
+    into offenders
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('anon'), ('authenticated')) as r(role_name)
+  where n.nspname = 'public'
+    and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    and has_table_privilege(r.role_name, c.oid, 'select, insert, update, delete');
+  if offenders is not null then
+    raise exception 'CHECK 1 FAILED: client table privilege remains: %', offenders;
+  end if;
+
+  select string_agg(format('%s on %I.%I', r.role_name, n.nspname, c.relname), ', ')
+    into offenders
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('anon'), ('authenticated')) as r(role_name)
+  where n.nspname = 'public'
+    and c.relkind = 'S'
+    and has_sequence_privilege(r.role_name, c.oid, 'usage, select, update');
+  if offenders is not null then
+    raise exception 'CHECK 1 FAILED: client sequence privilege remains: %', offenders;
+  end if;
+  raise notice 'CHECK 1 ok';
+end $$;
+
+do $$
+declare
+  offenders text;
+  foreign_owned text;
+begin
+  -- CHECK 3: authenticated and anon cannot execute any public function, including through PUBLIC.
+  -- Functions owned by another role (extension members such as unaccent) cannot be changed by the
+  -- migration's role; they are reported, not failed, and must be reviewed by hand.
+  select string_agg(format('%s: %s', r.role_name, p.oid::regprocedure), ', ')
+    into offenders
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  cross join (values ('anon'), ('authenticated')) as r(role_name)
+  where n.nspname = 'public'
+    and pg_has_role(current_user, p.proowner, 'usage')
+    and has_function_privilege(r.role_name, p.oid, 'execute');
+  if offenders is not null then
+    raise exception 'CHECK 3 FAILED: client execute privilege remains: %', offenders;
+  end if;
+
+  select string_agg(format('%s (owner %s)', p.oid::regprocedure, pg_get_userbyid(p.proowner)), ', ')
+    into foreign_owned
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and not pg_has_role(current_user, p.proowner, 'usage')
+    and has_function_privilege('authenticated', p.oid, 'execute');
+  if foreign_owned is not null then
+    raise notice 'CHECK 3 review: functions owned by another role still executable by authenticated: %', foreign_owned;
+  end if;
+  raise notice 'CHECK 3 ok';
+end $$;
+
+-- CHECK 2: a manager JWT (role authenticated) cannot read public.buildings at all: 42501, not an empty result.
+select set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated',
+  'app_metadata', json_build_object('role', 'manager'))::text, true);
+set local role authenticated;
+do $$
+begin
+  begin
+    perform 1 from public.buildings limit 1;
+  exception when insufficient_privilege then
+    raise notice 'CHECK 2 ok';
+    return;
+  end;
+  raise exception 'CHECK 2 FAILED: authenticated can still select public.buildings';
+end $$;
+reset role;
+
+-- CHECK 4: service_role keeps table access and can execute an RPC the server uses (search_match_ids calls
+-- search_fold, so both functions are exercised).
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+set local role service_role;
+do $$
+begin
+  begin
+    perform count(*) from public.buildings;
+    perform public.search_match_ids('building', 'r019', '{}'::uuid[], '{}'::uuid[], false);
+  exception when insufficient_privilege then
+    raise exception 'CHECK 4 FAILED: service_role lost access: %', sqlerrm;
+  end;
+  if not has_function_privilege('service_role', 'public.search_match_ids(text, text, uuid[], uuid[], boolean)', 'execute') then
+    raise exception 'CHECK 4 FAILED: service_role cannot execute search_match_ids';
+  end if;
+  raise notice 'CHECK 4 ok';
+end $$;
+reset role;
+
+rollback;

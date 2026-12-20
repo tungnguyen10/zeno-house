@@ -597,7 +597,7 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
   - CHECK 4: `service_role` vẫn `select` được `public.buildings` và `execute` được một RPC đang dùng.
   - Đối chứng âm: chạy không có thân migration thì CHECK 2 phải fail.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `client-data-access.test.ts` › `browser code only uses Supabase auth`: trong `app/**`, mọi lời gọi qua `useSupabaseClient()` chỉ dùng `.auth`; không có `.from(`, `.rpc(`, `.storage`, `.channel(` hay `.functions` trên client Supabase. PASS ngay (điều kiện tiên quyết).
   - `client-data-access.test.ts` › `server code never uses the user-token Supabase client`: `server/**` không import `serverSupabaseClient` từ `#supabase/server`. PASS ngay.
   - `r019-grants-migration.test.ts` (FAIL vì file chưa có), kiểm như `tests/server/audit/audit-policy-migration.test.ts`:
@@ -606,11 +606,11 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
     - Không có `revoke … from service_role`, không có `storage.` hay `auth.`, không có `drop`, `delete`, `update`, `insert`.
     - Snapshot là chỉ đọc.
     - Fixture kết thúc bằng `rollback;` và có CHECK 1–4.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/client-data-access.test.ts tests/server/security/r019-grants-migration.test.ts`. Kết quả mong đợi: test migration FAIL, test điều kiện PASS.
-- [ ] **Step 3:** Viết ba file SQL. Không chạy chúng ở đâu cả.
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Cập nhật V2 W5b-4: "R-019: file migration `20261220150000`, fixture và snapshot đã có trên `feat/mm-02-security-tests`, chưa áp. Để áp cần: chủ dự án duyệt, chạy snapshot, chạy fixture trong transaction rollback trên DB phù hợp, rồi áp. Thời hạn token và thu hồi phiên khi xóa người dùng còn mở." Thêm mục R-019 vào `wave-5-rollback.md`.
-- [ ] **Step 6:** Commit với message `feat(security): R-019 client grant revocation migration (not applied) with fixture and snapshot`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/security/client-data-access.test.ts tests/server/security/r019-grants-migration.test.ts`. Kết quả mong đợi: test migration FAIL, test điều kiện PASS.
+- [x] **Step 3:** Viết ba file SQL. Không chạy chúng ở đâu cả.
+- [x] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Cập nhật V2 W5b-4: "R-019: file migration `20261220150000`, fixture và snapshot đã có trên `feat/mm-02-security-tests`, chưa áp. Để áp cần: chủ dự án duyệt, chạy snapshot, chạy fixture trong transaction rollback trên DB phù hợp, rồi áp. Thời hạn token và thu hồi phiên khi xóa người dùng còn mở." Thêm mục R-019 vào `wave-5-rollback.md`.
+- [x] **Step 6:** Commit với message `feat(security): R-019 client grant revocation migration (not applied) with fixture and snapshot`.
 
 ### Task 21: Đóng PR 02
 
