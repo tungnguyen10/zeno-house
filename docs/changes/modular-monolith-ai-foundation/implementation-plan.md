@@ -557,14 +557,14 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
 - Mock repository khai báo bằng `vi.hoisted`, dùng chung cho mọi instance như một DB chung.
 - Fake timers cho TTL.
 
-- [ ] **Step 1: Viết test** (characterization; tên test ghi giới hạn trễ):
+- [x] **Step 1: Viết test** (characterization; tên test ghi giới hạn trễ):
   - `dashboard on B serves the pre-write total for at most 20 s after a write on A`: A và B đã có cache; ghi ở A (`bumpReportingDataVersion` của A); A đọc số mới ngay; B đọc số cũ ở 19 999 ms và số mới ở 20 001 ms.
   - `assignment revoke takes effect on B at the next request`: `managerB1` có cache trên B; đổi gán thành `[]`; request kế tiếp trên B truyền `[]` xuống repository, không trả tổng cũ.
   - `a deleted account keeps passing on a warm instance for at most 15 s`: B đã xác thực ở t0; xóa tài khoản; B cho qua ở 14 999 ms, trả 404 ở 15 001 ms; A (lạnh) trả 404 ngay.
   - `a closed operations report on B stays stale for up to CLOSED_REPORT_TTL_MS after a payment on A`: B trả bản cũ ở 299 999 ms và bản mới sau 300 001 ms.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/multi-instance-cache.test.ts`. Kết quả mong đợi: PASS và mô tả đúng hành vi hiện tại. Nếu thu hồi gán tòa không có hiệu lực ngay thì đó là lỗi P0: sửa trong task này.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/security/multi-instance-cache.test.ts`. Kết quả mong đợi: PASS và mô tả đúng hành vi hiện tại. Nếu thu hồi gán tòa không có hiệu lực ngay thì đó là lỗi P0: sửa trong task này.
 - [ ] **Step 3:** Ghi bảng giới hạn trễ vào `verification.md` (Task 21): Dashboard 20 giây, báo cáo mở 15 giây, báo cáo đã chốt 300 giây, danh mục 300 giây, tài khoản 15 giây, gán tòa 0 giây. Ghi đề xuất cho PR 05.
-- [ ] **Step 4:** Commit với message `test(cache): characterize cross-instance staleness and revocation bounds`.
+- [x] **Step 4:** Commit với message `test(cache): characterize cross-instance staleness and revocation bounds`.
 
 ### Task 20: File migration R-019 thu hồi grant client, chưa áp (MM-G03, V2 W5b-4)
 
