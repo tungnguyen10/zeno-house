@@ -73,7 +73,7 @@ này.
   Hai giá trị này không phải bí mật; mật khẩu vẫn bị che.
 - Ghi mỗi lần tập vào [verification](../changes/offsite-backup/verification.md).
 - Job báo `table missing from dump: <bảng>`: production có bảng mà bản dump không chứa (thường do
-  quyền của vai trò dump hoặc bảng mới). Archive vẫn được mã hóa và tải lên (manifest có trường `incomplete`), rồi bước cuối `Fail if the backup is incomplete` làm job đỏ. Không dùng bản này để khôi phục; xem lại dump rồi chạy lại job.
+  quyền của vai trò dump hoặc bảng mới). Archive vẫn được mã hóa và tải lên (manifest có trường `incomplete`), rồi bước cuối `Fail if the backup is incomplete` làm job đỏ. Drill luôn báo `incomplete.<mục> FAIL` cho archive đã gắn cờ này, kể cả khi bucket chép thiếu (drill so archive với chính nó); không khôi phục từ archive đó và không coi là đã kiểm chứng. Xem lại dump rồi chạy lại job.
 - Job báo `bucket copied short: <bucket>`: số file hoặc số byte chép được ít hơn production (so với
   lần đếm lại sau khi chép, nên upload/xóa trong lúc chép không gây lỗi). Chạy lại job; nếu vẫn lỗi,
   kiểm tra khóa S3 và quyền đọc bucket đó.

@@ -31,6 +31,10 @@ export function compareManifest(expected, actual) {
       else results.push({ key, ok, verdict: ok ? 'PASS' : 'FAIL' })
     }
   }
+  // An archive flagged incomplete at backup time must never certify: the drill compares it with itself.
+  for (const item of Array.isArray(expected.incomplete) ? expected.incomplete : []) {
+    results.push({ key: `incomplete.${item}`, ok: false, verdict: 'FAIL' })
+  }
   return results.sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))
 }
 

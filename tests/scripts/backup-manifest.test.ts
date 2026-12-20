@@ -24,6 +24,11 @@ describe('compareManifest', () => {
     expect(compareManifest(v1, actual).every(r => r.verdict === 'PASS')).toBe(true)
   })
 
+  it('fails an archive flagged incomplete even when its contents match', () => {
+    const m = { ...empty, incomplete: ['bucket:b'] }
+    expect(compareManifest(m, structuredClone(m))).toEqual([{ key: 'incomplete.bucket:b', ok: false, verdict: 'FAIL' }])
+  })
+
   it('fails a table missing on either side', () => {
     const r = compareManifest({ ...empty, counts: { 'public.a': 1 } }, { ...empty, counts: { 'public.b': 1 } })
     expect(r).toEqual([{ key: 'counts.public.a', ok: false, verdict: 'FAIL' }, { key: 'counts.public.b', ok: false, verdict: 'FAIL' }])

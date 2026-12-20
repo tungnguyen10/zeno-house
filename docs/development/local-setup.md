@@ -79,8 +79,9 @@ Vercel Production must set `NUXT_DEPLOYMENT_ENV=production` explicitly.
 - For tenant-facing tests, use an approved [QA building clone](../changes/qa-building-clone/index.md)
   with fictional tenants. Configure the separate sender allowlists for QA email recipients,
   QA tenant IDs, and QA push subscription IDs. Workers check these before sending a QA delivery.
-- Every QA-guarded write outside production (routes classified `qa-guard` in `server/utils/nonprod-write-policy.ts`) also requires `NUXT_NONPROD_DB_REF`; the 110 `residual-real-write` routes and `own-account` routes are not covered and still write without it: the 20-character Supabase
-  project ref taken from the project URL (`https://<ref>.supabase.co`). It must equal the ref of
+- Every QA-guarded write outside production (routes classified `qa-guard` in `server/utils/nonprod-write-policy.ts`) also requires `NUXT_NONPROD_DB_REF`; the 110 `residual-real-write` routes and `own-account` routes are not covered and still write without it.
+  The value is the 20-character Supabase project ref taken from the project URL
+  (`https://<ref>.supabase.co`). It must equal the ref of
   the configured Supabase URL. When it is empty or different, the guard logs `[NONPROD_DB_UNKNOWN]`
   and refuses the write with `NONPROD_WRITE_BLOCKED`, before any QA lookup or allowlist check.
   Production ignores it.
