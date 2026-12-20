@@ -5,6 +5,7 @@ import { BuildingService } from '../../services/buildings'
 import { RoomService } from '../../services/rooms'
 import { RoomRepository } from '../../repositories/rooms'
 import { vietnamDateISO } from '../../utils/date'
+import { getBuildingFinance } from '../finance'
 import { computeOccupancy } from './rules'
 
 export { computeOccupancy, sumOccupancy } from './rules'
@@ -27,12 +28,15 @@ export async function getBuildingSummary(
   const rooms = await RoomRepository.listByBuilding(event, building.id)
   const computed = rooms.length > 0 ? computeOccupancy(rooms) : null
 
+  const { finance, warnings: financeWarnings } = await getBuildingFinance(event, user, { buildingId: building.id })
+
   return {
     buildingId: building.id,
     asOf: new Date().toISOString(),
     dataScope: building.isQa ? 'qa' : 'real',
     period: vietnamDateISO().slice(0, 7),
     occupancy: computed?.occupancy ?? null,
-    dataWarnings: computed?.warnings ?? [],
+    dataWarnings: [...(computed?.warnings ?? []), ...financeWarnings],
+    ...(finance !== undefined ? { finance } : {}),
   }
 }

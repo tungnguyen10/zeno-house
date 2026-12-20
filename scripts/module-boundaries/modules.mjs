@@ -142,6 +142,7 @@ export const modules = {
       `${S}/contracts/deposit-reconciliation.ts`,
       `${R}/billing/payments.ts`,
       `${R}/contract-payments/**`,
+      `${R}/finance/**`,
       `${R}/contracts/deposit-reconciliation.ts`
     ],
     apiRoots: [

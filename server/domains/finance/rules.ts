@@ -1,17 +1,10 @@
 import type { BuildingFinance, ReceivableInvoice, ReceivablePayment } from '~/types/finance'
+import { toSafeVnd } from '~/utils/mappers/finance'
 import { isOverdueInvoice } from '~/utils/billing/overdue'
 
-const INTEGER_STRING = /^-?\d+$/
 const NOT_RECEIVABLE_STATUSES = ['void', 'draft']
 
-/** Accepts a safe integer or an integer string; anything else (floats, NaN, null, unsafe) throws. */
-export function toSafeVnd(value: unknown): number {
-  const n = typeof value === 'number'
-    ? value
-    : typeof value === 'string' && INTEGER_STRING.test(value) ? Number(value) : Number.NaN
-  if (!Number.isSafeInteger(n)) throw new RangeError(`Not a safe integer VND amount: ${String(value)}`)
-  return n
-}
+export { toSafeVnd }
 
 /** Vietnam (Asia/Ho_Chi_Minh) calendar date, YYYY-MM-DD, of an ISO instant. */
 export function vietnamDateOfInstant(iso: string): string {
@@ -78,7 +71,7 @@ export function computeBuildingFinance(input: {
     if (earlier.has(p.invoiceId)) opening += amount
   }
 
-  const hasActivity = inPeriod.size > 0 || paymentCount > 0 || closing !== 0 || opening !== 0
+  const hasActivity = inPeriod.size > 0 || paymentCount > 0 || closing !== 0 || opening !== 0 || overdueCount > 0
   if (!hasActivity) return { finance: null, reconciles: true }
 
   const finance: BuildingFinance = {

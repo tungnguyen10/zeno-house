@@ -160,6 +160,20 @@ describe('query budgets', () => {
     }
   })
 
+  it('building summary with the finance flag costs the finance budget at every size and 4 with it off', async () => {
+    const property = await import('../../../server/domains/property')
+    const run = (event: ReturnType<typeof newEvent>, id: string) => property.getBuildingSummary(event, owner, { buildingIdentifier: id })
+    const off = await counts(run)
+    for (const size of SIZES) expect(off[size], size).toBeLessThanOrEqual(QUERY_BUDGET['buildings.summary'])
+    vi.stubGlobal('useRuntimeConfig', () => ({ buildingFinanceSummary: true, public: { propertySummaryV2: false } }))
+    const on = await counts(run)
+    for (const size of SIZES) {
+      expect(on[size], size).toBe(on.BI)
+      expect(on[size], size).toBeLessThanOrEqual(QUERY_BUDGET['buildings.summary.finance'])
+      expect(on[size], size).toBe(off[size]! + 2)
+    }
+  })
+
   it('overdue invoice list uses the same number of round-trips at every size', async () => {
     const { InvoiceQueryService } = await import('../../../server/services/billing/invoice-query')
     const measured = await counts(event => InvoiceQueryService.list(event, owner, { status: ['overdue'], page: 1, page_size: 50 } as never))

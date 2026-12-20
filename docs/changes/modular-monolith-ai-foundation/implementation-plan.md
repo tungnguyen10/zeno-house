@@ -1076,7 +1076,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   `BuildingSummary.finance?: BuildingFinance | null`. `getBuildingSummary` chỉ thêm khóa `finance` khi facade trả khóa đó.
 - `QUERY_BUDGET['buildings.summary.finance'] = 6` với comment: "+2 = hóa đơn trong phạm vi + khoản thu từ đầu kỳ; cờ tắt vẫn 4".
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `building-receivables.test.ts` (fake Supabase + `applyPostgrestOps`, dữ liệu fixture BI dạng dòng DB): trả đúng hóa đơn Vĩnh Tân trong phạm vi (101 kỳ 10, 102 kỳ 12, 103 kỳ 12), không có hóa đơn kỳ tương lai;
     khoản thu từ `2026-11-30T17:00:00.000Z`; `amount: '1.5'` → `RangeError` từ mapper.
   - `summary.test.ts` (thêm, cờ bật trừ khi ghi khác):
@@ -1087,10 +1087,10 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
     - `keeps occupancy and warns when finance fails`: repository ném lỗi → `occupancy` có, không có khóa `finance`, `dataWarnings` có `FINANCE_UNAVAILABLE`; log không chứa id tòa hay số tiền.
     - `returns finance null for a building with nothing in scope`.
   - `query-budget.test.ts`: `buildings.summary` cờ tắt `<= 4`; cờ bật `<= QUERY_BUDGET['buildings.summary.finance']`, bằng nhau ở BI, S, M, L.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/finance tests/server/property tests/server/performance`. Kết quả mong đợi: FAIL ở các test mới.
-- [ ] **Step 3:** Cài đặt. `nuxt.config.ts`: `buildingFinanceSummary: process.env.NUXT_BUILDING_FINANCE_SUMMARY === "true"` (server-only).
-- [ ] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS, baseline không thêm mục.
-- [ ] **Step 5:** Commit với message `feat(property): flagged finance block in building summary behind billing.read`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/finance tests/server/property tests/server/performance`. Kết quả mong đợi: FAIL ở các test mới.
+- [x] **Step 3:** Cài đặt. `nuxt.config.ts`: `buildingFinanceSummary: process.env.NUXT_BUILDING_FINANCE_SUMMARY === "true"` (server-only).
+- [x] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS, baseline không thêm mục.
+- [x] **Step 5:** Commit với message `feat(property): flagged finance block in building summary behind billing.read`.
 
 ### Task 35: Đóng PR 05
 

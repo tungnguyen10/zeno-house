@@ -38,6 +38,7 @@ export default defineNuxtConfig({
   // Runtime config — NUXT_* env vars are auto-mapped
   runtimeConfig: {
     dashboardSnapshotV2: process.env.NUXT_DASHBOARD_SNAPSHOT_V2 === "true", // NUXT_DASHBOARD_SNAPSHOT_V2; server-only, off by default. Call dashboard_source_snapshot_v2 (keeps prior-year debt, D2) once its migration is applied; falls back to v1 if missing
+    buildingFinanceSummary: process.env.NUXT_BUILDING_FINANCE_SUMMARY === "true", // NUXT_BUILDING_FINANCE_SUMMARY; server-only, off by default. Adds `finance` to the building summary for billing.read
     apiPerfSampleRate: process.env.NUXT_API_PERF_SAMPLE_RATE ?? "0", // NUXT_API_PERF_SAMPLE_RATE; 0..1 share of fast 2xx/4xx API requests logged as kind=sample (default 0 = off); server-only
     deploymentEnv: process.env.NUXT_DEPLOYMENT_ENV || process.env.VERCEL_ENV || "", // NUXT_DEPLOYMENT_ENV (fallback VERCEL_ENV); only "production" may issue invoices/send tenant content to any building
     nonprodDbRef: process.env.NUXT_NONPROD_DB_REF || "", // NUXT_NONPROD_DB_REF; Supabase project ref (20 chars from the URL) that nonproduction writes may target

@@ -16,6 +16,20 @@ function invoice(over: Partial<ReceivableInvoice> = {}): ReceivableInvoice {
 }
 
 describe('computeBuildingFinance', () => {
+  it('never hides overdue behind null even when balances cancel out', () => {
+    const { finance } = computeBuildingFinance({
+      period: DEC,
+      today: BI_AS_OF,
+      invoices: [
+        invoice({ id: 'late', periodMonth: 10, balanceVnd: 100, totalVnd: 100, overdueDate: '2026-11-05' }),
+        invoice({ id: 'credit', periodMonth: 10, balanceVnd: -100, totalVnd: -100, overdueDate: null }),
+      ],
+      payments: [],
+    })
+    expect(finance).not.toBeNull()
+    expect(finance!.overdueCount).toBe(1)
+  })
+
   it.each(KEYS)('matches BI_FINANCE_EXPECTED for %s', (key) => {
     expect(compute(key).finance).toEqual(BI_FINANCE_EXPECTED[key])
   })

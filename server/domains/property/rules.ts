@@ -1,4 +1,4 @@
-import type { Occupancy, PropertyDataWarning } from '~/types/property'
+import type { Occupancy, UnknownRoomStatusWarning } from '~/types/property'
 
 function rateOf(occupied: number, total: number): number | null {
   return total === 0 ? null : occupied / total
@@ -7,7 +7,7 @@ function rateOf(occupied: number, total: number): number | null {
 /** Archived rooms are excluded; unknown statuses count as `other` with one warning. */
 export function computeOccupancy(
   rooms: ReadonlyArray<{ status: string }>,
-): { occupancy: Occupancy, warnings: PropertyDataWarning[] } {
+): { occupancy: Occupancy, warnings: UnknownRoomStatusWarning[] } {
   let occupied = 0
   let available = 0
   let maintenance = 0
@@ -34,7 +34,7 @@ export function computeOccupancy(
   }
 
   const total = occupied + available + maintenance + other
-  const warnings: PropertyDataWarning[] = other > 0
+  const warnings: UnknownRoomStatusWarning[] = other > 0
     ? [{ code: 'UNKNOWN_ROOM_STATUS', count: other, statuses: [...unknown].sort() }]
     : []
 
