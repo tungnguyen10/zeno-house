@@ -1,5 +1,11 @@
 import { setResponseHeader } from 'h3'
-import { finishApiPerformance, startApiPerformance } from '../utils/performance'
+import {
+  apiRouteTemplate,
+  classifyApiRecord,
+  finishApiPerformance,
+  parseSampleRate,
+  startApiPerformance,
+} from '../utils/performance'
 
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('request', (event) => {
@@ -26,12 +32,18 @@ export default defineNitroPlugin((nitroApp) => {
     )
 
     const status = event.node.res.statusCode
-    if (!result.slow && status < 500) return
+    const kind = classifyApiRecord({
+      slow: result.slow,
+      status,
+      sampleRate: parseSampleRate(useRuntimeConfig().apiPerfSampleRate),
+    })
+    if (!kind) return
 
     console.warn('[api-performance]', {
       requestId: result.requestId,
       method: event.method,
-      route: event.path.split('?')[0],
+      kind,
+      route: apiRouteTemplate(event),
       status,
       durationMs: Number(result.durationMs.toFixed(1)),
       dbRoundTrips: result.dbRoundTrips,

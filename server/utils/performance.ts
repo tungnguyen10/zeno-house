@@ -196,3 +196,33 @@ export function instrumentQueryBuilder<T>(
     },
   }) as T
 }
+
+/**
+ * Route label safe for telemetry: the matched route template, or the first two
+ * path segments plus a wildcard so slugs/UUIDs never reach the logs.
+ */
+export function apiRouteTemplate(event: H3Event): string {
+  const matched = (event.context as { matchedRoute?: { path?: unknown } }).matchedRoute?.path
+  if (typeof matched === 'string' && matched.startsWith('/api/')) return matched
+  const segments = (event.path ?? '').split('?')[0]!.split('/').filter(Boolean)
+  if (segments.length <= 1) return '/api'
+  return `/${segments[0]}/${segments[1]}/*`
+}
+
+export function parseSampleRate(value: unknown): number {
+  if (typeof value === 'string' && value.trim() === '') return 0
+  const rate = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
+  return Number.isFinite(rate) && rate >= 0 && rate <= 1 ? rate : 0
+}
+
+export function classifyApiRecord(input: {
+  slow: boolean
+  status: number
+  sampleRate: number
+  random?: () => number
+}): 'slow' | 'error' | 'sample' | null {
+  if (input.status >= 500) return 'error'
+  if (input.slow) return 'slow'
+  if ((input.random ?? Math.random)() < input.sampleRate) return 'sample'
+  return null
+}

@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  apiRouteTemplate,
+  classifyApiRecord,
   finishApiPerformance,
   instrumentQueryBuilder,
   measureApiSegment,
+  parseSampleRate,
   startApiPerformance,
 } from '../../../server/utils/performance'
 
@@ -85,5 +88,38 @@ describe('API performance instrumentation', () => {
       storageRoundTrips: 1,
       externalRoundTrips: 1,
     })
+  })
+})
+
+describe('API route templates and sampling', () => {
+  function routeEvent(path: string, matched?: string) {
+    return { path, context: matched ? { matchedRoute: { path: matched } } : {} } as never
+  }
+
+  it('apiRouteTemplate uses the matched route', () => {
+    expect(apiRouteTemplate(routeEvent('/api/buildings/vinh-tan/summary?x=1', '/api/buildings/:id/summary')))
+      .toBe('/api/buildings/:id/summary')
+  })
+
+  it('apiRouteTemplate never returns identifiers without a matched route', () => {
+    expect(apiRouteTemplate(routeEvent('/api/invoices/0b6f3c1e-4a5d-4e2b-9c1a-123456789abc/print'))).toBe('/api/invoices/*')
+    expect(apiRouteTemplate(routeEvent('/api/buildings/vinh-tan'))).toBe('/api/buildings/*')
+    expect(apiRouteTemplate(routeEvent('/api?x=1'))).toBe('/api')
+    expect(apiRouteTemplate(routeEvent('/api/search?q=abc'))).toBe('/api/search/*')
+  })
+
+  it('parseSampleRate accepts numbers in [0, 1] only', () => {
+    expect(parseSampleRate('0.1')).toBe(0.1)
+    expect(parseSampleRate(1)).toBe(1)
+    for (const bad of ['2', '-1', 'abc', undefined]) expect(parseSampleRate(bad)).toBe(0)
+  })
+
+  it('classifyApiRecord picks error, slow, sample or null', () => {
+    const random = () => 0.5
+    expect(classifyApiRecord({ slow: true, status: 503, sampleRate: 0, random })).toBe('error')
+    expect(classifyApiRecord({ slow: true, status: 200, sampleRate: 0, random })).toBe('slow')
+    expect(classifyApiRecord({ slow: false, status: 200, sampleRate: 0.6, random })).toBe('sample')
+    expect(classifyApiRecord({ slow: false, status: 200, sampleRate: 0.5, random })).toBeNull()
+    expect(classifyApiRecord({ slow: false, status: 200, sampleRate: 0, random })).toBeNull()
   })
 })

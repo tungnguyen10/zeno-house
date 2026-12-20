@@ -742,7 +742,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - `classifyApiRecord(input: { slow: boolean, status: number, sampleRate: number, random?: () => number }): 'slow' | 'error' | 'sample' | null`: `status >= 500` → `'error'`; `slow` → `'slow'`; `random() < sampleRate` → `'sample'`; còn lại `null`.
 - Plugin: dùng `classifyApiRecord` với `parseSampleRate(useRuntimeConfig().apiPerfSampleRate)`; `null` thì không log; log thêm `kind`, `route: apiRouteTemplate(event)`. Header `server-timing` giữ nguyên định dạng.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `performance.test.ts`:
     - `apiRouteTemplate uses the matched route`: `matchedRoute.path = '/api/buildings/:id/summary'`, path thật `/api/buildings/vinh-tan/summary?x=1` → `/api/buildings/:id/summary`.
     - `apiRouteTemplate never returns identifiers without a matched route`: `/api/invoices/0b6f…-uuid/print`, `/api/buildings/vinh-tan` → `/api/invoices/*`, `/api/buildings/*`.
@@ -753,10 +753,10 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
     - `logs a template, never the concrete path`: path `/api/buildings/vinh-tan/summary`, `matchedRoute.path` như trên; chuỗi JSON của mọi tham số `console.warn` không chứa `vinh-tan`.
     - `logs a sampled fast request only when the sample rate allows it`: rate 0 → không log; rate 1 → log với `kind: 'sample'`.
     - `keeps logging slow and 5xx requests with kind slow and error`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/utils/performance.test.ts tests/server/plugins-api-performance.test.ts`. Kết quả mong đợi: các test mới FAIL.
-- [ ] **Step 3:** Cài đặt. `runtimeConfig.apiPerfSampleRate: process.env.NUXT_API_PERF_SAMPLE_RATE ?? '0'` (server-only, không đặt trong `public`).
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2 rồi `npx vitest run tests/server`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `feat(telemetry): route templates and opt-in representative sampling`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/utils/performance.test.ts tests/server/plugins-api-performance.test.ts`. Kết quả mong đợi: các test mới FAIL.
+- [x] **Step 3:** Cài đặt. `runtimeConfig.apiPerfSampleRate: process.env.NUXT_API_PERF_SAMPLE_RATE ?? '0'` (server-only, không đặt trong `public`).
+- [x] **Step 4:** Chạy lại lệnh ở Step 2 rồi `npx vitest run tests/server`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `feat(telemetry): route templates and opt-in representative sampling`.
 
 ### Task 25: Query và payload budget cho Dashboard, Building Detail, công nợ (MM-G14)
 
