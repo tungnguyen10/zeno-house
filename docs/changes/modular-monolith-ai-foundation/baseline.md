@@ -411,28 +411,28 @@ cập nhật tại task gốc.
 |---|---|---|---|
 | MM-G01 | mới | PR 01 (MM-00), PR 04 (MM-01 bật CI) | Mở; baseline ở §1 |
 | MM-G02 | mới | Bản đồ writer §3 | Mở; 6/72 bảng đã kiểm writer trong source |
-| MM-G03 | R-019 | V2 W5b-4 | Mở |
-| MM-G04 | liên quan R-003, S7 | V2 S7; phần chứng minh không ghi/gửi từ môi trường thử là mới (PR 02) | Mở |
+| MM-G03 | R-019 | V2 W5b-4 | Một phần: ma trận actor và file migration (chưa áp) có bằng chứng (PR 02); áp cloud còn mở |
+| MM-G04 | liên quan R-003, S7 | V2 S7; phần chứng minh không ghi/gửi từ môi trường thử là mới (PR 02) | Một phần: guard DB đích và registry 180 route có test (PR 02); 110 route residual và DB riêng BLOCKED (DEC-08) |
 | MM-G05 | R-001, R-002, R-005, R-006, R-007 | V2 P04-2, P05-1, P05-2 | Mở |
 | MM-G06 | mới | PR 07 (MM-05A) | Mở; tool đang import sâu billing, utilities, property, finance (§1) |
 | MM-G07 | mới | PR 07 | Mở; source chỉ có quota ngày và theo người dùng (§6) |
 | MM-G08 | P02-4 (R-012) | V2 P02-4 | Mở; OCR tắt mặc định |
 | MM-G09 | P09-4 (R-014) | V2 P09-4 | Mở |
 | MM-G10 | mới, liên quan P09-3 | PR 08 | Mở |
-| MM-G11 | ⊃ P07-2 (R-011) | V2 P07-2 | Một phần: A→B→A và thu hồi roommate có bằng chứng Playwright 19/12/2026; thiết bị thật còn mở |
+| MM-G11 | ⊃ P07-2 (R-011) | V2 P07-2 | Một phần: A→B→A và thu hồi roommate có bằng chứng Playwright 19/12/2026; thiết bị thật còn mở; PR 02 thêm xóa dữ liệu riêng khi logout và đổi người dùng, có test |
 | MM-G12 | mới (DEC-07) | Chủ sản phẩm | Mở |
 | MM-G13 | R-015 | V2 Phase 00 | Mở |
 | MM-G14 | liên quan P09-4 | PR 03, PR 05 | Mở; phần ngân sách query theo số phòng/tòa là mới |
 | MM-G15 | R-013 | Đã đóng (S6, P10-3 restore drill 18/12/2026) | Đóng |
-| MM-G16 | mới | Bundle `offsite-backup` | Mở |
+| MM-G16 | mới | Bundle `offsite-backup` | Một phần: manifest v2 và digest có test (PR 02); backup và drill thật PENDING sau merge |
 | MM-G17 | mới | PR 08 | Mở |
-| MM-G18 | liên quan P10-3 | V2 P10-3; phần Storage và quyền tải file là mới | Mở |
+| MM-G18 | liên quan P10-3 | V2 P10-3; phần Storage và quyền tải file là mới | Một phần: ma trận tải file và `SIGNED_URL_TTL` có test (PR 02); khôi phục Storage đầu cuối BLOCKED (DEC-08) |
 | MM-G19 | R-021 | V2 W5b-4; đóng bằng test parity ở PR 04 | Mở |
 | MM-G20 | mới | PR 05 | Mở |
 | MM-G21 | R-022 | V2 W5b-4 | Mở |
 | MM-G22 | liên quan R-009, P06-1 | PR 07; phần AI là mới | Mở; ba cách lấy phạm vi khác nhau (§2.2, §2.3) |
 | MM-G23 | mới | PR 07 | Mở; `server/repositories/ai/buildings.ts:43` |
-| MM-G24 | liên quan P08-1 | PR 05/07; phần đa instance là mới | Mở; cache trong bộ nhớ (`server/services/dashboard/index.ts:19`) |
+| MM-G24 | liên quan P08-1 | PR 05/07; phần đa instance là mới | Một phần: giới hạn trễ đã đo bằng test hai instance (PR 02); cache vẫn trong bộ nhớ (`server/services/dashboard/index.ts:19`), sửa ở PR 05/07 |
 
 ## 8. Gán tạm
 

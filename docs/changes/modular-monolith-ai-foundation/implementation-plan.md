@@ -563,7 +563,7 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
   - `a deleted account keeps passing on a warm instance for at most 15 s`: B đã xác thực ở t0; xóa tài khoản; B cho qua ở 14 999 ms, trả 404 ở 15 001 ms; A (lạnh) trả 404 ngay.
   - `a closed operations report on B stays stale for up to CLOSED_REPORT_TTL_MS after a payment on A`: B trả bản cũ ở 299 999 ms và bản mới sau 300 001 ms.
 - [x] **Step 2:** Chạy `npx vitest run tests/server/security/multi-instance-cache.test.ts`. Kết quả mong đợi: PASS và mô tả đúng hành vi hiện tại. Nếu thu hồi gán tòa không có hiệu lực ngay thì đó là lỗi P0: sửa trong task này.
-- [ ] **Step 3:** Ghi bảng giới hạn trễ vào `verification.md` (Task 21): Dashboard 20 giây, báo cáo mở 15 giây, báo cáo đã chốt 300 giây, danh mục 300 giây, tài khoản 15 giây, gán tòa 0 giây. Ghi đề xuất cho PR 05.
+- [x] **Step 3:** Ghi bảng giới hạn trễ vào `verification.md` (Task 21): Dashboard 20 giây, báo cáo mở 15 giây, báo cáo đã chốt 300 giây, danh mục 300 giây, tài khoản 15 giây, gán tòa 0 giây. Ghi đề xuất cho PR 05.
 - [x] **Step 4:** Commit với message `test(cache): characterize cross-instance staleness and revocation bounds`.
 
 ### Task 20: File migration R-019 thu hồi grant client, chưa áp (MM-G03, V2 W5b-4)
@@ -621,13 +621,13 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
   - `docs/changes/zeno-house-v2-optimization/implementation-plan.md` (P07-2, P10-3, S7: một câu liên kết bằng chứng mới; W5b-4 đã làm ở Task 20)
   - `docs/changes/zeno-house-v2-optimization/risk-register.md` (R-019: thêm trạng thái file migration, chưa đóng)
 
-- [ ] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `check:boundaries` không thêm mục baseline.
-- [ ] **Step 2:** Ghi `verification.md`, mục PR 02:
+- [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `check:boundaries` không thêm mục baseline.
+- [x] **Step 2:** Ghi `verification.md`, mục PR 02:
   - SHA và các lệnh đã chạy.
   - Với mỗi gap MM-G03, G04, G11, G16, G18, G24: PASS, FAIL, BLOCKED, PENDING hoặc N/A kèm lý do; test nào đỏ trước sửa và lỗi nào được sửa.
   - Bảng giới hạn trễ của Task 19 và số route `residual-real-write` của Task 15.
   - Mức bằng chứng: V1 đến V3 và V6 lấy từ test; V4 PENDING (catalog, migration chưa áp); V5 và V7 PENDING (trình duyệt và thiết bị thật, P07-2); V8 PENDING.
-- [ ] **Step 3:** Ghi checklist cho chủ dự án, mỗi mục một lệnh hoặc thao tác cụ thể:
+- [x] **Step 3:** Ghi checklist cho chủ dự án, mỗi mục một lệnh hoặc thao tác cụ thể:
   - Sau merge, chạy `workflow_dispatch` backup rồi drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`.
   - Đặt `NUXT_NONPROD_DB_REF` trên máy dev và máy chạy E2E.
   - Xác nhận `VERCEL=1` ở runtime production qua log `[runtime-identity]`: không có cảnh báo nghĩa là đạt.
@@ -635,5 +635,5 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
   - Rút thời hạn access token (Auth settings).
   - Kiểm tra A→B trên thiết bị thật: không còn nháp, không còn dữ liệu cũ.
   - Quyết định TTL của báo cáo đã chốt (PR 05).
-- [ ] **Step 4:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-02): record PR 02 evidence and pending cloud checks`.
+- [x] **Step 4:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-02): record PR 02 evidence and pending cloud checks`.
 - [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.

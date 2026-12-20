@@ -79,7 +79,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 - [x] S3 ver/ro (query run read-only 2026-12-04, 7 checks, 0 issues): Read-only financial reconciliation of invoice/payment/allocation/close accruals (R-006); anomalies reported, nothing repaired.
 - [x] S4 ver/ro: Recovery state recorded (R-013): Free plan, zero backups, PITR off. Owner accepted the risk on 2026-12-04; no backup is built now.
 - [x] S6 ver: Automated off-Supabase backup (D-01) — built 2026-12-18 ([offsite-backup](../offsite-backup/index.md)): nightly encrypted dump + Storage to Backblaze B2, first restore drill PASS. P10-3 is unblocked.
-- [ ] S7: QA/real parity (stale-cron migration `20261209110000` applied 2026-12-04; QA exclusion done by P06-1 in Wave 3; stale cron item remains separate). Existing `is_hidden` already removes a building from lists and cross-building aggregates through `getVisibleBuildingIds` (`server/utils/scope.ts`: dashboard, billing, contracts, tenants, export, AI); operations reports are per building. The interim hide procedure is no longer needed for totals. Default QA exclusion without hiding is done (P06-1, `data_scope` default `real`; QA scopes are admin-only, D-12). Remaining work: remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices` (separate approval).
+- [ ] S7: QA/real parity (stale-cron migration `20261209110000` applied 2026-12-04; QA exclusion done by P06-1 in Wave 3; stale cron item remains separate). Existing `is_hidden` already removes a building from lists and cross-building aggregates through `getVisibleBuildingIds` (`server/utils/scope.ts`: dashboard, billing, contracts, tenants, export, AI); operations reports are per building. The interim hide procedure is no longer needed for totals. Default QA exclusion without hiding is done (P06-1, `data_scope` default `real`; QA scopes are admin-only, D-12). Remaining work: remove or repoint the stale `send-monthly-invoices` cron job, which calls the non-existent `/api/cron/send-invoices` (separate approval). Update 2026-12-20: nonproduction DB-target guard and write-policy registry (110 residual routes) recorded in [modular-monolith verification](../modular-monolith-ai-foundation/verification.md) (PR 02).
 - [x] S5 ver/ro (history repaired 2026-12-04; rollout of the two remaining migrations still undecided): Reconcile migration history: record the five manually applied versions with the agreed mechanism (D-02), and decide rollout of `20261206090000_building_management_contact` and `20261208090000_cron_run_details_retention`.
 
 - [ ] S8 deferred: QA building teardown. Never runs automatically or as part of another task. Only when the owner explicitly requests it for a named QA building: prepare a script locked to `is_qa = true` and that `building_id`, run it first in `BEGIN…ROLLBACK` with per-table preflight counts, show the counts and real-building totals, and execute only after the owner confirms that exact run. Until then QA buildings are hidden, not deleted.
@@ -121,7 +121,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 ### Phase 07 — Tenant Portal & Communication (mostly Keep; gaps are device/runtime)
 
 - [ ] P07-1 ver/qa: Push pilot in the QA building first (D-09): Vercel secrets, function duration ≥35 s, kill switch, primary + roommate test devices. Server side partly verified 2026-12-19: per-tenant device registration for primary and roommate ([evidence](../e2e-qa-harness/verification.md)); inbox-on-issue test written but waits for the QA building's invoice-notification setting and QA903 readings.
-- [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices. A→B→A and roommate revocation verified by Playwright 2026-12-19 ([e2e-qa-harness](../e2e-qa-harness/verification.md)).
+- [ ] P07-2 ver: Session A→B→A cache isolation and roommate revocation on real devices. A→B→A and roommate revocation verified by Playwright 2026-12-19 ([e2e-qa-harness](../e2e-qa-harness/verification.md)). Update 2026-12-20: client private-state clearing on logout and user switch has unit tests; real-device check still pending ([modular-monolith verification](../modular-monolith-ai-foundation/verification.md)).
 
 ### Phase 08 — Management Experience
 
@@ -145,7 +145,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 
 - [ ] P10-1 dec: E2E tooling. No Playwright today; adding it is a dependency install needing approval.
 - [ ] P10-2 ver/qa: Full lifecycle scenario in a sanitized QA building (RG-01–25 applicable rows).
-- [ ] P10-3 ver: Isolated restore drill (needs S4), release sign-off and production smoke. Restore drill part done 2026-12-18 (run 50319539899, PASS 106/106); release sign-off and production smoke remain.
+- [ ] P10-3 ver: Isolated restore drill (needs S4), release sign-off and production smoke. Restore drill part done 2026-12-18 (run 50319539899, PASS 106/106); release sign-off and production smoke remain. Update 2026-12-20: backup manifest v2 with digests and file access matrix added; real backup and drill runs pending after merge ([modular-monolith verification](../modular-monolith-ai-foundation/verification.md)).
 
 ### Wave roadmap (2026-12-04)
 
