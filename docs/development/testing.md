@@ -49,6 +49,36 @@ Billing has the deepest coverage because it carries the highest financial risk:
 
 When extending billing, add tests at the rule/service layer first, then add component tests only for meaningful UI state or interaction.
 
+## Đo baseline hiệu năng
+
+Công cụ: `npm run perf:measure` (`scripts/perf/measure-api.mjs`, Node thuần). Chỉ chạy trên môi trường tách biệt có DB và runtime riêng (DEC-08). Không bao giờ chạy với production hoặc DB dùng chung. Không dùng `scripts/dashboard-spike*.mjs` để lấy baseline.
+
+Tóm tắt log mẫu (không gửi request nào):
+
+1. Đặt `NUXT_API_PERF_SAMPLE_RATE=1` (0–1, mặc định tắt) trên môi trường tách biệt để mỗi request API ghi một dòng `[api-performance]` chỉ chứa route template, không chứa đường dẫn cụ thể.
+2. Lưu log ra file rồi chạy `npm run perf:measure -- summarize --log perf.log`. Dòng có route chứa UUID hoặc chữ số bị loại và đếm vào `rejectedRoutes`.
+
+Chạy đo tuần tự (chỉ GET, một kết nối, không có chế độ đồng thời):
+
+```bash
+MEASURE_COOKIE='<cookie phiên của tài khoản thử>' \
+npm run perf:measure -- run --base-url https://localhost:3000 --routes routes.json \
+  --iterations 30 --i-confirm-isolated-environment
+```
+
+Host khác `localhost`/`127.0.0.1` cần thêm `--allow-host <host>` trùng host của URL. Thiếu `--i-confirm-isolated-environment` hoặc `--base-url` thì script từ chối trước mọi request. Cookie chỉ đọc từ `MEASURE_COOKIE` và không bao giờ được in. Mẫu đầu của mỗi route là cold, các mẫu sau là warm.
+
+Ví dụ `routes.json` (báo cáo chỉ in `template`, không in `path`):
+
+```json
+[
+  { "template": "/api/dashboard/summary", "path": "/api/dashboard/summary" },
+  { "template": "/api/buildings/:id/summary", "path": "/api/buildings/<id-trong-môi-trường-thử>/summary" }
+]
+```
+
+Ghi kết quả vào bảng §10 của `docs/changes/modular-monolith-ai-foundation/baseline.md`.
+
 ## Risk-based V2 verification
 
 Follow [Project Standards ZS-12 and V1–V8](../architecture/project-standards.md) and the [V2 master regression matrix](../changes/zeno-house-v2-optimization/regression-matrix.md). Run the affected scenario subset with deterministic fictional data; the matrix is a catalog, not proof of execution or a second task checklist. Record exact revision/environment, expected/actual, artifacts and blockers in the [verification record](../changes/zeno-house-v2-optimization/verification.md) or the owning domain change.

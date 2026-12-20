@@ -798,7 +798,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
 - `runSequential({ url, routes, iterations, cookie, fetchImpl })`: tuần tự; mẫu đầu mỗi route `cold: true`; trả mẫu `{ template, ms, status, bytes, appMs, dbRoundTrips, cold }`, không giữ `path`.
 - CLI: `summarize --log <file>`; `run --base-url <url> --routes <file.json> [--iterations 30] [--allow-host <h>] --i-confirm-isolated-environment`; cookie từ `MEASURE_COOKIE`; in JSON một dòng mỗi route ra stdout, gồm `runtime: { node: process.version, iterations, startedAt }`.
 
-- [ ] **Step 1: Viết test thất bại** `perf-measure-api.test.ts`:
+- [x] **Step 1: Viết test thất bại** `perf-measure-api.test.ts`:
   - `percentile` với `[1..100]`: p50 50, p95 95, p99 99; `[]` → `null`.
   - `parseServerTiming('app;dur=12.5, db;dur=4.0;desc="3 round-trips"')` → `{ appMs: 12.5, dbMs: 4, dbRoundTrips: 3 }` (lỗi regex cũ, design §13.3 phát hiện 3).
   - `parseLogLines` nhận cả hai dạng dòng, loại route `/api/buildings/0b6f…` và `/api/invoices/INV-2026-001`, đếm dòng hỏng.
@@ -806,10 +806,10 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - `assertRunAllowed` từ chối năm ca ở trên; chấp nhận `https://localhost:3000` có cờ.
   - `refuses before any network call`: `fetchImpl = vi.fn()`; CLI `run` thiếu cờ trả exit khác 0 và `fetchImpl` không được gọi (chạy qua hàm `main(argv, { fetchImpl })` được export).
   - `never prints the concrete path or cookie`: `runSequential` với `fetchImpl` giả, path `/api/buildings/vinh-tan/summary`, cookie `secret`; JSON kết quả không chứa `vinh-tan` hay `secret`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/perf-measure-api.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt script, xóa script cũ, thêm `perf:measure`. Viết mục "Đo baseline hiệu năng" trong `docs/development/testing.md`: chỉ chạy trên môi trường tách biệt (DEC-08); cách lấy log mẫu (`NUXT_API_PERF_SAMPLE_RATE`); ví dụ file routes với `{ template, path }`; cấm dùng `scripts/dashboard-spike*.mjs` để lấy baseline; ghi kết quả vào `baseline.md` §10.
-- [ ] **Step 4:** Chạy lại lệnh ở Step 2, rồi `node scripts/perf/measure-api.mjs run --base-url https://localhost:3000 --routes /dev/null` và kiểm exit khác 0 với thông báo thiếu cờ (không có request nào được gửi). Kết quả mong đợi: PASS và từ chối đúng.
-- [ ] **Step 5:** Commit với message `feat(perf): guarded sequential measurement and log summary script`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-measure-api.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt script, xóa script cũ, thêm `perf:measure`. Viết mục "Đo baseline hiệu năng" trong `docs/development/testing.md`: chỉ chạy trên môi trường tách biệt (DEC-08); cách lấy log mẫu (`NUXT_API_PERF_SAMPLE_RATE`); ví dụ file routes với `{ template, path }`; cấm dùng `scripts/dashboard-spike*.mjs` để lấy baseline; ghi kết quả vào `baseline.md` §10.
+- [x] **Step 4:** Chạy lại lệnh ở Step 2, rồi `node scripts/perf/measure-api.mjs run --base-url https://localhost:3000 --routes /dev/null` và kiểm exit khác 0 với thông báo thiếu cờ (không có request nào được gửi). Kết quả mong đợi: PASS và từ chối đúng.
+- [x] **Step 5:** Commit với message `feat(perf): guarded sequential measurement and log summary script`.
 
 ### Task 27: Spec Playwright đo trình duyệt (chạy PENDING)
 
