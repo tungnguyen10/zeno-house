@@ -314,3 +314,326 @@ Nhánh: `feat/mm-04a-property` từ `develop`, sau khi PR 01 đã merge. **Đi�
 ## Ngoài phạm vi plan này
 
 PR 02, 03, 05–08 và MM-04B–D, MM-05B, MM-09 lập plan riêng sau khi có `baseline.md` (design §10). `AiBuildingService` dùng `AiBuildingRepository` với DTO riêng cho AI, nên PR 04 giữ nguyên nó; việc chuyển sang facade thuộc PR 07 (MM-05A). Đây là điều chỉnh so với bảng design §7.1.
+
+---
+
+## PR 02 · MM-02 — quyền, thu hồi, QA, file và manifest backup
+
+Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song được với PR 03. Thiết kế:
+[design §13.2](./design.md#132-pr-02--mm-02-quyền-thu-hồi-qa-file-và-manifest-backup).
+
+### Global Constraints (bổ sung cho PR 02)
+
+- Migration R-019 chỉ là file trong `supabase/migrations/`; không áp, không `db push`, không đổi grant hay cấu
+  hình Auth trên cloud, không sinh lại `database.types.ts`. Không code nào phụ thuộc migration này.
+- Không chạy fixture SQL, mutation thử hay workflow backup/drill trên DB dùng chung. Workflow chỉ được kiểm tĩnh;
+  chạy thật là việc của chủ dự án sau merge.
+- Log backup/drill chỉ in tên khóa và PASS/FAIL/CHANGED, không bao giờ in số dòng, số tiền, digest hay tên file.
+- Test "đỏ trước sửa": ghi kết quả FAIL của Step chạy đầu vào commit message hoặc `verification.md`. Test chỉ mô
+  tả hành vi hiện có (characterization) phải ghi rõ là PASS ngay; nếu FAIL thì đó là lỗi, sửa trong cùng task và
+  ghi lại.
+- Mọi file server mới nằm trong `server/utils/**` (module `shared`); `npm run check:boundaries` không được thêm
+  mục baseline.
+- Stub `useRuntimeConfig` trong test ngoài production phải có `nonprodDbRef` và `public.supabase.url` khớp nhau
+  sau Task 14.
+
+### Review Focus
+
+1. **Manifest:** dump thiếu `auth.users`, chép 9/10 file, cùng số dòng khác nội dung, dữ liệu đổi trong lúc backup đều bị phát hiện; archive v1 vẫn so được. Test ở Task 12, 13.
+2. **DB không rõ:** máy ngoài production có `NUXT_NONPROD_DB_REF` thiếu hoặc sai thì mọi ghi thử bị từ chối trước khi tra QA; production không đổi. Test ở Task 14.
+3. **Đổi người dùng trên cùng thiết bị:** không còn nháp, dữ liệu Nuxt nội bộ hay mã hội thoại AI của người trước. Test ở Task 16.
+4. **Manager vừa bị đổi tòa và URL file:** request kế tiếp dùng phạm vi mới, không ký URL khi bị từ chối. Test ở Task 17, 18.
+5. **Migration R-019:** không thu hồi gì của `service_role`, không đụng `storage`, có fixture âm tính và truy vấn chụp grant để quay lui. Test ở Task 20.
+
+### Task 12: Backup — đủ bucket, phát hiện thiếu bảng và chép thiếu (MM-G16, phần 1)
+
+**Files:**
+- Create: `scripts/backup/buckets.mjs`, `scripts/backup/objects.sql`
+- Modify: `scripts/backup/finalize-manifest.mjs`, `scripts/backup/compare-manifest.mjs`, `scripts/backup/manifest.sql`, `.github/workflows/backup.yml`, `docs/development/backup.md`
+- Test: `tests/scripts/backup-finalize-manifest.test.ts`, `tests/scripts/backup-manifest.test.ts`, `tests/scripts/backup-workflows.test.ts`
+
+**Interfaces:**
+- `buckets.mjs`: `export const BACKUP_BUCKETS = ['building-invoice-assets', 'contract-documents', 'expense-receipts', 'tenant-documents', 'tenant-id-images', 'user-avatars']`.
+- `finalize-manifest.mjs`:
+  - `export const DUMP_EXCLUDED_TABLES = ['auth.schema_migrations']`
+  - `countStorage(dir): { files: Record<string, number>, bytes: Record<string, number> }`; `countFiles` giữ nguyên, gọi `countStorage(dir).files`.
+  - `buildExpected({ prod, objectsAfterCopy, copyCounts, storage }): { manifest, missingTables: string[], shortBuckets: string[] }`, trong đó `prod` là `manifest.json` đọc sau dump, `objectsAfterCopy` là `{ objects, objectBytes }`.
+  - `manifest = { version: 2, tables, counts: copyCounts, sums: prod.sums, storage: storage.files, storageBytes: storage.bytes }`, `tables` là khóa `prod.counts` đã sắp xếp.
+  - CLI `expected <work>` đọc `manifest.json`, `objects-after-copy.json`, `db/data.sql`, `storage/`. Exit 1 nếu có `missingTables` hoặc `shortBuckets`; stderr chỉ có `table missing from dump: <key>` và `bucket copied short: <bucket>`. CLI `actual` ghi thêm `storageBytes`.
+- `compare-manifest.mjs`: thêm mục `storageBytes`; bảng chỉ có sau restore chỉ được PASS khi rỗng **và** không nằm trong `expected.tables`. Manifest không có `version` so theo luật cũ.
+- `manifest.sql`: `objects` lấy theo `BACKUP_BUCKETS`; thêm `'objectBytes'` là `sum(coalesce((metadata->>'size')::bigint, 0))` theo bucket. `objects.sql` chỉ đọc, in `{ objects, objectBytes }` cho cùng danh sách.
+- `backup.yml`: vòng chép dùng sáu bucket; sau bước chép thêm bước `Count production objects after the copy` chạy `psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/objects.sql > "$WORK/objects-after-copy.json" "$SUPABASE_DB_URL"`; bước nén xóa thêm file này.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `backup-workflows.test.ts` › `backs up every bucket the migrations create`: lấy id từ mọi `insert into storage.buckets (...) values ('<id>'` trong `supabase/migrations/*.sql`; mỗi id phải có trong `BACKUP_BUCKETS`, `backup.yml`, `manifest.sql`, `objects.sql`. Mong đợi FAIL ở `expense-receipts`.
+  - `backup-workflows.test.ts` › `counts production objects again after the copy`: `backup.yml` có lệnh `objects.sql` ở trên và lệnh này đứng sau `rclone copy`, trước `finalize-manifest.mjs expected`.
+  - `backup-finalize-manifest.test.ts`:
+    - `reports auth.users missing from the dump`: `prod.counts` có `'auth.users': 3`, `copyCounts` không có. `missingTables` là `['auth.users']`.
+    - `ignores tables the dump never contains`: `'auth.schema_migrations'` chỉ có ở `prod`. `missingTables` là `[]`.
+    - `flags 9 of 10 files copied`: `prod.objects.docs = 10`, `objectsAfterCopy.objects.docs = 10`, `storage.files.docs = 9`. `shortBuckets` là `['docs']`.
+    - `tolerates an upload during the copy` (10, 11, chép 10) và `tolerates a delete during the copy` (10, 9, chép 9): `shortBuckets` là `[]`.
+    - `flags the same file count with missing bytes`: 10 file đủ, byte 900 so với 1000 và 1000. `shortBuckets` là `['docs']`.
+    - `countStorage sums file sizes per bucket`.
+    - Ba test `buildExpected` hiện có viết lại theo chữ ký mới; ca "bucket rỗng" giờ nằm trong `shortBuckets`.
+  - `backup-manifest.test.ts`:
+    - `fails a production table that the restore only has empty`: `expected = { version: 2, tables: ['auth.users', 'public.a'], counts: { 'public.a': 1 }, ... }`, `actual.counts = { 'public.a': 1, 'auth.users': 0 }`. Kết quả có `{ key: 'counts.auth.users', ok: false }`.
+    - `still accepts a new empty platform table that production never had` (khóa không có trong `tables`).
+    - `compares storage bytes per bucket`.
+    - `keeps the v1 rule for archives without a version`.
+    - `manifest.sql` › `lists exactly BACKUP_BUCKETS and sums object bytes`; `objects.sql` › `is read-only` (cùng regex với `manifest.sql`).
+- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/backup-finalize-manifest.test.ts tests/scripts/backup-manifest.test.ts tests/scripts/backup-workflows.test.ts`. Kết quả mong đợi: các test mới FAIL, test cũ PASS.
+- [ ] **Step 3:** Cài đặt theo Interfaces. Sửa `docs/development/backup.md`: "năm bucket" thành "sáu bucket", liệt kê `expense-receipts`, mô tả hai lỗi mới của job và cách xử lý (xem bảng bị thiếu hoặc bucket chép thiếu, chạy lại job).
+- [ ] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS, `assertHardened` vẫn đạt cho cả hai workflow.
+- [ ] **Step 5:** Commit với message `fix(backup): cover expense-receipts and detect missing tables and short copies`.
+
+### Task 13: Backup — so nội dung và dữ liệu đổi trong lúc backup (MM-G16, phần 2)
+
+**Files:**
+- Modify: `scripts/backup/manifest.sql`, `scripts/backup/finalize-manifest.mjs`, `scripts/backup/compare-manifest.mjs`, `.github/workflows/backup.yml`, `docs/development/backup.md`, `docs/changes/offsite-backup/verification.md` (ghi thay đổi, chưa có lần chạy)
+- Test: cùng ba file test của Task 12
+
+**Interfaces:**
+- `manifest.sql`: ngay sau `begin transaction read only;` thêm `set local timezone = 'UTC';`. Thêm `'digests'`: với mỗi bảng `public.invoices`, `public.invoice_payments`, `public.contract_payments`, `public.contracts`, `public.tenants`, giá trị là `md5(coalesce(string_agg(md5(t::text), '' order by t.id), ''))`; với `auth.users` dùng `md5(row(u.id, u.email, u.raw_app_meta_data)::text)`. Khóa dạng `public.invoices`.
+- `backup.yml`: bước `Read production manifest before the dump` chạy `manifest.sql` vào `"$WORK/manifest.before.json"` (cùng cờ psql), đặt trước `Dump database`. Bước nén xóa file này.
+- `buildExpected({ before, prod, objectsAfterCopy, copyCounts, storage })` thêm:
+  - `manifest.digests = prod.digests`
+  - `manifest.changed`: các khóa `sums.<k>` và `digests.<k>` có giá trị khác nhau giữa `before` và `prod`, đã sắp xếp.
+  - CLI in `changed during backup: <key>` ra stderr cho từng khóa, không làm exit khác 0.
+- `compareManifest` thêm mục `digests`. Khóa nằm trong `expected.changed` cho `{ key, ok: false, verdict: 'CHANGED' }`; các khóa khác có `verdict` là `'PASS'` hoặc `'FAIL'`. CLI in `<key> <verdict>`.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `backup-manifest.test.ts` › `detects the same row count with different content`: `counts` bằng nhau, `digests['public.invoices']` khác nhau. Mong đợi `{ key: 'digests.public.invoices', ok: false, verdict: 'FAIL' }`.
+  - `backup-manifest.test.ts` › `reports a key that changed during the backup as CHANGED`: `expected.changed = ['sums.invoices.paid_amount']`; CLI exit 1, stdout có dòng `sums.invoices.paid_amount CHANGED` và không có chuỗi số nào của dữ liệu.
+  - `backup-finalize-manifest.test.ts` › `lists sums and digests that differ before and after the dump`: `before.sums['invoices.paid_amount'] = '10.00'`, `prod` là `'12.00'`; `before.digests` bằng `prod`. `manifest.changed` là `['sums.invoices.paid_amount']`.
+  - `backup-manifest.test.ts` › `manifest.sql` › `pins UTC and digests the money and identity tables`: có `set local timezone = 'utc'`, có đủ sáu tên bảng, `auth.users` chỉ lấy `id`, `email`, `raw_app_meta_data`, không có `encrypted_password`.
+  - `backup-workflows.test.ts` › `reads the manifest before and after the dump`: thứ tự `manifest.before.json` → `supabase db dump` → `manifest.json`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/backup-finalize-manifest.test.ts tests/scripts/backup-manifest.test.ts tests/scripts/backup-workflows.test.ts`. Kết quả mong đợi: các test mới FAIL.
+- [ ] **Step 3:** Cài đặt. Trong `docs/development/backup.md`, thêm mục "Drill báo CHANGED": dump vẫn nhất quán; chạy drill trên archive của đêm khác; nếu hai đêm liền đều có `CHANGED` cùng khóa thì điều tra.
+- [ ] **Step 4:** Chạy lại lệnh ở Step 2, rồi chạy `npx vitest run tests/scripts`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Ghi vào `docs/changes/offsite-backup/verification.md` một dòng "manifest v2, chưa chạy thật: PENDING `workflow_dispatch` backup rồi drill sau merge".
+- [ ] **Step 6:** Commit với message `feat(backup): content digests and changed-during-backup detection in the manifest`.
+
+### Task 14: Từ chối ghi thử khi không rõ DB đích (MM-G04)
+
+**Files:**
+- Create: `server/utils/runtime-identity.ts`
+- Modify: `server/utils/tenant-facing-write-guard.ts`, `nuxt.config.ts` (`runtimeConfig.nonprodDbRef`), `docs/development/local-setup.md`, `docs/changes/e2e-qa-harness/index.md` (biến cần đặt trước khi chạy E2E)
+- Test: `tests/server/utils/runtime-identity.test.ts`, `tests/server/utils/tenant-facing-write-guard.test.ts`; cập nhật stub ở các test đang giả lập ngoài production (tìm bằng `grep -rln "deploymentEnv" tests/server`)
+
+**Interfaces:**
+- `supabaseProjectRef(url: unknown): string | null`: khớp `^https://([a-z0-9]{20})\.supabase\.co/?$` (không phân biệt hoa thường) thì trả ref chữ thường, ngược lại `null`.
+- `isNonprodDbAcknowledged(config): boolean`: `true` khi ref từ `config.public.supabase.url` khác `null` và bằng `String(config.nonprodDbRef ?? '').trim().toLowerCase()`.
+- `warnIfProductionOutsideVercel(config, env = process.env): void`: khi `config.deploymentEnv === 'production'` và `env.VERCEL !== '1'` thì `console.warn('[runtime-identity] production outside Vercel')`, mỗi tiến trình một lần. Gọi trong nhánh production của `isBuildingWriteAllowed`.
+- `nuxt.config.ts`: `nonprodDbRef: process.env.NUXT_NONPROD_DB_REF || ""` kèm comment tên biến như các khóa bên cạnh.
+- `isBuildingWriteAllowed`: sau kiểm tra production, nếu `!isNonprodDbAcknowledged(config)` thì `console.warn('[NONPROD_DB_UNKNOWN]')` và trả `false`, không gọi `BuildingQaRepository.isQaBuilding`. Lỗi vẫn dùng code `NONPROD_WRITE_BLOCKED`; message riêng: `'Chưa xác nhận DB đích của môi trường thử (NUXT_NONPROD_DB_REF), nên thao tác ghi bị chặn.'`.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `runtime-identity.test.ts`: ref hợp lệ; URL tên miền riêng, `http://`, chuỗi rỗng và `undefined` cho `null`; `isNonprodDbAcknowledged` đúng/sai theo từng cặp; cảnh báo production chỉ in một lần và không in khi `VERCEL=1`.
+  - `tenant-facing-write-guard.test.ts`:
+    - `refuses a QA building write outside production when the DB ref is not set`: `isQaBuilding` mock trả `true`, `nonprodDbRef: ''`. Mong đợi `isTenantFacingWriteAllowed` là `false` và `isQaBuilding` không được gọi.
+    - `refuses when the acknowledged ref differs from the configured Supabase URL`.
+    - `refuses an allowlisted building when the DB is unknown` (allowlist không vượt qua kiểm tra DB).
+    - `allows a QA building when the ref matches`.
+    - `ignores nonprodDbRef in production`.
+    - `assertTenantFacingWriteAllowed` với DB không rõ: 403, code `NONPROD_WRITE_BLOCKED`, message chứa `NUXT_NONPROD_DB_REF`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/utils/runtime-identity.test.ts tests/server/utils/tenant-facing-write-guard.test.ts`. Kết quả mong đợi: FAIL.
+- [ ] **Step 3:** Cài đặt. Cập nhật stub ngoài production trong các test hiện có: thêm `nonprodDbRef` và `public: { supabase: { url } }` khớp nhau, để hành vi cũ của chúng giữ nguyên. Trong `local-setup.md`, mục "Production Database Write Guard", thêm `NUXT_NONPROD_DB_REF` (mã project, lấy từ URL Supabase) là điều kiện bắt buộc cho mọi ghi ngoài production.
+- [ ] **Step 4:** Chạy `npx vitest run tests/server`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Commit với message `feat(write-guard): refuse nonproduction writes when the target database is not acknowledged`.
+
+### Task 15: Registry chính sách ghi ngoài production (MM-G04)
+
+**Files:**
+- Create: `server/utils/nonprod-write-policy.ts`
+- Test: `tests/server/security/nonprod-write-policy.test.ts`
+
+**Interfaces:**
+- `NonprodWritePolicyKind = 'qa-guard' | 'blocked-outside-production' | 'own-account' | 'worker-secret' | 'residual-real-write'`
+- `NonprodWritePolicy = { routePrefix: string, kind: NonprodWritePolicyKind, guardFiles?: string[], reason: string, removeBy?: string }`
+- `NONPROD_WRITE_POLICIES: readonly NonprodWritePolicy[]`. Route khớp theo tiền tố dài nhất, tính từ `server/api/`, giống `server/utils/audit-mutation-registry.ts`.
+- Ý nghĩa:
+  - `qa-guard`: service trong `guardFiles` gọi guard tòa QA.
+  - `blocked-outside-production`: tạo tòa mới (`assertPhase01BuildingCreationAllowed`) hoặc dispatcher bị chặn.
+  - `own-account`: chỉ đổi dữ liệu của chính actor, như `auth/`, `users/me/`, `tenant/`.
+  - `worker-secret`: `internal/**`, `webhooks/**` dùng `internalSecretMatches` hoặc chữ ký webhook.
+  - `residual-real-write`: rủi ro còn lại đã chấp nhận, như thanh toán, void, sửa hợp đồng; bắt buộc `reason` và `removeBy`.
+
+- [ ] **Step 1: Viết test thất bại** (file registry chưa tồn tại):
+  - `classifies every mutating API route`: mọi file `*.post|put|patch|delete.ts` dưới `server/api` khớp đúng một chính sách theo tiền tố dài nhất. Danh sách chưa phân loại phải là `[]`.
+  - `qa-guard entries point at a service that calls the guard`: mỗi file trong `guardFiles` tồn tại và chứa `assertPhase01WriteAllowed(`, `assertTenantFacingWriteAllowed(` hoặc `isTenantFacingWriteAllowed(`.
+  - `worker-secret routes check the secret`: mỗi route khớp chứa `internalSecretMatches` hoặc gọi hàm xác thực chữ ký đã khai báo trong `reason`.
+  - `residual entries carry a reason and a removal milestone`: `removeBy` khớp `/^(MM-\d|DEC-08)/`.
+  - `residual routes never grow`: số route khớp `residual-real-write` ≤ `RESIDUAL_ROUTE_BASELINE`. Hằng số này khai báo trong test, bằng số đếm lúc viết registry.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/nonprod-write-policy.test.ts`. Kết quả mong đợi: FAIL (thiếu module).
+- [ ] **Step 3:** Viết registry. Phân loại dựa trên mã nguồn thật, đọc service đứng sau từng nhóm route. Không đoán: route nào chưa rõ thì ghi `residual-real-write` với lý do "chưa xác minh".
+- [ ] **Step 4:** Chạy lại lệnh ở Step 2 và `npm run check:boundaries`. Kết quả mong đợi: PASS. Ghi `RESIDUAL_ROUTE_BASELINE` và danh sách tiền tố residual vào `verification.md` (Task 21).
+- [ ] **Step 5:** Commit với message `test(write-guard): classify every mutating route for nonproduction writes`.
+
+### Task 16: Xóa dữ liệu riêng phía client khi logout và đổi người dùng (MM-G11)
+
+**Files:**
+- Create: `app/utils/auth/private-client-state.ts`
+- Modify: `app/composables/auth/useAuth.ts`, `app/plugins/portal-session.client.ts`, `app/composables/useAiChat.ts` (dùng hằng số khóa chung)
+- Test: `tests/composables/private-client-state.test.ts`, `tests/composables/portal-session-plugin.test.ts`, `tests/composables/auth-logout.test.ts` (tạo mới nếu chưa có test logout)
+
+**Interfaces:**
+- `PRIVATE_LOCAL_STORAGE_PREFIXES = ['building-form:', 'contract-form:', 'room-form:', 'tenant-form:'] as const`
+- `AI_CONVERSATION_STORAGE_KEY = 'zeno-ai-conversation-id'`; `PRIVATE_SESSION_STORAGE_KEYS = [AI_CONVERSATION_STORAGE_KEY]`
+- `SESSION_OWNER_KEY = 'zeno.session-owner'`
+- `clearPrivateClientState(stores?: { local?: Storage, session?: Storage }): void`: xóa khóa local theo tiền tố, các khóa session ở trên và `SESSION_OWNER_KEY`; lỗi storage bị bỏ qua.
+- `claimSessionOwner(identity: string, stores?): boolean`: chủ cũ đã lưu khác `identity` thì gọi `clearPrivateClientState`, lưu `identity` và trả `true`; còn lại lưu `identity` và trả `false`.
+- `logout()`: sau `signOut` thành công, gọi `clearPrivateClientState()` rồi `clearNuxtData()` không tham số.
+- Plugin: giữ việc xóa dữ liệu portal khi danh tính đổi. Thêm: khi danh tính mới khác `null` và `claimSessionOwner` trả `true` thì gọi `clearNuxtData()`. Danh tính về `null` (hết hạn) không xóa nháp.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `auth-logout.test.ts` › `clears internal async data, not only portal keys`: `clearNuxtData` được gọi không có predicate. Hiện đang FAIL (`isPortalDataKey`).
+  - `auth-logout.test.ts` › `removes form drafts and the AI conversation id but keeps device preferences`: trước logout có `tenant-form:create`, `contract-form:edit:x`, `zeno-ai-conversation-id`, `zeno.sidebar-collapsed`, `dashboard-theme-preference`, `zeno-portal-device`. Sau logout chỉ còn ba khóa cuối.
+  - `portal-session-plugin.test.ts` › `clears the previous user's drafts and data when another user signs in on the device`: chủ đã lưu là A, danh tính chuyển `null → B`. Nháp bị xóa, `clearNuxtData()` được gọi.
+  - `portal-session-plugin.test.ts` › `keeps drafts when the same user signs in again after expiry` (A → null → A).
+  - `private-client-state.test.ts` › `classifies every browser storage key`: quét `app/**/*.{ts,vue}` tìm `localStorage`, `sessionStorage`, `useStorage(`. Mỗi file phải có trong bảng phân loại của test (`private`, `device-preference` hoặc `flow-state`, kèm lý do). File mới chưa phân loại làm test fail. Mọi file `private` phải dùng khóa có tiền tố trong `PRIVATE_LOCAL_STORAGE_PREFIXES` hoặc có trong `PRIVATE_SESSION_STORAGE_KEYS`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/composables/private-client-state.test.ts tests/composables/portal-session-plugin.test.ts tests/composables/auth-logout.test.ts`. Kết quả mong đợi: FAIL.
+- [ ] **Step 3:** Cài đặt. Không đổi giao diện hay chuỗi hiển thị.
+- [ ] **Step 4:** Chạy `npx vitest run tests/composables tests/pages`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Commit với message `fix(auth): clear private client state on logout and on a user switch`.
+
+### Task 17: Ma trận actor R-019 ở tầng service (MM-G03)
+
+**Files:**
+- Create: `tests/__fixtures__/security/actors.ts`, `tests/server/security/actor-matrix.test.ts`
+
+**Interfaces:**
+- Fixture:
+  - Tòa `B1`, `B2` (thật), `BQ` (QA) với UUID cố định.
+  - Actor: `admin`, `ownerB1`, `managerB1`, `managerB1B2`, `managerNone`, `managerMoved`. Mỗi actor là `AuthUser` với `app_metadata.role`.
+  - Kho gán tòa thay đổi được: `assignments.set(userId, ids)`. Mock `AssignmentRepository.findBuildingIdsByUser` đọc từ kho này.
+  - `newEvent()` tạo `event.context` mới cho mỗi request.
+- Bề mặt kiểm: `BuildingService.get` và `list`, `RoomService.get`, `getBuildingSummary` (facade Property), `DashboardService.getSummary`, `OperationsReportService.getReport`. Mock repository theo mẫu của `tests/server/property/summary.test.ts` và `tests/server/dashboard/cache.test.ts`.
+
+- [ ] **Step 1: Viết test** (characterization, mong đợi PASS ngay; FAIL nghĩa là lỗi phạm vi):
+  - `managerB1`: `get(B1)` trả dữ liệu; `get(B2)` cho 404; `list` chỉ truyền `[B1]` xuống repository; `getBuildingSummary(B2)` cho 404 và `RoomRepository.listByBuilding` không được gọi.
+  - `managerB1B2`: B1 và B2 đều đọc được.
+  - `managerNone`: phạm vi là `[]`, không phải `null`; Dashboard truyền `[]` xuống repository; `get(B1)` cho 404.
+  - `managerMoved`: request 1 đọc được B1. Sau `assignments.set(id, [B2])`, request 2 trên cùng instance cho 404 ở B1 và đọc được B2.
+  - `ownerB1`: Dashboard với `data_scope: 'qa'` cho 403 `'Chỉ quản trị viên được xem dữ liệu QA.'`.
+  - `admin`: Dashboard mặc định `real` không có `BQ` trong phạm vi.
+  - `OperationsReportService.getReport` cho B2 với `managerB1`: 404, `fetchSnapshot` không được gọi, cache không được đọc.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/actor-matrix.test.ts`. Kết quả mong đợi: PASS. Nếu FAIL: tái hiện riêng, sửa service trong commit `fix(scope): …`, rồi ghi vào `verification.md`.
+- [ ] **Step 3:** Commit với message `test(security): R-019 actor matrix across property, dashboard and reports`.
+
+Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.test.ts` (tài khoản bị xóa, bị khóa hoặc đổi role cho 404). Giới hạn trễ giữa instance thuộc Task 19. AI thuộc PR 07.
+
+### Task 18: Ma trận quyền tải file và trần thời hạn signed URL (MM-G18)
+
+**Files:**
+- Create: `server/utils/signed-url-policy.ts`, `tests/server/security/file-access-matrix.test.ts`, `tests/server/security/signed-url-policy.test.ts`
+- Modify (chỉ thay hằng số thời hạn): `server/repositories/contract-documents.ts`, `server/repositories/user-avatars.ts`, `server/repositories/building-invoice-profiles.ts`, `server/repositories/tenant-portal/documents.ts`, `server/repositories/tenant-portal/identity-images.ts`, `server/services/tenants/index.ts`, `server/services/operations-report/expenses.ts`
+
+**Interfaces:**
+- `SIGNED_URL_TTL = { contractDocument: 60, invoiceAsset: 600, avatar: 300, tenantDocument: 300, identityImage: 300, expenseReceipt: 300 } as const`
+- `SIGNED_URL_MAX_TTL_SECONDS = 600`, `IDENTITY_SIGNED_URL_MAX_TTL_SECONDS = 300`
+- Giá trị giữ nguyên giá trị đang chạy. `TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS` vẫn được export, gán bằng `SIGNED_URL_TTL.tenantDocument`.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `signed-url-policy.test.ts` › `every createSignedUrl call uses the shared TTL policy`: quét `server/**/*.ts`; đối số thứ hai của mọi `createSignedUrl(` phải bắt đầu bằng `SIGNED_URL_TTL.`. Hiện FAIL ở bảy file.
+  - `signed-url-policy.test.ts` › `TTLs stay within the ceilings`: mọi giá trị ≤ 600, `identityImage` ≤ 300.
+  - `file-access-matrix.test.ts` (dùng fixture Task 17):
+    - `ContractDocumentService.download`: `managerB1` với tài liệu của B2 cho 404 và `ContractDocumentRepository.signedUrl` không được gọi; với B1 thì trả `{ url, expiresIn: 60 }`; tenant cho 403.
+    - Đọc tenant có ảnh giấy tờ chỉ gắn hợp đồng ở B2 bằng `managerB1`: 404, không ký URL (mock `db().storage`).
+    - `BuildingExpenseService.list` cho B2 bằng `managerB1`: bị từ chối và không ký URL hóa đơn chi phí.
+    - Đọc invoice profile của B2 bằng `managerB1`: 404 và không ký asset.
+    - Portal: tenant A xin tài liệu của tenant B cho 404. Nếu `tests/server/tenant-portal/documents-service.test.ts` đã có ca này thì chỉ dẫn link, không viết lại.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/signed-url-policy.test.ts tests/server/security/file-access-matrix.test.ts`. Kết quả mong đợi: test chính sách FAIL; ma trận là characterization, mong đợi PASS (FAIL nghĩa là lỗi, sửa và ghi lại như Task 17).
+- [ ] **Step 3:** Thay hằng số thời hạn trong bảy file. Không đổi luồng hay lớp gọi.
+- [ ] **Step 4:** Chạy `npx vitest run tests/server`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Commit với message `test(security): file access matrix and one signed URL TTL policy`.
+
+### Task 19: Cache hai instance: ghi ở A, đọc ở B, thu hồi (MM-G24)
+
+**Files:**
+- Create: `tests/server/security/multi-instance-cache.test.ts`
+
+**Interfaces:**
+- `loadInstance()`: gọi `vi.resetModules()` rồi import động `DashboardService`, `OperationsReportService`, middleware `02.namespace`, `server/utils/reporting-data-version`. Mỗi lần gọi là một instance với cache riêng.
+- Mock repository khai báo bằng `vi.hoisted`, dùng chung cho mọi instance như một DB chung.
+- Fake timers cho TTL.
+
+- [ ] **Step 1: Viết test** (characterization; tên test ghi giới hạn trễ):
+  - `dashboard on B serves the pre-write total for at most 20 s after a write on A`: A và B đã có cache; ghi ở A (`bumpReportingDataVersion` của A); A đọc số mới ngay; B đọc số cũ ở 19 999 ms và số mới ở 20 001 ms.
+  - `assignment revoke takes effect on B at the next request`: `managerB1` có cache trên B; đổi gán thành `[]`; request kế tiếp trên B truyền `[]` xuống repository, không trả tổng cũ.
+  - `a deleted account keeps passing on a warm instance for at most 15 s`: B đã xác thực ở t0; xóa tài khoản; B cho qua ở 14 999 ms, trả 404 ở 15 001 ms; A (lạnh) trả 404 ngay.
+  - `a closed operations report on B stays stale for up to CLOSED_REPORT_TTL_MS after a payment on A`: B trả bản cũ ở 299 999 ms và bản mới sau 300 001 ms.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/multi-instance-cache.test.ts`. Kết quả mong đợi: PASS và mô tả đúng hành vi hiện tại. Nếu thu hồi gán tòa không có hiệu lực ngay thì đó là lỗi P0: sửa trong task này.
+- [ ] **Step 3:** Ghi bảng giới hạn trễ vào `verification.md` (Task 21): Dashboard 20 giây, báo cáo mở 15 giây, báo cáo đã chốt 300 giây, danh mục 300 giây, tài khoản 15 giây, gán tòa 0 giây. Ghi đề xuất cho PR 05.
+- [ ] **Step 4:** Commit với message `test(cache): characterize cross-instance staleness and revocation bounds`.
+
+### Task 20: File migration R-019 thu hồi grant client, chưa áp (MM-G03, V2 W5b-4)
+
+**Files:**
+- Create:
+  - `tests/server/security/client-data-access.test.ts`
+  - `supabase/migrations/20261220150000_r019_revoke_client_grants.sql`
+  - `supabase/tests/r019-client-grants.sql`
+  - `supabase/verification/r019_client_grants_snapshot.sql`
+  - `tests/server/security/r019-grants-migration.test.ts`
+- Modify:
+  - `docs/changes/zeno-house-v2-optimization/wave-5-rollback.md`: mục R-019, quay lui bằng snapshot grant.
+  - `docs/changes/zeno-house-v2-optimization/implementation-plan.md`: ghi chú vào W5b-4.
+
+**Interfaces:**
+- Migration, một transaction:
+  - `begin; set local lock_timeout = '5s';`
+  - `revoke all on all tables in schema public from anon, authenticated;`
+  - `revoke all on all sequences in schema public from anon, authenticated;`
+  - `revoke execute on all functions in schema public from public, anon, authenticated;`
+  - `grant execute on all functions in schema public to service_role;`
+  - `alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;` và tương tự cho sequences và functions (functions thu hồi cả khỏi `public`).
+  - `commit;`
+  - Comment đầu file: lý do, điều kiện tiên quyết, "không áp trước khi W5b-4 được duyệt", cách quay lui.
+- `r019_client_grants_snapshot.sql`: chỉ đọc (`begin transaction read only` … `rollback`). Liệt kê `grantee, privilege_type, object` cho `anon`, `authenticated`, `public` trên bảng, sequence và hàm thuộc `public`, kèm default ACL. Kết quả lưu riêng, không commit.
+- Fixture `r019-client-grants.sql`: chạy trong một transaction sau thân migration, kết thúc bằng `rollback`.
+  - CHECK 1: `authenticated` và `anon` không có `select`, `insert`, `update`, `delete` trên mọi bảng `public`.
+  - CHECK 2: với JWT manager (`set local role authenticated`), `select` trên `public.buildings` lỗi `42501`.
+  - CHECK 3: `authenticated` không có `execute` trên mọi hàm `public` (kể cả qua `PUBLIC`).
+  - CHECK 4: `service_role` vẫn `select` được `public.buildings` và `execute` được một RPC đang dùng.
+  - Đối chứng âm: chạy không có thân migration thì CHECK 2 phải fail.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `client-data-access.test.ts` › `browser code only uses Supabase auth`: trong `app/**`, mọi lời gọi qua `useSupabaseClient()` chỉ dùng `.auth`; không có `.from(`, `.rpc(`, `.storage`, `.channel(` hay `.functions` trên client Supabase. PASS ngay (điều kiện tiên quyết).
+  - `client-data-access.test.ts` › `server code never uses the user-token Supabase client`: `server/**` không import `serverSupabaseClient` từ `#supabase/server`. PASS ngay.
+  - `r019-grants-migration.test.ts` (FAIL vì file chưa có), kiểm như `tests/server/audit/audit-policy-migration.test.ts`:
+    - Một transaction có `lock_timeout`.
+    - Có đủ các lệnh revoke ở trên, kể cả default privileges.
+    - Không có `revoke … from service_role`, không có `storage.` hay `auth.`, không có `drop`, `delete`, `update`, `insert`.
+    - Snapshot là chỉ đọc.
+    - Fixture kết thúc bằng `rollback;` và có CHECK 1–4.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/client-data-access.test.ts tests/server/security/r019-grants-migration.test.ts`. Kết quả mong đợi: test migration FAIL, test điều kiện PASS.
+- [ ] **Step 3:** Viết ba file SQL. Không chạy chúng ở đâu cả.
+- [ ] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Cập nhật V2 W5b-4: "R-019: file migration `20261220150000`, fixture và snapshot đã có trên `feat/mm-02-security-tests`, chưa áp. Để áp cần: chủ dự án duyệt, chạy snapshot, chạy fixture trong transaction rollback trên DB phù hợp, rồi áp. Thời hạn token và thu hồi phiên khi xóa người dùng còn mở." Thêm mục R-019 vào `wave-5-rollback.md`.
+- [ ] **Step 6:** Commit với message `feat(security): R-019 client grant revocation migration (not applied) with fixture and snapshot`.
+
+### Task 21: Đóng PR 02
+
+**Files:**
+- Modify:
+  - `docs/changes/modular-monolith-ai-foundation/verification.md` (mục PR 02)
+  - `docs/changes/modular-monolith-ai-foundation/baseline.md` (trạng thái MM-G03, G04, G11, G16, G18, G24 trong bảng ánh xạ)
+  - `docs/changes/zeno-house-v2-optimization/implementation-plan.md` (P07-2, P10-3, S7: một câu liên kết bằng chứng mới; W5b-4 đã làm ở Task 20)
+  - `docs/changes/zeno-house-v2-optimization/risk-register.md` (R-019: thêm trạng thái file migration, chưa đóng)
+
+- [ ] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `check:boundaries` không thêm mục baseline.
+- [ ] **Step 2:** Ghi `verification.md`, mục PR 02:
+  - SHA và các lệnh đã chạy.
+  - Với mỗi gap MM-G03, G04, G11, G16, G18, G24: PASS, FAIL, BLOCKED, PENDING hoặc N/A kèm lý do; test nào đỏ trước sửa và lỗi nào được sửa.
+  - Bảng giới hạn trễ của Task 19 và số route `residual-real-write` của Task 15.
+  - Mức bằng chứng: V1 đến V3 và V6 lấy từ test; V4 PENDING (catalog, migration chưa áp); V5 và V7 PENDING (trình duyệt và thiết bị thật, P07-2); V8 PENDING.
+- [ ] **Step 3:** Ghi checklist cho chủ dự án, mỗi mục một lệnh hoặc thao tác cụ thể:
+  - Sau merge, chạy `workflow_dispatch` backup rồi drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`.
+  - Đặt `NUXT_NONPROD_DB_REF` trên máy dev và máy chạy E2E.
+  - Xác nhận `VERCEL=1` ở runtime production qua log `[runtime-identity]`: không có cảnh báo nghĩa là đạt.
+  - Duyệt và áp migration R-019 theo W5b-4.
+  - Rút thời hạn access token (Auth settings).
+  - Kiểm tra A→B trên thiết bị thật: không còn nháp, không còn dữ liệu cũ.
+  - Quyết định TTL của báo cáo đã chốt (PR 05).
+- [ ] **Step 4:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-02): record PR 02 evidence and pending cloud checks`.
+- [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.

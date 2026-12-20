@@ -342,3 +342,121 @@ PR 02 và PR 03 có thể song song sau PR 01. Mức bằng chứng V1–V8 theo
 - Cách gán từng file cho module trong MM-00, miễn mỗi file có đúng một owner hoặc được ghi là chưa phân giải.
 - Tên endpoint và composable cho summary, miễn theo quy ước API envelope và luồng chuẩn.
 - Cơ chế cờ runtime cho `propertySummaryV2`, theo cơ chế flag mà MM-00 tìm thấy.
+
+## 13. Chi tiết các PR sau PR 04
+
+Mỗi PR có một mục `13.<số PR>`. Task thực thi nằm trong [implementation-plan.md](./implementation-plan.md).
+Quyết định ràng buộc của chủ dự án ngày 20/12/2026: PR 06 bị chặn bởi DEC-11; chưa có DB/runtime độc lập
+(DEC-08) nên không chạy tải hay mutation thử trên DB dùng chung; migration chỉ viết file, không áp lên cloud,
+không sinh lại `database.types.ts`.
+
+## 13.2 PR 02 — MM-02: quyền, thu hồi, QA, file và manifest backup
+
+### Phạm vi
+
+| Gap | Việc PR 02 làm trong repo | Còn lại (trạng thái) | Liên kết |
+|---|---|---|---|
+| MM-G16 | Manifest phát hiện thiếu bảng, chép thiếu file, cùng số dòng khác nội dung, dữ liệu đổi trong lúc backup; thêm bucket bị sót | Chạy backup và drill thật sau merge: PENDING | bundle `offsite-backup` |
+| MM-G04 | Môi trường ngoài production phải xác nhận DB đích trước khi cho ghi thử; registry chính sách ghi ngoài production cho mọi route ghi | Tách DB phát triển riêng: BLOCKED (DEC-08) | V2 S7 |
+| MM-G11 | Xóa dữ liệu riêng phía client khi logout và khi đổi người dùng trên cùng thiết bị | Thiết bị thật, back/forward, hai tab, service worker cũ: PENDING | V2 P07-2 |
+| MM-G03 | Ma trận actor ở tầng service; file migration thu hồi grant client, fixture SQL, truy vấn chụp grant | Áp migration, rút thời hạn token trên cloud: PENDING, cần chủ dự án duyệt | V2 W5b-4 (R-019) |
+| MM-G18 | Ma trận quyền tải file; trần thời hạn signed URL dùng một nguồn | Khôi phục Storage đầu cuối: BLOCKED (DEC-08) | V2 P10-3 |
+| MM-G24 | Test hai instance: ghi ở A, đọc ở B, thu hồi quyền; ghi giới hạn trễ | Sửa cache dùng chung: PR 05/07 | V2 P08-1 |
+
+### Ngoài phạm vi
+
+- Áp migration, đổi grant hoặc cấu hình Auth trên cloud, sinh lại kiểu DB.
+- Cache dùng chung giữa instance (Redis hay tương tự): cần dependency mới.
+- Chuyển các service tự ký URL Storage (`server/services/tenants/index.ts`, `server/services/operations-report/expenses.ts`)
+  về repository: ghi cho MM-04B và MM-04C. PR 02 chỉ cho chúng dùng chung hằng số thời hạn.
+- Chặn mọi thao tác ghi trên tòa thật từ local. Đây là rủi ro còn lại đã ghi trong
+  `docs/changes/local-production-write-guard/design.md`; PR 02 làm nó hiện rõ và không cho tăng thêm.
+- Không có thay đổi hiển thị. Không cần quy trình UI polish.
+
+### Phát hiện khi lập plan
+
+Mỗi mục có test đỏ trước khi sửa trong plan.
+
+1. Bucket `expense-receipts` (tạo ở `supabase/migrations/20260704000000_expense_receipts_and_export_categories.sql`,
+   dùng ở `server/services/operations-report/expenses.ts:23`) không có trong `backup.yml` và `manifest.sql`.
+   Test `backup-workflows` lấy tên bucket từ repository nên bỏ sót service tự gọi Storage.
+2. `compareManifest` chấp nhận bảng chỉ có sau khi restore nếu bảng rỗng. Dump thiếu khối `auth.users` vẫn
+   PASS vì stack Supabase mới tạo `auth.users` rỗng. `buildExpected` không dùng `counts` của production.
+3. `buildExpected` chỉ báo lỗi khi bucket rỗng, nên chép 9/10 file vẫn PASS. Drill so file trong archive với
+   chính số đã chép, không so với production.
+4. Không có so nội dung ngoài ba tổng tiền. Tổng tiền đọc sau dump, nên dữ liệu đổi trong lúc backup gây FAIL
+   không phân biệt được với lỗi thật.
+5. `logout` chỉ gọi `clearNuxtData(isPortalDataKey)`. Dữ liệu `useAsyncData` nội bộ còn trong bộ nhớ.
+   Nháp form `building-form:*`, `room-form:*`, `tenant-form:*`, `contract-form:*` trong localStorage không gắn
+   người dùng. `zeno-ai-conversation-id` còn trong sessionStorage (server đã kiểm owner, nên chỉ rò mã).
+6. Guard ngoài production chỉ dựa vào `deploymentEnv`. Máy local trỏ vào DB bất kỳ vẫn ghi được vào tòa QA.
+7. Cache theo instance: báo cáo vận hành đã chốt giữ 300 giây (`CLOSED_REPORT_TTL_MS`), Dashboard 20 giây,
+   danh mục dịch vụ 300 giây, kiểm tra tài khoản 15 giây. Phạm vi tòa được đọc lại mỗi request trước khi đọc
+   cache, nên thu hồi gán tòa có hiệu lực ngay.
+
+### Quy tắc và hợp đồng
+
+**Manifest v2 (MM-G16).**
+- Một danh sách bucket `BACKUP_BUCKETS` trong `scripts/backup/buckets.mjs` (sáu bucket). `backup.yml`,
+  `manifest.sql` và `objects.sql` phải liệt kê đúng danh sách đó. Mọi bucket tạo trong migration phải có mặt.
+- Thứ tự job: manifest trước dump (`manifest.before.json`), dump, manifest sau dump (`manifest.json`), chép
+  Storage, đếm lại object sau khi chép (`objects-after-copy.json`), dựng manifest kỳ vọng.
+- `manifest.sql` thêm `objectBytes` (tổng `metadata->>'size'` theo bucket) và `digests`: md5 nội dung theo thứ tự
+  `id` cho `public.invoices`, `public.invoice_payments`, `public.contract_payments`, `public.contracts`,
+  `public.tenants`; `auth.users` chỉ lấy `id, email, raw_app_meta_data` vì cột đăng nhập đổi liên tục. Đặt
+  `timezone = 'UTC'` trong transaction chỉ đọc để định dạng thời gian ổn định.
+- Thiếu bảng: khóa có trong `counts` production nhưng không có khối COPY trong dump, trừ `auth.schema_migrations`,
+  làm job backup fail. Manifest ghi `tables` (danh sách bảng production). Drill chỉ chấp nhận bảng rỗng mới xuất
+  hiện khi bảng đó không có trong `tables`.
+- Chép thiếu: số file hoặc tổng byte đã chép nhỏ hơn `min(trước khi chép, sau khi chép)` của production làm job
+  backup fail. Cửa sổ này cho phép upload hoặc xóa trong lúc chép.
+- Đổi trong lúc backup: khóa `sums.*` hoặc `digests.*` khác nhau giữa trước và sau dump được ghi vào
+  `changed`; job backup vẫn thành công vì dump là một snapshot nhất quán. Drill in `<khóa> CHANGED` và exit 1;
+  người vận hành chạy drill trên archive khác.
+- Log chỉ có tên khóa và PASS/FAIL/CHANGED, không có số. Archive cũ không có `version` vẫn so theo luật cũ.
+
+**Xác nhận DB đích (MM-G04).** Ngoài production, mọi thao tác ghi đi qua guard tòa QA chỉ được phép khi
+`NUXT_NONPROD_DB_REF` bằng mã project lấy từ `runtimeConfig.public.supabase.url`
+(`https://<ref>.supabase.co`). Thiếu biến, sai mã hoặc URL không theo mẫu đó đều coi là không rõ DB và bị từ chối
+(fail-closed, không gọi tra cứu QA). Production không đổi hành vi. Khi `deploymentEnv` là `production` mà
+`process.env.VERCEL !== '1'`, server chỉ ghi một cảnh báo; chưa chặn vì chưa xác minh biến này có ở runtime
+Vercel (PENDING).
+
+**Registry ghi ngoài production (MM-G04).** `server/utils/nonprod-write-policy.ts` gán mỗi route ghi một chính
+sách: `qa-guard`, `blocked-outside-production`, `own-account`, `worker-secret` hoặc `residual-real-write`.
+Route mới không có chính sách làm test fail. Số mục `residual-real-write` chỉ được giảm.
+
+**Dữ liệu riêng phía client (MM-G11).** Logout xóa toàn bộ dữ liệu Nuxt, mọi nháp form và mã hội thoại AI, giữ
+tùy chọn thiết bị (giao diện, sidebar, gợi ý portal). Plugin phiên lưu `zeno.session-owner`; khi một người dùng
+khác đăng nhập trên cùng thiết bị, dữ liệu riêng của người trước bị xóa. Phiên hết hạn rồi chính người đó đăng
+nhập lại thì giữ nháp. Mọi khóa storage trong `app/**` phải được phân loại trong test.
+
+**Thời hạn signed URL (MM-G18).** Một nguồn `SIGNED_URL_TTL` trong `server/utils/signed-url-policy.ts`; mọi lời gọi
+`createSignedUrl` dùng hằng số này. Trần 600 giây, ảnh giấy tờ tùy thân 300 giây. URL đã cấp vẫn dùng được tới hết
+hạn sau khi thu hồi quyền: đây là khoảng trễ đề xuất, chờ Security xác nhận (DEC-10).
+
+**Migration R-019 (MM-G03), chỉ viết file.** Thu hồi mọi quyền trên bảng, view và sequence trong `public` khỏi
+`anon` và `authenticated`; thu hồi `EXECUTE` trên hàm `public` khỏi `public`, `anon`, `authenticated`, rồi cấp lại
+cho `service_role`; đổi default privileges tương ứng. Điều kiện tiên quyết có test: trình duyệt không gọi
+Supabase ngoài `auth.*`, server chỉ dùng service role. Không đụng `storage.objects` (owner là
+`supabase_storage_admin`, trình duyệt không dùng Storage trực tiếp). Trước khi áp phải chạy truy vấn chụp grant
+chỉ đọc và lưu riêng để quay lui. Áp, đặt thời hạn access token ngắn hơn và thu hồi phiên khi xóa người dùng
+thuộc V2 W5b-4.
+
+### Quyết định của người lập plan (chờ chủ dự án xác nhận)
+
+- Thiếu bảng và chép thiếu làm job backup fail ngay. Nếu dump của Supabase CLI bỏ thêm bảng nào ngoài
+  `auth.schema_migrations`, backup đêm đầu sẽ đỏ. Vì vậy cần chạy `workflow_dispatch` ngay sau merge.
+- Dữ liệu đổi trong lúc backup không làm backup fail, chỉ làm drill báo `CHANGED`.
+- Xóa nháp khi đổi người dùng, không gắn nháp theo từng người: đơn giản và ưu tiên riêng tư. Đổi lại, người dùng
+  mất nháp khi một người khác đăng nhập trên cùng thiết bị.
+- Kiểm tra DB đích bật luôn ở môi trường ngoài production, không qua cờ: chỉ ảnh hưởng máy phát triển và E2E.
+- PR 02 chỉ đo và ghi giới hạn trễ của cache giữa instance, không sửa. Báo cáo đã chốt trễ tới 5 phút sau một
+  khoản thu ở instance khác; đề xuất PR 05 rút TTL hoặc thêm version từ DB.
+
+### BLOCKED và PENDING
+
+- BLOCKED (DEC-08): khôi phục Storage đầu cuối, chạy fixture SQL R-019 trên DB riêng, mọi mutation thử.
+- PENDING: áp migration R-019 và chạy fixture trong transaction rollback (W5b-4, cần duyệt); thời hạn access
+  token trên cloud; backup và drill thật với manifest v2; xác nhận `VERCEL=1` ở runtime production; kiểm tra
+  MM-G11 trên thiết bị thật (P07-2); phiên manager thật cho ma trận actor.
