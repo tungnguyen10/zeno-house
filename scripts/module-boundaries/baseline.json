@@ -3,7 +3,7 @@
     "from": "ai>billing>documents>finance>identity-access>leasing>notifications>operations>property>tenancy>utilities",
     "to": "",
     "kind": "cycle",
-    "owner": "TBD",
+    "owner": "platform",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -11,7 +11,7 @@
     "from": "server/api/assignments/by-building/[id].get.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "adapter",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -19,7 +19,7 @@
     "from": "server/api/audit/index.get.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "adapter",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -27,7 +27,7 @@
     "from": "server/api/internal/operations-report/auto-close.post.ts",
     "to": "server/services/billing/month-end-close.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "adapter",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -35,7 +35,7 @@
     "from": "server/api/tenant/room-members.get.ts",
     "to": "server/services/tenant-portal/contract.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "adapter",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -43,7 +43,7 @@
     "from": "server/middleware/02.namespace.ts",
     "to": "server/repositories/users.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "shared",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -51,31 +51,31 @@
     "from": "server/repositories/tenant-portal/requests.ts",
     "to": "server/repositories/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/repositories/tenant-portal/requests.ts",
     "to": "server/repositories/tenant-portal/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/repositories/tenants/bulk-status.ts",
     "to": "server/repositories/bulk-actions.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/access-requests.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -83,7 +83,7 @@
     "from": "server/services/access-requests.ts",
     "to": "server/repositories/tenant-portal/account-links.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -91,7 +91,7 @@
     "from": "server/services/access-requests.ts",
     "to": "server/repositories/tenants/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -99,343 +99,343 @@
     "from": "server/services/ai/billing-period-planner.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/repositories/billing/audit.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/services/billing/drafts.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/services/billing/invoice-due-policy.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/services/billing/invoice-issue-snapshot.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/services/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-correction-planner.ts",
     "to": "server/services/billing/rules.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-executors.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-executors.ts",
     "to": "server/services/billing/drafts.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-executors.ts",
     "to": "server/services/billing/invoice-due-policy.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-executors.ts",
     "to": "server/services/billing/invoice-issue-snapshot.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-executors.ts",
     "to": "server/services/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-issue-planner.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-issue-planner.ts",
     "to": "server/services/billing/drafts.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-issue-planner.ts",
     "to": "server/services/billing/invoice-due-policy.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-issue-planner.ts",
     "to": "server/services/billing/invoice-issue-snapshot.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-payment-executor.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-payment-executor.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-payment-executor.ts",
     "to": "server/services/billing/payments.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-payment-planner.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-payment-planner.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/invoice-payment-planner.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-executors.ts",
     "to": "server/services/meter-readings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-import-preview.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-import-preview.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-import-preview.ts",
     "to": "server/repositories/meter-readings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-import-preview.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-planner.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-planner.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/meter-planner.ts",
     "to": "server/repositories/meter-readings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/open-billing-period-executor.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/open-billing-period-executor.ts",
     "to": "server/services/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/tools.ts",
     "to": "server/services/billing/drafts.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/tools.ts",
     "to": "server/services/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/tools.ts",
     "to": "server/services/meter-readings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/utility-override-executor.ts",
     "to": "server/services/billing/utility-usages.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/utility-override-planner.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/utility-override-planner.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/utility-override-planner.ts",
     "to": "server/repositories/billing/utility-usages.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/ai/utility-override-planner.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "ai",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-05A"
   },
   {
     "from": "server/services/assignments/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -443,879 +443,879 @@
     "from": "server/services/billing/core.ts",
     "to": "server/repositories/billing/utility-usages.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/drafts.ts",
     "to": "server/services/contract-amendments.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/grid.ts",
     "to": "server/repositories/meter-readings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/grid.ts",
     "to": "server/services/contract-amendments.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/incidental-charges.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-issue-preview.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-issue-preview.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-print.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-print.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-profile-display.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-query.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoice-query.ts",
     "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoices.ts",
     "to": "server/repositories/billing/payments.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoices.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/invoices.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/issue-and-pay.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/month-end-close.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/month-end-close.ts",
     "to": "server/services/operations-report/report.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/payments.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/payments.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/payments.ts",
     "to": "server/services/billing/display.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/payments.ts",
     "to": "server/services/operations-report/cache.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/periods.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/periods.ts",
     "to": "server/services/operations-report/accrual.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/periods.ts",
     "to": "server/services/operations-report/cache.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/undo-payment.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/undo-payment.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/undo-payment.ts",
     "to": "server/repositories/checkout.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/undo-payment.ts",
     "to": "server/services/billing/audit.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/undo-payment.ts",
     "to": "server/services/billing/display.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/utility-usages.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "utilities",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/utility-usages.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "utilities",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/utility-usages.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "utilities",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/utility-usages.ts",
     "to": "server/services/billing/audit.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "utilities",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/billing/workspace-bootstrap.ts",
     "to": "server/services/billing/utility-usages.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/buildings/index.ts",
     "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/repositories/assignments.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/services/contract-services/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/services/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/services/operations-report/fixed-costs.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/services/operations-report/prepaid-expenses.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/services/operations-report/recurring-expenses.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/buildings/settings-bootstrap.ts",
     "to": "server/services/operations-report/reserve-funds.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/checkout.ts",
     "to": "server/services/operations-report/cache.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/index.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/contract-occupants/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/contract-services/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/contract-vehicles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/repositories/tenants/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-documents/sources.ts",
     "to": "server/services/buildings/contract-profile.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-occupants.ts",
     "to": "server/services/tenants/authorization.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contract-payments.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "finance",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/contract-services/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/repositories/bulk-actions.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/repositories/inventory.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/repositories/tenants/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/index.ts",
     "to": "server/services/tenants/authorization.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/move-in-status.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/move-in-status.ts",
     "to": "server/repositories/contract-documents.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/move-in-status.ts",
     "to": "server/services/contract-documents/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/move-in-status.ts",
     "to": "server/services/tenant-portal/accounts.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/contracts/move-in-status.ts",
     "to": "server/services/tenants/authorization.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/identity/extraction.ts",
     "to": "server/services/ai/anthropic-vision.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/invoice-email/assets.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/deliveries.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/deliveries.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/document.ts",
     "to": "server/repositories/billing/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/document.ts",
     "to": "server/repositories/billing/periods.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/document.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/document.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/document.ts",
     "to": "server/services/billing/display.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/invoice-email/document.ts",
     "to": "server/services/billing/invoice-query.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/meter-readings/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "utilities",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/meter-readings/index.ts",
     "to": "server/repositories/rooms/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "utilities",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/operations-report/expenses.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/export.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/fixed-costs.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/other-incomes.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/prepaid-expenses.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/recurring-expenses.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/report.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/operations-report/reserve-funds.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/profit-sharing/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/qa-outbound.ts",
     "to": "server/repositories/buildings/qa.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/rooms/context.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/rooms/index.ts",
     "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "property",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04A"
   },
   {
     "from": "server/services/search/index.ts",
     "to": "server/repositories/buildings/visibility.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/search/index.ts",
     "to": "server/services/tenants/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/search/list-match.ts",
     "to": "server/repositories/buildings/visibility.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "operations",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/tenant-notifications/announcements.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/tenant-portal/accounts.ts",
     "to": "server/repositories/users.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/accounts.ts",
     "to": "server/services/tenant-portal/push-subscriptions.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/bootstrap.ts",
     "to": "server/services/tenant-portal/contract.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/bootstrap.ts",
     "to": "server/services/tenant-portal/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/contract-documents.ts",
     "to": "server/repositories/tenant-portal/housing.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/contract.ts",
     "to": "server/repositories/tenant-portal/housing.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "leasing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/documents.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "documents",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/invoice-scope.ts",
     "to": "server/repositories/tenant-portal/housing.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/tenant-portal/invoices.ts",
     "to": "server/repositories/building-invoice-profiles.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "billing",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04C"
   },
   {
     "from": "server/services/tenant-portal/notifications.ts",
     "to": "server/repositories/tenant-portal/invoices.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/tenant-portal/notifications.ts",
     "to": "server/services/billing/invoice-query.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/tenant-portal/notifications.ts",
     "to": "server/services/tenant-portal/invoice-scope.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "notifications",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04D"
   },
   {
     "from": "server/services/tenant-portal/onboarding.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -1323,15 +1323,15 @@
     "from": "server/services/tenant-portal/operator-requests.ts",
     "to": "server/repositories/tenant-portal/documents.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/password.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -1339,63 +1339,63 @@
     "from": "server/services/tenant-portal/profile.ts",
     "to": "server/repositories/contracts/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/requests.ts",
     "to": "server/repositories/tenant-portal/documents.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenant-portal/requests.ts",
     "to": "server/services/tenant-portal/invoice-scope.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenants/export.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenants/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenants/index.ts",
     "to": "server/repositories/bulk-actions.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/tenants/index.ts",
     "to": "server/services/search/list-match.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "tenancy",
     "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-09"
+    "removeBy": "MM-04B"
   },
   {
     "from": "server/services/users/index.ts",
     "to": "server/repositories/buildings/index.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "identity-access",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -1403,7 +1403,7 @@
     "from": "server/utils/scope.ts",
     "to": "server/repositories/assignments.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "shared",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -1411,7 +1411,7 @@
     "from": "server/utils/scope.ts",
     "to": "server/repositories/buildings/visibility.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "shared",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -1419,7 +1419,7 @@
     "from": "server/utils/scope.ts",
     "to": "server/repositories/tenant-portal/links.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "shared",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   },
@@ -1427,7 +1427,7 @@
     "from": "server/utils/tenant-facing-write-guard.ts",
     "to": "server/repositories/buildings/qa.ts",
     "kind": "deep-import",
-    "owner": "TBD",
+    "owner": "shared",
     "reason": "pre-existing at b5d11252",
     "removeBy": "MM-09"
   }

@@ -28,6 +28,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Module boundaries
+        run: npm run check:boundaries
+
       - name: Type check
         run: npm run typecheck
 

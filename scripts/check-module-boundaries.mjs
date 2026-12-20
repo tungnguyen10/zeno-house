@@ -46,7 +46,7 @@ if (args.has('--write-baseline')) {
 }
 
 const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')) : []
-const { newViolations, stale, invalid } = compareBaseline(result, baseline)
+const { newViolations, stale, invalid } = compareBaseline(result, baseline, { allowTbd: false })
 for (const v of newViolations) {
   const where = v.line ? `${v.from}:${v.line}` : v.from
   console.error(`NEW ${where} → ${v.to || '(none)'} (${v.kind})`)

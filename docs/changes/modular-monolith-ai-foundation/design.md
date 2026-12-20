@@ -242,7 +242,8 @@ Kiểu đặt ở `app/types/property.ts` (`Occupancy`, `BuildingSummary`), mapp
 ### 7.4. UI tối thiểu trong PR 04
 
 - Building Detail gọi `GET /api/buildings/[id]/summary` qua composable và truyền
-  `occupancy` vào `BuildingDetailHero`. Khi `null` thì hiện "—" kèm nhãn "Chưa có dữ liệu", không hiện `0`.
+  `occupancy` vào `BuildingDetailHero`. Khi `null` (chỉ xảy ra khi tòa chưa có phòng) thì hiện "—" kèm nhãn "Chưa có phòng", không hiện `0`.
+  Khi tải summary lỗi thì hiện "— Không tải được", không bao giờ hiện `0`.
 - Không đổi bố cục, màu, sidebar. Đây vẫn là thay đổi hiển thị nên tuân theo
   `.agents/skills/zeno-house/references/ui-polish-workflow.md` cho các trạng thái bị ảnh hưởng.
 - Cờ runtime `propertySummaryV2` (mặc định bật ở dev, tắt ở prod cho đến khi V8): khi tắt,
