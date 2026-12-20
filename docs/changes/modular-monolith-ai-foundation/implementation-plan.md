@@ -485,16 +485,16 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
 - `logout()`: sau `signOut` thành công, gọi `clearPrivateClientState()` rồi `clearNuxtData()` không tham số.
 - Plugin: giữ việc xóa dữ liệu portal khi danh tính đổi. Thêm: khi danh tính mới khác `null` và `claimSessionOwner` trả `true` thì gọi `clearNuxtData()`. Danh tính về `null` (hết hạn) không xóa nháp.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `auth-logout.test.ts` › `clears internal async data, not only portal keys`: `clearNuxtData` được gọi không có predicate. Hiện đang FAIL (`isPortalDataKey`).
   - `auth-logout.test.ts` › `removes form drafts and the AI conversation id but keeps device preferences`: trước logout có `tenant-form:create`, `contract-form:edit:x`, `zeno-ai-conversation-id`, `zeno.sidebar-collapsed`, `dashboard-theme-preference`, `zeno-portal-device`. Sau logout chỉ còn ba khóa cuối.
   - `portal-session-plugin.test.ts` › `clears the previous user's drafts and data when another user signs in on the device`: chủ đã lưu là A, danh tính chuyển `null → B`. Nháp bị xóa, `clearNuxtData()` được gọi.
   - `portal-session-plugin.test.ts` › `keeps drafts when the same user signs in again after expiry` (A → null → A).
   - `private-client-state.test.ts` › `classifies every browser storage key`: quét `app/**/*.{ts,vue}` tìm `localStorage`, `sessionStorage`, `useStorage(`. Mỗi file phải có trong bảng phân loại của test (`private`, `device-preference` hoặc `flow-state`, kèm lý do). File mới chưa phân loại làm test fail. Mọi file `private` phải dùng khóa có tiền tố trong `PRIVATE_LOCAL_STORAGE_PREFIXES` hoặc có trong `PRIVATE_SESSION_STORAGE_KEYS`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/composables/private-client-state.test.ts tests/composables/portal-session-plugin.test.ts tests/composables/auth-logout.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt. Không đổi giao diện hay chuỗi hiển thị.
-- [ ] **Step 4:** Chạy `npx vitest run tests/composables tests/pages`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `fix(auth): clear private client state on logout and on a user switch`.
+- [x] **Step 2:** Chạy `npx vitest run tests/composables/private-client-state.test.ts tests/composables/portal-session-plugin.test.ts tests/composables/auth-logout.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt. Không đổi giao diện hay chuỗi hiển thị.
+- [x] **Step 4:** Chạy `npx vitest run tests/composables tests/pages`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `fix(auth): clear private client state on logout and on a user switch`.
 
 ### Task 17: Ma trận actor R-019 ở tầng service (MM-G03)
 
