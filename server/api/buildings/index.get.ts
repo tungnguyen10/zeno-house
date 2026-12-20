@@ -1,11 +1,11 @@
-import { BuildingService } from '../../services/buildings'
+import { listBuildings } from '../../modules/property'
 import { buildingListQuerySchema } from '~/utils/validators/buildings'
 
 export default defineEventHandler(async (event) => {
   const user = await requireAuth(event)
 
   const { page, limit, q, status, include_hidden, sort, order } = parseQuery(event, buildingListQuerySchema)
-  const { items, total } = await BuildingService.list(event, user, { page, limit, q, status, include_hidden, sort, order })
+  const { items, total } = await listBuildings(event, user, { page, limit, q, status, include_hidden, sort, order })
 
   return paginated(items, { total, page, limit })
 })
