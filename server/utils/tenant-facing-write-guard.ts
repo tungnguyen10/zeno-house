@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { BuildingQaRepository } from '../repositories/buildings/qa'
+import { isNonprodDbAcknowledged, warnIfProductionOutsideVercel } from './runtime-identity'
 
 export type TenantFacingWriteAction =
   | 'invoice.issue'
@@ -17,7 +18,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 const EMAIL_ACTIONS = new Set<TenantFacingWriteAction>(['invoice_email.enqueue', 'invoice_email.resend'])
 
-function blockedMessage(action: TenantFacingWriteAction): string {
+const DB_UNKNOWN_MESSAGE = 'Chưa xác nhận DB đích của môi trường thử (NUXT_NONPROD_DB_REF), nên thao tác ghi bị chặn.'
+
+function blockedMessage(action: TenantFacingWriteAction, dbAcknowledged: boolean): string {
+  if (!dbAcknowledged) return DB_UNKNOWN_MESSAGE
   if (action === 'announcement.publish') {
     return 'Môi trường phát triển không được gửi thông báo cho người thuê của tòa nhà thật.'
   }
@@ -41,7 +45,14 @@ async function isBuildingWriteAllowed(
   policy: 'qa-only' | 'qa-or-allowlisted',
 ): Promise<boolean> {
   const config = useRuntimeConfig(event)
-  if (config.deploymentEnv === 'production') return true
+  if (config.deploymentEnv === 'production') {
+    warnIfProductionOutsideVercel(config)
+    return true
+  }
+  if (!isNonprodDbAcknowledged(config)) {
+    console.warn('[NONPROD_DB_UNKNOWN]')
+    return false
+  }
   const normalized = String(buildingId ?? '').trim().toLowerCase()
   if (!UUID_PATTERN.test(normalized)) return false
   if (policy === 'qa-or-allowlisted' && allowlistedBuildingIds(config.nonprodWriteBuildingIds).has(normalized)) return true
@@ -68,7 +79,7 @@ export async function assertTenantFacingWriteAllowed(
   console.warn('[NONPROD_WRITE_BLOCKED]', { action, buildingId })
   throw createError({
     statusCode: 403,
-    data: { error: { code: NONPROD_WRITE_BLOCKED, message: blockedMessage(action) } },
+    data: { error: { code: NONPROD_WRITE_BLOCKED, message: blockedMessage(action, isNonprodDbAcknowledged(useRuntimeConfig(event))) } },
   })
 }
 

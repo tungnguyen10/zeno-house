@@ -70,7 +70,7 @@ const forbidden = { statusCode: 403, data: { error: { code: 'FORBIDDEN' } } }
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubGlobal('can', (user: AuthUser, capability: string) => hasCapability(user.app_metadata.role, capability))
-  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: ALLOWLISTED, public: { invoiceEmailEnabled: true } }))
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: ALLOWLISTED, nonprodDbRef: 'abcdefghij0123456789', public: { invoiceEmailEnabled: true, supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
   repos.assignments.findBuildingIdsByUser.mockResolvedValue([REAL, QA, ALLOWLISTED])
   repos.qa.isQaBuilding.mockImplementation(async (_, id) => id === QA || id === OUTSIDE_SCOPE)
   repos.building.findByIdentifier.mockImplementation(async (_, id) => ({ id: id === 'real-code' ? REAL : id, isHidden: false, isQa: true }))

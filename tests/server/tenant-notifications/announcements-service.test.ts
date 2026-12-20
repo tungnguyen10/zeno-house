@@ -172,7 +172,7 @@ describe('TenantAnnouncementService', () => {
 
   describe('publish', () => {
     it('blocks a non-production, non-allowlisted building before any write', async () => {
-      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'development', nonprodWriteBuildingIds: OTHER_BUILDING_ID }))
+      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'development', nonprodWriteBuildingIds: OTHER_BUILDING_ID, nonprodDbRef: 'abcdefghij0123456789', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
       const svc = await service()
       await expect(svc.publish(event(), users.admin as never, 'toa-a', publishInput))
         .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
@@ -180,7 +180,7 @@ describe('TenantAnnouncementService', () => {
     })
 
     it('blocks an allowlisted building without a QA flag before publishing', async () => {
-      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: BUILDING_ID }))
+      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: BUILDING_ID, nonprodDbRef: 'abcdefghij0123456789', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
       const svc = await service()
       await expect(svc.publish(event(), users.admin as never, 'toa-a', publishInput))
         .rejects.toMatchObject({ statusCode: 403, data: { error: { code: 'NONPROD_WRITE_BLOCKED' } } })
@@ -189,7 +189,7 @@ describe('TenantAnnouncementService', () => {
     })
 
     it('allows a building flagged QA by the repository without an allowlist entry', async () => {
-      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: '' }))
+      vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: '', nonprodDbRef: 'abcdefghij0123456789', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
       mocks.isQaBuilding.mockResolvedValueOnce(true)
       const svc = await service()
       await expect(svc.publish(event(), users.admin as never, 'toa-a', publishInput))

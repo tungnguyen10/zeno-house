@@ -427,7 +427,7 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
 - `nuxt.config.ts`: `nonprodDbRef: process.env.NUXT_NONPROD_DB_REF || ""` kèm comment tên biến như các khóa bên cạnh.
 - `isBuildingWriteAllowed`: sau kiểm tra production, nếu `!isNonprodDbAcknowledged(config)` thì `console.warn('[NONPROD_DB_UNKNOWN]')` và trả `false`, không gọi `BuildingQaRepository.isQaBuilding`. Lỗi vẫn dùng code `NONPROD_WRITE_BLOCKED`; message riêng: `'Chưa xác nhận DB đích của môi trường thử (NUXT_NONPROD_DB_REF), nên thao tác ghi bị chặn.'`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `runtime-identity.test.ts`: ref hợp lệ; URL tên miền riêng, `http://`, chuỗi rỗng và `undefined` cho `null`; `isNonprodDbAcknowledged` đúng/sai theo từng cặp; cảnh báo production chỉ in một lần và không in khi `VERCEL=1`.
   - `tenant-facing-write-guard.test.ts`:
     - `refuses a QA building write outside production when the DB ref is not set`: `isQaBuilding` mock trả `true`, `nonprodDbRef: ''`. Mong đợi `isTenantFacingWriteAllowed` là `false` và `isQaBuilding` không được gọi.
@@ -436,10 +436,10 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
     - `allows a QA building when the ref matches`.
     - `ignores nonprodDbRef in production`.
     - `assertTenantFacingWriteAllowed` với DB không rõ: 403, code `NONPROD_WRITE_BLOCKED`, message chứa `NUXT_NONPROD_DB_REF`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/utils/runtime-identity.test.ts tests/server/utils/tenant-facing-write-guard.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt. Cập nhật stub ngoài production trong các test hiện có: thêm `nonprodDbRef` và `public: { supabase: { url } }` khớp nhau, để hành vi cũ của chúng giữ nguyên. Trong `local-setup.md`, mục "Production Database Write Guard", thêm `NUXT_NONPROD_DB_REF` (mã project, lấy từ URL Supabase) là điều kiện bắt buộc cho mọi ghi ngoài production.
-- [ ] **Step 4:** Chạy `npx vitest run tests/server`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `feat(write-guard): refuse nonproduction writes when the target database is not acknowledged`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/utils/runtime-identity.test.ts tests/server/utils/tenant-facing-write-guard.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt. Cập nhật stub ngoài production trong các test hiện có: thêm `nonprodDbRef` và `public: { supabase: { url } }` khớp nhau, để hành vi cũ của chúng giữ nguyên. Trong `local-setup.md`, mục "Production Database Write Guard", thêm `NUXT_NONPROD_DB_REF` (mã project, lấy từ URL Supabase) là điều kiện bắt buộc cho mọi ghi ngoài production.
+- [x] **Step 4:** Chạy `npx vitest run tests/server`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `feat(write-guard): refuse nonproduction writes when the target database is not acknowledged`.
 
 ### Task 15: Registry chính sách ghi ngoài production (MM-G04)
 
