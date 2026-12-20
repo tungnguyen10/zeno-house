@@ -212,3 +212,61 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - [ ] Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
 - [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại.
 - [ ] Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05).
+
+## PR 03 — MM-03: fixture BI, telemetry và baseline đo lường
+
+- Nhánh: `feat/mm-03-fixtures-telemetry`, chưa push
+- SHA đã kiểm tra: `4fdf33c0` (cây làm việc sạch; commit đóng PR chỉ sửa tài liệu, `npm run knowledge:check` chạy lại sau commit đó)
+- Ngày: 21/12/2026
+- Phạm vi: chỉ file và test. Không chạy đo trên DB dùng chung, không áp migration, không chạy Playwright. Số thật BLOCKED (DEC-08).
+
+### Lệnh đã chạy
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm run check:boundaries` | PASS: "Module boundaries OK"; không thêm mục baseline |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo `no-explicit-any` (đã có từ PR 01) |
+| `npm run typecheck` | PASS (exit 0) |
+| `npm test` | PASS: 736/736 file, 5502 test đạt + 4 expected fail (D1–D4) |
+| `npm run knowledge:check` | PASS (chạy lại sau commit đóng PR; xem kết quả cuối mục) |
+
+### Kết quả theo mục
+
+| Mục | Kết quả | Lý do |
+|---|---|---|
+| Fixture BI và bộ sinh S/M/L (Task 22) | PASS (test) | Tỷ lệ thu chuẩn = 124,5 ÷ 142,7, hiển thị 87,2% (làm tròn 0,1 điểm), lấp đầy 87,5% (42/48); lấy từ fixture, không hằng số riêng. S/M/L tất định, S có 2.400 khóa phòng×kỳ duy nhất. Đỏ trước sửa: module thiếu. |
+| D1–D4 (Task 23) | PASS (đặc tả); sửa ở PR 05 | Bốn `it.fails`; đã chạy bản bỏ `.fails` thì mỗi test FAIL đúng lỗi: D1 `expected '2026-12' to be '2026-10'`; D2 `expected 0 to be 5000000` (Bình Thạnh 105+106, cửa sổ là năm dương lịch 2027); D3 `expected 1 to be 2` (danh sách đã `overdue`, Dashboard dùng ngày UTC); D4 `expected 2 to be 1`. Lưu ý D4: test hiện dùng bản gương fixture `toInvoiceBrowseRows` (chỉ trạng thái `issued`), PR 05 phải chạy D4 qua truy vấn drill-down thật. |
+| Telemetry (Task 24) | PASS (test) | Chỉ route template (`matchedRoute`, hoặc hai đoạn đầu); `kind` slow/error/sample; `NUXT_API_PERF_SAMPLE_RATE` mặc định 0, giá trị sai hoặc rỗng coi là 0, production không đổi khi không đặt. Đỏ trước sửa: 8/13 test. |
+| Query budget (Task 25) | PASS (V3, test mock) | dashboard.summary 4, buildings.get 3, buildings.summary 4, rooms.listByBuilding 5, invoices.listOverdue 3, giống nhau ở BI/S/M/L (không N+1). Snapshot Dashboard (dữ liệu mock, không phải egress): `S=561419 M=2787131 L=8340553` byte. Đỏ trước sửa: budget đặt 0 thì ba test route fail. So trên DB thật: BLOCKED (DEC-08). |
+| Script `perf:measure` (Task 26) | PASS (18 test); BLOCKED (chạy thật) | Từ chối khi thiếu cờ `--i-confirm-isolated-environment`; deny list `*.supabase.co`, `*.vercel.app`, host của `NUXT_PUBLIC_SITE_URL`, `MEASURE_DENY_HOSTS` (kể cả khi có `--allow-host`); chỉ GET tuần tự, redirect tính là lỗi. Chế độ `run` qua mạng chưa từng chạy. p50/p95/p99, RPS, egress thật: BLOCKED (DEC-08). |
+| Spec Playwright timing (Task 27) | PASS (test tĩnh, 19); PENDING (chạy thật) | Chỉ đọc, ép ở runtime (guard `page.route` chặn ghi, `blockedWrites` phải rỗng); log chỉ có route template, UUID thay bằng `:id`. Chưa chạy: `npx playwright test --project=qa mm03-perf-timing` (PENDING chủ dự án). |
+
+### Mức bằng chứng
+
+| Mức | Kết quả | Ghi chú |
+|---|---|---|
+| V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
+| V2 unit test | PASS | telemetry, script đo, redact path |
+| V3 service/integration | PASS | fixture, budget round-trip, D1–D4 `it.fails` (mock) |
+| V4 cloud | N/A | PR 03 không có thay đổi SQL; không đo trên DB thật |
+| V5 trình duyệt | PENDING | spec `mm03-perf-timing` chưa chạy |
+| V6 phân quyền/phạm vi | N/A | không đổi quyền hay phạm vi |
+| V7 thiết bị thật | PENDING | không có |
+| V8 rollout production | PENDING | chưa merge; chưa kiểm log mẫu trên Vercel |
+| Tải, RPS, egress | BLOCKED (DEC-08) | cần DB và runtime tách biệt; xem [baseline §10](./baseline.md) |
+
+### Mục cần chuyển vào capability khi PR được chấp nhận (không sửa trong PR này)
+
+- `docs/capabilities/api-performance.md` là capability đã chấp nhận, chỉ sửa sau khi được duyệt và xác minh (`docs/workflow.md`). Cần cập nhật khi promote: log chỉ ghi route template (không path thật hay query); có bản ghi `kind: sample` với xác suất `NUXT_API_PERF_SAMPLE_RATE` (0–1, mặc định 0); trường `coldStart`, `region`, `storageRoundTrips`, `externalRoundTrips`.
+
+### Câu hỏi cho chủ dự án
+
+- Định nghĩa "tổng phải thu" cho cửa sổ fixture (10–12/2026): hiện lấy tổng phát hành không tính `void` (142.700.000), tỷ lệ thu 87,2%. Xác nhận hay đổi.
+- Có cho đặt `NUXT_API_PERF_SAMPLE_RATE` nhỏ (ví dụ 0,05) trên production để có p95 thật không? Log tăng theo tỷ lệ; mặc định vẫn 0.
+
+### Checklist cho chủ dự án
+
+- [ ] Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`.
+- [ ] Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng (Dashboard, Building Detail, danh sách công nợ), ghi vào [baseline §10](./baseline.md).
+- [ ] Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template.
+- [ ] Trả lời hai câu hỏi ở trên.
