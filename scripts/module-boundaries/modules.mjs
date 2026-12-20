@@ -9,9 +9,9 @@ const A = 'server/api'
 
 export const modules = {
   'identity-access': {
-    entry: 'server/modules/identity-access/index.ts',
+    entry: 'server/domains/identity-access/index.ts',
     owns: [
-      'server/modules/identity-access/**',
+      'server/domains/identity-access/**',
       `${S}/users/**`,
       `${S}/assignments/**`,
       `${S}/access-requests.ts`,
@@ -35,9 +35,9 @@ export const modules = {
     ]
   },
   property: {
-    entry: 'server/modules/property/index.ts',
+    entry: 'server/domains/property/index.ts',
     owns: [
-      'server/modules/property/**',
+      'server/domains/property/**',
       `${S}/buildings/**`,
       `${S}/rooms/**`,
       `${S}/building-services/**`,
@@ -62,9 +62,9 @@ export const modules = {
     ]
   },
   tenancy: {
-    entry: 'server/modules/tenancy/index.ts',
+    entry: 'server/domains/tenancy/index.ts',
     owns: [
-      'server/modules/tenancy/**',
+      'server/domains/tenancy/**',
       `${S}/tenants/**`,
       `${S}/identity/**`,
       `${S}/tenant-portal/**`,
@@ -82,9 +82,9 @@ export const modules = {
     ]
   },
   leasing: {
-    entry: 'server/modules/leasing/index.ts',
+    entry: 'server/domains/leasing/index.ts',
     owns: [
-      'server/modules/leasing/**',
+      'server/domains/leasing/**',
       `${S}/contracts/**`,
       `${S}/contract-amendments.ts`,
       `${S}/contract-occupants.ts`,
@@ -109,9 +109,9 @@ export const modules = {
     ]
   },
   utilities: {
-    entry: 'server/modules/utilities/index.ts',
+    entry: 'server/domains/utilities/index.ts',
     owns: [
-      'server/modules/utilities/**',
+      'server/domains/utilities/**',
       `${S}/meter-readings/**`,
       `${S}/billing/utility-usages.ts`,
       `${R}/meter-readings/**`,
@@ -120,9 +120,9 @@ export const modules = {
     apiRoots: [`${A}/meter-readings/**`, `${A}/billing/periods/*/utility-usages**`]
   },
   billing: {
-    entry: 'server/modules/billing/index.ts',
+    entry: 'server/domains/billing/index.ts',
     owns: [
-      'server/modules/billing/**',
+      'server/domains/billing/**',
       `${S}/billing/**`,
       `${S}/tenant-portal/invoices.ts`,
       `${S}/tenant-portal/invoice-scope.ts`,
@@ -133,9 +133,9 @@ export const modules = {
     apiRoots: [`${A}/billing/**`, `${A}/invoices/**`, `${A}/tenant/invoices/**`]
   },
   finance: {
-    entry: 'server/modules/finance/index.ts',
+    entry: 'server/domains/finance/index.ts',
     owns: [
-      'server/modules/finance/**',
+      'server/domains/finance/**',
       `${S}/billing/payments.ts`,
       `${S}/billing/undo-payment.ts`,
       `${S}/contract-payments.ts`,
@@ -152,9 +152,9 @@ export const modules = {
     ]
   },
   operations: {
-    entry: 'server/modules/operations/index.ts',
+    entry: 'server/domains/operations/index.ts',
     owns: [
-      'server/modules/operations/**',
+      'server/domains/operations/**',
       `${S}/dashboard/**`,
       `${S}/operations-report/**`,
       `${S}/profit-sharing/**`,
@@ -185,9 +185,9 @@ export const modules = {
     ]
   },
   documents: {
-    entry: 'server/modules/documents/index.ts',
+    entry: 'server/domains/documents/index.ts',
     owns: [
-      'server/modules/documents/**',
+      'server/domains/documents/**',
       `${S}/contract-documents/**`,
       `${S}/tenant-portal/contract-documents.ts`,
       `${S}/tenant-portal/documents.ts`,
@@ -203,9 +203,9 @@ export const modules = {
     ]
   },
   notifications: {
-    entry: 'server/modules/notifications/index.ts',
+    entry: 'server/domains/notifications/index.ts',
     owns: [
-      'server/modules/notifications/**',
+      'server/domains/notifications/**',
       `${S}/tenant-notifications/**`,
       `${S}/invoice-email/**`,
       `${S}/qa-outbound.ts`,
@@ -230,8 +230,8 @@ export const modules = {
     ]
   },
   ai: {
-    entry: 'server/modules/ai/index.ts',
-    owns: ['server/modules/ai/**', `${S}/ai/**`, `${R}/ai/**`, 'server/tasks/ai/**'],
+    entry: 'server/domains/ai/index.ts',
+    owns: ['server/domains/ai/**', `${S}/ai/**`, `${R}/ai/**`, 'server/tasks/ai/**'],
     apiRoots: [`${A}/ai/**`, `${A}/internal/ai/**`]
   }
 }

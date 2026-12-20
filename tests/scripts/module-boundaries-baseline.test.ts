@@ -121,8 +121,8 @@ describe('renderReport', () => {
   it('prints matrix, totals and cycles', () => {
     const r = analyze(
       [
-        { path: 'server/services/buildings/a.ts', source: "import '../../modules/property/index'\n" },
-        { path: 'server/modules/property/index.ts', source: '' }
+        { path: 'server/services/buildings/a.ts', source: "import '../../domains/property/index'\n" },
+        { path: 'server/domains/property/index.ts', source: '' }
       ],
       { root: '.' }
     )

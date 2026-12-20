@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeOccupancy, sumOccupancy } from '../../../server/modules/property/rules'
+import { computeOccupancy, sumOccupancy } from '../../../server/domains/property/rules'
 import { propertyFixture, withArchived } from '../../__fixtures__/property/buildings'
 
 const { vinhTan, thaoDien, binhThanh } = propertyFixture

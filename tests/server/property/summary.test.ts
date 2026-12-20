@@ -56,7 +56,7 @@ beforeEach(() => {
 })
 
 async function loadFacade() {
-  return await import('../../../server/modules/property')
+  return await import('../../../server/domains/property')
 }
 
 describe('getBuildingSummary', () => {
@@ -134,7 +134,7 @@ describe('getBuildingSummary', () => {
 
 describe('flags', () => {
   it('reads propertySummaryV2 from public runtime config', async () => {
-    const { propertySummaryV2Enabled } = await import('../../../server/modules/property/flags')
+    const { propertySummaryV2Enabled } = await import('../../../server/domains/property/flags')
     expect(propertySummaryV2Enabled()).toBe(false)
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { propertySummaryV2: true } }))
     expect(propertySummaryV2Enabled()).toBe(true)

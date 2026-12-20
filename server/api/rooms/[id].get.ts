@@ -1,4 +1,4 @@
-import { getRoom } from '../../modules/property'
+import { getRoom } from '../../domains/property'
 
 export default defineEventHandler(async (event) => {
   const user = await requireAuth(event)

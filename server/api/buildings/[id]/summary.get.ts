@@ -1,4 +1,4 @@
-import { getBuildingSummary } from '../../../modules/property'
+import { getBuildingSummary } from '../../../domains/property'
 
 export default defineEventHandler(async (event) => {
   const user = await requireAuth(event)

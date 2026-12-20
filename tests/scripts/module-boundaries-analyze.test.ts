@@ -4,13 +4,13 @@ import { analyze, ownerOf } from '../../scripts/module-boundaries/analyze.mjs'
 const config = {
   modules: {
     a: {
-      entry: 'server/modules/a/index.ts',
-      owns: ['server/modules/a/**', 'server/services/a/**'],
+      entry: 'server/domains/a/index.ts',
+      owns: ['server/domains/a/**', 'server/services/a/**'],
       apiRoots: ['server/api/a/**']
     },
     b: {
-      entry: 'server/modules/b/index.ts',
-      owns: ['server/modules/b/**', 'server/services/b/**'],
+      entry: 'server/domains/b/index.ts',
+      owns: ['server/domains/b/**', 'server/services/b/**'],
       apiRoots: ['server/api/b/**']
     }
   },
@@ -24,7 +24,7 @@ const run = (files: Array<{ path: string, source: string }>) => analyze(files, {
 describe('ownerOf', () => {
   it('returns module, shared, adapter or null', () => {
     expect(ownerOf('server/services/a/x.ts', config)).toBe('a')
-    expect(ownerOf('server/modules/b/index.ts', config)).toBe('b')
+    expect(ownerOf('server/domains/b/index.ts', config)).toBe('b')
     expect(ownerOf('server/utils/db.ts', config)).toBe('shared')
     expect(ownerOf('server/api/a/get.ts', config)).toBe('adapter')
     expect(ownerOf('server/other/z.ts', config)).toBeNull()
@@ -53,8 +53,8 @@ describe('analyze', () => {
   const base = [
     f('server/services/a/x.ts'),
     f('server/services/b/x.ts'),
-    f('server/modules/b/index.ts'),
-    f('server/modules/a/index.ts'),
+    f('server/domains/b/index.ts'),
+    f('server/domains/a/index.ts'),
     f('server/utils/db.ts')
   ]
 
@@ -62,7 +62,7 @@ describe('analyze', () => {
     const { edges } = run([
       ...base,
       f('server/services/a/y.ts', `import './x'`),
-      f('server/services/a/p.ts', `import '../../modules/b/index'`),
+      f('server/services/a/p.ts', `import '../../domains/b/index'`),
       f('server/services/a/d.ts', `import '../b/x'`),
       f('server/services/a/s.ts', `import '../../utils/db'`)
     ])
@@ -76,13 +76,13 @@ describe('analyze', () => {
   it('classifies adapter edges by the route owner', () => {
     const { edges, unowned } = run([
       ...base,
-      f('server/api/b/get.ts', `import '../../services/b/x'\nimport '../../services/a/x'\nimport '../../modules/a/index'`)
+      f('server/api/b/get.ts', `import '../../services/b/x'\nimport '../../services/a/x'\nimport '../../domains/a/index'`)
     ])
     expect(unowned).toEqual([])
     expect(edges.map((e: any) => [e.to, e.kind, e.fromModule])).toEqual([
       ['server/services/b/x.ts', 'adapter', 'b'],
       ['server/services/a/x.ts', 'deep-import', 'b'],
-      ['server/modules/a/index.ts', 'public', 'b']
+      ['server/domains/a/index.ts', 'public', 'b']
     ])
   })
 

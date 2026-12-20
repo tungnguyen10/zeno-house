@@ -1,4 +1,4 @@
-import { listRooms } from '../../modules/property'
+import { listRooms } from '../../domains/property'
 import { roomListQuerySchema } from '~/utils/validators/rooms'
 
 export default defineEventHandler(async (event) => {

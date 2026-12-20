@@ -11,7 +11,7 @@ tags: [architecture, implementation, plan]
 
 **Goal:** PR 01 dựng công cụ kiểm tra ranh giới module và bản kiểm kê MM-00 chỉ đọc. PR 04 tạo facade Property với một quy tắc occupancy dùng chung cho Dashboard và Building Detail, rồi bật kiểm tra ranh giới trong CI.
 
-**Architecture:** Facade `server/modules/<tên>/index.ts` ban đầu chuyển tiếp sang service cũ. Không di chuyển file. Script Node không dùng dependency (`scripts/check-module-boundaries.mjs`) gán mỗi file server cho một module, phân loại từng cạnh import và so với baseline kiểu ratchet. Occupancy là hàm thuần trong `server/modules/property/rules.ts`. Dashboard vẫn gọi RPC snapshot một lần, sau đó đếm bằng quy tắc này khi cờ `propertySummaryV2` bật.
+**Architecture:** Facade `server/domains/<tên>/index.ts` ban đầu chuyển tiếp sang service cũ. Không di chuyển file. Script Node không dùng dependency (`scripts/check-module-boundaries.mjs`) gán mỗi file server cho một module, phân loại từng cạnh import và so với baseline kiểu ratchet. Occupancy là hàm thuần trong `server/domains/property/rules.ts`. Dashboard vẫn gọi RPC snapshot một lần, sau đó đếm bằng quy tắc này khi cờ `propertySummaryV2` bật.
 
 **Tech Stack:** Nuxt 4/Nitro, TypeScript strict, Vitest (happy-dom), Node ESM scripts, Supabase (chỉ đọc trong plan này).
 
@@ -94,7 +94,7 @@ Nhánh: `feat/mm-00-inventory` từ `develop`.
 
 - [ ] **Step 1: Viết test thất bại** với một cây file giả trong bộ nhớ và một config giả có hai module `a` và `b`:
   - `a` import file của chính `a` cho ra `internal`.
-  - `a` import `server/modules/b/index.ts` (entry của `b`) cho ra `public`.
+  - `a` import `server/domains/b/index.ts` (entry của `b`) cho ra `public`.
   - `a` import `server/services/b/x.ts` cho ra `deep-import`.
   - `a` import `server/utils/db.ts` cho ra `shared`.
   - `server/api/b/get.ts` import service của `b` cho ra `adapter`.
@@ -179,7 +179,7 @@ Nhánh: `feat/mm-04a-property` từ `develop`, sau khi PR 01 đã merge. **Đi�
 ### Task 7: Kiểu dữ liệu, fixture và quy tắc occupancy
 
 **Files:**
-- Create: `app/types/property.ts`, `server/modules/property/rules.ts`, `tests/__fixtures__/property/buildings.ts`
+- Create: `app/types/property.ts`, `server/domains/property/rules.ts`, `tests/__fixtures__/property/buildings.ts`
 - Test: `tests/server/property/rules.test.ts`
 
 **Interfaces:**
@@ -210,13 +210,13 @@ Nhánh: `feat/mm-04a-property` từ `develop`, sau khi PR 01 đã merge. **Đi�
 ### Task 8: Facade Property và endpoint summary
 
 **Files:**
-- Create: `server/modules/property/index.ts`, `server/modules/property/flags.ts`, `server/api/buildings/[id]/summary.get.ts`
+- Create: `server/domains/property/index.ts`, `server/domains/property/flags.ts`, `server/api/buildings/[id]/summary.get.ts`
 - Modify: `server/api/buildings/index.get.ts`, `server/api/buildings/[id].get.ts`, `server/api/rooms/index.get.ts`, `server/api/rooms/[id].get.ts` (gọi facade thay cho service), `nuxt.config.ts` (`runtimeConfig.public.propertySummaryV2`)
 - Test: `tests/server/property/summary.test.ts`
 
 **Interfaces:**
 - Consumes: `computeOccupancy` từ Task 7; `BuildingService.get`/`list`, `RoomService.list`/`get`; `RoomRepository.listByBuilding(event, buildingId)` (repository này đã loại phòng `archived`); `vietnamDateISO` từ `server/utils/date.ts`.
-- Produces, trong `server/modules/property/index.ts`:
+- Produces, trong `server/domains/property/index.ts`:
   - `listBuildings = BuildingService.list`, `getBuilding = BuildingService.get`, `listRooms = RoomService.list`, `getRoom = RoomService.get`. Đây là các hàm chuyển tiếp, giữ nguyên chữ ký.
   - `getBuildingSummary(event: H3Event, user: AuthUser, input: { buildingIdentifier: string }): Promise<BuildingSummary>`
   - Re-export `computeOccupancy` và `sumOccupancy`.
@@ -249,7 +249,7 @@ Nhánh: `feat/mm-04a-property` từ `develop`, sau khi PR 01 đã merge. **Đi�
 - Test: `tests/server/dashboard/occupancy-parity.test.ts`
 
 **Interfaces:**
-- Consumes: `computeOccupancy` và `propertySummaryV2Enabled` từ `server/modules/property` (import entry công khai, không import `rules.ts` trực tiếp).
+- Consumes: `computeOccupancy` và `propertySummaryV2Enabled` từ `server/domains/property` (import entry công khai, không import `rules.ts` trực tiếp).
 - Produces: kết quả của `DashboardRepository.getSummary` có thêm `rooms: Array<{ building_id: string, status: string }>` lấy từ `snapshot.rooms`, nằm cạnh `summary` và `generatedAt`. Các bộ đếm cũ trong repository giữ nguyên, làm đường quay lui. Nhờ vậy cache 20 giây vẫn giữ một snapshot.
 - `DashboardService.getSummary`, khi cờ bật:
   - Thay `summary.rooms` và mọi `buildingBreakdown[i].rooms` bằng `{ total, available, occupied, maintenance }` lấy từ `computeOccupancy`, nhóm theo `building_id`. Kiểu `BuildingRoomStats` giữ nguyên, nên UI không đổi.

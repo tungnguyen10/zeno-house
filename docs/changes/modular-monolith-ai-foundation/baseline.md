@@ -59,7 +59,7 @@ Lệnh: `npm run check:boundaries -- --report`. Đầu ra nguyên văn:
 | Chu trình cấp module | 1 (một nhóm liên thông mạnh gồm cả 11 module) |
 | Mục baseline | 179: 178 `deep-import`, 1 `cycle`, 0 `unowned`, 0 `unresolved`; mọi mục `owner: "TBD"`, `removeBy: "MM-09"` |
 
-Giới hạn: chưa module nào có `server/modules/<tên>/index.ts`, nên cột "public" đều là 0. Auto-import của
+Giới hạn: chưa module nào có `server/domains/<tên>/index.ts`, nên cột "public" đều là 0. Auto-import của
 Nitro/Nuxt chỉ trỏ vào `shared` nên không tạo cạnh liên module. Browser code chỉ gọi Supabase cho auth
 (`app/middleware/auth.global.ts`, `app/composables/auth/useAuth.ts`), không gọi bảng nghiệp vụ.
 
@@ -349,8 +349,8 @@ Phạm vi: các thành phần trong ba use case ở §2. "Wrap" là đặt sau �
 | 21 | `server/api/buildings/[id]/rooms/[room].get.ts` | Building Detail | Keep | |
 | 22 | Endpoint readiness, contract-profile, building-services | Building Detail | Keep | |
 | 23 | `assertBuildingScope`, `getVisibleBuildingIds` | Building Detail | Keep | shared |
-| 24 | `server/modules/property/index.ts` | Building Detail, Dashboard | New | |
-| 25 | `server/modules/property/rules.ts` (`computeOccupancy`, `sumOccupancy`) | Building Detail, Dashboard | New | |
+| 24 | `server/domains/property/index.ts` | Building Detail, Dashboard | New | |
+| 25 | `server/domains/property/rules.ts` (`computeOccupancy`, `sumOccupancy`) | Building Detail, Dashboard | New | |
 | 26 | Use case `getBuildingSummary` | Building Detail | New | |
 | 27 | `GET /api/buildings/[id]/summary` | Building Detail | New | |
 | 28 | Composable summary | Building Detail | New | |

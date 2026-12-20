@@ -1,4 +1,4 @@
-import { listBuildings } from '../../modules/property'
+import { listBuildings } from '../../domains/property'
 import { buildingListQuerySchema } from '~/utils/validators/buildings'
 
 export default defineEventHandler(async (event) => {
