@@ -3,6 +3,7 @@ import type { RoomStatus } from '~/types/rooms'
 export interface PropertyFixtureRoom {
   id: string
   building_id: string
+  room_number: string
   status: RoomStatus
 }
 
@@ -17,10 +18,11 @@ function buildRooms(
   counts: { occupied: number, available: number, maintenance: number },
 ): PropertyFixtureRoom[] {
   const rooms: PropertyFixtureRoom[] = []
+  let roomNumber = 101
   const statuses: RoomStatus[] = ['occupied', 'available', 'maintenance']
   for (const status of statuses) {
     for (let i = 1; i <= counts[status as keyof typeof counts]; i++) {
-      rooms.push({ id: `${buildingId}-${status}-${i}`, building_id: buildingId, status })
+      rooms.push({ id: `${buildingId}-${status}-${i}`, building_id: buildingId, room_number: String(roomNumber++), status })
     }
   }
   return rooms
@@ -44,7 +46,7 @@ export function withArchived(rooms: PropertyFixtureRoom[], n: number): PropertyF
   const buildingId = rooms[0]?.building_id ?? 'building-unknown'
   const archived: PropertyFixtureRoom[] = []
   for (let i = 1; i <= n; i++) {
-    archived.push({ id: `${buildingId}-archived-${i}`, building_id: buildingId, status: 'archived' })
+    archived.push({ id: `${buildingId}-archived-${i}`, building_id: buildingId, room_number: `A${i}`, status: 'archived' })
   }
   return [...rooms, ...archived]
 }

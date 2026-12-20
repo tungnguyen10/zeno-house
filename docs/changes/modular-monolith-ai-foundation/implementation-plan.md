@@ -688,7 +688,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - `toInvoiceBrowseRows(filter?: { status?: 'overdue', today?: string })`: trả dòng dạng `invoice_browse_rows` mà `mapInvoiceBrowseRow` đọc được; `status: 'overdue'` lọc theo đúng điều kiện hiện tại của repository (`issued`, `overdue_date < today`, `balance > 0`).
 - `scale.ts`: `buildScaleFixture(size: 'S' | 'M' | 'L')` trả `{ snapshot, browseRows, counts: { buildings, rooms, invoices } }`; số tòa/phòng/hóa đơn theo brief §8.3 (S 5/100/2.400, M 20/500/12.000, L 50/1.500/36.000); sinh tất định từ chỉ số vòng lặp, không `Math.random`, không `Date.now`.
 
-- [ ] **Step 1: Viết test thất bại** `finance-fixture.test.ts`:
+- [x] **Step 1: Viết test thất bại** `finance-fixture.test.ts`:
   - `matches the canonical totals of brief §5.3`: cộng từ `biFinanceFixture.invoices` (bỏ `void`) ra đúng `issuedVnd`, `collectedVnd`, `outstandingVnd`; tỷ lệ làm tròn 4 chữ số bằng `0.8724`.
   - `has six unpaid invoices of which three are overdue on 19/12/2026`: lọc `balance_amount > 0` ra 6; thêm `overdue_date < BI_AS_OF` ra 3, tổng 9.500.000.
   - `matches each building row`: từng tòa khớp đã thu, còn thu, quá hạn của bảng brief §5.3.
@@ -698,10 +698,10 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - `toInvoiceBrowseRows({ status: 'overdue', today: BI_AS_OF })` trả 3 dòng.
   - `buildScaleFixture` trả đúng `counts` cho S, M, L, và hai lần gọi cùng cỡ cho kết quả `toEqual` nhau.
   - `contains no real-looking personal data`: mọi `tenant_name` khớp `/^Người thuê mẫu \d{2}$/`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/property/finance-fixture.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
-- [ ] **Step 3:** Cài đặt fixture và bộ sinh. Thêm mục "Fixture BI" vào `tests/__fixtures__/README.md`: nguồn brief §5.3, ngày chuẩn, PR 05/07 dùng lại, cấm sửa số chuẩn mà không sửa brief.
-- [ ] **Step 4:** Chạy `npx vitest run tests/server/property`. Kết quả mong đợi: PASS, test occupancy cũ không đổi.
-- [ ] **Step 5:** Commit với message `test(fixtures): deterministic BI finance fixture and S/M/L generator`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/property/finance-fixture.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt fixture và bộ sinh. Thêm mục "Fixture BI" vào `tests/__fixtures__/README.md`: nguồn brief §5.3, ngày chuẩn, PR 05/07 dùng lại, cấm sửa số chuẩn mà không sửa brief.
+- [x] **Step 4:** Chạy `npx vitest run tests/server/property`. Kết quả mong đợi: PASS, test occupancy cũ không đổi.
+- [x] **Step 5:** Commit với message `test(fixtures): deterministic BI finance fixture and S/M/L generator`.
 
 ### Task 23: Đặc tả Dashboard bằng fixture BI (D1–D4)
 
