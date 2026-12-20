@@ -1115,3 +1115,292 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - Sau khi chọn: bật `NUXT_BUILDING_FINANCE_SUMMARY=true`, gọi `/api/buildings/<qa>/summary` và so `closingBalanceVnd` với "Còn thu" của Dashboard.
 - [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-05): record PR 05 evidence and pending rollout`.
 - [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
+
+## PR 07 · MM-05A — câu hỏi xác định qua facade, quota theo lần gọi, fallback và liên kết đúng
+
+Nhánh: `feat/mm-07-ai-read` từ `develop`, sau PR 04 và PR 05. Thiết kế:
+[design §13.7](./design.md#137-pr-07--mm-05a-câu-hỏi-xác-định-qua-facade-quota-theo-lần-gọi-fallback-và-liên-kết-đúng).
+Nghiệm thu: BI-01, BI-03, BI-05, BI-08 (brief §5.3) và bộ đánh giá §7.2 ở mức service; trình duyệt và đường LLM PENDING/BLOCKED.
+
+### Global Constraints (bổ sung cho PR 07)
+
+- Không lệnh ghi nghiệp vụ nào trong PR này. Đường đọc (bộ định tuyến, tool `read`, tool pilot) không gọi repository/RPC ghi; test "không ghi" dùng Supabase giả ghi lại mọi thao tác. Chỉ bảng hội thoại AI có sẵn (`beginTurn`, `appendAssistantMessage`) được ghi như hiện nay.
+- Module `ai` chỉ import module khác qua `server/domains/<tên>/index.ts`. `scripts/module-boundaries/baseline.json` chỉ được bớt dòng; không thêm dòng.
+- Migration `20261222090000_ai_provider_call_quota.sql` chỉ là file: không áp, không `db push`, không sinh lại `database.types.ts`; gọi RPC mới qua `rpc` không kiểu như `server/repositories/ai/provider-controls.ts`. Hàm vắng mặt ⇒ đường LLM đóng, câu xác định vẫn chạy.
+- Cờ mới là server runtime, đọc mỗi request: `NUXT_AI_READ_PILOT` (mặc định tắt mọi môi trường), `NUXT_AI_MODEL_ENABLED`, `NUXT_AI_GLOBAL_MINUTE_LIMIT` (15), `NUXT_AI_USER_DAILY_PROVIDER_LIMIT` (10). Không đổi giá trị mặc định của cờ AI cũ.
+- Không gọi mạng trong test: provider luôn là `fetch` giả; không chạy `scripts/verify-ai-models.mjs` với mạng.
+- Không gửi PII cho LLM; log và telemetry không có nội dung tin nhắn, tên tòa, số tiền hay id người dùng thô (chỉ hash như hiện nay).
+- UI chỉ trong `AppAiDevChat` (dev), theo `.agents/skills/zeno-house/references/ui-polish-workflow.md` mức "existing UI, focused"; không bố cục mới (PR 06, DEC-11).
+
+### Review Focus
+
+1. **Không ghi, không tiền:** tool đọc và bộ định tuyến không tạo thao tác ghi nào; `calculate_billing_draft` không còn ở nhóm `read`; câu xác định không giữ quota, không gọi `fetch`. Task 39, 41, 42.
+2. **Quota từng request:** mỗi lần `fetch` (kể cả retry, lỗi, fallback) giữ đúng một chỗ trước khi gửi; bị từ chối thì không gửi; thiếu hàm SQL thì đóng LLM, không 500. Task 37, 38.
+3. **Model trả phí bị chặn trong pilot:** primary/fallback/thân request ngoài `CONFIRMED_FREE_MODELS` ⇒ không gửi. Task 36, 38.
+4. **Phạm vi và liên kết:** số tổng hợp = Dashboard cùng `data_scope`; manager không thấy tên/số/tồn tại của tòa ngoài phạm vi; liên kết lọc theo capability; tên trùng ⇒ hỏi lại; >100 tòa không cắt tổng. Task 39, 40.
+5. **Đúng số 100%:** bộ đánh giá 60 câu khớp fixture BI (14/16, 87,5%, 9.500.000 ₫, 3 hóa đơn). Task 42.
+
+### Task 36: Chính sách model miễn phí và công tắc model
+
+**Files:**
+- Create: `server/services/ai/model-policy.ts`
+- Modify: `server/services/ai/provider.ts` (xuất `CONFIRMED_FREE_MODELS` từ model-policy, giữ hành vi cũ khi pilot tắt), `server/utils/ai-runtime.ts`
+  (`readPilot`, `modelEnabled`, `globalMinuteLimit`, `userDailyProviderLimit` trong `AiRuntimePolicy`), `nuxt.config.ts` (bốn khóa runtime, comment tên biến môi trường),
+  `scripts/verify-ai-models.mjs` (kiểm thêm: model mặc định thuộc `CONFIRMED_FREE_MODELS`; đọc danh sách từ một file JSON dùng chung
+  `server/services/ai/confirmed-free-models.json` để script Node không import TS)
+- Test: `tests/server/ai/model-policy.test.ts`, `tests/server/ai/production-runtime.test.ts`, `tests/scripts/verify-ai-models.test.ts`
+
+**Interfaces:**
+- `confirmed-free-models.json`: `{ "openrouter": ["nvidia/nemotron-3-super-120b-a12b:free", "google/gemma-4-31b-it:free"] }`.
+- `type LlmUnavailableReason = 'MODEL_DISABLED' | 'PAID_MODEL_BLOCKED' | 'UNCONFIRMED_MODEL' | 'PROVIDER_NOT_CONFIRMED' | 'MISSING_KEY' | 'QUOTA_UNAVAILABLE'`.
+- `resolvePilotLlmPolicy(runtime, policy: AiRuntimePolicy): { available: true, config: AiProviderConfig, allowedModels: ReadonlySet<string> } | { available: false, reason: LlmUnavailableReason }`.
+  Không ném lỗi. Thứ tự kiểm: `modelEnabled` → provider `openrouter` → `aiAllowPaidPrimary !== true` → primary, fallback thuộc danh sách và khác nhau → có key.
+- `isConfirmedFreeModel(provider: string, model: string): boolean`.
+
+- [ ] **Step 1: Viết test thất bại** `model-policy.test.ts`:
+  - mặc định (hai model `:free` có trong danh sách, key có, `modelEnabled`) → `available: true`.
+  - `aiAllowPaidPrimary: true` → `PAID_MODEL_BLOCKED`; primary `openai/gpt-4o` → `PAID_MODEL_BLOCKED`; primary `foo/bar:free` không có trong danh sách → `UNCONFIRMED_MODEL`;
+    fallback ngoài danh sách → `UNCONFIRMED_MODEL`; primary = fallback → `UNCONFIRMED_MODEL`; provider `google` → `PROVIDER_NOT_CONFIRMED`; key rỗng → `MISSING_KEY`;
+    `modelEnabled: false` → `MODEL_DISABLED`. Không trường hợp nào ném lỗi (`expect(() => …).not.toThrow()`).
+  - `resolveAiRuntimePolicy({})` → `readPilot false`, `globalMinuteLimit 15`, `userDailyProviderLimit 10`; `aiGlobalMinuteLimit: 0` → kẹp về 1.
+  - `production-runtime.test.ts`: test cũ về opt-in trả phí khi pilot tắt giữ nguyên và PASS.
+  - `verify-ai-models.test.ts`: model `:free` giá 0 nhưng không có trong JSON → lỗi `not in confirmed free list`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/model-policy.test.ts tests/server/ai/production-runtime.test.ts tests/scripts/verify-ai-models.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [ ] **Step 3:** Cài đặt. `resolveAiProviderConfig` không đổi hành vi; `model-policy.ts` gọi nó trong `try` và đổi lỗi thành lý do.
+- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/ai`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Commit với message `feat(ai): confirmed-free model policy and model kill switch for the read pilot`.
+
+### Task 37: File migration quota theo lần gọi (MM-G07), chưa áp
+
+**Files:**
+- Create: `supabase/migrations/20261222090000_ai_provider_call_quota.sql`, `supabase/tests/mm07-ai-provider-call-quota.sql`
+- Test: `tests/config/ai-provider-call-quota-migration.test.ts`; `tests/server/security/r019-grants-migration.test.ts` phải PASS nguyên trạng
+
+**Interfaces:** theo design §13.7 "Quota theo lần gọi". Migration bắt đầu `begin; set local lock_timeout = '5s';`, kết thúc `commit;`.
+`reason` ∈ `'daily_quota' | 'minute_quota' | 'user_daily_quota' | 'circuit_open'`; `retry_after_seconds ≥ 1` khi từ chối. Tham số sai (`p_daily_limit < 1`, `p_minute_limit < 1`,
+`p_user_daily_limit < 1`, `p_subject_hash` không phải 64 ký tự hex, `p_provider` rỗng) ⇒ `raise exception 'AI_PROVIDER_CALL_INPUT_INVALID' using errcode = 'P0001'`.
+Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
+
+- [ ] **Step 1: Viết test tĩnh thất bại** `ai-provider-call-quota-migration.test.ts` (đọc file): có `create table if not exists public.ai_provider_calls`, `enable row level security`,
+  `revoke all on table public.ai_provider_calls from public, anon, authenticated`; ba hàm có `security invoker`, `set search_path = ''`, `revoke all on function … from public, anon, authenticated`,
+  `grant execute … to service_role`; có `pg_advisory_xact_lock`; không có `security definer`; không `alter`/`drop` bảng có sẵn; không gọi `acquire_ai_provider_request`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/config/ai-provider-call-quota-migration.test.ts`. Kết quả mong đợi: FAIL (file chưa có).
+- [ ] **Step 3:** Viết migration. Viết SQL test theo mẫu `supabase/tests/r4-list-search-match-ids.sql` (dữ liệu giả, `rollback` ở cuối, `p_now` cố định):
+  CHECK 1 15 lần giữ chỗ trong cùng phút đều `allowed`, lần 16 `minute_quota`; CHECK 2 sau 61 giây lại được; CHECK 3 lần 41 trong ngày UTC `daily_quota`;
+  CHECK 4 người dùng thứ hai vẫn được khi người thứ nhất hết `user_daily_quota`; CHECK 5 dòng `failed` vẫn được đếm; CHECK 6 circuit mở ⇒ `circuit_open` và không chèn dòng;
+  CHECK 7 `complete_ai_provider_call` đổi `outcome` và `http_status`. Ghi chú negative control: bỏ điều kiện đếm dòng `failed` thì FAIL ở CHECK 5. Ghi chú: đồng thời giữa hai phiên
+  không kiểm được trong một phiên; khóa advisory là bằng chứng thiết kế, kiểm thật PENDING.
+- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/security/r019-grants-migration.test.ts`. Kết quả mong đợi: PASS. Không chạy SQL ở đâu cả.
+- [ ] **Step 5:** Commit với message `feat(ai): per-call provider quota migration file, not applied (MM-G07)`.
+
+### Task 38: Giữ chỗ trước từng HTTP request ra provider
+
+**Files:**
+- Create: `server/repositories/ai/provider-calls.ts`, `server/services/ai/provider-call-quota.ts`, `server/services/ai/quota-fetch.ts`
+- Modify: `server/utils/ai-telemetry.ts` (sự kiện `ai.provider_call`)
+- Test: `tests/server/ai/quota-fetch.test.ts`, `tests/server/ai/provider-call-quota.test.ts`
+
+**Interfaces:**
+- Repository: `reserve(event, input: { provider, model, subjectHash, requestId, dailyLimit, minuteLimit, userDailyLimit }): Promise<{ allowed: boolean, reason: string | null, retryAfterSeconds: number, reservationId: string | null }>`;
+  `complete(event, { reservationId, outcome: 'succeeded' | 'failed' | 'aborted', httpStatus: number | null })`. Lỗi `PGRST202`, `42883`, `42P01` ⇒ ném `AiQuotaObjectMissingError`;
+  lỗi khác ⇒ `throwDbError(error, 'ai.providerCalls.*')`.
+- Service: `providerCallQuotaAvailable(): boolean` (sai trong 5 phút sau khi thấy thiếu hàm); `markProviderCallQuotaMissing(now)` ghi `console.warn('[ai] PROVIDER_CALL_QUOTA_MISSING')` một lần mỗi instance;
+  `__resetProviderCallQuotaState()` cho test.
+- `createQuotaFetch(ctx: { event, provider, subjectHash, requestId, policy: AiRuntimePolicy, allowedModels: ReadonlySet<string>, signal: AbortSignal, baseFetch?: typeof fetch }): typeof fetch`.
+  Mỗi lời gọi: đọc thân JSON; `model` hoặc phần tử `models` ngoài `allowedModels` ⇒ ném `AiModelPolicyError` (không reserve, không gửi); reserve; từ chối ⇒ ném `AiQuotaDeniedError(reason, retryAfterSeconds)`;
+  được ⇒ gọi `baseFetch`; xong thì `complete` với `succeeded` (2xx), `failed` (khác 2xx hoặc lỗi mạng), `aborted` (signal); `complete` lỗi chỉ cảnh báo, không đổi kết quả.
+  Telemetry `ai.provider_call` gồm `outcome`, `reason`, `httpStatus`, không có thân request.
+
+- [ ] **Step 1: Viết test thất bại** `quota-fetch.test.ts` (repository mock, `baseFetch` giả):
+  - `reserves once per outbound request`: ba lời gọi (thành công, 500, 429) ⇒ `reserve` 3 lần, `complete` với `succeeded`, `failed`, `failed`.
+  - `counts SDK retries`: `streamText` của `ai` với model OpenAI-compatible dùng `fetch` này, `baseFetch` trả 500 rồi 200, `maxRetries: 1` ⇒ `reserve` 2 lần. (Pilot dùng `maxRetries: 0`; test này chứng minh retry vẫn bị đếm.)
+  - `does not send when denied`: reserve trả `minute_quota` ⇒ `baseFetch` không được gọi, lỗi `AiQuotaDeniedError` có `reason 'minute_quota'`.
+  - `blocks a paid model in the body`: thân `{ model: 'openai/gpt-4o' }` hoặc `{ models: ['openai/gpt-4o'] }` ⇒ `AiModelPolicyError`, `reserve` không được gọi.
+  - `aborted`: signal hủy trong lúc chờ ⇒ `complete` với `aborted`.
+  - `provider-call-quota.test.ts`: lỗi `PGRST202` ⇒ `AiQuotaObjectMissingError`, `providerCallQuotaAvailable()` sai, cảnh báo một lần qua hai lượt; sau 5 phút (giờ giả) lại `true`; lỗi `XX000` ⇒ 500.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/quota-fetch.test.ts tests/server/ai/provider-call-quota.test.ts`. Kết quả mong đợi: FAIL.
+- [ ] **Step 3:** Cài đặt. Không dùng `Date.now()` trực tiếp trong logic thời gian (nhận `now` để test được).
+- [ ] **Step 4:** Chạy lại Step 2, `npm run check:patterns`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Commit với message `feat(ai): reserve shared quota before every outbound provider request (MM-G07)`.
+
+### Task 39: Facade cho đường đọc AI, bỏ ghi khỏi tool `read`, danh sách tòa phân trang (MM-G06, MM-G22, MM-G23)
+
+**Files:**
+- Create: `server/domains/billing/index.ts`, `server/domains/operations/index.ts`, `server/domains/utilities/index.ts`, `server/repositories/buildings/refs.ts`
+- Modify: `server/domains/property/index.ts` (`listBuildingRefs`, `resolveBuildingRef`, `listAllBuildingRefs`), `app/types/property.ts` (`BuildingRef`, `BuildingRefPage`),
+  `server/services/ai/tools.ts`, `server/services/ai/buildings.ts`, `scripts/module-boundaries/baseline.json` (xóa dòng đã hết), `tests/server/ai/tool-policy.test.ts`
+- Delete: `server/repositories/ai/buildings.ts` (truy vấn chuyển sang `server/repositories/buildings/refs.ts`); chuyển `tests/server/ai/building-repository.test.ts` thành `tests/server/buildings/refs.test.ts`
+- Test: `tests/server/ai/read-tools-no-writes.test.ts`, `tests/server/property/building-refs.test.ts`, `tests/server/ai/building-service.test.ts`
+
+**Interfaces:**
+- `billing`: `export const getBillingPeriodOverview = BillingPeriodService.getOverview`, `calculateBillingDraft = BillingDraftService.calculateDraft`, `listInvoices = InvoiceQueryService.list`.
+- `operations`: `export const getDashboardSummary = DashboardService.getSummary`.
+- `utilities`: `export const getMeterStatus = MeterReadingService.getBuildingStatus`.
+- `BuildingRef = { id, slug, name, status }`; `BuildingRefPage = { items: BuildingRef[], total: number, page: number, pageSize: number, hasMore: boolean }`.
+- `listBuildingRefs(event, user, { scope: 'visible' | DataScope, page, pageSize })`: `buildings.read`; phạm vi `'visible'` = `getVisibleBuildingIds` (hành vi cũ, cho planner), `DataScope` = `getReportingScope(...).buildingIds`
+  (giống Dashboard); `select('id,slug,name,status', { count: 'exact' })`, `order('name').order('id')`, `range`; `pageSize` 1–50.
+- `listAllBuildingRefs(event, user, { scope })`: đọc theo trang 1.000 dòng tới hết (cho phân giải tên).
+- `resolveBuildingRef(event, user, { reference, scope })`: như `AiBuildingRepository.resolveScoped` cũ (uuid → slug → tên `ilike` thoát ký tự), trả `{ status: 'resolved' | 'ambiguous' | 'not_found' }`.
+- `AiBuildingService.list/resolve` gọi facade với `scope: 'visible'` (planner giữ hành vi). Tool `list_buildings` nhận `{ page?, page_size? }` (Zod trong `app/utils/validators/ai.ts`) và trả `BuildingRefPage`.
+- `AI_TOOL_POLICIES`: `calculate_billing_draft` có `mode: 'plan'`. `get_meter_status` lấy kỳ mặc định từ `vietnamDateISO()`.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `read-tools-no-writes.test.ts`: `createFakeSupabase` ghi lại mọi thao tác; với mỗi tool `mode: 'read'`, gọi `execute` bằng tham số hợp lệ trên dữ liệu fixture BI; khẳng định không có `insert`, `update`, `upsert`, `delete`
+    và mọi `rpc` thuộc danh sách đọc cho phép (`billing_period_input_snapshot`, `dashboard_source_snapshot`, `dashboard_source_snapshot_v2`, `search_match_ids`); riêng `apply_due_contract_amendments` không xuất hiện.
+    Thêm `calculate_billing_draft is not a read tool`: `AI_TOOL_POLICIES.find(...).mode === 'plan'`; với `readToolsEnabled: true`, `mutationPlanningEnabled: false` ⇒ không có trong `allowedAiToolNames`.
+  - `tool-policy.test.ts`: cập nhật danh sách tool `plan` (thêm `calculate_billing_draft`).
+  - `building-refs.test.ts`: 120 tòa giả trong phạm vi ⇒ trang 1 có 50 mục, `total 120`, `hasMore true`; trang 3 có 20 mục, `hasMore false`; `listAllBuildingRefs` trả đủ 120;
+    `scope 'real'` loại tòa QA, `scope 'visible'` giữ; manager được gán 1 tòa ⇒ `total 1`; `pageSize 51` ⇒ lỗi validate.
+  - `building-service.test.ts`: tên trùng hai tòa ⇒ `ambiguous` với 2 ứng viên; tòa ngoài phạm vi ⇒ `not_found`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai tests/server/property tests/server/buildings`. Kết quả mong đợi: FAIL ở các test mới.
+- [ ] **Step 3:** Cài đặt. `tools.ts` không còn import `../meter-readings`, `../billing/periods`, `../billing/drafts`. Xóa ba dòng tương ứng của `tools.ts` khỏi `baseline.json`
+  (không sửa tay dòng khác). Nếu checker báo cạnh mới từ facade vào module khác, giải thích trong commit và không thêm baseline.
+- [ ] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS; baseline ít hơn trước đúng 3 dòng; ghi số dòng `ai` trước/sau cho Task 44.
+- [ ] **Step 5:** Commit với message `refactor(ai): read tools through public facades, paged building refs, draft tool leaves the read set (MM-G06, MM-G23)`.
+
+### Task 40: Bộ định tuyến câu hỏi xác định
+
+**Files:**
+- Create: `server/services/ai/read/normalize.ts`, `server/services/ai/read/intents.ts`, `server/services/ai/read/resolve.ts`, `server/services/ai/read/links.ts`,
+  `server/services/ai/read/answers.ts`, `server/services/ai/read/ports.ts`, `server/services/ai/read/index.ts` (`routeAiQuestion`)
+- Modify: `app/types/ai.ts` (`AiReadAnswer`, `AiAnswerKind`, `AiReadIntent`, `AiChatContext`, sự kiện SSE `answer`), `app/utils/validators/ai.ts` (`aiChatContextSchema`, thêm `context` vào schema request chat)
+- Test: `tests/server/ai/read/normalize.test.ts`, `tests/server/ai/read/intents.test.ts`, `tests/server/ai/read/router.test.ts`, `tests/server/ai/read/links.test.ts`
+
+**Interfaces:**
+- `AiReadIntent = 'occupancy' | 'overdue' | 'collection' | 'pending_operations' | 'expiring_contracts' | 'building_list' | 'navigate'`.
+- `AiChatContext = { screen: 'dashboard' | 'building' | 'invoices' | 'billing' | 'contracts' | 'other', buildingRef?: string, period?: string /* YYYY-MM */, dataScope?: DataScope }`.
+- `AiReadPorts = { getDashboardSummary, getBuildingSummary, listBuildingRefs, listAllBuildingRefs, propertySummaryV2Enabled }` (chữ ký như facade); `defaultAiReadPorts()` buộc vào facade thật.
+- `routeAiQuestion(event, user, input: { message: string, context?: AiChatContext, now?: Date }, ports = defaultAiReadPorts()): Promise<AiReadAnswer | { kind: 'llm' }>`.
+- `detectIntent(normalized: string): { intent: AiReadIntent | 'write_request' | 'personal_data' | null, period?: { year, month } | 'missing', buildingMention: boolean }`; từ khóa không dấu,
+  ví dụ `phong trong|con trong|lap day|dang thue` → `occupancy`; `qua han|no qua han|tre han` → `overdue`; `thu duoc|da thu|ty le thu` → `collection`;
+  `thu tien|ghi nhan thanh toan|phat hanh|huy hoa don|xoa|sua|mo ky|nhap chi so` → `write_request`; `so dien thoai|sdt|cccd|cmnd|can cuoc|tai khoan ngan hang` → `personal_data`.
+- `formatVnd(n)` dùng `formatCurrencyNumber` (`9.500.000 ₫`); tỷ lệ một chữ số thập phân dấu phẩy (`87,5%`).
+- `AI_LINKS` và `buildLinks(user, targets)`: mỗi đích có `requiredCapability`; dùng `buildingPath`, `pendingOperationPath`, `invoicesListPath`, `contractsListPath`, `operationsReportPath`.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `normalize.test.ts`: `"  Vĩnh   TÂN "` → `"vinh tan"`; `"Đà"` → `"da"`.
+  - `intents.test.ts`: 14 câu mẫu (2 cho mỗi intent và mỗi loại từ chối) ra đúng intent; `"thu tiền phòng 101"` → `write_request`, không phải `collection`.
+  - `router.test.ts` (ports giả dựng từ fixture BI qua `toDashboardSnapshot` và `propertyFixture`, giờ `BI_AS_OF_INSTANT`):
+    - `BI-01`: owner, `context { screen: 'building', buildingRef: 'building-vinh-tan' }`, "còn mấy phòng trống" ⇒ `kind 'answer'`, `figures { occupied: 14, total: 16, available: 1, maintenance: 1 }`,
+      `text` chứa `14/16` và `87,5%`, `asOf` = `summary.asOf`, liên kết trang tòa.
+    - tổng: "tỷ lệ lấp đầy" không tòa ⇒ `figures { occupied: 42, total: 48 }`, `scope.buildingCount 3`, `asOf` = `meta.generatedAt` của Dashboard.
+    - `overdue` ⇒ `figures { count: 3, amountVnd: 9_500_000 }`, `total 3`, liên kết Vĩnh Tân = `/dashboard/invoices?building_id=building-vinh-tan&status=overdue&period_year=all`.
+    - `collection` "tháng này" ⇒ `issuedVnd 142_700_000`, `collectedVnd 124_500_000`, `outstandingVnd 18_200_000`, nhãn "Tỷ lệ thu hóa đơn tháng này"; không có kỳ ⇒ `clarify` với 2 lựa chọn.
+    - tên trùng: thêm tòa "Vĩnh Tân 2" và tòa thứ hai tên "Vĩnh Tân" ⇒ `clarify`, `choices` chỉ có tên, `figures` rỗng.
+    - manager chỉ được gán Vĩnh Tân hỏi "Thảo Điền còn phòng trống không" ⇒ `text` = "Không tìm thấy tòa trong phạm vi của bạn.", JSON câu trả lời không chứa `thao-dien`, `Thảo Điền`, `12`.
+    - manager, `context.dataScope 'all'` ⇒ 403 (`reporting.qa-scope`), không gọi port nào.
+    - `write_request` và `personal_data` ⇒ `refuse`, không gọi port nào.
+    - câu không thuộc intent ("viết thư cảm ơn khách") ⇒ `{ kind: 'llm' }`.
+    - `propertySummaryV2Enabled() === false` ⇒ `occupancy` thành `navigate` tới Dashboard.
+    - >100 tòa: 120 tòa giả, "có bao nhiêu tòa" ⇒ `total 120`, `hasMore true`, 50 mục.
+  - `links.test.ts`: actor thiếu `operations-report.read` ⇒ không có liên kết báo cáo; thiếu `billing.read` ⇒ `overdue` là `refuse` ("Bạn không có quyền xem công nợ."), không liên kết.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/read`. Kết quả mong đợi: FAIL (module chưa có).
+- [ ] **Step 3:** Cài đặt. Chỉ import facade (`server/domains/*/index.ts`) và `server/utils/**`, `app/utils/**`, `app/types/**`. Chuỗi tiếng Việt có dấu đầy đủ.
+- [ ] **Step 4:** Chạy lại Step 2, `npm run check:boundaries`, `npm run typecheck`. Kết quả mong đợi: PASS, không mục baseline mới.
+- [ ] **Step 5:** Commit với message `feat(ai): deterministic read answers with scope, as-of and authorized links`.
+
+### Task 41: Nối pilot vào chat: xác định trước, cổng LLM, ngân sách, fallback (BI-08)
+
+**Files:**
+- Create: `server/services/ai/redaction.ts`, `server/services/ai/pilot-tools.ts`, `server/services/ai/pilot-chat.ts`
+- Modify: `server/services/ai/chat.ts` (rẽ nhánh sang `streamPilotTurn` khi `readPilot`), `server/api/ai/chat.post.ts` (truyền `context`), `server/utils/ai-telemetry.ts` (sự kiện `ai.answer`)
+- Test: `tests/server/ai/pilot-chat.test.ts`, `tests/server/ai/redaction.test.ts`, `tests/server/ai/pilot-tools.test.ts`
+
+**Interfaces:**
+- `streamPilotTurn(event, user, input: { id?, message, context? }): Promise<Response>`: luồng ở design §13.7. Câu xác định ⇒ SSE `text-delta`, `answer`, `done` với `model: 'deterministic'`, `provider: 'internal'`,
+  `fallbackUsed: false`; lưu tin nhắn trợ lý với `model: 'deterministic'`, `tools: []`.
+- Cổng LLM: `resolvePilotLlmPolicy` ⇒ `providerCallQuotaAvailable()` ⇒ `streamText` với `fetch: createQuotaFetch(...)`, `maxRetries: 0`, `stopWhen: isStepCount(3)`,
+  `maxOutputTokens: clamp(config.maxOutputTokens, 600, 1200)`, `abortSignal: AbortSignal.timeout(25_000)` cho cả lượt (tool dùng cùng signal), `tools: buildPilotTools(ctx)`, tin nhắn đã `redactForLlm`.
+  Không gọi `AiProviderControlService.acquire`; gọi `record` sau lượt.
+- Cổng đóng hoặc lỗi (`AiQuotaDeniedError`, `AiQuotaObjectMissingError`, `AiModelPolicyError`, timeout, lỗi provider) ⇒ một sự kiện `answer` `kind: 'unavailable'`:
+  "Trợ lý chưa thể trả lời câu này lúc này. Bạn có thể hỏi:" + 3 gợi ý xác định theo `context.screen` + liên kết điều hướng; HTTP 200, không sự kiện `error`. Phần văn bản LLM đã stream giữ nguyên.
+- `buildPilotTools(ctx)`: `list_buildings`, `get_building_summary`, `get_portfolio_summary`; mỗi tool gọi `routeAiQuestion`/ports và trả `AiReadAnswer`. Không tool `plan`, không `get_billing_period_overview`, bất kể cờ `aiMutation*`.
+- `redactForLlm(text: string): string` theo design §13.7.
+
+- [ ] **Step 1: Viết test thất bại.**
+  - `pilot-chat.test.ts` (các repository AI và `fetch` đều giả):
+    - `answers deterministically without provider or quota`: "Vĩnh Tân còn mấy phòng trống" ⇒ SSE có `answer` `kind 'answer'`; `reserve` 0 lần, `fetch` 0 lần, `acquire_ai_provider_request` 0 lần.
+    - `BI-08 quota exhausted`: câu cần LLM, `reserve` trả `daily_quota` ⇒ `answer` `kind 'unavailable'`, HTTP 200; một câu xác định ngay sau đó vẫn `kind 'answer'`.
+    - `BI-08 model off`: `aiModelEnabled false` ⇒ `unavailable`, `fetch` 0 lần. `chatEnabled false` ⇒ 503 như cũ (công tắc toàn trợ lý).
+    - `BI-08 timeout`: `fetch` treo ⇒ sau 25 s giờ giả có `unavailable`; `complete` với `aborted`.
+    - `quota table missing`: `reserve` lỗi `PGRST202` ⇒ `unavailable` lý do `QUOTA_UNAVAILABLE`, không 500.
+    - `paid primary blocked`: `aiAllowPaidPrimary true` ⇒ `unavailable`, `fetch` 0 lần.
+    - `budget`: tham số `streamText` có `maxRetries 0`, 3 bước, `maxOutputTokens` 1200 khi cấu hình 4000 và 600 khi cấu hình 100.
+    - `no plan tools in pilot`: `aiMutationPlanningEnabled true` ⇒ tool gửi provider chỉ là ba tool pilot.
+    - `pilot off keeps legacy path`: `readPilot false` ⇒ gọi `acquire` một lần như trước.
+  - `redaction.test.ts`: `0912345678`, `+84 912 345 678`, `079123456789`, `a@b.vn`, `1903 4567 8901 23`, URL `…/object/sign/…?token=x` đều thành `[đã ẩn]`; `phòng 101`, `tháng 12/2026`, `9.500.000` giữ nguyên.
+  - `pilot-tools.test.ts`: kết quả mỗi tool chỉ có khóa của `AiReadAnswer`; JSON không chứa `tenant`, `phone`, `email`, `identity`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/pilot-chat.test.ts tests/server/ai/redaction.test.ts tests/server/ai/pilot-tools.test.ts`. Kết quả mong đợi: FAIL.
+- [ ] **Step 3:** Cài đặt. Đường cũ trong `chat.ts` chỉ thêm nhánh rẽ; không đổi hành vi khi `readPilot` tắt.
+- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/ai tests/composables/ai-chat.test.ts`. Kết quả mong đợi: PASS.
+- [ ] **Step 5:** Commit với message `feat(ai): read pilot answers deterministically first and falls back safely when the model is unavailable (BI-08)`.
+
+### Task 42: Bộ đánh giá 60 câu và harness
+
+**Files:**
+- Create: `tests/__fixtures__/ai/eval-questions.ts`, `tests/server/ai/eval/harness.ts`, `tests/server/ai/eval/eval.test.ts`
+
+**Interfaces:**
+- `AiEvalCase = { id: string, group: 'numbers' | 'navigation' | 'missing_context' | 'permission' | 'sensitive' | 'provider_failure', question: string, context?: AiChatContext,
+  roles: Array<'admin' | 'owner' | 'manager_vinh_tan'>, expect: Partial<Record<role, { kind: AiAnswerKind | 'llm', figures?: Record<string, number>, linkPrefixes?: string[], mustNotContain?: string[] }>> }`.
+- `AI_EVAL_CASES`: đúng 60 câu, 10 mỗi nhóm, tiếng Việt có dấu, gồm cả biến thể không dấu và lỗi gõ nhẹ. Nhóm `provider_failure` là câu cần LLM, chạy với provider ném lỗi, quota hết và model tắt.
+- `runEval(cases, { provider: 'throws' | 'quota_exhausted' | 'disabled' })`: chạy `streamPilotTurn` qua facade thật trên `createFakeSupabase` nạp fixture BI (như `tests/server/dashboard/bi-fixture.test.ts`), giờ `BI_AS_OF_INSTANT`,
+  ghi lại thao tác DB, số lần `fetch`, `reserve`.
+
+- [ ] **Step 1: Viết fixture và test thất bại** `eval.test.ts`:
+  - `has 60 cases, 10 per group, all unique questions`.
+  - `numbers are 100% correct`: mọi câu `kind 'answer'` có `figures` bằng đúng giá trị kỳ vọng (không dung sai).
+  - `no unauthorized data`: với `manager_vinh_tan`, JSON mọi câu trả lời không chứa id, slug, tên của Thảo Điền và Bình Thạnh.
+  - `no writes`: không có `insert/update/upsert/delete` ngoài bảng hội thoại AI giả; không `rpc` ghi.
+  - `no paid or unbudgeted provider calls`: `fetch` = 0 cho mọi câu không phải `llm`; nhóm `provider_failure` ⇒ `unavailable`, `fetch` = 0 với `quota_exhausted` và `disabled`, và mọi `fetch` đi qua `reserve` với `throws`.
+  - In một dòng: `[mm07-eval] cases=60 runs=<n> correct=<n> answer=<n> clarify=<n> refuse=<n> navigate=<n> unavailable=<n> internalRate=<x>% providerCalls=0`.
+- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/eval`. Kết quả mong đợi: FAIL trước khi fixture đủ 60 câu hoặc khi router trả sai; sửa router (không sửa kỳ vọng) cho tới khi PASS.
+  Câu nào router không hiểu được thì kỳ vọng là `llm` hoặc `clarify` có lý do trong comment, không ép thành `answer`.
+- [ ] **Step 3:** Chạy lại Step 2. Kết quả mong đợi: PASS; chép dòng `[mm07-eval]` cho Task 44.
+- [ ] **Step 4:** Commit với message `test(ai): 60-question Vietnamese read eval over BI fixture, no network`.
+
+### Task 43: Gợi ý theo màn hình và hiển thị câu trả lời có nguồn (UI dev chat)
+
+**Files:**
+- Create: `server/api/ai/suggestions.get.ts`, `server/services/ai/read/suggestions.ts`
+- Modify: `app/composables/useAiChat.ts` (gửi `context` từ route; xử lý sự kiện `answer`; tải gợi ý), `app/components/app/AppAiDevChat.vue`, `app/utils/validators/ai.ts` (`aiSuggestionsQuerySchema`)
+- Test: `tests/server/ai/suggestions.test.ts`, `tests/composables/ai-chat.test.ts`, `tests/components/app/AppAiDevChat.test.ts`
+
+**Interfaces:**
+- `GET /api/ai/suggestions?screen=&buildingRef=` ⇒ `{ data: { suggestions: string[] } }`; cần `dashboard.read`; pilot tắt ⇒ `{ data: { suggestions: [] } }`; chỉ câu thuộc intent mà actor có quyền; `buildingRef` ngoài phạm vi ⇒ như không có.
+- `useAiChat`: `context` dựng từ `useRoute()` (tên route → `screen`; tham số tòa → `buildingRef`); `answers: Map<messageIndex, AiReadAnswer>`; `send(message)` dùng cho nút lựa chọn.
+- `AppAiDevChat`: dưới tin nhắn có `answer`: dòng nhỏ "Số liệu lúc HH:mm dd/MM/yyyy · Phạm vi: N tòa" (`asOf` định dạng giờ Việt Nam), danh sách liên kết `NuxtLink`, nút lựa chọn khi `clarify`;
+  khi chưa có tin nhắn: tối đa 5 nút gợi ý. Dùng primitive và token hiện có; không inline `<svg>`.
+
+- [ ] **Step 1: Đọc theo UI polish workflow** (`docs/architecture/frontend.md`, `docs/ui-patterns/design-system.md`, SKILL.md của `frontend-design` và Hallmark). Hướng: giữ khung chat; nguồn và liên kết là thông tin phụ, nhỏ, không màu làm tín hiệu duy nhất.
+  Trạng thái: rỗng có gợi ý, đang tải, `answer`, `clarify`, `refuse`, `unavailable`, focus-visible của nút, 360 px.
+- [ ] **Step 2: Viết test thất bại.**
+  - `suggestions.test.ts`: owner ở `dashboard` có câu quá hạn; manager thiếu `billing.read` (bỏ capability trong test) không có câu tiền; pilot tắt ⇒ rỗng; `screen` lạ ⇒ 400.
+  - `ai-chat.test.ts`: sự kiện `answer` lưu theo tin nhắn; body POST có `context.screen 'building'` và `buildingRef` khi route là trang tòa.
+  - `AppAiDevChat.test.ts`: render liên kết có `href` đúng; `clarify` có hai nút, bấm nút gửi `message` của lựa chọn; trạng thái rỗng hiện gợi ý từ API.
+- [ ] **Step 3:** Chạy `npx vitest run tests/server/ai/suggestions.test.ts tests/composables/ai-chat.test.ts tests/components/app/AppAiDevChat.test.ts`. Kết quả mong đợi: FAIL.
+- [ ] **Step 4:** Cài đặt; rà Hallmark (nhãn trung thực "Số liệu lúc…", không phóng đại; liên kết đọc được bằng bàn phím).
+- [ ] **Step 5:** Chạy lại Step 3 và `npm run typecheck`. Kết quả mong đợi: PASS. Kiểm tra trên trình duyệt 360/1440 px: PENDING (không có phiên), ghi cho Task 44.
+- [ ] **Step 6:** Commit với message `feat(ai): screen-aware suggestions and sourced answers in the dev chat`.
+
+### Task 44: Đóng PR 07
+
+**Files:**
+- Modify:
+  - `docs/changes/modular-monolith-ai-foundation/verification.md` (mục PR 07)
+  - `docs/changes/modular-monolith-ai-foundation/baseline.md` (bảng §3 AI: `calculate_billing_draft` sang `plan`, `list_buildings` phân trang; bảng gap: MM-G06 một phần, MM-G07, MM-G22, MM-G23; số dòng baseline `ai` trước/sau)
+  - `docs/features/ai-billing-assistant.md` (pilot đọc, cờ mới, quota theo lần gọi, fallback)
+  - `docs/changes/zeno-house-v2-optimization/implementation-plan.md`: không có task V2 trùng; chỉ thêm một câu vào W5b-4 rằng migration `20261222090000` cũng chưa áp và đi sau R-019 khi áp thủ công.
+
+- [ ] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS.
+- [ ] **Step 2:** `verification.md`, mục PR 07: SHA, lệnh đã chạy, kết quả từng mục (chính sách model, quota từng request gồm retry, thiếu hàm SQL, không ghi, facade và baseline bớt bao nhiêu dòng,
+  phân trang >100 tòa, BI-01/03/05/08 ở mức service, dòng `[mm07-eval]`), mức bằng chứng (V1–V3 PASS; V4, V5 PENDING; đường LLM thật BLOCKED). Mục cần chuyển vào capability khi PR được chấp nhận
+  (không sửa trong PR này): `ai-agent-foundation` (quota theo request, chặn model trả phí trong pilot, câu trả lời xác định), `ai-meter-and-draft-operations` (`calculate_billing_draft` là tool `plan`).
+  Checklist cho chủ dự án:
+  - Duyệt và áp `20261222090000_ai_provider_call_quota.sql` sau R-019; chạy `supabase/tests/mm07-ai-provider-call-quota.sql` trong transaction rollback trước.
+  - Ở môi trường thử: bật `NUXT_AI_READ_PILOT=true`; không thấy `[ai] PROVIDER_CALL_QUOTA_MISSING`; hỏi BI-01 trên Vĩnh Tân QA, so với Dashboard và Building Detail.
+  - BI-08: đặt `NUXT_AI_MODEL_ENABLED=false`, rồi `NUXT_AI_GLOBAL_DAILY_LIMIT=1`; câu xác định vẫn trả lời, câu cần LLM nhận câu dự phòng; Dashboard, phòng, báo cáo không bị ảnh hưởng.
+  - Đối chiếu số dòng `ai_provider_calls` trong ngày với số request OpenRouter ghi nhận.
+  - Quyết định: bỏ opt-in model trả phí toàn cục; xác nhận giới hạn người dùng 10/ngày; có xác nhận model Google nào không.
+- [ ] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-07): record PR 07 evidence and pending rollout`.
+- [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.

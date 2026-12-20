@@ -690,3 +690,100 @@ hoặc `42883`), repository gọi lại v1 trong cùng request và cảnh báo m
 - PENDING: áp `dashboard_source_snapshot_v2` và chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong
   transaction rollback; bật `NUXT_DASHBOARD_SNAPSHOT_V2` rồi `NUXT_BUILDING_FINANCE_SUMMARY`; BI-02 và BI-06
   trên trình duyệt với tòa QA; quyết định TTL báo cáo đã chốt.
+
+## 13.7 PR 07 — MM-05A: câu hỏi xác định qua facade, quota theo lần gọi, fallback và liên kết đúng
+
+### Phạm vi
+
+| Gap / mục | Việc PR 07 làm trong repo | Còn lại (trạng thái) | Liên kết |
+|---|---|---|---|
+| Brief §7.1 bước 2 | Bộ định tuyến xác định: chuẩn hóa câu hỏi, nhận intent, phân giải tòa/kỳ trong phạm vi, dựng câu trả lời bằng template; thiếu hoặc mơ hồ thì hỏi lại | Tỷ lệ 70–80% xử lý nội bộ trên câu hỏi thật: PENDING | BI-01, BI-05 |
+| MM-G06 | Tool đọc và bộ định tuyến chỉ gọi `server/domains/*/index.ts`; thêm facade `billing`, `operations`, `utilities`; truy vấn tòa của AI chuyển vào Property | Planner/executor ghi vẫn import sâu (MM-05B) | baseline |
+| MM-G07 | Giữ chỗ quota ngay trước từng HTTP request ra provider (fetch bọc), tính cả lỗi, retry, fallback; 40/ngày, 15/phút toàn hệ thống, giới hạn theo người dùng; file migration, chưa áp | Áp migration, chạy SQL test, đối chiếu số provider ghi nhận: PENDING | §7.2 |
+| §7.2 model | Chỉ model trong danh sách miễn phí đã xác nhận; model trả phí hoặc lạ ở primary/fallback/provider thay thế ⇒ tắt đường LLM (chỉ trong pilot, xem quyết định) | Bỏ opt-in trả phí toàn cục: chờ chủ dự án | capability `ai-agent-foundation` |
+| §7.2 thời gian | Pilot: 3 bước, 600–1.200 output token, deadline toàn lượt 25 s, `maxRetries: 0` | Đo p95 trên host thật: BLOCKED (DEC-08) | — |
+| MM-G22 | Mọi số tổng hợp của AI lấy từ `getDashboardSummary` với cùng `data_scope` (mặc định `real`) nên cùng phạm vi Dashboard | — | BI-01 |
+| MM-G23 | Danh sách tòa có `page`, `pageSize ≤ 50`, `total` đếm riêng, `hasMore`; tên tòa phân giải trên toàn phạm vi, không cắt 100 | — | BI-05 |
+| Ghi từ đường đọc | `calculate_billing_draft` (gọi `applyDue`, ghi `contracts`) chuyển sang mode `plan`; pilot không có tool ghi hay tool plan; test "tool đọc không ghi" | Draft chỉ-đọc thật sự: MM-05B | baseline §3 |
+| BI-08 | Hết quota, timeout, model tắt hoặc thiếu bảng quota ⇒ câu xác định vẫn trả lời, câu cần LLM nhận câu trả lời dự phòng có liên kết điều hướng; không 503 trong pilot | Kiểm tra trên trình duyệt: PENDING | §7.2 |
+| Bộ đánh giá §7.2 | 60 câu tiếng Việt, 6 nhóm × 10, chạy theo role trên facade thật với Supabase giả (fixture BI); không mạng | Chạy đường LLM: BLOCKED (cần provider và quota thật) | — |
+
+### Ngoài phạm vi
+
+- Mở lệnh ghi, preview/xác nhận mới, sửa planner/executor (MM-05B). Cờ `aiMutation*` không đổi; pilot bỏ qua chúng.
+- Bố cục trợ lý mới (PR 06, DEC-11). UI chỉ: hiển thị câu trả lời có nguồn (mốc thời gian, phạm vi, liên kết), nút hỏi lại, gợi ý theo màn hình trong `AppAiDevChat` (đang chỉ bật ở dev).
+- Áp migration, bật cờ trên Vercel, sinh lại `database.types.ts`. OCR (§7.3) không đổi.
+
+### Phát hiện khi lập plan
+
+1. Quota hiện tại (`acquire_ai_provider_request`, migration `20260802080015`) tính **một lần mỗi lượt chat**, không có giới hạn phút, và được giữ trước cả khi biết lượt có cần LLM. SDK `ai` mặc định retry 2 lần và `stopWhen` 8 bước, nên một lượt có thể gửi tới 24 request mà chỉ tính 1.
+2. `resolveAiProviderConfig` cho phép primary trả phí qua `NUXT_AI_ALLOW_PAID_PRIMARY` (đúng capability đã chấp nhận), không kiểm model của provider `google`, và ném `Error` (500) khi cấu hình sai ở production.
+3. `AiBuildingRepository` truy vấn thẳng bảng `buildings`, phạm vi `getVisibleBuildingIds` (gồm tòa QA), `limit(100)` không có tổng.
+4. `get_meter_status` lấy kỳ mặc định bằng `getFullYear()/getMonth()` theo giờ máy chủ (UTC). `get_billing_period_overview` trả cả `auditEvents` (tên người thao tác).
+5. `normalizeProviderError` biến mọi lỗi thành sự kiện `error`; client không có cách hiển thị câu trả lời có nguồn hay liên kết.
+
+### Quy tắc và hợp đồng
+
+**Cờ (server runtime, đọc mỗi request).** `NUXT_AI_READ_PILOT` (`aiReadPilot`, mặc định `false` ở mọi môi trường) bật toàn bộ hành vi pilot dưới đây. `NUXT_AI_MODEL_ENABLED` (`aiModelEnabled`, mặc định `NODE_ENV !== 'production'` như các cờ AI khác) là công tắc riêng cho model. `aiChatEnabled` vẫn là công tắc tắt toàn bộ trợ lý. Cờ tắt ⇒ đường cũ giữ nguyên, trừ hai sửa không qua cờ: `calculate_billing_draft` sang mode `plan`, và `tools.ts` gọi facade.
+
+**Luồng một lượt trong pilot.** kill switch → Zod (`message`, `context?: { screen, buildingRef?, period?, dataScope? }`) → rate limit theo người dùng (có sẵn) → `beginTurn` → `routeAiQuestion` → nếu kết quả là `answer | clarify | refuse | navigate | unavailable` thì trả ngay, **không chạm provider và không giữ quota**; nếu là `llm` thì qua cổng LLM: `aiModelEnabled`, chính sách model, đối tượng quota có mặt. Cổng đóng hoặc lỗi giữa chừng (quota, timeout 25 s, lỗi provider) ⇒ câu trả lời `unavailable` gồm gợi ý câu hỏi xác định và liên kết điều hướng. Ngữ cảnh client chỉ được **thu hẹp**: `buildingRef` phân giải lại trong phạm vi, `dataScope ≠ real` cần `reporting.qa-scope`.
+
+**Hợp đồng câu trả lời** (`app/types/ai.ts`, sự kiện SSE mới `{ type: 'answer', answer }`, kèm `text-delta` cùng nội dung để lịch sử cũ vẫn đọc được):
+
+```ts
+type AiAnswerKind = 'answer' | 'clarify' | 'refuse' | 'navigate' | 'unavailable'
+interface AiReadAnswer {
+  kind: AiAnswerKind
+  intent: AiReadIntent | null
+  text: string
+  asOf: string | null                 // ISO; Dashboard: meta.generatedAt; tòa: summary.asOf
+  scope: { dataScope: DataScope, buildingCount: number, buildingIds: string[] | 'all', period: string | null }
+  figures: Record<string, number>     // số nguyên/tỷ lệ đúng như facade trả, để kiểm 100% đúng số
+  total: number | null
+  hasMore: boolean
+  links: Array<{ label: string, href: string }>      // chỉ liên kết actor mở được
+  choices: Array<{ label: string, message: string }> // hỏi lại
+  source: 'deterministic' | 'llm'
+}
+```
+
+**Intent pilot và nguồn (chỉ qua facade).**
+
+| Intent | Ví dụ | Nguồn | Quyền thêm | Liên kết |
+|---|---|---|---|---|
+| `occupancy` | "Vĩnh Tân còn mấy phòng trống?" | 1 tòa: `property.getBuildingSummary`; nhiều tòa: `operations.getDashboardSummary` (`rooms`) | `rooms.read` | trang tòa; Dashboard |
+| `overdue` | "Hóa đơn nào quá hạn?" | `pendingOperations` loại `overdue_invoices` của Dashboard | `billing.read` | `pendingOperationPath` (danh sách mọi năm của tòa); `/dashboard/invoices?status=overdue&period_year=all` |
+| `collection` | "Tháng này thu được bao nhiêu?" | `billing.currentMonth`, `billingTrend` (năm hiện tại) | `billing.read` | báo cáo vận hành |
+| `pending_operations` | "Hôm nay cần xử lý gì?" | `pendingOperations` | theo loại | `pendingOperationPath` |
+| `expiring_contracts` | "Hợp đồng nào sắp hết hạn?" | `contracts.expiringSoon/Urgent` (chỉ tổng) | `contracts.read` | `contractsListPath` |
+| `building_list` | "Có bao nhiêu tòa?" | `property.listBuildingRefs` (trang + `total`) | `buildings.read` | trang tòa |
+| `navigate` | "Mở danh sách hóa đơn" | bảng liên kết tĩnh | theo trang | trang đích |
+
+Không có intent nào đọc tên, số điện thoại, CCCD hay tài khoản người thuê. Câu hỏi đòi dữ liệu đó, hoặc đòi ghi (thu tiền, phát hành, hủy, xóa, sửa, mở kỳ, nhập chỉ số), nhận `refuse` có liên kết tới màn hình thao tác tay. Không trả lời được bằng intent ⇒ `llm`.
+
+**Phân giải.** Văn bản chuẩn hóa: chữ thường, bỏ dấu (`normalize('NFD')`), gộp khoảng trắng. Tên tòa so khớp trên toàn bộ tòa trong phạm vi Dashboard (một truy vấn `id, slug, name`, đọc theo trang 1.000 dòng), khớp dài nhất thắng. Hai tòa trở lên cùng khớp ⇒ `clarify` với lựa chọn là tên tòa (không kèm số liệu). Tòa ngoài phạm vi hoặc không tồn tại ⇒ cùng một câu "Không tìm thấy tòa trong phạm vi của bạn" (không lộ sự tồn tại). Không nêu tòa: dùng `context.buildingRef` nếu có, nếu không trả tổng theo phạm vi Dashboard và nói rõ phạm vi. Kỳ: "tháng này" = kỳ hiện tại giờ Việt Nam; "tháng N" không năm = lần gần nhất ≤ kỳ hiện tại; `collection` không có kỳ ⇒ `clarify` ("Tháng này", "Tháng trước"); kỳ ngoài năm hiện tại ⇒ `navigate` tới báo cáo, không đoán số.
+
+**Liên kết.** Bảng `AI_LINKS` ghi capability cho mỗi đích; `buildLinks(user, …)` bỏ liên kết actor không có quyền. Đường dẫn dựng bằng hàm sẵn có (`buildingPath`, `pendingOperationPath`, `invoicesListPath`, `contractsListPath`, `operationsReportPath`), không ghép chuỗi tay. Mọi id trong liên kết thuộc phạm vi đã phân giải.
+
+**Quota theo lần gọi.** Migration `20261222090000_ai_provider_call_quota.sql` (chỉ file): bảng `public.ai_provider_calls` (`id uuid`, `provider`, `model`, `subject_hash`, `request_id`, `reserved_at`, `outcome` `reserved|succeeded|failed|aborted`, `http_status`, `completed_at`), RLS bật, thu hồi khỏi `public, anon, authenticated`, cấp `service_role`; hàm `reserve_ai_provider_call(p_provider, p_model, p_subject_hash, p_request_id, p_daily_limit, p_minute_limit, p_user_daily_limit, p_now default clock_timestamp())` trả `(allowed, reason, retry_after_seconds, reservation_id)`: `pg_advisory_xact_lock` một khóa cố định, kiểm circuit trong `ai_provider_circuits`, đếm mọi dòng (mọi outcome) trong ngày UTC, 60 giây gần nhất và ngày UTC của người dùng, đủ chỗ thì chèn dòng `reserved`; `complete_ai_provider_call(p_reservation_id, p_outcome, p_http_status)`; `cleanup_ai_provider_calls(p_limit)` xóa dòng quá 35 ngày. Ba hàm `security invoker`, `set search_path = ''`, thu hồi `EXECUTE` khỏi `public, anon, authenticated`, cấp `service_role` (R-019). Code: `fetch` truyền vào SDK gọi `reserve` trước mỗi request; bị từ chối ⇒ ném `AiQuotaDeniedError` trước khi mở kết nối; thân request có `model`/`models` ngoài danh sách ⇒ ném `AiModelPolicyError`, không gửi. Hàm vắng mặt (`PGRST202`, `42883`, `42P01`) ⇒ cảnh báo `[ai] PROVIDER_CALL_QUOTA_MISSING` một lần mỗi instance, đánh dấu thiếu trong 5 phút, đường LLM đóng; câu xác định không bị ảnh hưởng. Pilot không gọi `acquire_ai_provider_request` (tránh đếm hai lần); `record_ai_provider_outcome` vẫn ghi circuit.
+
+**Chính sách model (pilot).** `CONFIRMED_FREE_MODELS` (OpenRouter, hai model mặc định hiện có, đã qua `scripts/verify-ai-models.mjs`). Pilot mở đường LLM chỉ khi provider là `openrouter`, primary và fallback đều thuộc danh sách, khác nhau, `aiAllowPaidPrimary !== true`, có API key. Sai bất kỳ điều kiện ⇒ `llmUnavailable` với lý do (`PAID_MODEL_BLOCKED`, `UNCONFIRMED_MODEL`, `PROVIDER_NOT_CONFIRMED`, `MISSING_KEY`, `MODEL_DISABLED`, `QUOTA_UNAVAILABLE`), không ném 500. Fallback phía OpenRouter (`models: [fallback]`) là một HTTP request của ta nên tính một chỗ; số provider ghi nhận đối chiếu sau (PENDING).
+
+**PII.** `redactForLlm` thay số điện thoại Việt Nam, dãy 9/12 chữ số (CMND/CCCD), email, dãy 8–19 chữ số (tài khoản), URL có `token=` hoặc `/object/sign/` bằng nhãn `[đã ẩn]` trong tin nhắn và lịch sử trước khi gửi. Tool pilot cho LLM: `list_buildings` (trang), `get_building_summary`, `get_portfolio_summary` — đều trả `AiReadAnswer` đã có ở đường xác định, không có trường người thuê; test liệt kê khóa được phép.
+
+**Gợi ý theo màn hình.** `GET /api/ai/suggestions?screen=&buildingRef=` trả 3–5 câu chỉ thuộc intent xác định mà actor có quyền; không gọi provider.
+
+### Quyết định của người lập plan (chờ chủ dự án xác nhận)
+
+- Chặn model trả phí **chỉ khi `NUXT_AI_READ_PILOT` bật**; đường cũ giữ opt-in theo capability đã chấp nhận. Sai: phải bỏ opt-in toàn cục và sửa capability (nhỏ, nhưng là quyết định sản phẩm).
+- Provider `google` coi là chưa xác nhận miễn phí ⇒ LLM tắt trong pilot. Sai: cần thêm danh sách model Google đã xác nhận (đổi code + test).
+- Ngày quota theo UTC (khớp chu kỳ reset của OpenRouter và bảng cũ); giới hạn người dùng mặc định 10 request/ngày (`NUXT_AI_USER_DAILY_PROVIDER_LIMIT`), phút 15 (`NUXT_AI_GLOBAL_MINUTE_LIMIT`), ngày dùng `NUXT_AI_GLOBAL_DAILY_LIMIT` (40). Đếm bằng khóa advisory + đếm dòng: đơn giản, đúng khi đồng thời; với 40 dòng/ngày chi phí không đáng kể.
+- `calculate_billing_draft` sang mode `plan` thay vì viết draft chỉ-đọc: capability chỉ nói "may be exposed". Sai: người dùng chỉ-đọc mất tool này khi tắt lập kế hoạch ghi, đến MM-05B.
+- Câu trả lời occupancy cần `propertySummaryV2` bật (một quy tắc cho Dashboard, Detail, AI); cờ tắt ⇒ `navigate` tới Dashboard. Sai: cần tự cộng `sumOccupancy` qua từng tòa (N truy vấn).
+- Bộ đánh giá chạy facade thật trên Supabase giả với fixture BI (mạnh hơn facade mock); chỉ dùng stub khi một facade không chạy được trên Supabase giả, có ghi lý do trong test.
+
+### BLOCKED và PENDING
+
+- BLOCKED: chạy đường LLM của bộ đánh giá và đối chiếu số request provider ghi nhận (cần provider, quota và DB riêng; DEC-08); đo p95 25 s trên host.
+- BLOCKED (DEC-11): giao diện trợ lý mới.
+- PENDING: áp `20261222090000_ai_provider_call_quota.sql` sau R-019, chạy `supabase/tests/mm07-ai-provider-call-quota.sql` trong transaction rollback; bật `NUXT_AI_READ_PILOT` ở môi trường thử; BI-01, BI-05, BI-08 trên trình duyệt với tòa QA; quyết định opt-in trả phí toàn cục.
