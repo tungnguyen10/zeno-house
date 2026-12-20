@@ -142,6 +142,8 @@ describe('Dashboard BI fixture characterization', () => {
     const summary = await summaryAt('2027-01-10T03:00:00.000Z')
     const rows = toInvoiceBrowseRows({ status: 'overdue', today: '2027-01-10' })
       .filter(r => r.building_id === propertyFixture.vinhTan.id)
+    expect(overdueItem(summary, propertyFixture.vinhTan.id)?.count).toBe(2)
+    expect(rows.map(r => r.id)).toContain('bi-inv-vinh-tan-102-202612')
     expect(overdueItem(summary, propertyFixture.vinhTan.id)?.count).toBe(rows.length)
   })
 })

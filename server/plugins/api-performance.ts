@@ -39,7 +39,7 @@ export default defineNitroPlugin((nitroApp) => {
     })
     if (!kind) return
 
-    console.warn('[api-performance]', {
+    console.warn(`[api-performance] ${JSON.stringify({
       requestId: result.requestId,
       method: event.method,
       kind,
@@ -56,6 +56,6 @@ export default defineNitroPlugin((nitroApp) => {
       coldStart: result.coldStart,
       responseBytes: result.responseBytes,
       slow: result.slow,
-    })
+    })}`)
   })
 })

@@ -530,8 +530,7 @@ cục bộ, không ghi vào DB.
 Khi PR 05 sửa, test chuyển đỏ cho tới khi bỏ `.fails`. Số chuẩn (tổng, đã thu, quá hạn) là test thường.
 
 **Telemetry (§8.1).**
-- `apiRouteTemplate(event)`: dùng `event.context.matchedRoute?.path`; không có thì chỉ giữ hai đoạn đầu
-  (`/api/<nhóm>/*`). Log không bao giờ chứa path thật hay query.
+- `apiRouteTemplate(event)`: dùng `event.context.matchedRoute?.path`; không có thì `/api/*`. Log không bao giờ chứa path thật hay query.
 - Bản ghi có `kind: 'slow' | 'error' | 'sample'`. Request không chậm và không lỗi được ghi với xác suất
   `NUXT_API_PERF_SAMPLE_RATE` (0–1, mặc định 0, giá trị sai coi là 0). Production không đổi khi không đặt biến.
 - Trường: `requestId`, `method`, `route` (template), `status`, `durationMs`, `coldStart`, `region`,

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-expect-error plain .mjs script without types
+import { parseLogLines, summarize } from '../../scripts/perf/measure-api.mjs'
 
 const perf = vi.hoisted(() => ({
   startApiPerformance: vi.fn(),
@@ -32,6 +34,16 @@ function apiEvent(path: string, matched: string | undefined, status = 200) {
   return { path, method: 'GET', context: matched ? { matchedRoute: { path: matched } } : {}, node: { res: { statusCode: status } } }
 }
 
+function logged(warn: { mock: { calls: unknown[][] } }) {
+  return warn.mock.calls.map((call) => {
+    expect(call).toHaveLength(1)
+    const line = call[0] as string
+    expect(line.startsWith('[api-performance] ')).toBe(true)
+    expect(line).not.toContain('\n')
+    return JSON.parse(line.slice('[api-performance] '.length)) as Record<string, unknown>
+  })
+}
+
 describe('api-performance plugin', () => {
   beforeEach(() => { sampleRate = '0' })
 
@@ -40,7 +52,7 @@ describe('api-performance plugin', () => {
     const hooks = await load()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     hooks.beforeResponse!(apiEvent('/api/search?q=Nguy%E1%BB%85n', '/api/search') as never, { body: '' } as never)
-    expect(warn).toHaveBeenCalledWith('[api-performance]', expect.objectContaining({ route: '/api/search', kind: 'slow' }))
+    expect(logged(warn)[0]).toMatchObject({ route: '/api/search', kind: 'slow' })
     warn.mockRestore()
   })
 
@@ -54,7 +66,7 @@ describe('api-performance plugin', () => {
     )
     expect(warn).toHaveBeenCalled()
     expect(JSON.stringify(warn.mock.calls)).not.toContain('vinh-tan')
-    expect(warn.mock.calls[0]![1]).toMatchObject({ route: '/api/buildings/:id/summary' })
+    expect(logged(warn)[0]).toMatchObject({ route: '/api/buildings/:id/summary' })
     warn.mockRestore()
   })
 
@@ -67,7 +79,7 @@ describe('api-performance plugin', () => {
     expect(warn).not.toHaveBeenCalled()
     sampleRate = '1'
     hooks.beforeResponse!(apiEvent('/api/buildings/vinh-tan', undefined) as never, { body: '' } as never)
-    expect(warn).toHaveBeenCalledWith('[api-performance]', expect.objectContaining({ kind: 'sample', route: '/api/buildings/*' }))
+    expect(logged(warn)[0]).toMatchObject({ kind: 'sample', route: '/api/*' })
     warn.mockRestore()
   })
 
@@ -78,7 +90,22 @@ describe('api-performance plugin', () => {
     hooks.beforeResponse!(apiEvent('/api/x', '/api/x') as never, { body: '' } as never)
     perf.finishApiPerformance.mockReturnValue(result(false))
     hooks.beforeResponse!(apiEvent('/api/x', '/api/x', 502) as never, { body: '' } as never)
-    expect(warn.mock.calls.map(c => (c[1] as { kind: string }).kind)).toEqual(['slow', 'error'])
+    expect(logged(warn).map(r => r.kind)).toEqual(['slow', 'error'])
     warn.mockRestore()
+  })
+
+  it('writes single-line records that measure-api parseLogLines summarizes', async () => {
+    perf.finishApiPerformance.mockReturnValue(result(true))
+    const hooks = await load()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    hooks.beforeResponse!(apiEvent('/api/dashboard/summary', '/api/dashboard/summary') as never, { body: '' } as never)
+    const text = warn.mock.calls.map(c => c[0]).join('\n')
+    warn.mockRestore()
+    const parsed = parseLogLines(text)
+    expect(parsed.invalidLines).toBe(0)
+    expect(parsed.records).toHaveLength(1)
+    const rows = summarize(parsed.records)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].key).toBe('GET /api/dashboard/summary')
   })
 })

@@ -26,7 +26,9 @@ export function parseServerTiming(header) {
 }
 
 function isConcreteRoute(route) {
-  return typeof route !== 'string' || /\d/.test(route)
+  if (typeof route !== 'string') return true
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  return route.split('/').some(seg => uuid.test(seg) || /^\d+$/.test(seg) || /^[A-Za-z]+-\d/.test(seg))
 }
 
 export function parseLogLines(text) {

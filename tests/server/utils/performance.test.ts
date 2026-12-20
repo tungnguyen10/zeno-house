@@ -102,10 +102,10 @@ describe('API route templates and sampling', () => {
   })
 
   it('apiRouteTemplate never returns identifiers without a matched route', () => {
-    expect(apiRouteTemplate(routeEvent('/api/invoices/0b6f3c1e-4a5d-4e2b-9c1a-123456789abc/print'))).toBe('/api/invoices/*')
-    expect(apiRouteTemplate(routeEvent('/api/buildings/vinh-tan'))).toBe('/api/buildings/*')
-    expect(apiRouteTemplate(routeEvent('/api?x=1'))).toBe('/api')
-    expect(apiRouteTemplate(routeEvent('/api/search?q=abc'))).toBe('/api/search/*')
+    expect(apiRouteTemplate(routeEvent('/api/invoices/0b6f3c1e-4a5d-4e2b-9c1a-123456789abc/print'))).toBe('/api/*')
+    expect(apiRouteTemplate(routeEvent('/api/buildings/vinh-tan'))).toBe('/api/*')
+    expect(apiRouteTemplate(routeEvent('/api?x=1'))).toBe('/api/*')
+    expect(apiRouteTemplate(routeEvent('/api/search?q=abc'))).toBe('/api/*')
   })
 
   it('parseSampleRate accepts numbers in [0, 1] only', () => {

@@ -52,6 +52,20 @@ describe('parseLogLines', () => {
   })
 })
 
+describe('parseLogLines route filter', () => {
+  it('keeps templates containing digits but rejects id segments', () => {
+    const rec = (route: string) => JSON.stringify({ method: 'GET', route, status: 200, durationMs: 1 })
+    const result = parseLogLines([
+      rec('/api/v2/buildings/:id'),
+      rec('/api/s3/files'),
+      rec('/api/rooms/12345'),
+      rec('/api/buildings/0b6f1c2e-1111-2222-3333-444455556666/summary'),
+    ].join('\n'))
+    expect(result.records.map((r: { route: string }) => r.route)).toEqual(['/api/v2/buildings/:id', '/api/s3/files'])
+    expect(result.rejectedRoutes).toBe(2)
+  })
+})
+
 describe('summarize', () => {
   it('separates cold starts, computes error rate and 429s', () => {
     const base = { method: 'GET', route: '/api/dashboard/summary', dbRoundTrips: 3, responseBytes: 100 }

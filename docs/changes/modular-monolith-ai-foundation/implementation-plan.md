@@ -737,7 +737,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
 
 **Interfaces:**
 - `performance.ts`:
-  - `apiRouteTemplate(event: H3Event): string`: `event.context.matchedRoute?.path` nếu là chuỗi bắt đầu bằng `/api/`; ngược lại `'/' + hai đoạn đầu của path (bỏ query) + '/*'`, ví dụ `/api/buildings/*`; path chỉ có `/api` thì `/api`.
+  - `apiRouteTemplate(event: H3Event): string`: `event.context.matchedRoute?.path` nếu là chuỗi bắt đầu bằng `/api/`; ngược lại `/api/*` (không giữ đoạn nào do client nhập).
   - `parseSampleRate(value: unknown): number`: số trong [0, 1], ngoài ra 0.
   - `classifyApiRecord(input: { slow: boolean, status: number, sampleRate: number, random?: () => number }): 'slow' | 'error' | 'sample' | null`: `status >= 500` → `'error'`; `slow` → `'slow'`; `random() < sampleRate` → `'sample'`; còn lại `null`.
 - Plugin: dùng `classifyApiRecord` với `parseSampleRate(useRuntimeConfig().apiPerfSampleRate)`; `null` thì không log; log thêm `kind`, `route: apiRouteTemplate(event)`. Header `server-timing` giữ nguyên định dạng.

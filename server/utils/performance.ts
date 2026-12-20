@@ -204,9 +204,8 @@ export function instrumentQueryBuilder<T>(
 export function apiRouteTemplate(event: H3Event): string {
   const matched = (event.context as { matchedRoute?: { path?: unknown } }).matchedRoute?.path
   if (typeof matched === 'string' && matched.startsWith('/api/')) return matched
-  const segments = (event.path ?? '').split('?')[0]!.split('/').filter(Boolean)
-  if (segments.length <= 1) return '/api'
-  return `/${segments[0]}/${segments[1]}/*`
+  // Without a matched route the client controls every segment, so none is kept.
+  return '/api/*'
 }
 
 export function parseSampleRate(value: unknown): number {
