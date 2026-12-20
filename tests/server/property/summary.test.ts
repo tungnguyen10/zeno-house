@@ -98,6 +98,15 @@ describe('getBuildingSummary', () => {
     expect(roomRepoMocks.listByBuilding).not.toHaveBeenCalled()
   })
 
+  it('returns occupancy for a manager assigned to the building', async () => {
+    const user = asRole('manager')
+    assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-vinh-tan'])
+    const { getBuildingSummary } = await loadFacade()
+    const summary = await getBuildingSummary(event, user, { buildingIdentifier: 'vinh-tan' })
+    expect(summary.occupancy).toMatchObject({ occupied: 14, total: 16 })
+    expect(roomRepoMocks.listByBuilding).toHaveBeenCalledWith(event, 'building-vinh-tan')
+  })
+
   it('returns 403 for a tenant', async () => {
     const user = asRole('tenant')
     const { getBuildingSummary } = await loadFacade()
@@ -147,5 +156,13 @@ describe('GET /api/buildings/[id]/summary', () => {
     const { default: handler } = await import('../../../server/api/buildings/[id]/summary.get')
     const res = await handler({ context: { params: { id: 'vinh-tan' } } } as never) as { data: { occupancy: { total: number } } }
     expect(res.data.occupancy.total).toBe(16)
+  })
+
+  it('returns 200 with occupancy for a manager assigned to the building', async () => {
+    asRole('manager')
+    assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-vinh-tan'])
+    const { default: handler } = await import('../../../server/api/buildings/[id]/summary.get')
+    const res = await handler({ context: { params: { id: 'vinh-tan' } } } as never) as { data: { occupancy: { occupied: number, total: number } } }
+    expect(res.data.occupancy).toMatchObject({ occupied: 14, total: 16 })
   })
 })

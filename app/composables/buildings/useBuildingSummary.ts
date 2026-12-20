@@ -18,10 +18,18 @@ export function useBuildingSummary(id: MaybeRef<string>, enabled: MaybeRef<boole
   const summary = computed<BuildingSummary | null>(() => (toValue(enabled) ? data.value?.data ?? null : null))
   const isLoading = computed(() => toValue(enabled) && (status.value === 'idle' || status.value === 'pending'))
 
+  // Skeleton only on the initial load: a refresh keeps showing the previous value.
+  const occupancyState = computed<'legacy' | 'loading' | 'error' | 'ready'>(() => {
+    if (!toValue(enabled)) return 'legacy'
+    if (isLoading.value && !summary.value) return 'loading'
+    if (error.value) return 'error'
+    return 'ready'
+  })
+
   async function refresh() {
     if (!toValue(enabled)) return
     await refetch()
   }
 
-  return { summary, isLoading, error, refresh }
+  return { summary, isLoading, error, occupancyState, refresh }
 }

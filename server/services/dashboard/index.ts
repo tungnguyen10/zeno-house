@@ -98,7 +98,8 @@ export const DashboardService = {
     const qaSet = new Set(scope.qaBuildingIds)
     const { summary, rooms, generatedAt } = entry.result
     // Flag read per request (not cached) so toggling it takes effect on the next call.
-    // Flag off, or a result without raw rooms, keeps the repository's legacy counters (rollback path).
+    // Rollback path is the flag: off keeps the repository's legacy counters. The Array.isArray
+    // guard only tolerates legacy-shaped repository mocks in tests; the real repository always returns rooms.
     const occupancy = Array.isArray(rooms) && propertySummaryV2Enabled() ? occupancyRoomStats(rooms) : null
     return {
       data: {

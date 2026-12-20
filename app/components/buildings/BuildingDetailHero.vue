@@ -16,6 +16,11 @@ const props = withDefaults(defineProps<{
   activeServices: undefined,
 })
 
+// With the shared rule on, Phòng shows the same total as Đang ở (archived rooms excluded).
+const roomCount = computed(() =>
+  props.occupancyState === 'ready' && props.occupancy ? props.occupancy.total : props.building.totalRooms,
+)
+
 // "—" plus a reason, never 0, when there is no number to show.
 const occupancyGap = computed(() => {
   if (props.occupancyState === 'error') return 'Không tải được'
@@ -45,15 +50,15 @@ const occupancyGap = computed(() => {
     </div>
 
     <dl class="mt-4 grid grid-cols-1 divide-y divide-ui-border overflow-hidden rounded-lg border border-ui-border bg-ui-deep/30 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-      <div class="px-4 py-2.5">
+      <div class="px-4 py-2.5" data-test="hero-rooms">
         <dt class="flex items-center gap-1.5 text-xs text-ui-muted">
           <IconDoor class="h-3.5 w-3.5" aria-hidden="true" />
           Phòng
         </dt>
         <dd class="mt-0.5 flex items-baseline gap-2">
-          <span class="text-base font-semibold text-ui-primary">{{ building.totalRooms }}</span>
+          <span class="text-base font-semibold text-ui-primary tabular-nums">{{ roomCount }}</span>
           <NuxtLink
-            v-if="building.totalRooms === 0"
+            v-if="roomCount === 0"
             :to="roomsListPath({ buildingId: building.id })"
             class="text-xs text-ui-accent hover:underline"
           >
@@ -67,8 +72,9 @@ const occupancyGap = computed(() => {
           <IconUsers class="h-3.5 w-3.5" aria-hidden="true" />
           Đang ở
         </dt>
-        <dd v-if="occupancyState === 'loading'" class="mt-0.5 flex h-6 items-center">
-          <UiSkeleton class="h-4 w-12" data-test="hero-occupancy-loading" />
+        <dd v-if="occupancyState === 'loading'" class="mt-0.5 flex h-6 items-center" aria-busy="true">
+          <UiSkeleton class="h-4 w-12" data-test="hero-occupancy-loading" aria-hidden="true" />
+          <span class="sr-only">Đang tải</span>
         </dd>
         <dd v-else-if="occupancyGap" class="mt-0.5 flex items-baseline gap-2">
           <span class="text-base font-semibold text-ui-muted" aria-hidden="true">—</span>

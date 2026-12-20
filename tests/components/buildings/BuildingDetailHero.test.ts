@@ -65,6 +65,14 @@ describe('BuildingDetailHero occupancy cell', () => {
     expect(cell.find('dd').text()).toBe('0')
   })
 
+  it('loading: marks the value busy and announces "Đang tải"', () => {
+    const dd = occupancyCell(mountHero({ occupancyState: 'loading' })).find('dd')
+    expect(dd.attributes('aria-busy')).toBe('true')
+    const sr = dd.find('.sr-only')
+    expect(sr.exists()).toBe(true)
+    expect(sr.text()).toBe('Đang tải')
+  })
+
   it('loading: shows a placeholder and no number', () => {
     const wrapper = mountHero({ occupancyState: 'loading' })
     const cell = occupancyCell(wrapper)
@@ -97,5 +105,31 @@ describe('BuildingDetailHero occupancy cell', () => {
     const dash = dd.findAll('span').find(s => s.text() === '—')
     expect(dash?.attributes('aria-hidden')).toBe('true')
     expect(dd.findAll('span').some(s => s.text() === 'Không tải được' && s.attributes('aria-hidden') === undefined)).toBe(true)
+  })
+})
+
+function roomsCell(wrapper: ReturnType<typeof mountHero>) {
+  return wrapper.get('[data-test="hero-rooms"]')
+}
+
+describe('BuildingDetailHero rooms cell', () => {
+  // 17 rooms in the building record, one archived: the property rule counts 16.
+  const withArchived = { ...building, totalRooms: 17 } as Building
+  const occupancy: Occupancy = { total: 16, occupied: 14, available: 1, maintenance: 1, other: 0, rate: 14 / 16 }
+
+  it('ready: shows the occupancy total so Phòng and Đang ở agree (archived excluded)', () => {
+    const wrapper = mountHero({ building: withArchived, occupancyState: 'ready', occupancy })
+    expect(roomsCell(wrapper).find('dd').text()).toBe('16')
+    expect(occupancyCell(wrapper).find('dd').text()).toContain('14/16')
+  })
+
+  it('legacy: keeps building.totalRooms', () => {
+    const wrapper = mountHero({ building: withArchived, occupancy })
+    expect(roomsCell(wrapper).find('dd').text()).toBe('17')
+  })
+
+  it('ready without rooms or on error: keeps building.totalRooms', () => {
+    expect(roomsCell(mountHero({ building: withArchived, occupancyState: 'error' })).find('dd').text()).toBe('17')
+    expect(roomsCell(mountHero({ building: withArchived, occupancyState: 'loading' })).find('dd').text()).toBe('17')
   })
 })

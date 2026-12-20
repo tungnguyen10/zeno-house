@@ -45,4 +45,29 @@ describe('useBuildingSummary', () => {
     await refresh()
     expect(innerRefresh).toHaveBeenCalledTimes(1)
   })
+
+  it('occupancyState: legacy when disabled', () => {
+    expect(useBuildingSummary('b-1', false).occupancyState.value).toBe('legacy')
+  })
+
+  it('occupancyState: loading only on the initial load, a refresh keeps the previous value', () => {
+    const data = ref<unknown>(null)
+    const status = ref('pending')
+    const error = ref<unknown>(null)
+    useFetchMock.mockReturnValue({ data, status, error, refresh: innerRefresh })
+    const { occupancyState } = useBuildingSummary('b-1', true)
+    expect(occupancyState.value).toBe('loading')
+
+    data.value = { data: { buildingId: 'b-1', occupancy: null, dataWarnings: [] } }
+    status.value = 'success'
+    expect(occupancyState.value).toBe('ready')
+
+    status.value = 'pending'
+    expect(occupancyState.value).toBe('ready')
+  })
+
+  it('occupancyState: error when the request failed', () => {
+    useFetchMock.mockReturnValue({ data: ref(null), status: ref('error'), error: ref(new Error('x')), refresh: innerRefresh })
+    expect(useBuildingSummary('b-1', true).occupancyState.value).toBe('error')
+  })
 })

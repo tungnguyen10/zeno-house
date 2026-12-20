@@ -17,16 +17,9 @@ const { building, isLoading, error, refresh: refreshBuilding } = useBuildingDeta
 const propertySummaryV2 = useRuntimeConfig().public.propertySummaryV2 === true
 const {
   summary: buildingSummary,
-  isLoading: loadingSummary,
-  error: summaryError,
+  occupancyState,
   refresh: refreshSummary,
 } = useBuildingSummary(id, propertySummaryV2)
-const occupancyState = computed<'legacy' | 'loading' | 'error' | 'ready'>(() => {
-  if (!propertySummaryV2) return 'legacy'
-  if (loadingSummary.value) return 'loading'
-  if (summaryError.value) return 'error'
-  return 'ready'
-})
 
 async function refresh() {
   await Promise.all([refreshBuilding(), refreshSummary()])
