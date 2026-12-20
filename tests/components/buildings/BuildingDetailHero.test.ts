@@ -1,0 +1,101 @@
+import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { describe, expect, it } from 'vitest'
+import BuildingDetailHero from '~/components/buildings/BuildingDetailHero.vue'
+import type { Building } from '~/types/buildings'
+import type { Occupancy } from '~/types/property'
+import { propertyFixture } from '../../__fixtures__/property/buildings'
+
+const passthrough = (tag: string) => defineComponent({
+  setup(_, { slots, attrs }) { return () => h(tag, attrs, slots.default?.()) },
+})
+
+const building = {
+  id: 'b-1',
+  code: 'vt',
+  status: 'active',
+  address: '1 Vĩnh Tân',
+  description: null,
+  totalRooms: 16,
+  serviceSummary: { totalCount: 0, activeCount: 0, activeNames: [] },
+  isQa: false,
+} as unknown as Building
+
+function occupancyOf(rooms: { status: string }[]): Occupancy {
+  const count = (s: string) => rooms.filter(r => r.status === s).length
+  const total = rooms.length
+  const occupied = count('occupied')
+  return {
+    total,
+    occupied,
+    available: count('available'),
+    maintenance: count('maintenance'),
+    other: 0,
+    rate: total === 0 ? null : occupied / total,
+  }
+}
+
+function mountHero(props: Record<string, unknown>) {
+  return mount(BuildingDetailHero, {
+    props: { building, ...props },
+    global: {
+      stubs: {
+        UiSurfacePanel: passthrough('section'),
+        UiBadge: passthrough('span'),
+        UiStatusBadge: true,
+        UiSkeleton: passthrough('div'),
+        NuxtLink: passthrough('a'),
+        IconMapPin: true,
+        IconDoor: true,
+        IconUsers: true,
+        IconLayers: true,
+      },
+    },
+  })
+}
+
+function occupancyCell(wrapper: ReturnType<typeof mountHero>) {
+  return wrapper.get('[data-test="hero-occupancy"]')
+}
+
+describe('BuildingDetailHero occupancy cell', () => {
+  it("legacy: keeps showing 0 like before", () => {
+    const cell = occupancyCell(mountHero({}))
+    expect(cell.text()).toContain('Đang ở')
+    expect(cell.find('dd').text()).toBe('0')
+  })
+
+  it('loading: shows a placeholder and no number', () => {
+    const wrapper = mountHero({ occupancyState: 'loading' })
+    const cell = occupancyCell(wrapper)
+    expect(cell.find('[data-test="hero-occupancy-loading"]').exists()).toBe(true)
+    expect(cell.find('dd').text()).not.toMatch(/\d/)
+  })
+
+  it('error: shows "—" and "Không tải được", never 0', () => {
+    const dd = occupancyCell(mountHero({ occupancyState: 'error', occupancy: null })).find('dd')
+    expect(dd.text()).toContain('—')
+    expect(dd.text()).toContain('Không tải được')
+    expect(dd.text()).not.toMatch(/\d/)
+  })
+
+  it('ready without rooms: shows "—" and "Chưa có phòng", never 0', () => {
+    const dd = occupancyCell(mountHero({ occupancyState: 'ready', occupancy: null })).find('dd')
+    expect(dd.text()).toContain('—')
+    expect(dd.text()).toContain('Chưa có phòng')
+    expect(dd.text()).not.toMatch(/\d/)
+  })
+
+  it('ready with Vĩnh Tân: shows 14/16', () => {
+    const occupancy = occupancyOf(propertyFixture.vinhTan.rooms)
+    const dd = occupancyCell(mountHero({ occupancyState: 'ready', occupancy })).find('dd')
+    expect(dd.text()).toContain('14/16')
+  })
+
+  it('hides the decorative dash from screen readers but keeps the reason readable', () => {
+    const dd = occupancyCell(mountHero({ occupancyState: 'error', occupancy: null })).find('dd')
+    const dash = dd.findAll('span').find(s => s.text() === '—')
+    expect(dash?.attributes('aria-hidden')).toBe('true')
+    expect(dd.findAll('span').some(s => s.text() === 'Không tải được' && s.attributes('aria-hidden') === undefined)).toBe(true)
+  })
+})

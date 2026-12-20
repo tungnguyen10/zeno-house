@@ -11,7 +11,26 @@ const authStore = useAuthStore()
 const toast = useToast()
 const id = route.params.id as string
 
-const { building, isLoading, error, refresh } = useBuildingDetail(id)
+const { building, isLoading, error, refresh: refreshBuilding } = useBuildingDetail(id)
+
+// Shared occupancy (property rule) behind the propertySummaryV2 flag; off keeps the legacy cell.
+const propertySummaryV2 = useRuntimeConfig().public.propertySummaryV2 === true
+const {
+  summary: buildingSummary,
+  isLoading: loadingSummary,
+  error: summaryError,
+  refresh: refreshSummary,
+} = useBuildingSummary(id, propertySummaryV2)
+const occupancyState = computed<'legacy' | 'loading' | 'error' | 'ready'>(() => {
+  if (!propertySummaryV2) return 'legacy'
+  if (loadingSummary.value) return 'loading'
+  if (summaryError.value) return 'error'
+  return 'ready'
+})
+
+async function refresh() {
+  await Promise.all([refreshBuilding(), refreshSummary()])
+}
 const {
   services: buildingServices,
   isLoading: loadingServices,
@@ -194,6 +213,8 @@ const waterLabel = computed(() => {
       <div class="mt-6">
         <BuildingDetailHero
           :building="building"
+          :occupancy="buildingSummary?.occupancy ?? null"
+          :occupancy-state="occupancyState"
           :active-services="activeServicesCount"
         />
       </div>
