@@ -533,7 +533,7 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
 - `SIGNED_URL_MAX_TTL_SECONDS = 600`, `IDENTITY_SIGNED_URL_MAX_TTL_SECONDS = 300`
 - Giá trị giữ nguyên giá trị đang chạy. `TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS` vẫn được export, gán bằng `SIGNED_URL_TTL.tenantDocument`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `signed-url-policy.test.ts` › `every createSignedUrl call uses the shared TTL policy`: quét `server/**/*.ts`; đối số thứ hai của mọi `createSignedUrl(` phải bắt đầu bằng `SIGNED_URL_TTL.`. Hiện FAIL ở bảy file.
   - `signed-url-policy.test.ts` › `TTLs stay within the ceilings`: mọi giá trị ≤ 600, `identityImage` ≤ 300.
   - `file-access-matrix.test.ts` (dùng fixture Task 17):
@@ -542,10 +542,10 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
     - `BuildingExpenseService.list` cho B2 bằng `managerB1`: bị từ chối và không ký URL hóa đơn chi phí.
     - Đọc invoice profile của B2 bằng `managerB1`: 404 và không ký asset.
     - Portal: tenant A xin tài liệu của tenant B cho 404. Nếu `tests/server/tenant-portal/documents-service.test.ts` đã có ca này thì chỉ dẫn link, không viết lại.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/signed-url-policy.test.ts tests/server/security/file-access-matrix.test.ts`. Kết quả mong đợi: test chính sách FAIL; ma trận là characterization, mong đợi PASS (FAIL nghĩa là lỗi, sửa và ghi lại như Task 17).
-- [ ] **Step 3:** Thay hằng số thời hạn trong bảy file. Không đổi luồng hay lớp gọi.
-- [ ] **Step 4:** Chạy `npx vitest run tests/server`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `test(security): file access matrix and one signed URL TTL policy`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/security/signed-url-policy.test.ts tests/server/security/file-access-matrix.test.ts`. Kết quả mong đợi: test chính sách FAIL; ma trận là characterization, mong đợi PASS (FAIL nghĩa là lỗi, sửa và ghi lại như Task 17).
+- [x] **Step 3:** Thay hằng số thời hạn trong bảy file. Không đổi luồng hay lớp gọi.
+- [x] **Step 4:** Chạy `npx vitest run tests/server`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `test(security): file access matrix and one signed URL TTL policy`.
 
 ### Task 19: Cache hai instance: ghi ở A, đọc ở B, thu hồi (MM-G24)
 

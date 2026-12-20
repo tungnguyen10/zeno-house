@@ -23,6 +23,7 @@ import { canDeleteMasterData, getVisibleBuildingIds } from '../../utils/scope'
 import { AuditService } from '../audit'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { db } from '../../utils/db'
+import { SIGNED_URL_TTL } from '../../utils/signed-url-policy'
 import { throwValidationError } from '../../utils/errors'
 import { TenantAccountLinkRepository } from '../../repositories/tenant-portal/account-links'
 import { AuditOperationService } from '../audit-operations'
@@ -41,7 +42,7 @@ async function signedTenantIdImageUrl(event: H3Event, path: string | null | unde
   const { data, error } = await db(event)
     .storage
     .from(TENANT_ID_IMAGE_BUCKET)
-    .createSignedUrl(path, 60 * 5)
+    .createSignedUrl(path, SIGNED_URL_TTL.identityImage)
   if (error) throw createError({ statusCode: 500, message: error.message })
   return data.signedUrl
 }

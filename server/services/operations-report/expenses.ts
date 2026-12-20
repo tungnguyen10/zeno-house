@@ -17,6 +17,7 @@ import { AuditService } from '../audit'
 import { ReserveFundService } from './reserve-funds'
 import { OperationsReportLockService } from './locks'
 import { db } from '../../utils/db'
+import { SIGNED_URL_TTL } from '../../utils/signed-url-policy'
 import { assertBuildingScope } from '../../utils/scope'
 import { invalidateOperationsReport } from './cache'
 
@@ -39,7 +40,7 @@ async function signedReceiptUrl(event: H3Event, path: string | null): Promise<st
   const { data, error } = await db(event)
     .storage
     .from(RECEIPT_BUCKET)
-    .createSignedUrl(path, 60 * 5)
+    .createSignedUrl(path, SIGNED_URL_TTL.expenseReceipt)
   if (error) throw createError({ statusCode: 500, message: error.message })
   return data.signedUrl
 }
