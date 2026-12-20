@@ -1,0 +1,16 @@
+/**
+ * Database round-trip budgets per route (MM-G14). A ratchet: each value is the
+ * CURRENT measured count, so the budget can only go down. The same number must
+ * hold for the BI fixture and for S, M and L; any growth with size is an N+1.
+ * Measured with the fake client of `fake-supabase.ts` on 2026-12-21.
+ */
+export const QUERY_BUDGET: Record<
+  'dashboard.summary' | 'buildings.get' | 'buildings.summary' | 'rooms.listByBuilding' | 'invoices.listOverdue',
+  number
+> = {
+  'dashboard.summary': 4, // measured 2026-12-21; only allowed to decrease
+  'buildings.get': 3, // measured 2026-12-21; only allowed to decrease
+  'buildings.summary': 4, // measured 2026-12-21; only allowed to decrease
+  'rooms.listByBuilding': 5, // measured 2026-12-21; only allowed to decrease
+  'invoices.listOverdue': 3, // measured 2026-12-21; only allowed to decrease
+}

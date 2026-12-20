@@ -769,17 +769,17 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
 - `budgets.ts`: `QUERY_BUDGET: Record<'dashboard.summary' | 'buildings.get' | 'buildings.summary' | 'rooms.listByBuilding' | 'invoices.listOverdue', number>`; mỗi số kèm comment ngày đo và "chỉ được giảm".
 - Test gọi service/facade với `event = { method: 'GET', context: {} }`, user owner được gán đủ tòa của fixture; `vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => fake }))`; số đo lấy từ `event.context.apiPerformance.dbRoundTrips`.
 
-- [ ] **Step 1: Viết test** `query-budget.test.ts`, mỗi route chạy với fixture BI, S, M, L (`buildScaleFixture`):
+- [x] **Step 1: Viết test** `query-budget.test.ts`, mỗi route chạy với fixture BI, S, M, L (`buildScaleFixture`):
   - `dashboard summary uses the same number of round-trips at every size` (`DashboardService.getSummary`, cache đã `clearDashboardSummaryCache()` trước mỗi lần).
   - `building detail uses the same number of round-trips at every size` (`getBuilding`, `getBuildingSummary`, `listRooms` của facade Property, tách thành ba số).
   - `overdue invoice list uses the same number of round-trips at every size` (`InvoiceQueryService.list` với `status: ['overdue']`, trang 1, 50 dòng).
   - Mỗi route: số ở cỡ L `<= QUERY_BUDGET[...]` và bằng số ở cỡ BI.
   - `dashboard payload does not grow with invoice count`: cùng tòa và phòng, hóa đơn ×1 và ×10; `JSON.stringify(data).length` của bản ×10 không vượt bản ×1 quá 5% (chỉ chữ số đổi).
   - `records snapshot sizes for MM-G20 and MM-G17`: tính `Buffer.byteLength(JSON.stringify(snapshot))` cho S/M/L, assert tăng dần, và `console.info` một dòng `[mm03-snapshot-bytes] S=… M=… L=…` (chỉ số byte, không dữ liệu).
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/performance/query-budget.test.ts` với `QUERY_BUDGET` tạm đặt 0. Kết quả mong đợi: FAIL ở assertion budget, thông báo cho biết số đo thật của từng route. Nếu số round-trip khác nhau giữa các cỡ thì đó là lỗi MM-G14: ghi vào `verification.md`, đánh dấu test đó `it.fails` với comment `PR 05`, không sửa code nghiệp vụ.
-- [ ] **Step 3:** Ghi số đo vào `QUERY_BUDGET`. Chạy lại. Kết quả mong đợi: PASS. Ghi dòng `[mm03-snapshot-bytes]` vào ghi chú cho Task 28.
-- [ ] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/property tests/server/performance`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `test(perf): query-count and payload budgets for dashboard, building detail and debt list`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/performance/query-budget.test.ts` với `QUERY_BUDGET` tạm đặt 0. Kết quả mong đợi: FAIL ở assertion budget, thông báo cho biết số đo thật của từng route. Nếu số round-trip khác nhau giữa các cỡ thì đó là lỗi MM-G14: ghi vào `verification.md`, đánh dấu test đó `it.fails` với comment `PR 05`, không sửa code nghiệp vụ.
+- [x] **Step 3:** Ghi số đo vào `QUERY_BUDGET`. Chạy lại. Kết quả mong đợi: PASS. Ghi dòng `[mm03-snapshot-bytes]` vào ghi chú cho Task 28.
+- [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/property tests/server/performance`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `test(perf): query-count and payload budgets for dashboard, building detail and debt list`.
 
 ### Task 26: Script đo `scripts/perf/measure-api.mjs`
 
