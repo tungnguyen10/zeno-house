@@ -166,6 +166,11 @@ describe('query budgets', () => {
     const off = await counts(run)
     for (const size of SIZES) expect(off[size], size).toBeLessThanOrEqual(QUERY_BUDGET['buildings.summary'])
     vi.stubGlobal('useRuntimeConfig', () => ({ buildingFinanceSummary: true, public: { propertySummaryV2: false } }))
+    const biData = dataset('BI')
+    install(biData)
+    const loaded = await run(newEvent(), biData.snapshot.buildings[0]!.id) as { dataWarnings: unknown[], finance?: unknown }
+    expect('finance' in loaded).toBe(true)
+    expect(loaded.dataWarnings).not.toContainEqual({ code: 'FINANCE_UNAVAILABLE' })
     const on = await counts(run)
     for (const size of SIZES) {
       expect(on[size], size).toBe(on.BI)

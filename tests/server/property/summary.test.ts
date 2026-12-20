@@ -170,7 +170,6 @@ describe('GET /api/buildings/[id]/summary', () => {
   })
 })
 
-
 function setFinanceFlag(on: boolean) {
   vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production', public: { propertySummaryV2: false }, buildingFinanceSummary: on }))
 }

@@ -25,4 +25,8 @@ export interface ReceivablePayment {
   /** ISO instant. */
   paidAt: string
   deleted: boolean
+  /** Period of the paid invoice; lets earlier-period invoices that are now fully paid still count. */
+  invoicePeriodYear?: number
+  invoicePeriodMonth?: number
+  invoiceStatus?: string
 }

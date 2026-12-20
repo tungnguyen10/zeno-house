@@ -261,6 +261,7 @@ Nhánh: `feat/mm-04a-property` từ `develop`, sau khi PR 01 đã merge. **Đi�
   - Parity: với cùng mảng phòng, `getBuildingSummary` (Task 8, `listByBuilding` mock trả phòng không-archived) và Dashboard khi cờ bật cho cùng `occupied` và `total`.
   - RPC chỉ được gọi 1 lần.
 - [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard`. Kết quả mong đợi: test mới FAIL, test cũ PASS.
+- Hiệu chỉnh (fix round 1, design §13.5 thắng): truy vấn hóa đơn chỉ trả kỳ trước còn nợ, nên khoản thu trong kỳ trên hóa đơn kỳ trước đã trả đủ được tính qua kỳ của chính khoản thu (`invoices.billing_periods`), vào cả `netCollectedVnd` và `openingBalanceVnd`.
 - [x] **Step 3:** Cài đặt.
 - [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/property`. Kết quả mong đợi: PASS.
 - [x] **Step 5:** Commit với message `feat(dashboard): count occupancy with the property rule behind propertySummaryV2`.

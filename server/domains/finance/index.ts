@@ -41,7 +41,7 @@ export async function getBuildingFinance(
   }
   catch (error) {
     // Never log the building id or amounts.
-    console.warn('[finance] FINANCE_UNAVAILABLE', { reason: error instanceof RangeError ? 'amount' : 'db' })
+    console.warn('[finance] FINANCE_UNAVAILABLE', { reason: error instanceof RangeError ? (error.message.startsWith('Invalid instant') ? 'date' : 'amount') : 'db' })
     return { warnings: [{ code: 'FINANCE_UNAVAILABLE' }] }
   }
 }

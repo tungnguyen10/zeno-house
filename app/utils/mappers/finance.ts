@@ -26,6 +26,7 @@ export interface ReceivablePaymentRow {
   amount: unknown
   paid_at: string
   deleted_at: string | null
+  invoices?: { status: string, billing_periods: { period_year: number, period_month: number } | null } | null
 }
 
 export function mapReceivableInvoiceRow(row: ReceivableInvoiceRow): ReceivableInvoice {
@@ -46,5 +47,8 @@ export function mapReceivablePaymentRow(row: ReceivablePaymentRow): ReceivablePa
     amountVnd: toSafeVnd(row.amount),
     paidAt: row.paid_at,
     deleted: row.deleted_at !== null,
+    invoicePeriodYear: row.invoices?.billing_periods?.period_year,
+    invoicePeriodMonth: row.invoices?.billing_periods?.period_month,
+    invoiceStatus: row.invoices?.status,
   }
 }

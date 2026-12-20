@@ -63,12 +63,18 @@ export function computeBuildingFinance(input: {
   let paymentCount = 0
   for (const p of input.payments) {
     if (p.deleted) continue
-    if (!inPeriod.has(p.invoiceId) && !earlier.has(p.invoiceId)) continue
+    // An earlier-period invoice paid off this month is absent from `invoices` (balance 0), so use the
+    // period carried by the payment itself.
+    const paidEarlier = earlier.has(p.invoiceId) || (
+      p.invoicePeriodYear !== undefined && p.invoicePeriodMonth !== undefined
+      && periodIndex(p.invoicePeriodYear, p.invoicePeriodMonth) < pIndex
+      && !NOT_RECEIVABLE_STATUSES.includes(p.invoiceStatus ?? ''))
+    if (!inPeriod.has(p.invoiceId) && !paidEarlier) continue
     if (vietnamDateOfInstant(p.paidAt) < periodStart) continue
     const amount = toSafeVnd(p.amountVnd)
     collected += amount
     paymentCount++
-    if (earlier.has(p.invoiceId)) opening += amount
+    if (paidEarlier) opening += amount
   }
 
   const hasActivity = inPeriod.size > 0 || paymentCount > 0 || closing !== 0 || opening !== 0 || overdueCount > 0

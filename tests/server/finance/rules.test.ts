@@ -16,6 +16,27 @@ function invoice(over: Partial<ReceivableInvoice> = {}): ReceivableInvoice {
 }
 
 describe('computeBuildingFinance', () => {
+  it('counts a this-month payment on an earlier invoice that is now fully paid', () => {
+    const base = toReceivableInputs('vinhTan')
+    const paidOff = {
+      invoiceId: 'nov-paid', amountVnd: 2_000_000, paidAt: '2026-12-03T03:00:00.000Z', deleted: false,
+      invoicePeriodYear: 2026, invoicePeriodMonth: 11, invoiceStatus: 'paid',
+    }
+    const before = computeBuildingFinance({ period: DEC, today: BI_AS_OF, ...base })
+    const after = computeBuildingFinance({ period: DEC, today: BI_AS_OF, invoices: base.invoices, payments: [...base.payments, paidOff] })
+    expect(after.finance!.netCollectedVnd).toBe(before.finance!.netCollectedVnd + 2_000_000)
+    expect(after.finance!.openingBalanceVnd).toBe(before.finance!.openingBalanceVnd + 2_000_000)
+    expect(after.finance!.closingBalanceVnd).toBe(before.finance!.closingBalanceVnd)
+    expect(after.reconciles).toBe(true)
+  })
+
+  it('ignores a this-month payment on a future-period invoice', () => {
+    const base = toReceivableInputs('vinhTan')
+    const future = { invoiceId: 'jan', amountVnd: 1_000, paidAt: '2026-12-03T03:00:00.000Z', deleted: false, invoicePeriodYear: 2027, invoicePeriodMonth: 1, invoiceStatus: 'paid' }
+    const result = computeBuildingFinance({ period: DEC, today: BI_AS_OF, invoices: base.invoices, payments: [...base.payments, future] })
+    expect(result.finance).toEqual(BI_FINANCE_EXPECTED.vinhTan)
+  })
+
   it('never hides overdue behind null even when balances cancel out', () => {
     const { finance } = computeBuildingFinance({
       period: DEC,
