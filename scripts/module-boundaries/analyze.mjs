@@ -123,7 +123,8 @@ function tarjan(graph) {
 export function analyze(files, opts = {}) {
   const config = opts.config ?? defaultConfig
   const root = opts.root ?? '.'
-  const paths = new Set(files.map((f) => f.path))
+  // extraFiles are import targets only (existence/ownership); they are never scanned as sources.
+  const paths = new Set([...files.map((f) => f.path), ...(opts.extraFiles ?? [])])
   const exists = (rel) => paths.has(rel)
 
   const ownerCache = new Map()
