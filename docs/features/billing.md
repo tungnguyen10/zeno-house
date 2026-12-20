@@ -63,6 +63,12 @@ After a period is open, the assistant can preview deterministic meter paste, pla
 - `overdue`
 - `void`
 
+An invoice counts as overdue by one shared rule (`isOverdueInvoice`): status `issued`, `partial` or `overdue`, positive
+remaining balance, and `overdue_date` before today's Vietnam calendar date. Draft and void never count. The invoice list
+badge and `overdue` filter, the tenant portal and the Dashboard all use it, so a past-due partially paid invoice is overdue
+everywhere. A Dashboard overdue alert opens the invoice list with the period filter set to **Tất cả năm** and the oldest
+counted period as "Từ MM/YYYY", so the rows match the count.
+
 ## Draft Calculation
 
 Draft calculation lives in `server/services/billing/drafts.ts`.

@@ -73,6 +73,17 @@ describe('BuildingReceivablesRepository', () => {
     expect(fake.calls.some(c => c.name === 'invoice_payments')).toBe(true)
   })
 
+  it('carries the invoice period and status from the payments query on every payment row', async () => {
+    const payments = await (await repo()).listPaymentsSince(event, { buildingId: VINH_TAN, fromInstant: '2026-11-30T17:00:00.000Z' })
+    expect(payments.length).toBeGreaterThan(0)
+    for (const payment of payments) {
+      const invoice = biFinanceFixture.invoices.find(i => i.id === payment.invoiceId)!
+      expect(payment.invoicePeriodYear).toBe(invoice.period_year)
+      expect(payment.invoicePeriodMonth).toBe(invoice.period_month)
+      expect(payment.invoiceStatus).toBe(invoice.status)
+    }
+  })
+
   it('has no funding_source filter in the payments query', async () => {
     const seen: string[] = []
     holder.fake = createFakeSupabase({

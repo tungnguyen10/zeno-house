@@ -261,7 +261,6 @@ Nhánh: `feat/mm-04a-property` từ `develop`, sau khi PR 01 đã merge. **Đi�
   - Parity: với cùng mảng phòng, `getBuildingSummary` (Task 8, `listByBuilding` mock trả phòng không-archived) và Dashboard khi cờ bật cho cùng `occupied` và `total`.
   - RPC chỉ được gọi 1 lần.
 - [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard`. Kết quả mong đợi: test mới FAIL, test cũ PASS.
-- Hiệu chỉnh (fix round 1, design §13.5 thắng): truy vấn hóa đơn chỉ trả kỳ trước còn nợ, nên khoản thu trong kỳ trên hóa đơn kỳ trước đã trả đủ được tính qua kỳ của chính khoản thu (`invoices.billing_periods`), vào cả `netCollectedVnd` và `openingBalanceVnd`.
 - [x] **Step 3:** Cài đặt.
 - [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/property`. Kết quả mong đợi: PASS.
 - [x] **Step 5:** Commit với message `feat(dashboard): count occupancy with the property rule behind propertySummaryV2`.
@@ -1090,6 +1089,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - `query-budget.test.ts`: `buildings.summary` cờ tắt `<= 4`; cờ bật `<= QUERY_BUDGET['buildings.summary.finance']`, bằng nhau ở BI, S, M, L.
 - [x] **Step 2:** Chạy `npx vitest run tests/server/finance tests/server/property tests/server/performance`. Kết quả mong đợi: FAIL ở các test mới.
 - [x] **Step 3:** Cài đặt. `nuxt.config.ts`: `buildingFinanceSummary: process.env.NUXT_BUILDING_FINANCE_SUMMARY === "true"` (server-only).
+- Hiệu chỉnh (fix round 1, design §13.5 thắng): truy vấn hóa đơn chỉ trả kỳ trước còn nợ, nên khoản thu trong kỳ trên hóa đơn kỳ trước đã trả đủ được tính qua kỳ của chính khoản thu (`invoices.billing_periods`), vào cả `netCollectedVnd` và `openingBalanceVnd`.
 - [x] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS, baseline không thêm mục.
 - [x] **Step 5:** Commit với message `feat(property): flagged finance block in building summary behind billing.read`.
 
@@ -1103,8 +1103,8 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - `docs/changes/zeno-house-v2-optimization/implementation-plan.md`: không có task V2 trùng; chỉ thêm một câu vào W5b-4 rằng migration
     `20261221090000` cũng chưa áp và đi sau R-019 khi áp thủ công.
 
-- [ ] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `npm test` không còn `it.fails` D1–D4.
-- [ ] **Step 2:** `verification.md`, mục PR 05: SHA, lệnh đã chạy, kết quả từng mục (quy tắc quá hạn, D1–D4 đã lật kèm thông báo FAIL trước sửa,
+- [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `npm test` không còn `it.fails` D1–D4.
+- [x] **Step 2:** `verification.md`, mục PR 05: SHA, lệnh đã chạy, kết quả từng mục (quy tắc quá hạn, D1–D4 đã lật kèm thông báo FAIL trước sửa,
   v2 và test legacy, BI-02 service, Finance và đối soát, budget: `dashboard.summary` 4, `buildings.summary` 4/6, `invoices.listOverdue` 3),
   dòng `[mm05-snapshot-bytes]`, mức bằng chứng (V1–V3, V6 PASS; V4, V5 PENDING; payload thật BLOCKED), quyết định hoãn tín hiệu phiên bản dữ liệu (MM-G24) kèm lý do.
   Checklist cho chủ dự án:
@@ -1113,5 +1113,5 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2.
   - Quyết định: `billing.read` có đủ cho Finance không; TTL báo cáo đã chốt.
   - Sau khi chọn: bật `NUXT_BUILDING_FINANCE_SUMMARY=true`, gọi `/api/buildings/<qa>/summary` và so `closingBalanceVnd` với "Còn thu" của Dashboard.
-- [ ] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-05): record PR 05 evidence and pending rollout`.
+- [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-05): record PR 05 evidence and pending rollout`.
 - [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
