@@ -509,7 +509,7 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
   - `newEvent()` tạo `event.context` mới cho mỗi request.
 - Bề mặt kiểm: `BuildingService.get` và `list`, `RoomService.get`, `getBuildingSummary` (facade Property), `DashboardService.getSummary`, `OperationsReportService.getReport`. Mock repository theo mẫu của `tests/server/property/summary.test.ts` và `tests/server/dashboard/cache.test.ts`.
 
-- [ ] **Step 1: Viết test** (characterization, mong đợi PASS ngay; FAIL nghĩa là lỗi phạm vi):
+- [x] **Step 1: Viết test** (characterization, mong đợi PASS ngay; FAIL nghĩa là lỗi phạm vi):
   - `managerB1`: `get(B1)` trả dữ liệu; `get(B2)` cho 404; `list` chỉ truyền `[B1]` xuống repository; `getBuildingSummary(B2)` cho 404 và `RoomRepository.listByBuilding` không được gọi.
   - `managerB1B2`: B1 và B2 đều đọc được.
   - `managerNone`: phạm vi là `[]`, không phải `null`; Dashboard truyền `[]` xuống repository; `get(B1)` cho 404.
@@ -517,8 +517,8 @@ Nhánh: `feat/mm-02-security-tests` từ `develop`, sau PR 01. Song song đượ
   - `ownerB1`: Dashboard với `data_scope: 'qa'` cho 403 `'Chỉ quản trị viên được xem dữ liệu QA.'`.
   - `admin`: Dashboard mặc định `real` không có `BQ` trong phạm vi.
   - `OperationsReportService.getReport` cho B2 với `managerB1`: 404, `fetchSnapshot` không được gọi, cache không được đọc.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/security/actor-matrix.test.ts`. Kết quả mong đợi: PASS. Nếu FAIL: tái hiện riêng, sửa service trong commit `fix(scope): …`, rồi ghi vào `verification.md`.
-- [ ] **Step 3:** Commit với message `test(security): R-019 actor matrix across property, dashboard and reports`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/security/actor-matrix.test.ts`. Kết quả mong đợi: PASS. Nếu FAIL: tái hiện riêng, sửa service trong commit `fix(scope): …`, rồi ghi vào `verification.md`.
+- [x] **Step 3:** Commit với message `test(security): R-019 actor matrix across property, dashboard and reports`.
 
 Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.test.ts` (tài khoản bị xóa, bị khóa hoặc đổi role cho 404). Giới hạn trễ giữa instance thuộc Task 19. AI thuộc PR 07.
 
