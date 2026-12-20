@@ -72,6 +72,11 @@ này.
 - **Log khi lỗi kết nối** có thể hiện project ref và host pooler (GitHub chỉ che nguyên chuỗi secret).
   Hai giá trị này không phải bí mật; mật khẩu vẫn bị che.
 - Ghi mỗi lần tập vào [verification](../changes/offsite-backup/verification.md).
+- Job báo `table missing from dump: <bảng>`: production có bảng mà bản dump không chứa (thường do
+  quyền của vai trò dump hoặc bảng mới). Không dùng bản này để khôi phục; xem lại dump rồi chạy lại job.
+- Job báo `bucket copied short: <bucket>`: số file hoặc số byte chép được ít hơn production (so với
+  lần đếm lại sau khi chép, nên upload/xóa trong lúc chép không gây lỗi). Chạy lại job; nếu vẫn lỗi,
+  kiểm tra khóa S3 và quyền đọc bucket đó.
 - Job lỗi: GitHub gửi email cho người kích hoạt hoặc người sửa workflow gần nhất; kiểm tra
   Actions mỗi tuần cho tới khi đã quen.
 
@@ -94,9 +99,9 @@ Chỉ làm khi đã quyết định khôi phục; dừng mọi ghi vào hệ th�
      -f restore/db/data.sql "$TARGET_DB_URL"
    ```
 
-5. Nạp Storage: `rclone copy restore/storage/<bucket> <remote>:<bucket>` cho năm bucket
-   `contract-documents`, `user-avatars`, `building-invoice-assets`, `tenant-documents`,
-   `tenant-id-images`. Tạo bucket trước nếu là project mới, giữ nguyên chế độ private.
+5. Nạp Storage: `rclone copy restore/storage/<bucket> <remote>:<bucket>` cho sáu bucket
+   `building-invoice-assets`, `contract-documents`, `expense-receipts`, `tenant-documents`,
+   `tenant-id-images`, `user-avatars`. Tạo bucket trước nếu là project mới, giữ nguyên chế độ private.
 6. Đối chiếu: chạy `scripts/backup/manifest.sql` lên đích và so với `restore/manifest.json` bằng
    `node scripts/backup/compare-manifest.mjs`.
 7. **Secret Vault** không khôi phục được sang project khác (mã hoá bằng khoá của project). Nhập lại:

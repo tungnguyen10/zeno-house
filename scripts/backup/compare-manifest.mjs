@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const SECTIONS = ['counts', 'sums', 'storage']
+const SECTIONS = ['counts', 'sums', 'storage', 'storageBytes']
 
 export function compareManifest(expected, actual) {
   const results = []
@@ -16,10 +16,12 @@ export function compareManifest(expected, actual) {
     for (const name of new Set([...Object.keys(e), ...Object.keys(a)])) {
       const inE = Object.hasOwn(e, name)
       const inA = Object.hasOwn(a, name)
-      // A table that exists only after restore (newer platform schema) is fine while empty.
+      // A table that exists only after restore (newer platform schema) is fine while empty, unless
+      // production had it (v2 manifests list those in `tables`): then it is missing from the backup.
+      const inProd = expected.version >= 2 && Array.isArray(expected.tables) && expected.tables.includes(name)
       const ok = inE && inA
         ? String(e[name]) === String(a[name])
-        : !inE && section === 'counts' && Number(a[name]) === 0
+        : !inE && section === 'counts' && Number(a[name]) === 0 && !inProd
       results.push({ key: `${section}.${name}`, ok })
     }
   }

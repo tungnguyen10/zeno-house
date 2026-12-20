@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { BACKUP_BUCKETS } from '../../scripts/backup/buckets.mjs'
 import { compareManifest } from '../../scripts/backup/compare-manifest.mjs'
 
 const empty = { counts: {}, sums: {}, storage: {} }
@@ -36,6 +37,30 @@ describe('compareManifest', () => {
   it('compares storage file counts per bucket', () => {
     const r = compareManifest({ ...empty, storage: { docs: 3 } }, { ...empty, storage: { docs: 2 } })
     expect(r).toEqual([{ key: 'storage.docs', ok: false }])
+  })
+})
+
+describe('compareManifest v2', () => {
+  it('fails a production table that the restore only has empty', () => {
+    const e = { version: 2, tables: ['auth.users', 'public.a'], counts: { 'public.a': 1 }, sums: {}, storage: {} }
+    const r = compareManifest(e, { ...empty, counts: { 'public.a': 1, 'auth.users': 0 } })
+    expect(r).toContainEqual({ key: 'counts.auth.users', ok: false })
+  })
+
+  it('still accepts a new empty platform table that production never had', () => {
+    const e = { version: 2, tables: ['public.a'], counts: { 'public.a': 1 }, sums: {}, storage: {} }
+    const r = compareManifest(e, { ...empty, counts: { 'public.a': 1, 'auth.new_table': 0 } })
+    expect(r).toContainEqual({ key: 'counts.auth.new_table', ok: true })
+  })
+
+  it('compares storage bytes per bucket', () => {
+    const r = compareManifest({ ...empty, storageBytes: { docs: 1000 } }, { ...empty, storageBytes: { docs: 900 } })
+    expect(r).toEqual([{ key: 'storageBytes.docs', ok: false }])
+  })
+
+  it('keeps the v1 rule for archives without a version', () => {
+    const r = compareManifest({ ...empty, tables: ['auth.users'], counts: {} }, { ...empty, counts: { 'auth.users': 0 } })
+    expect(r).toEqual([{ key: 'counts.auth.users', ok: true }])
   })
 })
 
@@ -91,8 +116,31 @@ describe('manifest.sql', () => {
     expect(sql).toMatch(/not \(t\.table_schema = 'auth' and t\.table_name = 'schema_migrations'\)/)
   })
 
-  it('records production object counts for the five buckets', () => {
+  it('lists exactly BACKUP_BUCKETS and sums object bytes', () => {
     expect(sql).toMatch(/'objects'/)
+    expect(sql).toMatch(/'objectBytes'/)
     expect(sql).toMatch(/from storage\.objects/)
+    expect(sql).toMatch(/sum\(coalesce\(\(metadata->>'size'\)::bigint, 0\)\)/)
+    expect(bucketsIn(sql)).toEqual([...BACKUP_BUCKETS].sort())
+  })
+})
+
+function bucketsIn(sql: string) {
+  const list = sql.match(/bucket_id in \(([^)]*)\)/i)?.[1] ?? ''
+  return [...list.matchAll(/'([^']+)'/g)].map(m => m[1]).sort()
+}
+
+describe('objects.sql', () => {
+  const sql = readFileSync('scripts/backup/objects.sql', 'utf8').replace(/--.*$/gm, '')
+
+  it('is read-only', () => {
+    expect(sql).toMatch(/begin transaction read only/i)
+    expect(sql).not.toMatch(/\b(insert|update|delete|alter|drop|truncate|grant|revoke)\b|create\s+(table|function|or)/i)
+  })
+
+  it('prints objects and objectBytes for the same bucket list', () => {
+    expect(sql).toMatch(/'objects'/)
+    expect(sql).toMatch(/'objectBytes'/)
+    expect(bucketsIn(sql)).toEqual([...BACKUP_BUCKETS].sort())
   })
 })

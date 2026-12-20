@@ -1,5 +1,5 @@
 -- Backup manifest: exact row counts for every table in `public` and `auth`, key money sums and
--- production object counts for the five backed-up Storage buckets.
+-- production object counts and byte sums for the six backed-up Storage buckets.
 -- Read-only; prints one JSON value. Run with:
 --   psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f manifest.sql
 -- auth.schema_migrations is skipped: the dump excludes it and each GoTrue version fills its own.
@@ -37,7 +37,16 @@ select json_build_object(
     from (
       select bucket_id, count(*) as n
       from storage.objects
-      where bucket_id in ('contract-documents', 'user-avatars', 'building-invoice-assets', 'tenant-documents', 'tenant-id-images')
+      where bucket_id in ('building-invoice-assets', 'contract-documents', 'expense-receipts', 'tenant-documents', 'tenant-id-images', 'user-avatars')
+      group by bucket_id
+    ) o
+  ),
+  'objectBytes', (
+    select coalesce(json_object_agg(o.bucket_id, o.b order by o.bucket_id), '{}'::json)
+    from (
+      select bucket_id, sum(coalesce((metadata->>'size')::bigint, 0)) as b
+      from storage.objects
+      where bucket_id in ('building-invoice-assets', 'contract-documents', 'expense-receipts', 'tenant-documents', 'tenant-id-images', 'user-avatars')
       group by bucket_id
     ) o
   )

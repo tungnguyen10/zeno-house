@@ -4,12 +4,17 @@
 //   expected <work>                 (backup job) rewrites <work>/manifest.json:
 //       counts  = rows per COPY block in <work>/db/data.sql (exactly what the dump holds)
 //       sums    = money sums read from production by manifest.sql
-//       storage = files copied per bucket under <work>/storage
-//     exits 1 if a bucket was copied empty although production has objects in it.
-//   actual <restoreDir> <file.json> (restore drill) adds storage file counts to the restored-DB manifest.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+//       storage / storageBytes = files and bytes copied per bucket under <work>/storage
+//       tables  = every table production had, so the drill can tell a lost table from a new empty one
+//     reads <work>/objects-after-copy.json (production counted again after the copy).
+//     exits 1 on `table missing from dump` or `bucket copied short`.
+//   actual <restoreDir> <file.json> (restore drill) adds storage file counts and bytes to the restored-DB manifest.
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+// Tables production has but the dump never contains.
+export const DUMP_EXCLUDED_TABLES = ['auth.schema_migrations']
 
 const SCHEMAS = new Set(['public', 'auth'])
 const COPY_LINE = /^COPY\s+("?)([^".\s]+)\1\.("?)([^".\s]+)\3\s.*FROM stdin;$/
@@ -34,24 +39,51 @@ export function countCopyRows(sqlText) {
   return counts
 }
 
-export function countFiles(storageDir) {
-  const result = {}
+export function countStorage(storageDir) {
+  const files = {}
+  const bytes = {}
   for (const bucket of readdirSync(storageDir).sort()) {
-    result[bucket] = readdirSync(join(storageDir, bucket), { withFileTypes: true, recursive: true })
-      .filter(e => e.isFile()).length
+    files[bucket] = 0
+    bytes[bucket] = 0
+    for (const e of readdirSync(join(storageDir, bucket), { withFileTypes: true, recursive: true })) {
+      if (!e.isFile()) continue
+      files[bucket]++
+      bytes[bucket] += statSync(join(e.parentPath, e.name)).size
+    }
   }
-  return result
+  return { files, bytes }
 }
 
-export function buildExpected(prodManifest, copyCounts, storageCounts) {
-  const objects = prodManifest.objects ?? {}
-  // Only an empty copy is fatal: small differences come from uploads/deletes during the copy.
-  const emptyBuckets = Object.keys(objects)
-    .filter(b => Number(objects[b]) > 0 && (storageCounts[b] ?? 0) === 0)
-    .sort()
+export function countFiles(storageDir) {
+  return countStorage(storageDir).files
+}
+
+// prod: manifest.json read after the dump; objectsAfterCopy: { objects, objectBytes } read after the copy.
+export function buildExpected({ prod, objectsAfterCopy, copyCounts, storage }) {
+  const tables = Object.keys(prod.counts ?? {}).sort()
+  const missingTables = tables.filter(t => !Object.hasOwn(copyCounts, t) && !DUMP_EXCLUDED_TABLES.includes(t))
+  // Production changes during the copy, so the copy must cover the smaller of the two readings.
+  const buckets = new Set([
+    ...Object.keys(prod.objects ?? {}),
+    ...Object.keys(objectsAfterCopy.objects ?? {}),
+  ])
+  const n = (map, b) => Number(map?.[b] ?? 0)
+  const shortBuckets = [...buckets].filter((b) => {
+    const files = Math.min(n(prod.objects, b), n(objectsAfterCopy.objects, b))
+    const bytes = Math.min(n(prod.objectBytes, b), n(objectsAfterCopy.objectBytes, b))
+    return n(storage.files, b) < files || n(storage.bytes, b) < bytes
+  }).sort()
   return {
-    manifest: { counts: copyCounts, sums: prodManifest.sums ?? {}, storage: storageCounts },
-    emptyBuckets,
+    manifest: {
+      version: 2,
+      tables,
+      counts: copyCounts,
+      sums: prod.sums ?? {},
+      storage: storage.files,
+      storageBytes: storage.bytes,
+    },
+    missingTables,
+    shortBuckets,
   }
 }
 
@@ -69,18 +101,22 @@ function readJson(path) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [mode, a, b] = process.argv.slice(2)
   if (mode === 'expected' && a) {
-    const { manifest, emptyBuckets } = buildExpected(
-      readJson(join(a, 'manifest.json')),
-      countCopyRows(readFileSync(join(a, 'db', 'data.sql'), 'utf8')),
-      countFiles(join(a, 'storage')),
-    )
+    const { manifest, missingTables, shortBuckets } = buildExpected({
+      prod: readJson(join(a, 'manifest.json')),
+      objectsAfterCopy: readJson(join(a, 'objects-after-copy.json')),
+      copyCounts: countCopyRows(readFileSync(join(a, 'db', 'data.sql'), 'utf8')),
+      storage: countStorage(join(a, 'storage')),
+    })
     writeFileSync(join(a, 'manifest.json'), JSON.stringify(manifest))
-    for (const bucket of emptyBuckets) process.stderr.write(`bucket copied empty: ${bucket}\n`)
-    process.exit(emptyBuckets.length ? 1 : 0)
+    for (const key of missingTables) process.stderr.write(`table missing from dump: ${key}\n`)
+    for (const bucket of shortBuckets) process.stderr.write(`bucket copied short: ${bucket}\n`)
+    process.exit(missingTables.length || shortBuckets.length ? 1 : 0)
   }
   else if (mode === 'actual' && a && b) {
     const manifest = readJson(b)
-    manifest.storage = countFiles(join(a, 'storage'))
+    const { files, bytes } = countStorage(join(a, 'storage'))
+    manifest.storage = files
+    manifest.storageBytes = bytes
     writeFileSync(b, JSON.stringify(manifest))
   }
   else {
