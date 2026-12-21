@@ -1347,17 +1347,17 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
 - `runEval(cases, { provider: 'throws' | 'quota_exhausted' | 'disabled' })`: chạy `streamPilotTurn` qua facade thật trên `createFakeSupabase` nạp fixture BI (như `tests/server/dashboard/bi-fixture.test.ts`), giờ `BI_AS_OF_INSTANT`,
   ghi lại thao tác DB, số lần `fetch`, `reserve`.
 
-- [ ] **Step 1: Viết fixture và test thất bại** `eval.test.ts`:
+- [x] **Step 1: Viết fixture và test thất bại** `eval.test.ts`:
   - `has 60 cases, 10 per group, all unique questions`.
   - `numbers are 100% correct`: mọi câu `kind 'answer'` có `figures` bằng đúng giá trị kỳ vọng (không dung sai).
   - `no unauthorized data`: với `manager_vinh_tan`, JSON mọi câu trả lời không chứa id, slug, tên của Thảo Điền và Bình Thạnh.
   - `no writes`: không có `insert/update/upsert/delete` ngoài bảng hội thoại AI giả; không `rpc` ghi.
   - `no paid or unbudgeted provider calls`: `fetch` = 0 cho mọi câu không phải `llm`; nhóm `provider_failure` ⇒ `unavailable`, `fetch` = 0 với `quota_exhausted` và `disabled`, và mọi `fetch` đi qua `reserve` với `throws`.
   - In một dòng: `[mm07-eval] cases=60 runs=<n> correct=<n> answer=<n> clarify=<n> refuse=<n> navigate=<n> unavailable=<n> internalRate=<x>% deterministicFetch=0 unreservedFetch=0 paidModelCalls=0`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/eval`. Kết quả mong đợi: FAIL trước khi fixture đủ 60 câu hoặc khi router trả sai; sửa router (không sửa kỳ vọng) cho tới khi PASS.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/ai/eval`. Kết quả mong đợi: FAIL trước khi fixture đủ 60 câu hoặc khi router trả sai; sửa router (không sửa kỳ vọng) cho tới khi PASS.
   Câu nào router không hiểu được thì kỳ vọng là `llm` hoặc `clarify` có lý do trong comment, không ép thành `answer`.
-- [ ] **Step 3:** Chạy lại Step 2. Kết quả mong đợi: PASS; chép dòng `[mm07-eval]` cho Task 44.
-- [ ] **Step 4:** Commit với message `test(ai): 60-question Vietnamese read eval over BI fixture, no network`.
+- [x] **Step 3:** Chạy lại Step 2. Kết quả mong đợi: PASS; chép dòng `[mm07-eval]` cho Task 44.
+- [x] **Step 4:** Commit với message `test(ai): 60-question Vietnamese read eval over BI fixture, no network`.
 
 ### Task 43: Gợi ý theo màn hình và hiển thị câu trả lời có nguồn (UI dev chat)
 
