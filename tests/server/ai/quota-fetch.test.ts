@@ -4,7 +4,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { AiRuntimePolicy } from '../../../server/utils/ai-runtime'
 
 import { AiModelPolicyError, AiQuotaDeniedError, createQuotaFetch } from '../../../server/services/ai/quota-fetch'
-import { __resetProviderCallQuotaState } from '../../../server/services/ai/provider-call-quota'
+import { AiQuotaObjectMissingError, __resetProviderCallQuotaState } from '../../../server/services/ai/provider-call-quota'
 
 const { repo, telemetry } = vi.hoisted(() => ({
   repo: { reserve: vi.fn(), complete: vi.fn() },
@@ -163,6 +163,52 @@ describe('createQuotaFetch', () => {
     expect(repo.complete).toHaveBeenCalledWith(expect.anything(), {
       reservationId: 'res-1', outcome: 'aborted', httpStatus: null,
     })
+  })
+
+  it('does not send when the turn is aborted during reserve', async () => {
+    const controller = new AbortController()
+    repo.reserve.mockImplementation(async () => {
+      controller.abort()
+      return { allowed: true, reason: null, retryAfterSeconds: 0, reservationId: 'res-1' }
+    })
+    const baseFetch = vi.fn<typeof fetch>()
+
+    await expect(makeFetch(baseFetch, controller.signal)(URL_, body({ model: PRIMARY })))
+      .rejects.toMatchObject({ name: 'AbortError' })
+    expect(baseFetch).not.toHaveBeenCalled()
+    expect(repo.complete).toHaveBeenCalledWith(expect.anything(), {
+      reservationId: 'res-1', outcome: 'aborted', httpStatus: null,
+    })
+  })
+
+  it('passes the turn signal to the request even when the SDK gives none', async () => {
+    const controller = new AbortController()
+    let seen: AbortSignal | undefined
+    const baseFetch = vi.fn<typeof fetch>((_input, init) => new Promise<Response>((_resolve, reject) => {
+      seen = init?.signal ?? undefined
+      seen?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    const pending = makeFetch(baseFetch, controller.signal)(URL_, body({ model: PRIMARY }))
+    await vi.waitFor(() => expect(baseFetch).toHaveBeenCalled())
+    controller.abort()
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(seen?.aborted).toBe(true)
+    expect(repo.complete).toHaveBeenCalledWith(expect.anything(), {
+      reservationId: 'res-1', outcome: 'aborted', httpStatus: null,
+    })
+  })
+
+  it('does not send when the quota functions are missing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    repo.reserve.mockRejectedValue(new AiQuotaObjectMissingError())
+    const baseFetch = vi.fn<typeof fetch>()
+
+    await expect(makeFetch(baseFetch)(URL_, body({ model: PRIMARY })))
+      .rejects.toBeInstanceOf(AiQuotaObjectMissingError)
+    expect(baseFetch).not.toHaveBeenCalled()
+    expect(repo.complete).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it('marks a network error as failed', async () => {

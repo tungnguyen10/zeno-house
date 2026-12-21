@@ -73,6 +73,21 @@ async function checkModels(
   return model
 }
 
+/** Aborts when either the turn signal or the request's own signal aborts. */
+function combineSignals(turn: AbortSignal, request: AbortSignal | undefined): AbortSignal {
+  if (!request || request === turn) return turn
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([turn, request])
+  const controller = new AbortController()
+  for (const source of [turn, request]) {
+    if (source.aborted) {
+      controller.abort(source.reason)
+      break
+    }
+    source.addEventListener('abort', () => controller.abort(source.reason), { once: true })
+  }
+  return controller.signal
+}
+
 /**
  * A `fetch` for the AI SDK that reserves one shared quota slot before every outbound HTTP request,
  * so SDK retries, fallbacks and tool rounds are each counted (MM-G07).
@@ -122,11 +137,19 @@ export function createQuotaFetch(ctx: QuotaFetchContext): typeof fetch {
       throw new AiQuotaDeniedError(reason, reservation.retryAfterSeconds)
     }
 
+    // The turn may have been cancelled while the reservation was in flight: keep the slot spent, do not send.
+    if (ctx.signal.aborted) {
+      await complete(reservation.reservationId, 'aborted', null)
+      report(model, 'aborted', null, null)
+      ctx.signal.throwIfAborted()
+    }
+
+    const signal = combineSignals(ctx.signal, init?.signal ?? undefined)
     let response: Response
     try {
-      response = await baseFetch(input, init)
+      response = await baseFetch(input, { ...init, signal })
     } catch (error) {
-      const outcome: AiProviderCallOutcome = ctx.signal.aborted || init?.signal?.aborted ? 'aborted' : 'failed'
+      const outcome: AiProviderCallOutcome = signal.aborted ? 'aborted' : 'failed'
       await complete(reservation.reservationId, outcome, null)
       report(model, outcome, null, null)
       throw error
