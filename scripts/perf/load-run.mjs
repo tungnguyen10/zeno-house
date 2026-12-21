@@ -45,29 +45,36 @@ export function scheduleOf(scenario) {
   return out
 }
 
-// An error is a 5xx, a timeout or a network failure (status 0). 429 and other 4xx are counted separately.
-const isError = s => s.status === 0 || s.status >= 500
+// A redirect (redirect: 'manual') means the session was not accepted: like measure-api, it is an error.
+const isRedirect = status => status >= 300 && status < 400
+// An error is a 5xx, a 3xx, a timeout or a network failure (status 0, including a failure while reading
+// the body after headers arrived). 429 and other 4xx are counted separately.
+const isError = s => s.timeout === true || s.status === 0 || s.status >= 500 || isRedirect(s.status)
 
-export function evaluateStop({ now, samples, inflightHistory, completed, maxRequests }) {
-  // Any 401/403 on a route declared for the role means the role or session is wrong: stop at once.
-  if (samples.some(s => s.authExpected !== false && (s.status === 401 || s.status === 403))) return 'auth_mismatch'
+export function evaluateStop({ now, samples, inflightHistory, completed, maxRequests, inflight, inflightCap }) {
+  // Any 401/403 or redirect on a route declared for the role means the role or session is wrong: stop at once.
+  if (samples.some(s => s.authExpected !== false && (s.status === 401 || s.status === 403 || isRedirect(s.status)))) return 'auth_mismatch'
   const recent = samples.filter(s => s.t > now - ERROR_WINDOW_MS && s.t <= now)
   if (recent.length >= ERROR_MIN_SAMPLES && recent.filter(s => !s.ok).length / recent.length > ERROR_RATE_LIMIT) return 'error_rate'
+  if (typeof inflightCap === 'number' && typeof inflight === 'number' && inflight > inflightCap) return 'inflight_cap'
   if (inflightGrowing(now, inflightHistory)) return 'inflight_growth'
   if (completed >= maxRequests) return 'budget'
   return null
 }
 
-// Never decreasing across a full 300 s window and higher at the end than at the start.
+// Sustained growth over a full 300 s window: the lowest inflight of the last 150 s is above the highest of the
+// first 150 s. Tolerates the dips completions cause; a noisy plateau never trips it.
 function inflightGrowing(now, history) {
   const from = now - INFLIGHT_WINDOW_MS
+  const mid = now - INFLIGHT_WINDOW_MS / 2
   let startIndex = -1
   for (let i = 0; i < history.length; i += 1) if (history[i].t <= from) startIndex = i
   if (startIndex < 0) return false
   const points = history.slice(startIndex).filter(p => p.t <= now)
-  if (points.length < 2) return false
-  for (let i = 1; i < points.length; i += 1) if (points[i].inflight < points[i - 1].inflight) return false
-  return points.at(-1).inflight > points[0].inflight
+  const first = points.filter(p => p.t < mid).map(p => p.inflight)
+  const second = points.filter(p => p.t >= mid).map(p => p.inflight)
+  if (!first.length || !second.length) return false
+  return Math.min(...second) > Math.max(...first)
 }
 
 export function summarizeRun(records) {
@@ -101,13 +108,15 @@ export function summarizeRun(records) {
   }
 }
 
-function pickerFor(routes, random) {
+function pickerFor(routes, random, mix) {
   const byGroup = new Map()
   for (const r of routes) {
     if (!byGroup.has(r.group)) byGroup.set(r.group, [])
     byGroup.get(r.group).push(r)
   }
-  const weighted = [...byGroup.keys()].map(g => [g, OPERATION_MIX[g] ?? 0]).filter(([, w]) => w > 0)
+  const weights = mix ?? OPERATION_MIX
+  const weighted = [...byGroup.keys()].map(g => [g, Object.hasOwn(weights, g) ? weights[g] : 0]).filter(([, w]) => w > 0)
+  if (!weighted.length) throw new Error('Refusing to run: every route group present has weight 0 in the operation mix')
   const total = weighted.reduce((a, [, w]) => a + w, 0)
   return () => {
     let x = random() * total
@@ -138,12 +147,16 @@ export async function runLoad({
   out,
   routesPerVuAction = 2,
   timeoutSignal = ms => AbortSignal.timeout(ms),
+  mix,
+  inflightCap,
 }) {
   if (!routes.length) throw new Error('Refusing to run: no routes given')
   for (const r of routes) {
     if (!cookies[r.role]) throw new Error(`Refusing to run: no cookie for role ${r.role}`)
   }
-  const pick = pickerFor(routes, random)
+  const pick = pickerFor(routes, random, mix)
+  // Open loop only: arrivals do not wait, so a hung target grows inflight without bound. Closed loop is capped by VUs.
+  const cap = arrivalRate ? (inflightCap ?? 2 * planScenario(scenario).peakVus) : undefined
   const totalMs = sumStages(scenario, s => s.durationSec) * 1000
   const [minThink, maxThink] = scenario.thinkTimeSec
   const start = now()
@@ -157,7 +170,7 @@ export async function runLoad({
     if (state.stopped) return
     const t = now()
     samples = samples.filter(s => s.t > t - ERROR_WINDOW_MS)
-    const reason = evaluateStop({ now: t, samples, inflightHistory, completed: state.completed, maxRequests })
+    const reason = evaluateStop({ now: t, samples, inflightHistory, completed: state.completed, maxRequests, inflight: state.inflight, inflightCap: cap })
     if (reason) {
       state.stopReason = reason
       state.stopped = true
@@ -193,6 +206,9 @@ export async function runLoad({
       bytes = (await response.arrayBuffer()).byteLength
     }
     catch (error) {
+      // Covers failures before headers and while reading the body: either way the response did not complete.
+      status = 0
+      bytes = 0
       timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError'
     }
     state.inflight -= 1
@@ -200,7 +216,7 @@ export async function runLoad({
     const t = now()
     const record = { t: t - start, startT: startT - start, vu, vus, account: route.role, inflight, group: route.group, template: route.template, status, durationMs: t - startT, bytes, timeout }
     records.push(record)
-    samples.push({ t, ok: !isError({ status }), status, authExpected: true })
+    samples.push({ t, ok: !isError({ status, timeout }), status, authExpected: true })
     out.write(`${JSON.stringify({ t: record.t, vu, group: route.group, template: route.template, status, durationMs: record.durationMs, bytes })}\n`)
     check()
   }
@@ -286,6 +302,7 @@ function parseArgs(argv) {
     else if (arg === '--allow-host') args.allowHost = argv[++i]
     else if (arg === '--arrival-rate') args.arrivalRate = Number(argv[++i])
     else if (arg === '--max-requests') args.maxRequests = Number(argv[++i])
+    else if (arg === '--max-inflight') args.maxInflight = Number(argv[++i])
     else if (arg === '--out') args.out = argv[++i]
     else if (arg === '--seed') args.seed = Number(argv[++i])
     else if (arg === '--sha') args.sha = argv[++i]
@@ -304,7 +321,7 @@ function scenarioFor(id) {
 const cookieVar = role => `PERF_LOAD_COOKIE_${String(role).toUpperCase().replace(/[^A-Z0-9]/g, '_')}`
 const defaultMaxRequests = plan => Math.ceil(plan.estRps.max * plan.totalSec)
 
-const USAGE = `Usage: plan --scenario <id> | run --scenario <id> --base-url <url> --routes <file.json> ${CONFIRM_FLAG} [--allow-host <h>] [--arrival-rate <rps>] [--max-requests <n>] [--out <file.ndjson>] [--seed <n>] [--sha <git sha>] [--reweight-missing]`
+const USAGE = `Usage: plan --scenario <id> | run --scenario <id> --base-url <url> --routes <file.json> ${CONFIRM_FLAG} [--allow-host <h>] [--arrival-rate <rps>] [--max-requests <n>] [--max-inflight <n>] [--out <file.ndjson>] [--seed <n>] [--sha <git sha>] [--reweight-missing]`
 
 export async function main(argv, {
   env = process.env,
@@ -357,6 +374,7 @@ export async function main(argv, {
       const maxRequests = Number.isInteger(args.maxRequests) && args.maxRequests > 0 ? args.maxRequests : defaultMaxRequests(plan)
       const arrivalRate = Number.isFinite(args.arrivalRate) && args.arrivalRate > 0 ? args.arrivalRate : undefined
       const seed = Number.isInteger(args.seed) ? args.seed : 1
+      const inflightCap = Number.isInteger(args.maxInflight) && args.maxInflight > 0 ? args.maxInflight : undefined
       const out = args.out ? { write: line => appendFileSync(args.out, line) } : stdout
       const startedAt = new Date(now()).toISOString()
       const { stopReason, summary } = await runLoad({
@@ -371,6 +389,8 @@ export async function main(argv, {
         arrivalRate,
         maxRequests,
         out,
+        mix,
+        inflightCap,
       })
       stdout.write(`${JSON.stringify({
         summary: { ...summary, mode: arrivalRate ? 'open-loop' : 'closed-loop', mix, reweighted },

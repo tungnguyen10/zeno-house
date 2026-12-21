@@ -247,6 +247,73 @@ describe('runLoad', () => {
     expect(summary.byTemplate['GET /api/dashboard/summary']).toMatchObject({ count: 2, timeouts: 2, errorRate: 1 })
   })
 
+  it('a 302 login redirect stops the run as auth_mismatch and counts as an error', async () => {
+    const clock = fakeClock()
+    const fetchImpl = vi.fn(async () => okResponse(302))
+    const { stopReason, summary } = await runLoad({ scenario: SCENARIOS.smoke, url: new URL(`https://${HOST}`), routes: [goodRoutes[1]], cookies: { admin: COOKIE }, fetchImpl, now: clock.now, sleep: clock.sleep, random: () => 0.5, maxRequests: 100, out: sink() })
+    expect(stopReason).toBe('auth_mismatch')
+    expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(5) // the five VUs already in flight at t = 0
+    expect(summary.byTemplate['GET /api/dashboard/summary'].errorRate).toBe(1)
+  })
+
+  it('a timeout while reading the body is an error with status 0 and trips the 2% stop', async () => {
+    const clock = fakeClock()
+    const fetchImpl = vi.fn(async () => ({
+      status: 200,
+      headers: new Headers(),
+      arrayBuffer: async () => {
+        throw new DOMException('timed out', 'TimeoutError')
+      },
+    }))
+    const out = sink()
+    const { stopReason, summary } = await runLoad({ scenario: SCENARIOS.smoke, url: new URL(`https://${HOST}`), routes: [goodRoutes[1]], cookies: { admin: COOKIE }, fetchImpl, now: clock.now, sleep: clock.sleep, random: () => 0.5, arrivalRate: 2, maxRequests: 10_000, out })
+    expect(stopReason).toBe('error_rate')
+    expect(summary.byTemplate['GET /api/dashboard/summary']).toMatchObject({ errorRate: 1 })
+    expect(summary.byTemplate['GET /api/dashboard/summary'].timeouts).toBe(summary.byTemplate['GET /api/dashboard/summary'].count)
+    const statuses = new Set(out.text.trim().split('\n').map(l => JSON.parse(l).status))
+    expect(statuses).toEqual(new Set([0]))
+  })
+
+  it('open loop sends at the arrival rate without waiting for responses', async () => {
+    const clock = fakeClock()
+    const fetchImpl = vi.fn(async () => {
+      await clock.sleep(1500)
+      return okResponse()
+    })
+    const scenario = { stages: [{ durationSec: 20, startVus: 5, endVus: 5 }], thinkTimeSec: [5, 10] as [number, number], runnable: true, proves: 'test' }
+    const { stopReason, summary } = await runLoad({ scenario, url: new URL(`https://${HOST}`), routes: [goodRoutes[1]], cookies: { admin: COOKIE }, fetchImpl, now: clock.now, sleep: clock.sleep, random: () => 0.5, arrivalRate: 2, maxRequests: 10_000, out: sink() })
+    expect(stopReason).toBeNull()
+    expect(fetchImpl).toHaveBeenCalledTimes(40) // 2/s for 20 s
+    expect(summary.maxInflight).toBe(3) // 1.5 s latency at 2/s
+    expect(summary.maxVus).toBeNull()
+  })
+
+  it('open loop stops at the inflight cap (default 2 x peak VUs)', async () => {
+    const clock = fakeClock()
+    const fetchImpl = vi.fn(async () => {
+      await clock.sleep(60_000) // a hung target
+      return okResponse()
+    })
+    const scenario = { stages: [{ durationSec: 300, startVus: 5, endVus: 5 }], thinkTimeSec: [5, 10] as [number, number], runnable: true, proves: 'test' }
+    const args = { scenario, url: new URL(`https://${HOST}`), routes: [goodRoutes[1]], cookies: { admin: COOKIE }, fetchImpl, now: clock.now, sleep: clock.sleep, random: () => 0.5, arrivalRate: 1, maxRequests: 10_000, out: sink() }
+    const first = await runLoad(args)
+    expect(first.stopReason).toBe('inflight_cap')
+    expect(fetchImpl).toHaveBeenCalledTimes(11) // stops once inflight passes 10
+    fetchImpl.mockClear()
+    const second = await runLoad({ ...args, inflightCap: 3 })
+    expect(second.stopReason).toBe('inflight_cap')
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+  })
+
+  it('refuses before any fetch when every present group has weight 0', async () => {
+    const clock = fakeClock()
+    const fetchImpl = vi.fn(async () => okResponse())
+    const zero = Object.fromEntries(Object.keys(OPERATION_MIX).map(g => [g, 0]))
+    await expect(runLoad({ scenario: SCENARIOS.smoke, url: new URL(`https://${HOST}`), routes: [goodRoutes[1]], cookies: { admin: COOKIE }, fetchImpl, now: clock.now, sleep: clock.sleep, random: () => 0.5, maxRequests: 10, out: sink(), mix: zero })).rejects.toThrow(/weight 0/)
+    await expect(runLoad({ scenario: SCENARIOS.smoke, url: new URL(`https://${HOST}`), routes: [{ ...goodRoutes[1], group: 'nope' }], cookies: { admin: COOKIE }, fetchImpl, now: clock.now, sleep: clock.sleep, random: () => 0.5, maxRequests: 10, out: sink() })).rejects.toThrow(/weight 0/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
   it('records only templates', async () => {
     const d = deps()
     expect(await main(runArgs(['--max-requests', '40']), d)).toBe(0)
@@ -290,12 +357,33 @@ describe('evaluateStop', () => {
   it('stops on monotonic inflight growth', () => {
     const rising = Array.from({ length: 31 }, (_, i) => ({ t: 300_000 + i * 10_000, inflight: 5 + i }))
     expect(evaluateStop({ ...base, inflightHistory: rising })).toBe('inflight_growth')
-    const dip = rising.map((p, i) => (i === 15 ? { ...p, inflight: 1 } : p))
+    // A dip in the last 150 s down to the first-half level means the backlog drained: no stop.
+    const dip = rising.map((p, i) => (i === 25 ? { ...p, inflight: 1 } : p))
     expect(evaluateStop({ ...base, inflightHistory: dip })).toBeNull()
     // Less than 300 s of history is not enough.
     expect(evaluateStop({ ...base, inflightHistory: rising.slice(1) })).toBeNull()
     const flat = rising.map(p => ({ ...p, inflight: 5 }))
     expect(evaluateStop({ ...base, inflightHistory: flat })).toBeNull()
+  })
+  it('stops on noisy inflight growth (min of the last 150 s above max of the first 150 s)', () => {
+    // One sample per second at 1 arrival/s; every 4th second two completions dip it, but the backlog keeps climbing.
+    const noisy = Array.from({ length: 301 }, (_, i) => ({ t: 300_000 + i * 1000, inflight: 4 + i - (i % 4 === 0 ? 2 : 0) }))
+    expect(noisy.some((p, i) => i > 0 && p.inflight < noisy[i - 1].inflight)).toBe(true)
+    expect(evaluateStop({ ...base, inflightHistory: noisy })).toBe('inflight_growth')
+  })
+  it('does not stop on a noisy flat plateau', () => {
+    const plateau = Array.from({ length: 301 }, (_, i) => ({ t: 300_000 + i * 1000, inflight: 10 + ((i * 7) % 7) - 3 + (i % 5) }))
+    expect(evaluateStop({ ...base, inflightHistory: plateau })).toBeNull()
+  })
+  it('stops when inflight exceeds the absolute cap', () => {
+    expect(evaluateStop({ ...base, inflight: 100, inflightCap: 100 })).toBeNull()
+    expect(evaluateStop({ ...base, inflight: 101, inflightCap: 100 })).toBe('inflight_cap')
+    expect(evaluateStop({ ...base, inflight: 1000 })).toBeNull() // no cap given
+  })
+  it('stops on a redirect (expired or wrong session) like any 401/403', () => {
+    for (const status of [301, 302, 303, 307, 308]) {
+      expect(evaluateStop({ ...base, samples: [{ t: 599_000, ok: false, status, authExpected: true }] }), String(status)).toBe('auth_mismatch')
+    }
   })
 })
 
