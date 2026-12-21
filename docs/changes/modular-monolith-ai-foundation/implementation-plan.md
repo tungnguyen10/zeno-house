@@ -1317,7 +1317,7 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
 - `buildPilotTools(ctx)`: `list_buildings`, `get_building_summary`, `get_portfolio_summary`; mỗi tool gọi `routeAiQuestion`/ports và trả `AiReadAnswer`. Không tool `plan`, không `get_billing_period_overview`, bất kể cờ `aiMutation*`.
 - `redactForLlm(text: string): string` theo design §13.7.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `pilot-chat.test.ts` (các repository AI và `fetch` đều giả):
     - `answers deterministically without provider or quota`: "Vĩnh Tân còn mấy phòng trống" ⇒ SSE có `answer` `kind 'answer'`; `reserve` 0 lần, `fetch` 0 lần, `acquire_ai_provider_request` 0 lần.
     - `BI-08 quota exhausted`: câu cần LLM, `reserve` trả `daily_quota` ⇒ `answer` `kind 'unavailable'`, HTTP 200; một câu xác định ngay sau đó vẫn `kind 'answer'`.
@@ -1330,10 +1330,10 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
     - `pilot off keeps legacy path`: `readPilot false` ⇒ gọi `acquire` một lần như trước.
   - `redaction.test.ts`: `0912345678`, `+84 912 345 678`, `079123456789`, `a@b.vn`, `1903 4567 8901 23`, URL `…/object/sign/…?token=x` đều thành `[đã ẩn]`; `phòng 101`, `tháng 12/2026`, `9.500.000` giữ nguyên.
   - `pilot-tools.test.ts`: kết quả mỗi tool chỉ có khóa của `AiReadAnswer`; JSON không chứa `tenant`, `phone`, `email`, `identity`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/pilot-chat.test.ts tests/server/ai/redaction.test.ts tests/server/ai/pilot-tools.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt. Đường cũ trong `chat.ts` chỉ thêm nhánh rẽ; không đổi hành vi khi `readPilot` tắt.
-- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/ai tests/composables/ai-chat.test.ts`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `feat(ai): read pilot answers deterministically first and falls back safely when the model is unavailable (BI-08)`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/ai/pilot-chat.test.ts tests/server/ai/redaction.test.ts tests/server/ai/pilot-tools.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt. Đường cũ trong `chat.ts` chỉ thêm nhánh rẽ; không đổi hành vi khi `readPilot` tắt.
+- [x] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/ai tests/composables/ai-chat.test.ts`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `feat(ai): read pilot answers deterministically first and falls back safely when the model is unavailable (BI-08)`.
 
 ### Task 42: Bộ đánh giá 60 câu và harness
 

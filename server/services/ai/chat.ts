@@ -3,7 +3,7 @@ import { streamText, isStepCount } from 'ai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
-import type { AiActionPlanDto, AiStreamEvent } from '~/types/ai'
+import type { AiActionPlanDto, AiChatContext, AiStreamEvent } from '~/types/ai'
 import type { AuthUser } from '~/types/auth'
 import { AiConversationService } from './conversations'
 import { buildAiTools } from './tools'
@@ -12,6 +12,7 @@ import { resolveAiRuntimePolicy } from '../../utils/ai-runtime'
 import { enforceAiRateLimit } from './rate-limit'
 import { AiProviderControlService } from './provider-controls'
 import { consumeAiPersistence, registerAiPersistence } from './persistence'
+import { streamPilotTurn, type PilotChatDeps } from './pilot-chat'
 import {
   buildOpenRouterProviderOptions,
   resolveAiProviderConfig,
@@ -226,13 +227,16 @@ function actionPlanFromOutput(output: unknown): AiActionPlanDto | null {
 export async function streamAiChat(
   event: H3Event,
   user: AuthUser,
-  input: { id?: string; message: string },
+  input: { id?: string; message: string; context?: AiChatContext },
+  pilotDeps?: PilotChatDeps,
 ): Promise<Response> {
   const runtime = useRuntimeConfig(event)
   const runtimePolicy = resolveAiRuntimePolicy(runtime)
   if (!runtimePolicy.chatEnabled) {
     throw createError({ statusCode: 503, message: 'Trợ lý AI hiện đang tạm dừng.' })
   }
+  // Read pilot (NUXT_AI_READ_PILOT, off by default): deterministic answers first, then a gated model.
+  if (runtimePolicy.readPilot) return streamPilotTurn(event, user, input, pilotDeps)
   const config = resolveAiProviderConfig(runtime, process.env.NODE_ENV === 'production')
   const requestId = getRequestHeader(event, 'x-request-id') ?? crypto.randomUUID()
   await enforceAiRateLimit(event, {

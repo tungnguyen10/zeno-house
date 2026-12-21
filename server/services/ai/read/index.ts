@@ -350,10 +350,14 @@ async function answerExpiring(state: RouteState): Promise<AiReadAnswer> {
   })
 }
 
-async function answerBuildingList(state: RouteState): Promise<AiReadAnswer> {
+async function answerBuildingList(state: RouteState, paging = { page: 1, pageSize: BUILDING_LIST_PAGE_SIZE }): Promise<AiReadAnswer> {
   const { user, dataScope } = state
   if (!can(user, 'buildings.read')) return refuse(user, 'building_list', DENIED.buildings!, dataScope)
-  const page = await state.ports.listBuildingRefs(state.event, user, { scope: dataScope, page: 1, pageSize: BUILDING_LIST_PAGE_SIZE })
+  const page = await state.ports.listBuildingRefs(state.event, user, {
+    scope: dataScope,
+    page: paging.page,
+    pageSize: Math.min(BUILDING_LIST_PAGE_SIZE, Math.max(1, paging.pageSize)),
+  })
   return makeAnswer({
     kind: 'answer',
     intent: 'building_list',
@@ -429,5 +433,62 @@ export async function routeAiQuestion(
       return answerExpiring(state)
     case 'building_list':
       return answerBuildingList(state)
+  }
+}
+
+/** Intents a pilot tool may ask for directly (design §13.7, pilot tools). */
+export type AiReadTopic = Extract<AiReadIntent, 'occupancy' | 'overdue' | 'collection' | 'pending_operations' | 'expiring_contracts'>
+
+export interface AiReadIntentQuery {
+  intent: AiReadTopic | 'building_list'
+  /** Building id, slug or name; re-resolved inside the actor's scope. Omitted = whole scope. */
+  buildingRef?: string
+  /** `collection` only; defaults to the current Vietnam period. */
+  period?: PeriodRef
+  page?: number
+  pageSize?: number
+  dataScope?: DataScope
+  now?: Date
+}
+
+/**
+ * The same answers as `routeAiQuestion`, chosen by intent instead of free text (pilot tools).
+ * Same facades, scope rules and links; never writes, never calls a model.
+ */
+export async function answerReadIntent(
+  event: H3Event,
+  user: AuthUser,
+  query: AiReadIntentQuery,
+  ports: AiReadPorts = defaultAiReadPorts(),
+): Promise<AiReadAnswer> {
+  const dataScope = query.dataScope ?? 'real'
+  assertReportingScopeAllowed(user, dataScope)
+  const now = query.now ?? new Date()
+  const buildingRef = query.buildingRef?.trim() || undefined
+  const state: RouteState = {
+    event,
+    user,
+    // The reference doubles as the clarify question, so a choice ends with "(slug)" and resolves.
+    input: { message: buildingRef ?? '', context: { screen: 'other', buildingRef, dataScope }, now },
+    ports,
+    now,
+    dataScope,
+    normalized: '',
+    detection: { intent: query.intent, period: query.period ?? currentPeriod(now), buildingMention: false },
+  }
+
+  switch (query.intent) {
+    case 'occupancy':
+      return answerOccupancy(state)
+    case 'overdue':
+      return answerOverdue(state)
+    case 'collection':
+      return answerCollection(state)
+    case 'pending_operations':
+      return answerPending(state)
+    case 'expiring_contracts':
+      return answerExpiring(state)
+    case 'building_list':
+      return answerBuildingList(state, { page: query.page ?? 1, pageSize: query.pageSize ?? BUILDING_LIST_PAGE_SIZE })
   }
 }
