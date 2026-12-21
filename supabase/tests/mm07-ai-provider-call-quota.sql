@@ -5,7 +5,7 @@
 -- (later than the previous CHECK, because the minute window has no upper bound); real rows (stamped with the DB clock)
 -- never fall into those windows. Each CHECK still uses its own fake provider name for the per-provider circuit and
 -- for row assertions. p_now is passed here ONLY to pin the clock (t0 = 2099-03-10 10:00:00 UTC); application code
--- never passes it and the function defaults to the DB clock now().
+-- never passes it and the function then reads the DB clock (clock_timestamp() after its lock).
 --
 -- Negative control: in reserve_ai_provider_call, count only rows that did not fail (add
 -- `and pc.outcome <> 'failed'` to the UTC-day count). This file must then fail at CHECK 5

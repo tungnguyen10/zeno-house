@@ -141,10 +141,10 @@ Action card hiển thị tổng trước/sau, số dư và trạng thái. Adjust
 
 Cờ `NUXT_AI_READ_PILOT` (server runtime, đọc mỗi request, mặc định tắt) bật đường đọc của PR 07:
 
-- **Bộ định tuyến xác định** trả lời các câu về công suất phòng, nợ quá hạn, thu tiền, việc chờ xử lý, hợp đồng sắp hết hạn, danh sách tòa và điều hướng, bằng dữ liệu từ facade Property/Finance, không qua model. Mỗi câu trả lời nêu phạm vi và thời điểm số liệu, kèm liên kết chỉ tới màn hình mà người dùng có quyền mở.
+- **Bộ định tuyến xác định** trả lời các câu về công suất phòng, nợ quá hạn, thu tiền, việc chờ xử lý, hợp đồng sắp hết hạn, danh sách tòa và điều hướng, bằng dữ liệu từ facade Property và Operations (số liệu tổng hợp lấy từ Dashboard), không qua model. Mỗi câu trả lời nêu phạm vi và thời điểm số liệu, kèm liên kết chỉ tới màn hình mà người dùng có quyền mở.
 - "Tháng này" là tháng hiện tại như trên donut của Dashboard; các trường `year*` là lũy kế từ đầu năm.
 - Tòa chỉ được nhận diện khi tên hoặc slug nằm trong phạm vi của bạn, hoặc khi có từ đánh dấu cùng tên. Câu không nêu tòa trả lời cho toàn phạm vi và mở đầu bằng "Toàn bộ N tòa trong phạm vi của bạn (…)". Tên trùng hoặc mơ hồ ⇒ trợ lý hỏi lại.
-- Câu không hiểu hoặc cần diễn giải đi tiếp sang model. Câu xin ghi dữ liệu hoặc xem dữ liệu ngoài phạm vi bị từ chối.
+- Câu không hiểu hoặc cần diễn giải đi tiếp sang model. Câu xin ghi dữ liệu bị từ chối. Hỏi về tòa ngoài phạm vi nhận cùng câu trả lời như tòa không tồn tại: "Không tìm thấy tòa trong phạm vi của bạn.", không lộ dữ liệu của tòa đó.
 - Màn hình hiện tại (`screen`) được gửi cùng câu hỏi để gợi ý đúng ngữ cảnh (`GET /api/ai/suggestions`); `screen` không hợp lệ ⇒ 422.
 
 ### Cờ mới
@@ -152,7 +152,7 @@ Cờ `NUXT_AI_READ_PILOT` (server runtime, đọc mỗi request, mặc định t
 | Cờ | Mặc định | Tác dụng |
 |---|---|---|
 | `NUXT_AI_READ_PILOT` | tắt | Bật đường đọc xác định và model trong pilot |
-| `NUXT_AI_MODEL_ENABLED` | bật | Công tắc dừng: `false` ⇒ không gọi provider, câu xác định vẫn trả lời |
+| `NUXT_AI_MODEL_ENABLED` | tắt ở production, bật ở môi trường khác | Công tắc dừng: `false` ⇒ không gọi provider, câu xác định vẫn trả lời |
 | `NUXT_AI_GLOBAL_MINUTE_LIMIT` | 15 | Số lần gọi provider mỗi phút, toàn hệ thống |
 | `NUXT_AI_USER_DAILY_PROVIDER_LIMIT` | 10 | Số lần gọi provider mỗi người mỗi ngày |
 
@@ -161,7 +161,7 @@ Cờ AI cũ giữ nguyên giá trị mặc định.
 ### Quota theo lần gọi provider
 
 - Mỗi request gửi ra provider (kể cả retry và từng bước tool) giữ chỗ quota trước khi gửi, qua hàm SQL `reserve_ai_provider_call` trong migration `20261222090000_ai_provider_call_quota.sql` (chưa áp; xem [verification](../changes/modular-monolith-ai-foundation/verification.md)). Số đếm toàn hệ thống tính theo đồng hồ DB.
-- Circuit breaker tính theo từng provider, tham số `p_cooldown_seconds` mặc định 60. Một timeout chỉ tính là lỗi provider khi không có tool nào đang chạy.
+- Circuit breaker tính theo từng provider, tham số `p_cooldown_seconds` mặc định 60. Một timeout chỉ tính là lỗi provider khi không có tool nào đang chạy; lỗi quota hay lỗi DB của chính hệ thống không tính. Mỗi lượt hỏi ghi tối đa một lần thành công, ngay khi provider trả lời được lần đầu, để circuit đang nửa mở đóng lại trước bước tool tiếp theo.
 - Hàm SQL vắng mặt ⇒ đường model đóng (log `[ai] PROVIDER_CALL_QUOTA_MISSING`); câu xác định vẫn chạy.
 - Chỉ model miễn phí đã xác nhận được dùng trong pilot; model trả phí hoặc chưa xác nhận bị chặn, không tự chuyển sang.
 

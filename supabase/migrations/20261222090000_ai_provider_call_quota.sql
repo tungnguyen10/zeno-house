@@ -14,8 +14,9 @@
 --     public.ai_provider_circuits, counts ALL rows (every provider, MM-G07 limits are system-wide) in the UTC day and
 --     the last 60 seconds, and the subject's rows (every provider) in the UTC day, and inserts a `reserved` row only
 --     when all three have room. The provider is still recorded on the row; only the circuit is per provider.
---     Clock: p_now defaults to now() (DB clock); callers must NOT pass it (it exists only for the rollback fixture),
---     so app-instance clock skew cannot move the windows. The minute window has no upper bound.
+--     Clock: p_now defaults to null, which means clock_timestamp() read right after the advisory lock (DB clock, in
+--     lock order); callers must NOT pass it (it exists only for the rollback fixture), so app-instance clock skew
+--     cannot move the windows. The minute window has no upper bound.
 --     p_cooldown_seconds (default 60, matches NUXT_AI_CIRCUIT_COOLDOWN_MS) decides when an open circuit allows one
 --     half-open probe (30 s lease), like acquire_ai_provider_request.
 --   * complete_ai_provider_call: moves a `reserved` row to succeeded/failed/aborted once.
@@ -60,7 +61,7 @@ create or replace function public.reserve_ai_provider_call(
   p_daily_limit integer,
   p_minute_limit integer,
   p_user_daily_limit integer,
-  p_now timestamptz default now(),
+  p_now timestamptz default null,
   p_cooldown_seconds integer default 60
 )
 returns table (allowed boolean, reason text, retry_after_seconds integer, reservation_id uuid)
@@ -77,6 +78,7 @@ declare
   v_count integer;
   v_oldest timestamptz;
   v_id uuid;
+  v_now timestamptz;
 begin
   if char_length(coalesce(p_provider, '')) not between 1 and 120
      or char_length(coalesce(p_model, '')) not between 1 and 200
@@ -85,13 +87,15 @@ begin
      or p_daily_limit is null or p_daily_limit < 1
      or p_minute_limit is null or p_minute_limit < 1
      or p_user_daily_limit is null or p_user_daily_limit < 1
-     or p_cooldown_seconds is null or p_cooldown_seconds < 1
-     or p_now is null then
+     or p_cooldown_seconds is null or p_cooldown_seconds < 1 then
     raise exception 'AI_PROVIDER_CALL_INPUT_INVALID' using errcode = 'P0001';
   end if;
 
   -- One fixed key: every reservation (all providers, all subjects) is serialized for the rest of the transaction.
   perform pg_advisory_xact_lock(hashtextextended('public.ai_provider_calls', 0));
+  -- Read the clock after the lock (R1-a): rows are stamped in the order they were serialized. p_now pins it only
+  -- for the rollback fixture; application code never passes it.
+  v_now := coalesce(p_now, clock_timestamp());
 
   select * into v_circuit
     from public.ai_provider_circuits c
@@ -99,24 +103,24 @@ begin
    for update;
 
   if found and v_circuit.opened_at is not null then
-    if p_now < v_circuit.opened_at + make_interval(secs => p_cooldown_seconds) then
+    if v_now < v_circuit.opened_at + make_interval(secs => p_cooldown_seconds) then
       return query select false, 'circuit_open'::text,
-        greatest(ceil(extract(epoch from (v_circuit.opened_at + make_interval(secs => p_cooldown_seconds) - p_now)))::integer, 1),
+        greatest(ceil(extract(epoch from (v_circuit.opened_at + make_interval(secs => p_cooldown_seconds) - v_now)))::integer, 1),
         null::uuid;
       return;
     end if;
-    if v_circuit.probe_lease_until is not null and v_circuit.probe_lease_until > p_now then
+    if v_circuit.probe_lease_until is not null and v_circuit.probe_lease_until > v_now then
       return query select false, 'circuit_open'::text,
-        greatest(ceil(extract(epoch from (v_circuit.probe_lease_until - p_now)))::integer, 1),
+        greatest(ceil(extract(epoch from (v_circuit.probe_lease_until - v_now)))::integer, 1),
         null::uuid;
       return;
     end if;
     v_half_open := true;
   end if;
 
-  v_day_start := date_trunc('day', p_now at time zone 'UTC') at time zone 'UTC';
+  v_day_start := date_trunc('day', v_now at time zone 'UTC') at time zone 'UTC';
   v_day_end := v_day_start + interval '1 day';
-  v_until_tomorrow := greatest(ceil(extract(epoch from (v_day_end - p_now)))::integer, 1);
+  v_until_tomorrow := greatest(ceil(extract(epoch from (v_day_end - v_now)))::integer, 1);
 
   -- System-wide counts (no provider filter). Every outcome counts: failed and aborted requests still spent quota.
   select count(*) into v_count
@@ -129,10 +133,10 @@ begin
 
   select count(*), min(pc.reserved_at) into v_count, v_oldest
     from public.ai_provider_calls pc
-   where pc.reserved_at > p_now - interval '60 seconds';
+   where pc.reserved_at > v_now - interval '60 seconds';
   if v_count >= p_minute_limit then
     return query select false, 'minute_quota'::text,
-      greatest(ceil(extract(epoch from (v_oldest + interval '60 seconds' - p_now)))::integer, 1),
+      greatest(ceil(extract(epoch from (v_oldest + interval '60 seconds' - v_now)))::integer, 1),
       null::uuid;
     return;
   end if;
@@ -148,12 +152,12 @@ begin
 
   if v_half_open then
     update public.ai_provider_circuits c
-       set probe_lease_until = p_now + interval '30 seconds', updated_at = p_now
+       set probe_lease_until = v_now + interval '30 seconds', updated_at = v_now
      where c.provider = p_provider;
   end if;
 
   insert into public.ai_provider_calls (provider, model, subject_hash, request_id, reserved_at)
-  values (p_provider, p_model, p_subject_hash, p_request_id, p_now)
+  values (p_provider, p_model, p_subject_hash, p_request_id, v_now)
   returning id into v_id;
 
   return query select true, null::text, 0, v_id;

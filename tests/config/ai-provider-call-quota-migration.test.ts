@@ -99,10 +99,16 @@ describe('ai_provider_calls quota migration (file only)', () => {
     expect(reserve).toMatch(/from public\.ai_provider_circuits c\s+where c\.provider = p_provider/)
   })
 
-  it('bounds the windows with the DB clock: p_now defaults to now() and the minute window has no upper bound', () => {
+  it('bounds the windows with the DB clock read after the lock (R1-a) and the minute window has no upper bound', () => {
     const reserve = functionBody(code, 'reserve_ai_provider_call')
-    expect(reserve).toContain('p_now timestamptz default now()')
-    expect(reserve).not.toMatch(/reserved_at\s*<=\s*p_now/)
+    expect(reserve).toContain('p_now timestamptz default null')
+    const lock = reserve.indexOf('pg_advisory_xact_lock(')
+    const clock = reserve.indexOf('v_now := coalesce(p_now, clock_timestamp())')
+    expect(lock).toBeGreaterThan(0)
+    expect(clock).toBeGreaterThan(lock)
+    // After the assignment every window and row stamp uses v_now, never the raw parameter.
+    expect(reserve.slice(clock + 'v_now := coalesce(p_now, clock_timestamp())'.length)).not.toMatch(/\bp_now\b/)
+    expect(reserve).not.toMatch(/reserved_at\s*<=\s*v_now/)
     expect(reserve).toContain('p_cooldown_seconds integer default 60')
   })
 
