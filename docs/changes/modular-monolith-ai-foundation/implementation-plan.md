@@ -1392,8 +1392,8 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   - `docs/features/ai-billing-assistant.md` (pilot đọc, cờ mới, quota theo lần gọi, fallback)
   - `docs/changes/zeno-house-v2-optimization/implementation-plan.md`: không có task V2 trùng; chỉ thêm một câu vào W5b-4 rằng migration `20261222090000` cũng chưa áp và đi sau R-019 khi áp thủ công.
 
-- [ ] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS.
-- [ ] **Step 2:** `verification.md`, mục PR 07: SHA, lệnh đã chạy, kết quả từng mục (chính sách model, quota từng request gồm retry, thiếu hàm SQL, không ghi, facade và baseline bớt bao nhiêu dòng,
+- [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS.
+- [x] **Step 2:** `verification.md`, mục PR 07: SHA, lệnh đã chạy, kết quả từng mục (chính sách model, quota từng request gồm retry, thiếu hàm SQL, không ghi, facade và baseline bớt bao nhiêu dòng,
   phân trang >100 tòa, BI-01/03/05/08 ở mức service, dòng `[mm07-eval]`), mức bằng chứng (V1–V3 PASS; V4, V5 PENDING; đường LLM thật BLOCKED). Mục cần chuyển vào capability khi PR được chấp nhận
   (không sửa trong PR này): `ai-agent-foundation` (quota theo request, chặn model trả phí trong pilot, câu trả lời xác định), `ai-meter-and-draft-operations` (`calculate_billing_draft` là tool `plan`).
   Checklist cho chủ dự án:
@@ -1402,5 +1402,5 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   - BI-08: đặt `NUXT_AI_MODEL_ENABLED=false`, rồi `NUXT_AI_GLOBAL_DAILY_LIMIT=1`; câu xác định vẫn trả lời, câu cần LLM nhận câu dự phòng; Dashboard, phòng, báo cáo không bị ảnh hưởng.
   - Đối chiếu số dòng `ai_provider_calls` trong ngày với số request OpenRouter ghi nhận.
   - Quyết định: bỏ opt-in model trả phí toàn cục; xác nhận giới hạn người dùng 10/ngày; có xác nhận model Google nào không.
-- [ ] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-07): record PR 07 evidence and pending rollout`.
+- [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-07): record PR 07 evidence and pending rollout`.
 - [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
