@@ -13,6 +13,7 @@ import {
   ambiguous,
   buildingListText,
   collectionText,
+  expiringText,
   dashboardScope,
   emptyScope,
   makeAnswer,
@@ -184,7 +185,7 @@ async function answerOverdue(state: RouteState): Promise<AiReadAnswer> {
   return makeAnswer({
     kind: 'answer',
     intent: 'overdue',
-    text: overdueText(items, count, amount, building?.name ?? null),
+    text: overdueText(items, count, amount, building?.name ?? portfolioSubject(data.buildings.total, dataScope), Boolean(building)),
     asOf: meta.generatedAt,
     scope: scopeOf(state, data, building),
     // `figures.count` = overdue invoices; `total` = list rows = buildings with overdue debt.
@@ -274,7 +275,7 @@ async function answerCollection(state: RouteState): Promise<AiReadAnswer> {
   return makeAnswer({
     kind: 'answer',
     intent: 'collection',
-    text: collectionText({ period, isCurrent, subject: building?.name ?? null, figures }),
+    text: collectionText({ period, isCurrent, subject: building?.name ?? portfolioSubject(data.buildings.total, dataScope), figures }),
     asOf: meta.generatedAt,
     scope: scopeOf(state, data, building, key),
     figures: { ...figures },
@@ -302,7 +303,7 @@ async function answerPending(state: RouteState): Promise<AiReadAnswer> {
   return makeAnswer({
     kind: 'answer',
     intent: 'pending_operations',
-    text: pendingText(items, building?.name ?? null),
+    text: pendingText(items, building?.name ?? portfolioSubject(data.buildings.total, dataScope)),
     asOf: meta.generatedAt,
     scope: scopeOf(state, data, building),
     figures: {
@@ -337,9 +338,7 @@ async function answerExpiring(state: RouteState): Promise<AiReadAnswer> {
 
   const { data, meta } = await dashboardSummary(state)
   const { expiringSoon, expiringUrgent } = data.contracts
-  const text = expiringSoon === 0
-    ? 'Không có hợp đồng sắp hết hạn trong phạm vi của bạn.'
-    : `Có ${expiringSoon} hợp đồng sắp hết hạn, trong đó ${expiringUrgent} hợp đồng cần xử lý gấp.`
+  const text = expiringText(expiringSoon, expiringUrgent, portfolioSubject(data.buildings.total, dataScope))
   return makeAnswer({
     kind: 'answer',
     intent: 'expiring_contracts',

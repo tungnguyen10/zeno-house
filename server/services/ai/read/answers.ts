@@ -102,11 +102,14 @@ export function portfolioSubject(count: number, dataScope: DataScope): string {
   return `Toàn bộ ${scopePhrase(count, dataScope)}`
 }
 
-export function overdueText(items: PendingOperation[], count: number, amount: number, subject: string | null): string {
-  if (count === 0) return subject ? `${subject} không có hóa đơn quá hạn.` : 'Không có hóa đơn quá hạn trong phạm vi của bạn.'
-  const head = `Có ${count} hóa đơn quá hạn, tổng ${formatVnd(amount)}`
-    + (subject ? ` ở ${subject}.` : ` ở ${items.length} tòa.`)
-  if (subject) return head
+/**
+ * Every answer opens with its subject: the building name, or the whole-scope phrase from
+ * `portfolioSubject`. The text never repeats a name the router did not resolve (R5).
+ */
+export function overdueText(items: PendingOperation[], count: number, amount: number, subject: string, isBuilding: boolean): string {
+  if (count === 0) return `${subject}: không có hóa đơn quá hạn.`
+  const head = `${subject}: có ${count} hóa đơn quá hạn, tổng ${formatVnd(amount)}${isBuilding ? '' : ` ở ${items.length} tòa`}.`
+  if (isBuilding) return head
   const lines = items.slice(0, ANSWER_LIST_LIMIT).map(item =>
     `- ${item.building.name}: ${formatVnd(item.amount ?? 0)} (${item.count} hóa đơn, từ ${formatPeriodDisplay(item.period)?.toLowerCase() ?? item.period})`)
   return [head, ...lines].join('\n')
@@ -121,10 +124,9 @@ export interface CollectionFigures {
   yearOutstandingVnd: number
 }
 
-export function collectionText(input: { period: PeriodRef, isCurrent: boolean, subject: string | null, figures: CollectionFigures }): string {
+export function collectionText(input: { period: PeriodRef, isCurrent: boolean, subject: string, figures: CollectionFigures }): string {
   const { figures: f, period } = input
   const label = input.isCurrent ? 'Tỷ lệ thu hóa đơn tháng này' : 'Tỷ lệ thu hóa đơn'
-  const where = input.subject ? ` · ${input.subject}` : ''
   const month = f.issuedVnd > 0
     ? `đã thu ${formatVnd(f.collectedVnd)} trên ${formatVnd(f.issuedVnd)} (${formatRate(f.collectedVnd, f.issuedVnd)}), còn phải thu ${formatVnd(f.outstandingVnd)}.`
     : 'chưa có hóa đơn phát hành.'
@@ -132,7 +134,7 @@ export function collectionText(input: { period: PeriodRef, isCurrent: boolean, s
     ? `Từ đầu năm ${period.year}: đã thu ${formatVnd(f.yearCollectedVnd)} trên ${formatVnd(f.yearIssuedVnd)} `
     + `(${formatRate(f.yearCollectedVnd, f.yearIssuedVnd)}), còn phải thu ${formatVnd(f.yearOutstandingVnd)}.`
     : ''
-  return `${label} (${periodLabel(period)})${where}: ${month}${year ? ` ${year}` : ''}`
+  return `${input.subject}. ${label} (${periodLabel(period)}): ${month}${year ? ` ${year}` : ''}`
 }
 
 const PENDING_TEXT: Record<PendingOperation['type'], (count: number) => string> = {
@@ -141,12 +143,17 @@ const PENDING_TEXT: Record<PendingOperation['type'], (count: number) => string> 
   overdue_invoices: count => `${count} hóa đơn quá hạn`,
 }
 
-export function pendingText(items: PendingOperation[], subject: string | null): string {
-  if (items.length === 0) return subject ? `${subject} không có việc cần xử lý.` : 'Không có việc cần xử lý trong phạm vi của bạn.'
-  const head = `Có ${items.length} việc cần xử lý${subject ? ` ở ${subject}` : ''}:`
+export function pendingText(items: PendingOperation[], subject: string): string {
+  if (items.length === 0) return `${subject}: không có việc cần xử lý.`
+  const head = `${subject}: có ${items.length} việc cần xử lý:`
   const lines = items.slice(0, ANSWER_LIST_LIMIT).map(item =>
     `- ${item.building.name} · ${formatPeriodDisplay(item.period) ?? item.period}: ${PENDING_TEXT[item.type](item.count)}`)
   return [head, ...lines].join('\n')
+}
+
+export function expiringText(soon: number, urgent: number, subject: string): string {
+  if (soon === 0) return `${subject}: không có hợp đồng sắp hết hạn.`
+  return `${subject}: có ${soon} hợp đồng sắp hết hạn, trong đó ${urgent} hợp đồng cần xử lý gấp.`
 }
 
 export function buildingListText(total: number, shown: BuildingRef[], hasMore: boolean, dataScope: DataScope): string {

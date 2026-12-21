@@ -81,7 +81,7 @@ const NOT_NAME_WORDS = new Set([
   'nao', 'nay', 'do', 'day', 'kia', 'minh', 'toi', 'ban', 'chung', 'ta', 'co', 'con', 'la', 'ty', 'ti', 'phong',
   'bao', 'may', 'gi', 'sao', 'dang', 'da', 'chua', 'khong', 'ko', 'cua', 'cac', 'nhung', 'tat', 'tong', 'hien',
   'thang', 'nam', 'ky', 'ben', 'duoc', 'va', 'voi', 'the', 'thi', 'ma', 'nhu', 'moi', 'ca', 'so', 'luc', 'trong',
-  'ngoai', 'quan', 'phuong', 'duong', 'nhe', 'nha', 'a', 'vay', 'roi', 'nua', 'them', 'lai', 'ai', 'nguoi', 'khach',
+  'ngoai', 'quan', 'phuong', 'duong', 'tang', 'lau', 'nhe', 'nha', 'a', 'vay', 'roi', 'nua', 'them', 'lai', 'ai', 'nguoi', 'khach',
 ])
 /** Phrases that never start a building name right after a marker ("ở hóa đơn", "tại thời điểm"). */
 const NOT_NAME_PHRASES = [

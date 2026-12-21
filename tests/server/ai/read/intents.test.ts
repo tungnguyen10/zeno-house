@@ -148,6 +148,10 @@ describe('detectIntent', () => {
     // A known or unknown name without a marker is not a "mention": the router matches known names itself.
     'Thanh Long còn phòng trống',
     'Thảo Điền còn phòng trống không',
+    // R8: floors and rows are not building names.
+    'phòng trống ở tầng 3',
+    'Còn phòng trống ở lầu 2 không',
+    'Dãy B ở dãy nào còn trống',
   ])('"%s" has no explicit building mention', (question) => {
     expect(detect(question).buildingMention).toBe(false)
   })

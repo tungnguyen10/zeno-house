@@ -189,6 +189,36 @@ describe('routeAiQuestion', () => {
     expect(p.getBuildingSummary).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['occupancy', 'Thảo Điền còn phòng trống không'],
+    ['collection', 'Thảo Điền tháng này thu được bao nhiêu'],
+    ['expiring_contracts', 'Thảo Điền có hợp đồng nào sắp hết hạn'],
+    ['overdue', 'Thảo Điền có hóa đơn nào quá hạn'],
+  ])('R5 %s: a manager whole-scope answer names the scope, never the unrecognized building', async (intent, message) => {
+    const answer = await routeAiQuestion(event, manager, { message, now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.intent).toBe(intent)
+    expect(answer.text.startsWith('Toàn bộ 1 tòa trong phạm vi của bạn (dữ liệu thật)')).toBe(true)
+    expect(answer.text).not.toMatch(/không nhận ra|không tìm thấy/i)
+    expect(JSON.stringify(answer)).not.toMatch(/thao-dien|Thảo Điền/)
+  })
+
+  it('R5: building-scoped answers open with the building name', async () => {
+    for (const message of ['Vĩnh Tân tháng này thu được bao nhiêu', 'Vĩnh Tân có hóa đơn nào quá hạn', 'Vĩnh Tân còn phòng trống không']) {
+      const answer = await routeAiQuestion(event, owner, { message, now }, ports())
+      if (answer.kind === 'llm') throw new Error('unexpected llm')
+      expect(answer.text.startsWith('Vĩnh Tân')).toBe(true)
+    }
+  })
+
+  it('R8: "ở tầng 3" is not a building name', async () => {
+    const answer = await routeAiQuestion(event, owner, { message: 'phòng trống ở tầng 3', now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.text).not.toBe('Không tìm thấy tòa trong phạm vi của bạn.')
+    expect(answer.figures).toMatchObject({ occupied: 42, total: 48 })
+  })
+
   it('resolves a known name without a marker to that building', async () => {
     const p = ports()
     const answer = await routeAiQuestion(event, owner, { message: 'Thảo Điền còn phòng trống không', now }, p)
@@ -248,7 +278,7 @@ describe('routeAiQuestion', () => {
     if (answer.kind === 'llm') throw new Error('unexpected llm')
     expect(answer.total).toBe(3)
     expect(answer.figures).toEqual({ count: 5, amountVnd: 15_300_000 })
-    expect(answer.text).toContain('Có 5 hóa đơn quá hạn')
+    expect(answer.text).toContain('có 5 hóa đơn quá hạn')
     expect(answer.text).toContain('ở 3 tòa')
   })
 
