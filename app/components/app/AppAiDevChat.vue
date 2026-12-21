@@ -178,11 +178,21 @@ const suggestionsLoading = ref(false)
 const SCREEN_SUGGESTION_LIMIT = 5
 const screenSuggestions = computed(() => suggestions.value.slice(0, SCREEN_SUGGESTION_LIMIT))
 
+// A route change during a load asks for one more load, so the list ends on the current screen.
+let suggestionsStale = false
+
 async function refreshSuggestions() {
-  if (messages.value.length > 0 || suggestionsLoading.value) return
+  if (messages.value.length > 0) return
+  if (suggestionsLoading.value) {
+    suggestionsStale = true
+    return
+  }
   suggestionsLoading.value = true
   try {
-    await loadSuggestions()
+    do {
+      suggestionsStale = false
+      await loadSuggestions()
+    } while (suggestionsStale && open.value && messages.value.length === 0)
   }
   finally {
     suggestionsLoading.value = false
@@ -191,6 +201,12 @@ async function refreshSuggestions() {
 
 watch(open, (isOpen) => {
   if (isOpen) refreshSuggestions()
+})
+
+// Suggestions follow the screen: reload them when the route changes while the empty panel is open.
+const route = useRoute()
+watch(() => route.fullPath, () => {
+  if (open.value) refreshSuggestions()
 })
 
 /** "Số liệu lúc HH:mm dd/MM/yyyy · Phạm vi: N tòa"; an answer without a data time shows no claim about freshness. */

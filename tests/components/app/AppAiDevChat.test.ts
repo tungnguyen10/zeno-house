@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { nextTick, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiActionPlanDto, AiReadAnswer } from '~/types/ai'
 import AppAiDevChat from '../../../app/components/app/AppAiDevChat.vue'
@@ -51,6 +51,7 @@ function stubAiChat(options: {
 } = {}) {
   const prompt = ref('')
   const send = vi.fn()
+  const loadSuggestions = vi.fn(async () => {})
   const actionPlans = options.actionPlans ?? []
 
   vi.stubGlobal('useAiChat', () => ({
@@ -59,7 +60,7 @@ function stubAiChat(options: {
     actionPlans: ref(actionPlans),
     answers: ref(options.answers ?? new Map<number, AiReadAnswer>()),
     suggestions: ref(options.suggestions ?? []),
-    loadSuggestions: vi.fn(),
+    loadSuggestions,
     prompt,
     sending: ref(false),
     canSend: ref(false),
@@ -80,12 +81,16 @@ function stubAiChat(options: {
     abort: vi.fn(),
   }))
 
-  return { prompt, send }
+  return { prompt, send, loadSuggestions }
 }
+
+const route = reactive({ name: 'dashboard', fullPath: '/dashboard', params: {} as Record<string, string> })
 
 describe('AppAiDevChat', () => {
   beforeEach(() => {
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { aiDevChatEnabled: true } }))
+    Object.assign(route, { name: 'dashboard', fullPath: '/dashboard', params: {} })
+    vi.stubGlobal('useRoute', () => route)
   })
 
   it('keeps a completed action beside the assistant message that created it', async () => {
@@ -228,5 +233,23 @@ describe('AppAiDevChat', () => {
     await items[1]!.trigger('click')
     expect(send).toHaveBeenCalledWith('Hóa đơn nào quá hạn?')
     expect(wrapper.find('[data-testid^="ai-suggestion-"]').exists()).toBe(false)
+  })
+
+  it('reloads suggestions for the new screen when the route changes while the empty panel is open', async () => {
+    const { loadSuggestions } = stubAiChat()
+    const wrapper = mountChat()
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+    expect(loadSuggestions).toHaveBeenCalledTimes(1)
+
+    Object.assign(route, { name: 'dashboard-buildings-id', fullPath: '/dashboard/buildings/building-1', params: { id: 'building-1' } })
+    await vi.waitFor(() => expect(loadSuggestions).toHaveBeenCalledTimes(2))
+
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+    Object.assign(route, { name: 'dashboard', fullPath: '/dashboard', params: {} })
+    await nextTick()
+    await nextTick()
+    expect(loadSuggestions).toHaveBeenCalledTimes(2)
   })
 })
