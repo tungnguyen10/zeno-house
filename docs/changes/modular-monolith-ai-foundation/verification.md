@@ -452,7 +452,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ### Bản sửa review cuối PR 08 (21/12/2026)
 
-Sửa theo `.superpowers/sdd/implementation-plan-modular-monolith-ai-foundation/pr08-final-review.md`: C1 (công tắc tắt bước 5 là
+Sửa theo review cuối toàn nhánh PR 08 (ghi chú review cục bộ, không commit): C1 (công tắc tắt bước 5 là
 `NUXT_AI_CHAT_ENABLED=false`; hai cờ AI lên cùng một deploy), I1 (đổi env trên Vercel cần redeploy), I2 (số đếm checklist 43/9/52,
 gom mục PR 08), I3 (guard là xác nhận, không phải phát hiện; thêm kiểm `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` của runner),
 I4 (bỏ dấu chấm cuối hostname trước kiểm deny/allow), minor M1–M5, M8, M11. Không chạy `perf:load run` hay `perf:measure run`.
