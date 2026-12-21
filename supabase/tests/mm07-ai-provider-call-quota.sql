@@ -1,8 +1,11 @@
 -- MM-07 (PR 07 Task 37, MM-G07) per-call provider quota fixture. Run in ONE transaction after the body of
 -- 20261222090000_ai_provider_call_quota.sql (without its transaction statements), as service_role or postgres;
 -- this file ends with ROLLBACK. Requires public.ai_provider_circuits (20260802080015). Every row is fictional and
--- created here; each CHECK uses its own fake provider name so counts never mix with real `openrouter` rows.
--- p_now is fixed (2099-03-10 10:00:00 UTC) so results do not depend on the wall clock.
+-- created here. Quota counts are system-wide (every provider, MM-G07), so each CHECK runs on its own UTC day in 2099
+-- (later than the previous CHECK, because the minute window has no upper bound); real rows (stamped with the DB clock)
+-- never fall into those windows. Each CHECK still uses its own fake provider name for the per-provider circuit and
+-- for row assertions. p_now is passed here ONLY to pin the clock (t0 = 2099-03-10 10:00:00 UTC); application code
+-- never passes it and the function defaults to the DB clock now().
 --
 -- Negative control: in reserve_ai_provider_call, count only rows that did not fail (add
 -- `and pc.outcome <> 'failed'` to the UTC-day count). This file must then fail at CHECK 5
@@ -21,13 +24,15 @@ declare
   u1 constant text := encode(sha256(convert_to('mm07-fixture-user-1', 'UTF8')), 'hex');
   u2 constant text := encode(sha256(convert_to('mm07-fixture-user-2', 'UTF8')), 'hex');
   p text;
+  d timestamptz;
   r record;
   rid uuid;
   rid2 uuid;
   n integer;
   done boolean;
 begin
-  -- CHECK 1: 15 reservations in the same minute are allowed; the 16th gets minute_quota and inserts no row.
+  -- CHECK 1: 15 reservations in the same minute are allowed; the 16th gets minute_quota and inserts no row,
+  -- also for another provider (the minute limit is system-wide).
   p := 'mm07-p1-' || run;
   for i in 1..15 loop
     select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, 'req-' || i, 40, 15, 1000, p_now => t0);
@@ -41,6 +46,10 @@ begin
   end if;
   select count(*) into n from public.ai_provider_calls where provider = p;
   if n <> 15 then raise exception 'CHECK 1 FAILED: % rows after a denied reservation', n; end if;
+  select * into r from public.reserve_ai_provider_call('mm07-p1b-' || run, 'fixture/model:free', u2, 'req-16b', 40, 15, 1000, p_now => t0);
+  if r.allowed or r.reason is distinct from 'minute_quota' then
+    raise exception 'CHECK 1 FAILED: another provider escaped the system-wide minute limit (%, %)', r.allowed, r.reason;
+  end if;
   raise notice 'CHECK 1 ok';
 
   -- CHECK 2: 61 seconds later the minute window is free again.
@@ -53,49 +62,52 @@ begin
 
   -- CHECK 3: the 41st reservation in the UTC day gets daily_quota, retry after UTC midnight (from 12:00, 12 h = 43200 s).
   p := 'mm07-p3-' || run;
+  d := t0 + interval '1 day';
   for i in 1..40 loop
     select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 1000, 1000,
-      p_now => t0 + make_interval(mins => i));
+      p_now => d + make_interval(mins => i));
     if not r.allowed then raise exception 'CHECK 3 FAILED: reservation % denied (%)', i, r.reason; end if;
   end loop;
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 1000, 1000,
-    p_now => t0 + interval '2 hours');
+    p_now => d + interval '2 hours');
   if r.allowed or r.reason is distinct from 'daily_quota' or r.retry_after_seconds <> 43200 then
     raise exception 'CHECK 3 FAILED: 41st reservation %, %, %', r.allowed, r.reason, r.retry_after_seconds;
   end if;
   -- The next UTC day starts empty.
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 1000, 1000,
-    p_now => '2099-03-11 00:00:01+00');
+    p_now => '2099-03-12 00:00:01+00');
   if not r.allowed then raise exception 'CHECK 3 FAILED: next UTC day denied (%)', r.reason; end if;
   raise notice 'CHECK 3 ok';
 
   -- CHECK 4: user 1 runs out of user_daily_quota (limit 10); user 2 is still allowed.
   p := 'mm07-p4-' || run;
+  d := t0 + interval '3 days';
   for i in 1..10 loop
     select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 1000, 10,
-      p_now => t0 + make_interval(secs => i));
+      p_now => d + make_interval(secs => i));
     if not r.allowed then raise exception 'CHECK 4 FAILED: user 1 reservation % denied (%)', i, r.reason; end if;
   end loop;
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 1000, 10,
-    p_now => t0 + interval '20 seconds');
+    p_now => d + interval '20 seconds');
   if r.allowed or r.reason is distinct from 'user_daily_quota' or r.retry_after_seconds < 1 then
     raise exception 'CHECK 4 FAILED: user 1 11th reservation %, %', r.allowed, r.reason;
   end if;
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u2, null, 40, 1000, 10,
-    p_now => t0 + interval '21 seconds');
+    p_now => d + interval '21 seconds');
   if not r.allowed then raise exception 'CHECK 4 FAILED: user 2 denied (%)', r.reason; end if;
   raise notice 'CHECK 4 ok';
 
   -- CHECK 5: failed calls still count toward the daily limit (negative control target).
   p := 'mm07-p5-' || run;
+  d := t0 + interval '4 days';
   for i in 1..2 loop
     select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 2, 1000, 1000,
-      p_now => t0 + make_interval(secs => i));
+      p_now => d + make_interval(secs => i));
     if not r.allowed then raise exception 'CHECK 5 FAILED: reservation % denied (%)', i, r.reason; end if;
     perform public.complete_ai_provider_call(r.reservation_id, 'failed', 500);
   end loop;
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 2, 1000, 1000,
-    p_now => t0 + interval '10 seconds');
+    p_now => d + interval '10 seconds');
   if r.allowed or r.reason is distinct from 'daily_quota' then
     raise exception 'CHECK 5 FAILED: failed calls were not counted (%, %)', r.allowed, r.reason;
   end if;
@@ -103,20 +115,21 @@ begin
 
   -- CHECK 6: an open circuit denies with circuit_open and inserts no row; after the cooldown one probe is allowed.
   p := 'mm07-p6-' || run;
+  d := t0 + interval '5 days';
   insert into public.ai_provider_circuits (provider, consecutive_failures, opened_at, updated_at)
-  values (p, 5, t0, t0);
+  values (p, 5, d, d);
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 15, 10,
-    p_now => t0 + interval '10 seconds', p_cooldown_seconds => 60);
+    p_now => d + interval '10 seconds', p_cooldown_seconds => 60);
   if r.allowed or r.reason is distinct from 'circuit_open' or r.retry_after_seconds <> 50 or r.reservation_id is not null then
     raise exception 'CHECK 6 FAILED: open circuit %, %, %', r.allowed, r.reason, r.retry_after_seconds;
   end if;
   select count(*) into n from public.ai_provider_calls where provider = p;
   if n <> 0 then raise exception 'CHECK 6 FAILED: % rows inserted while the circuit is open', n; end if;
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 15, 10,
-    p_now => t0 + interval '61 seconds', p_cooldown_seconds => 60);
+    p_now => d + interval '61 seconds', p_cooldown_seconds => 60);
   if not r.allowed then raise exception 'CHECK 6 FAILED: half-open probe denied (%)', r.reason; end if;
   select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, null, 40, 15, 10,
-    p_now => t0 + interval '62 seconds', p_cooldown_seconds => 60);
+    p_now => d + interval '62 seconds', p_cooldown_seconds => 60);
   if r.allowed or r.reason is distinct from 'circuit_open' then
     raise exception 'CHECK 6 FAILED: second probe allowed during the probe lease (%, %)', r.allowed, r.reason;
   end if;
@@ -124,9 +137,10 @@ begin
 
   -- CHECK 7: complete_ai_provider_call sets outcome, http_status and completed_at once; bad input is rejected.
   p := 'mm07-p7-' || run;
-  select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, 'req-7', 40, 15, 10, p_now => t0);
+  d := t0 + interval '6 days';
+  select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, 'req-7', 40, 15, 10, p_now => d);
   rid := r.reservation_id;
-  select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, 'req-7b', 40, 15, 10, p_now => t0);
+  select * into r from public.reserve_ai_provider_call(p, 'fixture/model:free', u1, 'req-7b', 40, 15, 10, p_now => d);
   rid2 := r.reservation_id;
   done := public.complete_ai_provider_call(rid, 'succeeded', 200);
   if not done or not exists (
@@ -149,7 +163,7 @@ begin
     if sqlerrm <> 'AI_PROVIDER_CALL_INPUT_INVALID' then raise; end if;
   end;
   begin
-    perform public.reserve_ai_provider_call(p, 'fixture/model:free', 'not-a-hash', null, 40, 15, 10, p_now => t0);
+    perform public.reserve_ai_provider_call(p, 'fixture/model:free', 'not-a-hash', null, 40, 15, 10, p_now => d);
     raise exception 'CHECK 7 FAILED: invalid subject hash accepted';
   exception when sqlstate 'P0001' then
     if sqlerrm <> 'AI_PROVIDER_CALL_INPUT_INVALID' then raise; end if;

@@ -10,9 +10,12 @@
 --
 -- What:
 --   * table public.ai_provider_calls: one row per outbound provider request; every outcome counts toward quota.
---   * reserve_ai_provider_call: takes one fixed transaction advisory lock, checks the circuit in
---     public.ai_provider_circuits, counts the provider's rows in the UTC day, the last 60 seconds and the subject's
---     UTC day, and inserts a `reserved` row only when all three have room.
+--   * reserve_ai_provider_call: takes one fixed transaction advisory lock, checks the circuit of p_provider in
+--     public.ai_provider_circuits, counts ALL rows (every provider, MM-G07 limits are system-wide) in the UTC day and
+--     the last 60 seconds, and the subject's rows (every provider) in the UTC day, and inserts a `reserved` row only
+--     when all three have room. The provider is still recorded on the row; only the circuit is per provider.
+--     Clock: p_now defaults to now() (DB clock); callers must NOT pass it (it exists only for the rollback fixture),
+--     so app-instance clock skew cannot move the windows. The minute window has no upper bound.
 --     p_cooldown_seconds (default 60, matches NUXT_AI_CIRCUIT_COOLDOWN_MS) decides when an open circuit allows one
 --     half-open probe (30 s lease), like acquire_ai_provider_request.
 --   * complete_ai_provider_call: moves a `reserved` row to succeeded/failed/aborted once.
@@ -57,7 +60,7 @@ create or replace function public.reserve_ai_provider_call(
   p_daily_limit integer,
   p_minute_limit integer,
   p_user_daily_limit integer,
-  p_now timestamptz default clock_timestamp(),
+  p_now timestamptz default now(),
   p_cooldown_seconds integer default 60
 )
 returns table (allowed boolean, reason text, retry_after_seconds integer, reservation_id uuid)
@@ -88,7 +91,7 @@ begin
   end if;
 
   -- One fixed key: every reservation (all providers, all subjects) is serialized for the rest of the transaction.
-  perform pg_advisory_xact_lock(hashtext('public.ai_provider_calls'));
+  perform pg_advisory_xact_lock(hashtextextended('public.ai_provider_calls', 0));
 
   select * into v_circuit
     from public.ai_provider_circuits c
@@ -115,11 +118,10 @@ begin
   v_day_end := v_day_start + interval '1 day';
   v_until_tomorrow := greatest(ceil(extract(epoch from (v_day_end - p_now)))::integer, 1);
 
-  -- Every outcome counts: failed and aborted requests still spent provider quota.
+  -- System-wide counts (no provider filter). Every outcome counts: failed and aborted requests still spent quota.
   select count(*) into v_count
     from public.ai_provider_calls pc
-   where pc.provider = p_provider
-     and pc.reserved_at >= v_day_start and pc.reserved_at < v_day_end;
+   where pc.reserved_at >= v_day_start and pc.reserved_at < v_day_end;
   if v_count >= p_daily_limit then
     return query select false, 'daily_quota'::text, v_until_tomorrow, null::uuid;
     return;
@@ -127,8 +129,7 @@ begin
 
   select count(*), min(pc.reserved_at) into v_count, v_oldest
     from public.ai_provider_calls pc
-   where pc.provider = p_provider
-     and pc.reserved_at > p_now - interval '60 seconds' and pc.reserved_at <= p_now;
+   where pc.reserved_at > p_now - interval '60 seconds';
   if v_count >= p_minute_limit then
     return query select false, 'minute_quota'::text,
       greatest(ceil(extract(epoch from (v_oldest + interval '60 seconds' - p_now)))::integer, 1),
@@ -139,7 +140,6 @@ begin
   select count(*) into v_count
     from public.ai_provider_calls pc
    where pc.subject_hash = p_subject_hash
-     and pc.provider = p_provider
      and pc.reserved_at >= v_day_start and pc.reserved_at < v_day_end;
   if v_count >= p_user_daily_limit then
     return query select false, 'user_daily_quota'::text, v_until_tomorrow, null::uuid;
@@ -203,9 +203,9 @@ begin
 
   delete from public.ai_provider_calls pc
    where pc.id in (
-     select old.id from public.ai_provider_calls old
-      where old.reserved_at < clock_timestamp() - interval '35 days'
-      order by old.reserved_at
+     select stale.id from public.ai_provider_calls stale
+      where stale.reserved_at < clock_timestamp() - interval '35 days'
+      order by stale.reserved_at
       limit p_limit
    );
   get diagnostics v_deleted = row_count;

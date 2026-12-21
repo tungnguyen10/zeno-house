@@ -84,6 +84,32 @@ describe('ai_provider_calls quota migration (file only)', () => {
     // Every outcome counts (failed and aborted calls still spent provider quota).
     expect(reserve).not.toMatch(/outcome\s*(<>|!=|=|in|not in)/)
     expect(reserve).toContain('greatest(')
+    // Repo convention: bigint key from hashtextextended(…, 0).
+    expect(reserve).toContain('pg_advisory_xact_lock(hashtextextended(\'public.ai_provider_calls\', 0))')
+  })
+
+  it('counts system-wide (MM-G07): no provider filter in the count queries; the circuit stays per provider', () => {
+    const reserve = functionBody(code, 'reserve_ai_provider_call')
+    const counts = [...reserve.matchAll(/select count\(\*\)[^;]*;/g)].map(match => match[0])
+    expect(counts).toHaveLength(3)
+    for (const count of counts) {
+      expect(count, count).not.toMatch(/\.provider\b/)
+      expect(count, count).not.toContain('p_provider')
+    }
+    expect(reserve).toMatch(/from public\.ai_provider_circuits c\s+where c\.provider = p_provider/)
+  })
+
+  it('bounds the windows with the DB clock: p_now defaults to now() and the minute window has no upper bound', () => {
+    const reserve = functionBody(code, 'reserve_ai_provider_call')
+    expect(reserve).toContain('p_now timestamptz default now()')
+    expect(reserve).not.toMatch(/reserved_at\s*<=\s*p_now/)
+    expect(reserve).toContain('p_cooldown_seconds integer default 60')
+  })
+
+  it('uses a non-trigger-looking alias in cleanup', () => {
+    const cleanup = functionBody(code, 'cleanup_ai_provider_calls')
+    expect(cleanup).toContain('stale.reserved_at')
+    expect(cleanup).not.toMatch(/\bold\b/)
   })
 
   it('rejects invalid input with AI_PROVIDER_CALL_INPUT_INVALID', () => {
