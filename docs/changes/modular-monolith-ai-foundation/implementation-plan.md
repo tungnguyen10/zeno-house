@@ -1277,7 +1277,7 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
 - `formatVnd(n)` dùng `formatCurrencyNumber` (`9.500.000 ₫`); tỷ lệ một chữ số thập phân dấu phẩy (`87,5%`).
 - `AI_LINKS` và `buildLinks(user, targets)`: mỗi đích có `requiredCapability`; dùng `buildingPath`, `pendingOperationPath`, `invoicesListPath`, `contractsListPath`, `operationsReportPath`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `normalize.test.ts`: `"  Vĩnh   TÂN "` → `"vinh tan"`; `"Đà"` → `"da"`.
   - `intents.test.ts`: 14 câu mẫu (2 cho mỗi intent và mỗi loại từ chối) ra đúng intent; `"thu tiền phòng 101"` → `write_request`, không phải `collection`.
   - `router.test.ts` (ports giả dựng từ fixture BI qua `toDashboardSnapshot` và `propertyFixture`, giờ `BI_AS_OF_INSTANT`):
@@ -1294,10 +1294,10 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
     - `propertySummaryV2Enabled() === false` ⇒ `occupancy` thành `navigate` tới Dashboard.
     - >100 tòa: 120 tòa giả, "có bao nhiêu tòa" ⇒ `total 120`, `hasMore true`, 50 mục.
   - `links.test.ts`: actor thiếu `operations-report.read` ⇒ không có liên kết báo cáo; thiếu `billing.read` ⇒ `overdue` là `refuse` ("Bạn không có quyền xem công nợ."), không liên kết.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/read`. Kết quả mong đợi: FAIL (module chưa có).
-- [ ] **Step 3:** Cài đặt. Chỉ import facade (`server/domains/*/index.ts`) và `server/utils/**`, `app/utils/**`, `app/types/**`. Chuỗi tiếng Việt có dấu đầy đủ.
-- [ ] **Step 4:** Chạy lại Step 2, `npm run check:boundaries`, `npm run typecheck`. Kết quả mong đợi: PASS, không mục baseline mới.
-- [ ] **Step 5:** Commit với message `feat(ai): deterministic read answers with scope, as-of and authorized links`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/ai/read`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt. Chỉ import facade (`server/domains/*/index.ts`) và `server/utils/**`, `app/utils/**`, `app/types/**`. Chuỗi tiếng Việt có dấu đầy đủ.
+- [x] **Step 4:** Chạy lại Step 2, `npm run check:boundaries`, `npm run typecheck`. Kết quả mong đợi: PASS, không mục baseline mới.
+- [x] **Step 5:** Commit với message `feat(ai): deterministic read answers with scope, as-of and authorized links`.
 
 ### Task 41: Nối pilot vào chat: xác định trước, cổng LLM, ngân sách, fallback (BI-08)
 

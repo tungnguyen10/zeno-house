@@ -1,4 +1,5 @@
 import type { BuildingRefMatch, BuildingRefResolution } from '~/types/property'
+import type { DataScope } from '~/utils/constants/data-scope'
 
 export type AiConversationStatus = 'active' | 'completed' | 'expired'
 export type AiMessageRole = 'user' | 'assistant'
@@ -232,8 +233,63 @@ export interface AiInvoicePaymentPreview {
   snapshotHash: string
 }
 
+/** Questions the deterministic read router answers without a model (MM-05A). */
+export type AiReadIntent =
+  | 'occupancy'
+  | 'overdue'
+  | 'collection'
+  | 'pending_operations'
+  | 'expiring_contracts'
+  | 'building_list'
+  | 'navigate'
+
+export type AiAnswerKind = 'answer' | 'clarify' | 'refuse' | 'navigate' | 'unavailable'
+
+export type AiChatScreen = 'dashboard' | 'building' | 'invoices' | 'billing' | 'contracts' | 'other'
+
+/** Screen context from the client. It can only narrow: the server re-resolves `buildingRef` in scope. */
+export interface AiChatContext {
+  screen: AiChatScreen
+  buildingRef?: string
+  /** YYYY-MM */
+  period?: string
+  dataScope?: DataScope
+}
+
+export interface AiAnswerLink {
+  label: string
+  href: string
+}
+
+export interface AiAnswerChoice {
+  label: string
+  message: string
+}
+
+/** A sourced answer: figures as the facade returned them, an as-of instant, the scope and authorized links. */
+export interface AiReadAnswer {
+  kind: AiAnswerKind
+  intent: AiReadIntent | null
+  text: string
+  /** ISO instant; Dashboard: `meta.generatedAt`, one building: `summary.asOf`. */
+  asOf: string | null
+  scope: {
+    dataScope: DataScope
+    buildingCount: number
+    buildingIds: string[] | 'all'
+    period: string | null
+  }
+  figures: Record<string, number>
+  total: number | null
+  hasMore: boolean
+  links: AiAnswerLink[]
+  choices: AiAnswerChoice[]
+  source: 'deterministic' | 'llm'
+}
+
 export type AiStreamEvent =
   | { type: 'text-delta'; text: string }
+  | { type: 'answer'; answer: AiReadAnswer }
   | { type: 'tool-status'; tool: string; status: 'started' | 'succeeded' | 'failed'; durationMs?: number }
   | { type: 'action-plan'; plan: AiActionPlanDto }
   | { type: 'error'; error: { code: string; message: string; details?: unknown } }

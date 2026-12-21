@@ -64,6 +64,8 @@ describe('route context', () => {
     expect(tenantsListPath({ buildingId: B })).toBe(`/dashboard/tenants?building_id=${B}`)
     expect(invoicesListPath({ buildingId: B, periodYear: 2026, periodMonth: 11 }))
       .toBe(`/dashboard/invoices?building_id=${B}&period_year=2026&period_month=11`)
+    expect(invoicesListPath({ buildingId: B, periodYear: 2026, periodMonth: 11, status: ['overdue'], allYears: true }))
+      .toBe(`/dashboard/invoices?building_id=${B}&period_year=all&status=overdue`)
     expect(billingPeriodsPath({ buildingId: B, periodYear: 2026, status: 'issued' }))
       .toBe(`/dashboard/billing?building_id=${B}&period_year=2026&status=issued`)
     expect(operationsReportPath({ buildingId: B, periodYear: 2026, periodMonth: 11, dataScope: 'qa' }))

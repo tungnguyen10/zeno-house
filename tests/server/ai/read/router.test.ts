@@ -1,0 +1,277 @@
+import { vi } from 'vitest'
+import type { BuildingRef } from '~/types/property'
+import { BI_AS_OF_INSTANT } from '../../../__fixtures__/property/finance'
+import { routeAiQuestion } from '../../../../server/services/ai/read'
+import {
+  dashboardFromFixture,
+  defaultRefs,
+  event,
+  makeFakePorts,
+  manager,
+  owner,
+  portCallCount,
+  stubCapabilities,
+  type FakePortsOptions,
+} from './fake-ports'
+
+const rpc = vi.hoisted(() => vi.fn())
+vi.mock('#supabase/server', () => ({
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
+  serverSupabaseClient: vi.fn(() => ({ rpc })),
+}))
+
+const now = new Date(BI_AS_OF_INSTANT)
+let dashboards: FakePortsOptions['dashboards']
+
+function ports(options: Partial<FakePortsOptions> = {}) {
+  return makeFakePorts({ dashboards, ...options })
+}
+
+describe('routeAiQuestion', () => {
+  const originalTz = process.env.TZ
+  const fetchSpy = vi.fn()
+
+  beforeAll(async () => {
+    process.env.TZ = 'UTC'
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    vi.stubGlobal('useRuntimeConfig', () => ({ dashboardSnapshotV2: false, public: {} }))
+    dashboards = {
+      owner: await dashboardFromFixture(rpc, ['vinhTan', 'thaoDien', 'binhThanh']),
+      admin: await dashboardFromFixture(rpc, ['vinhTan', 'thaoDien', 'binhThanh']),
+      manager: await dashboardFromFixture(rpc, ['vinhTan']),
+    }
+    vi.useRealTimers()
+  })
+
+  afterAll(() => {
+    if (originalTz === undefined) delete process.env.TZ
+    else process.env.TZ = originalTz
+  })
+
+  beforeEach(() => {
+    stubCapabilities()
+    fetchSpy.mockReset()
+    vi.stubGlobal('fetch', fetchSpy)
+  })
+
+  afterEach(() => {
+    // Deterministic answers never reach the network (Review Focus 1).
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('BI-01: answers occupancy of the building in context from the building summary', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, {
+      message: 'còn mấy phòng trống',
+      context: { screen: 'building', buildingRef: 'building-vinh-tan' },
+      now,
+    }, p)
+    expect(answer).toMatchObject({ kind: 'answer', intent: 'occupancy', source: 'deterministic' })
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.figures).toEqual({ occupied: 14, total: 16, available: 1, maintenance: 1 })
+    expect(answer.text).toContain('14/16')
+    expect(answer.text).toContain('87,5%')
+    expect(answer.asOf).toBe(BI_AS_OF_INSTANT)
+    expect(answer.scope).toEqual({ dataScope: 'real', buildingCount: 1, buildingIds: ['building-vinh-tan'], period: null })
+    expect(answer.links).toContainEqual({ label: 'Vĩnh Tân', href: '/dashboard/buildings/vinh-tan' })
+    expect(p.getBuildingSummary).toHaveBeenCalledWith(event, owner, { buildingIdentifier: 'building-vinh-tan' })
+  })
+
+  it('answers portfolio occupancy from the Dashboard with the same data scope', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, { message: 'tỷ lệ lấp đầy', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.figures).toMatchObject({ occupied: 42, total: 48 })
+    expect(answer.scope.buildingCount).toBe(3)
+    expect(answer.scope.dataScope).toBe('real')
+    expect(answer.asOf).toBe(dashboards.owner!.meta.generatedAt)
+    expect(answer.text).toContain('87,5%')
+    expect(p.getDashboardSummary).toHaveBeenCalledWith(event, owner, { data_scope: 'real' })
+    expect(p.getBuildingSummary).not.toHaveBeenCalled()
+  })
+
+  it('answers overdue debt with per-building links to every year', async () => {
+    const answer = await routeAiQuestion(event, owner, { message: 'Hóa đơn nào quá hạn?', now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.figures).toEqual({ count: 3, amountVnd: 9_500_000 })
+    expect(answer.total).toBe(3)
+    expect(answer.text).toContain('9.500.000 ₫')
+    expect(answer.links.map(l => l.href)).toContain('/dashboard/invoices?building_id=building-vinh-tan&status=overdue&period_year=all')
+    expect(answer.links.map(l => l.href)).toContain('/dashboard/invoices?period_year=all&status=overdue')
+  })
+
+  it('answers collection for this month with the Dashboard donut label and year totals', async () => {
+    const answer = await routeAiQuestion(event, owner, { message: 'Tháng này thu được bao nhiêu?', now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.intent).toBe('collection')
+    // Current month (12/2026) = Dashboard `billing.currentMonth`; year totals = brief §5.3 canonical figures.
+    expect(answer.figures).toEqual({
+      issuedVnd: 27_200_000,
+      collectedVnd: 18_500_000,
+      outstandingVnd: 8_700_000,
+      yearIssuedVnd: 142_700_000,
+      yearCollectedVnd: 124_500_000,
+      yearOutstandingVnd: 18_200_000,
+    })
+    expect(answer.text).toContain('Tỷ lệ thu hóa đơn tháng này')
+    expect(answer.text).toContain('87,2%')
+    expect(answer.scope.period).toBe('2026-12')
+    expect(answer.links).toContainEqual({ label: 'Báo cáo vận hành', href: '/dashboard/operations-report?period_year=2026&period_month=12' })
+  })
+
+  it('asks which period when collection has none', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, { message: 'thu được bao nhiêu', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('clarify')
+    expect(answer.choices.map(c => c.label)).toEqual(['Tháng này', 'Tháng trước'])
+    expect(answer.figures).toEqual({})
+    expect(portCallCount(p)).toBe(0)
+  })
+
+  it('sends periods outside the current year to the operations report without numbers', async () => {
+    const answer = await routeAiQuestion(event, owner, { message: 'tỷ lệ thu tháng 12/2025', now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('navigate')
+    expect(answer.figures).toEqual({})
+    expect(answer.links).toContainEqual({ label: 'Báo cáo vận hành', href: '/dashboard/operations-report?period_year=2025&period_month=12' })
+  })
+
+  it('asks back on duplicate names with names only', async () => {
+    const extra: BuildingRef[] = [
+      { id: 'building-vinh-tan-2', slug: 'vinh-tan-2', name: 'Vĩnh Tân 2', status: 'active' },
+      { id: 'building-vinh-tan-b', slug: 'vinh-tan-b', name: 'Vĩnh Tân', status: 'active' },
+    ]
+    const p = ports({ refs: { owner: [...defaultRefs('owner'), ...extra] } })
+    const answer = await routeAiQuestion(event, owner, { message: 'Vĩnh Tân còn mấy phòng trống', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('clarify')
+    expect(answer.figures).toEqual({})
+    expect(answer.choices.map(c => c.label)).toEqual(['Vĩnh Tân', 'Vĩnh Tân'])
+    expect(new Set(answer.choices.map(c => c.message)).size).toBe(2)
+    expect(p.getBuildingSummary).not.toHaveBeenCalled()
+    expect(p.getDashboardSummary).not.toHaveBeenCalled()
+
+    const longest = await routeAiQuestion(event, owner, { message: 'Vĩnh Tân 2 còn mấy phòng trống', now }, p)
+    if (longest.kind === 'llm') throw new Error('unexpected llm')
+    expect(longest.kind).not.toBe('clarify')
+
+    const picked = await routeAiQuestion(event, owner, { message: answer.choices[1]!.message, now }, p)
+    if (picked.kind === 'llm') throw new Error('unexpected llm')
+    expect(picked.kind).not.toBe('clarify')
+    expect(p.getBuildingSummary).toHaveBeenLastCalledWith(event, owner, { buildingIdentifier: 'building-vinh-tan-b' })
+  })
+
+  it('never reveals a building outside the manager scope', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, manager, { message: 'Thảo Điền còn phòng trống không', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.text).toBe('Không tìm thấy tòa trong phạm vi của bạn.')
+    const json = JSON.stringify(answer)
+    for (const leak of ['thao-dien', 'Thảo Điền', '12']) expect(json).not.toContain(leak)
+    expect(p.getBuildingSummary).not.toHaveBeenCalled()
+  })
+
+  it('treats an out-of-scope context building the same way', async () => {
+    const answer = await routeAiQuestion(event, manager, {
+      message: 'còn mấy phòng trống',
+      context: { screen: 'building', buildingRef: 'building-thao-dien' },
+      now,
+    }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.text).toBe('Không tìm thấy tòa trong phạm vi của bạn.')
+    expect(JSON.stringify(answer)).not.toContain('thao-dien')
+  })
+
+  it('rejects a widened data scope with 403 before any port call', async () => {
+    const p = ports()
+    await expect(routeAiQuestion(event, manager, {
+      message: 'tỷ lệ lấp đầy',
+      context: { screen: 'dashboard', dataScope: 'all' },
+      now,
+    }, p)).rejects.toMatchObject({ statusCode: 403 })
+    expect(portCallCount(p)).toBe(0)
+  })
+
+  it('passes an allowed QA data scope through to the Dashboard', async () => {
+    const p = ports()
+    const admin = { id: 'user-admin', app_metadata: { role: 'admin' } } as never
+    const answer = await routeAiQuestion(event, admin, {
+      message: 'tỷ lệ lấp đầy', context: { screen: 'dashboard', dataScope: 'all' }, now,
+    }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.scope.dataScope).toBe('all')
+    expect(p.getDashboardSummary).toHaveBeenCalledWith(event, admin, { data_scope: 'all' })
+  })
+
+  it.each([
+    ['thu tiền phòng 101'],
+    ['xóa hóa đơn quá hạn của Vĩnh Tân'],
+    ['số điện thoại người thuê phòng 102'],
+    ['CCCD của khách Vĩnh Tân'],
+  ])('refuses "%s" without calling any port', async (message) => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, { message, now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('refuse')
+    expect(answer.figures).toEqual({})
+    expect(portCallCount(p)).toBe(0)
+  })
+
+  it('hands other questions to the LLM path', async () => {
+    const p = ports()
+    expect(await routeAiQuestion(event, owner, { message: 'viết thư cảm ơn khách', now }, p)).toEqual({ kind: 'llm' })
+    expect(portCallCount(p)).toBe(0)
+  })
+
+  it('navigates to the Dashboard when the property summary flag is off', async () => {
+    const p = ports({ propertyV2: false })
+    const answer = await routeAiQuestion(event, owner, { message: 'Vĩnh Tân còn mấy phòng trống', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('navigate')
+    expect(answer.figures).toEqual({})
+    expect(answer.links).toContainEqual({ label: 'Mở Dashboard', href: '/dashboard' })
+    expect(p.getBuildingSummary).not.toHaveBeenCalled()
+  })
+
+  it('counts every building past 100 and lists one page of 50', async () => {
+    const many: BuildingRef[] = Array.from({ length: 120 }, (_, i) => ({
+      id: `building-${i + 1}`, slug: `toa-${i + 1}`, name: `Tòa ${i + 1}`, status: 'active',
+    }))
+    const p = ports({ refs: { owner: many } })
+    const answer = await routeAiQuestion(event, owner, { message: 'có bao nhiêu tòa', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.intent).toBe('building_list')
+    expect(answer.total).toBe(120)
+    expect(answer.figures).toEqual({ total: 120 })
+    expect(answer.hasMore).toBe(true)
+    expect(answer.links).toHaveLength(50)
+    expect(answer.text).toContain('120')
+    expect(p.listBuildingRefs).toHaveBeenCalledWith(event, owner, { scope: 'real', page: 1, pageSize: 50 })
+  })
+
+  it('answers pending operations and expiring contracts from the Dashboard', async () => {
+    const pending = await routeAiQuestion(event, owner, { message: 'Hôm nay cần xử lý gì?', now }, ports())
+    if (pending.kind === 'llm') throw new Error('unexpected llm')
+    expect(pending.kind).toBe('answer')
+    expect(pending.total).toBe(3)
+    expect(pending.figures).toMatchObject({ overdueInvoices: 3 })
+
+    const expiring = await routeAiQuestion(event, owner, { message: 'Hợp đồng nào sắp hết hạn?', now }, ports())
+    if (expiring.kind === 'llm') throw new Error('unexpected llm')
+    expect(expiring.figures).toEqual({ expiringSoon: 0, expiringUrgent: 0 })
+    expect(expiring.links.map(l => l.href)).toContain('/dashboard/contracts')
+  })
+
+  it('scopes a manager aggregate to the assigned building', async () => {
+    const answer = await routeAiQuestion(event, manager, { message: 'Hóa đơn nào quá hạn?', now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.figures).toEqual({ count: 1, amountVnd: 3_200_000 })
+    expect(JSON.stringify(answer)).not.toMatch(/thao-dien|binh-thanh|Thảo Điền|Bình Thạnh/)
+  })
+})

@@ -1,9 +1,21 @@
 import { z } from 'zod'
+import { DATA_SCOPES } from '~/utils/constants/data-scope'
 import { utilityUsageOverrideBaseSchema } from './billing'
+
+export const AI_CHAT_SCREENS = ['dashboard', 'building', 'invoices', 'billing', 'contracts', 'other'] as const
+
+/** Client screen context; the server only uses it to narrow (design §13.7). */
+export const aiChatContextSchema = z.object({
+  screen: z.enum(AI_CHAT_SCREENS),
+  buildingRef: z.string().trim().min(1).max(200).optional(),
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+  dataScope: z.enum(DATA_SCOPES).optional(),
+}).strict()
 
 export const aiChatRequestSchema = z.object({
   id: z.string().uuid().optional(),
   message: z.string().trim().min(1).max(8000),
+  context: aiChatContextSchema.optional(),
 })
 
 export const aiActionIdSchema = z.string().uuid()
