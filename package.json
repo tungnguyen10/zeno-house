@@ -10,6 +10,7 @@
     "generate:pwa-splashes": "pwa-assets-generator --config pwa-assets.config.ts --manifest=false",
     "perf:measure": "node scripts/perf/measure-api.mjs",
     "perf:load": "node scripts/perf/load-run.mjs",
+    "perf:cost": "node scripts/perf/cost-model.mjs",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",

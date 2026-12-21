@@ -1,0 +1,57 @@
+{
+  "_notice": "Dự toán từ giả định — không phải số đo. Số thật: BLOCKED (DEC-08), usage/giá: PENDING (DEC-09).",
+  "ai": {
+    "globalDaily": { "value": 40, "unit": "calls/day", "basis": "source", "note": "nuxt.config.ts aiGlobalDailyLimit (PR 07 quota); server/utils/ai-runtime.ts" },
+    "globalMinute": { "value": 15, "unit": "calls/min", "basis": "source", "note": "nuxt.config.ts aiGlobalMinuteLimit (PR 07 quota)" },
+    "userDaily": { "value": 10, "unit": "calls/user/day", "basis": "source", "note": "nuxt.config.ts aiUserDailyProviderLimit (PR 07 quota)" },
+    "activeAiUsers": { "value": 5, "unit": "users", "basis": "assumption", "note": "Giả định số người dùng AI hoạt động mỗi ngày; thay bằng số thật khi có (DEC-09)" },
+    "peakMinutes": { "value": 10, "unit": "minutes/day", "basis": "assumption", "note": "Giả định số phút cao điểm mỗi ngày mà trần 15/phút có thể bị chạm" },
+    "providerFreeDaily": { "value": 50, "unit": "calls/day", "basis": "public-pricing-unverified", "note": "OpenRouter :free mặc định 50 request/ngày, brief §9; chưa đối chiếu tài khoản thật" },
+    "providerFreeMinute": { "value": 20, "unit": "calls/min", "basis": "public-pricing-unverified", "note": "OpenRouter :free mặc định 20 request/phút, brief §9; chưa đối chiếu tài khoản thật" },
+    "pricePerMTokIn": { "value": null, "unit": "USD/MTok", "basis": "public-pricing-unverified", "note": "Giá chưa biết ⇒ UNPRICED, không bao giờ là 0 (PENDING DEC-09)" },
+    "pricePerMTokOut": { "value": null, "unit": "USD/MTok", "basis": "public-pricing-unverified", "note": "Giá chưa biết ⇒ UNPRICED, không bao giờ là 0 (PENDING DEC-09)" },
+    "tokensInPerCall": { "value": 3000, "unit": "tokens/call", "basis": "assumption", "note": "Giả định prompt + ngữ cảnh mỗi lần gọi" },
+    "tokensOutPerCall": { "value": 1200, "unit": "tokens/call", "basis": "assumption", "note": "Trần output 1.200 theo nuxt.config.ts aiMaxOutputTokens; dùng trần làm giả định thận trọng" }
+  },
+  "ocr": {
+    "enabled": { "value": 0, "unit": "boolean (0/1)", "basis": "source", "note": "OCR tắt mặc định (brief §9: tắt nếu chưa duyệt)" },
+    "dailyBudgetUsd": { "value": 1, "unit": "USD/day", "basis": "source", "note": "nuxt.config.ts aiTenantOcrDailyBudgetMicroUsd = 1.000.000 micro-USD" }
+  },
+  "traffic": {
+    "requestsPerDay": { "value": 20000, "unit": "requests/day", "basis": "assumption", "note": "Giả định tổng request API mỗi ngày; không phải số đo" },
+    "operationMix": {
+      "portal": { "value": 35, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "dashboard": { "value": 15, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "property": { "value": 10, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "tenant_contract": { "value": 10, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "billing": { "value": 15, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "payment": { "value": 5, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "meter": { "value": 5, "unit": "percent", "basis": "source", "note": "brief §8.3" },
+      "ai": { "value": 5, "unit": "percent", "basis": "source", "note": "brief §8.3" }
+    },
+    "dashboardCacheHitRate": { "value": 0.5, "unit": "ratio 0-1", "basis": "assumption", "note": "Giả định tỷ lệ trúng cache của Dashboard; chưa đo" },
+    "bytesPerRequestByGroup": {
+      "portal": { "value": 20000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
+      "property": { "value": 60000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
+      "tenant_contract": { "value": 40000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
+      "billing": { "value": 80000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
+      "payment": { "value": 10000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
+      "meter": { "value": 30000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
+      "ai": { "value": 5000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" }
+    }
+  },
+  "egress": {
+    "snapshotBytes": {
+      "S": { "value": 382859, "unit": "bytes", "basis": "measured-mock", "note": "[mm05-snapshot-bytes] v2 fixture S; dòng fixture mock, không phải payload thật" },
+      "M": { "value": 1806491, "unit": "bytes", "basis": "measured-mock", "note": "[mm05-snapshot-bytes] v2 fixture M; dòng fixture mock, không phải payload thật" },
+      "L": { "value": 5662153, "unit": "bytes", "basis": "measured-mock", "note": "[mm05-snapshot-bytes] v2 fixture L; dòng fixture mock, không phải payload thật" }
+    },
+    "backupMbPerNight": { "value": 100, "unit": "MB/night", "basis": "assumption", "note": "Ví dụ brief §9: 100 MB mỗi đêm; archive nén 19 MB không dùng để suy ngược" },
+    "supabaseFreeUncachedGb": { "value": 5, "unit": "GB/month", "basis": "public-pricing-unverified", "note": "Brief §9: 5 GB uncached, riêng với cached" },
+    "supabaseFreeCachedGb": { "value": 5, "unit": "GB/month", "basis": "public-pricing-unverified", "note": "Brief §9: 5 GB cached, riêng với uncached" }
+  },
+  "functions": {
+    "cronInvocationsPerDay": { "value": 300, "unit": "invocations/day", "basis": "assumption", "note": "Giả định tổng lần chạy cron/worker mỗi ngày" },
+    "vercelMonthlyInvocationLimit": { "value": null, "unit": "invocations/month", "basis": "public-pricing-unverified", "note": "Chưa xác minh hạn mức; ⇒ UNVERIFIED (PENDING DEC-09)" }
+  }
+}

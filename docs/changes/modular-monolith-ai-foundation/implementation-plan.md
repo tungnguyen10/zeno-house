@@ -1492,7 +1492,7 @@ Nghiệm thu: công cụ và mẫu có test không mạng; mọi số đo thật
 - `computeCostModel(assumptions, { fixture: 'S'|'M'|'L' }): { lines: Array<{ id, label, value: number | 'UNPRICED' | 'UNVERIFIED', unit, basis, status?: 'ok'|'warn'|'reduce'|'shed' }>, notice }`; `basis` của dòng là yếu nhất theo thứ tự `source` > `measured-mock` > `public-pricing-unverified` > `assumption`.
 - `formatMarkdown(result)`; `main(argv, { stdout, readFile })`.
 
-- [ ] **Step 1: Viết test thất bại** `perf-cost-model.test.ts`:
+- [x] **Step 1: Viết test thất bại** `perf-cost-model.test.ts`:
   - `provider calls are capped by the global daily quota` (`activeAiUsers 100` ⇒ 40/ngày, 1.200/tháng); `user cap binds when few users` (`activeAiUsers 2` ⇒ 20/ngày); `minute cap binds when peak minutes are few`.
   - `unknown price is UNPRICED, never 0`, và tổng chứa một dòng `UNPRICED` cũng là `UNPRICED`.
   - `threshold statuses follow brief §9` (69% `ok`, 70% `warn`, 85% `reduce`, 95% `shed`).
@@ -1503,10 +1503,10 @@ Nghiệm thu: công cụ và mẫu có test không mạng; mọi số đo thật
   - `every line carries the weakest basis`; `markdown starts with the assumptions notice`.
   - `rejects an input without basis` (ném lỗi nêu khóa).
   - `cost-assumptions.json is valid and every value has a basis` (đọc file thật).
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/perf-cost-model.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy lại Step 2. Kết quả mong đợi: PASS. Chạy `npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md`; chép output cho Task 48 (dự toán từ giả định).
-- [ ] **Step 5:** Commit với message `feat(perf): pure cost model with labelled assumptions (MM-G17, no real usage)`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-cost-model.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy lại Step 2. Kết quả mong đợi: PASS. Chạy `npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md`; chép output cho Task 48 (dự toán từ giả định).
+- [x] **Step 5:** Commit với message `feat(perf): pure cost model with labelled assumptions (MM-G17, no real usage)`.
 
 ### Task 48: Mẫu báo cáo năng lực và quyết định rollout
 
