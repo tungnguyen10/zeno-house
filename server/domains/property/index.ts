@@ -97,7 +97,10 @@ export function listBuildingRefMatches(
   return listPage(event, user, input, (ids, range) => BuildingRefRepository.listMatches(event, ids, range))
 }
 
-/** Every building ref in scope, read 1,000 rows at a time until the total is reached. */
+/**
+ * Every building ref in scope, read 1,000 rows at a time until a short page. The total is not trusted as a stop:
+ * when the count is missing the repository falls back to the page length, which would cut the list at 1,000.
+ */
 export async function listAllBuildingRefs(
   event: H3Event,
   user: AuthUser,
@@ -107,9 +110,9 @@ export async function listAllBuildingRefs(
   const ids = await scopedBuildingIds(event, user, input.scope)
   const refs: BuildingRef[] = []
   for (let from = 0; ; from += ALL_REFS_PAGE_SIZE) {
-    const { rows, total } = await BuildingRefRepository.listRefs(event, ids, { from, to: from + ALL_REFS_PAGE_SIZE - 1 })
+    const { rows } = await BuildingRefRepository.listRefs(event, ids, { from, to: from + ALL_REFS_PAGE_SIZE - 1 })
     refs.push(...rows)
-    if (rows.length < ALL_REFS_PAGE_SIZE || refs.length >= total) return refs
+    if (rows.length < ALL_REFS_PAGE_SIZE) return refs
   }
 }
 

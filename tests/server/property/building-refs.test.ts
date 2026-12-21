@@ -36,14 +36,18 @@ const REAL_120 = Array.from({ length: 120 }, (_, i) => building(i + 1))
 
 const without = (ops: FakeChainOp[], method: string) => ops.filter(op => op.method !== method)
 
-function install(rows: BuildingRow[], assignments: Array<{ user_id: string, building_id: string }> = []) {
+function install(
+  rows: BuildingRow[],
+  assignments: Array<{ user_id: string, building_id: string }> = [],
+  options: { noCount?: boolean } = {},
+) {
   const fake = createFakeSupabase({
     tables: {
       buildings: ops => applyPostgrestOps(rows as never, ops) as never,
       user_building_assignments: ops => applyPostgrestOps(assignments as never, ops) as never,
     },
     // `count: 'exact'` is the filtered total before `range`.
-    counts: { buildings: ops => applyPostgrestOps(rows as never, without(ops, 'range')).length },
+    counts: { buildings: ops => options.noCount ? null as never : applyPostgrestOps(rows as never, without(ops, 'range')).length },
   })
   holder.fake = fake
   return fake
@@ -93,6 +97,19 @@ describe('property building refs (MM-G23)', () => {
     const all = await listAllBuildingRefs(newEvent(), admin, { scope: 'real' })
     expect(all).toHaveLength(120)
     expect(new Set(all.map(ref => ref.id)).size).toBe(120)
+  })
+
+  it('listAllBuildingRefs keeps reading past 1,000 rows when the count is missing (stops only on a short page)', async () => {
+    const many = Array.from({ length: 1_200 }, (_, i) => building(i + 1))
+    const fake = install(many, [], { noCount: true })
+    const { listAllBuildingRefs } = await property()
+
+    const all = await listAllBuildingRefs(newEvent(), admin, { scope: 'real' })
+
+    expect(all).toHaveLength(1_200)
+    expect(new Set(all.map(ref => ref.id)).size).toBe(1_200)
+    const ranges = fake.operations.filter(op => op.name === 'buildings' && op.method === 'range').map(op => op.args)
+    expect(ranges).toEqual([[0, 999], [1_000, 1_999]])
   })
 
   it('data scope real drops QA buildings while the visible scope keeps them', async () => {
