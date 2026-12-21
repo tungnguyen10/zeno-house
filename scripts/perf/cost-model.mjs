@@ -94,6 +94,8 @@ export function computeCostModel(assumptions, { fixture = 'M' } = {}) {
   const perDay = needNumber(traffic.requestsPerDay, 'traffic.requestsPerDay')
   const hit = needNumber(traffic.dashboardCacheHitRate, 'traffic.dashboardCacheHitRate')
   if (hit < 0 || hit > 1) throw new Error('Invalid assumptions: traffic.dashboardCacheHitRate must be within 0..1')
+  const mixSum = Object.keys(traffic.operationMix).reduce((sum, group) => sum + needNumber(traffic.operationMix[group], `traffic.operationMix.${group}`), 0)
+  if (Math.abs(mixSum - 100) > 1e-9) throw new Error('Invalid assumptions: traffic.operationMix must sum to 100')
   const share = group => needNumber(traffic.operationMix[group] ?? { value: 0 }, `traffic.operationMix.${group}`) / 100
   const snap = egress.snapshotBytes[fixture]
   const perOp = needNumber(traffic.apiRequestsPerOperation, 'traffic.apiRequestsPerOperation')
@@ -106,6 +108,9 @@ export function computeCostModel(assumptions, { fixture = 'M' } = {}) {
   for (const group of Object.keys(traffic.operationMix)) {
     if (group === 'dashboard') continue
     if (!Object.hasOwn(traffic.bytesPerRequestByGroup, group)) throw new Error(`Invalid assumptions: traffic.bytesPerRequestByGroup.${group} is missing`)
+  }
+  for (const group of Object.keys(traffic.bytesPerRequestByGroup)) {
+    if (!Object.hasOwn(traffic.operationMix, group)) throw new Error(`Invalid assumptions: traffic.operationMix.${group} is missing`)
   }
   for (const [group, bytes] of Object.entries(traffic.bytesPerRequestByGroup)) {
     otherBytes += perDay * share(group) * needNumber(bytes, `traffic.bytesPerRequestByGroup.${group}`)

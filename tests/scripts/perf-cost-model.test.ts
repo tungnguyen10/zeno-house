@@ -118,6 +118,19 @@ describe('perf cost model', () => {
     expect(() => computeCostModel(a, { fixture: 'M' })).toThrow(/billing/)
   })
 
+  it('rejects an operation mix that does not sum to 100', () => {
+    const a = withValue('traffic.operationMix.portal', 25)
+    expect(() => computeCostModel(a, { fixture: 'M' })).toThrow(/traffic\.operationMix must sum to 100/)
+    const b = withValue('traffic.operationMix.portal', 45)
+    expect(() => computeCostModel(b, { fixture: 'M' })).toThrow(/traffic\.operationMix must sum to 100/)
+  })
+
+  it('rejects a bytes group that is not in the operation mix, naming the key', () => {
+    const a = load()
+    a.traffic.bytesPerRequestByGroup.unknown_group = { value: 1000, unit: 'bytes', basis: 'assumption', note: 'test' }
+    expect(() => computeCostModel(a, { fixture: 'M' })).toThrow(/traffic\.operationMix\.unknown_group is missing/)
+  })
+
   it('OCR disabled is 0 with a note; enabled is a 30 USD monthly ceiling', () => {
     const off = computeCostModel(load(), { fixture: 'M' })
     expect(line(off, 'ocr.costUsdMonth').value).toBe(0)
