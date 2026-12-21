@@ -1,11 +1,11 @@
 import type { H3Event } from 'h3'
 
 interface AiTelemetryEvent {
-  event: 'ai.request' | 'ai.tool' | 'ai.action' | 'ai.rate_limit' | 'ai.circuit' | 'ai.cleanup'
+  event: 'ai.request' | 'ai.tool' | 'ai.action' | 'ai.rate_limit' | 'ai.circuit' | 'ai.cleanup' | 'ai.provider_call'
   requestId: string
   conversationId?: string
   durationMs?: number
-  outcome?: 'started' | 'succeeded' | 'failed' | 'replayed' | 'rejected'
+  outcome?: 'started' | 'succeeded' | 'failed' | 'replayed' | 'rejected' | 'aborted'
   toolName?: string
   actionPlanId?: string
   actionType?: string
@@ -14,6 +14,9 @@ interface AiTelemetryEvent {
   requestedModel?: string
   fallbackUsed?: boolean
   errorCategory?: string
+  /** ai.provider_call: denial reason; never the request body. */
+  reason?: string | null
+  httpStatus?: number | null
 }
 
 export function emitAiTelemetry(event: H3Event, value: AiTelemetryEvent): void {

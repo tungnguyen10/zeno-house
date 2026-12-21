@@ -1211,17 +1211,17 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   được ⇒ gọi `baseFetch`; xong thì `complete` với `succeeded` (2xx), `failed` (khác 2xx hoặc lỗi mạng), `aborted` (signal); `complete` lỗi chỉ cảnh báo, không đổi kết quả.
   Telemetry `ai.provider_call` gồm `outcome`, `reason`, `httpStatus`, không có thân request.
 
-- [ ] **Step 1: Viết test thất bại** `quota-fetch.test.ts` (repository mock, `baseFetch` giả):
+- [x] **Step 1: Viết test thất bại** `quota-fetch.test.ts` (repository mock, `baseFetch` giả):
   - `reserves once per outbound request`: ba lời gọi (thành công, 500, 429) ⇒ `reserve` 3 lần, `complete` với `succeeded`, `failed`, `failed`.
   - `counts SDK retries`: `streamText` của `ai` với model OpenAI-compatible dùng `fetch` này, `baseFetch` trả 500 rồi 200, `maxRetries: 1` ⇒ `reserve` 2 lần. (Pilot dùng `maxRetries: 0`; test này chứng minh retry vẫn bị đếm.)
   - `does not send when denied`: reserve trả `minute_quota` ⇒ `baseFetch` không được gọi, lỗi `AiQuotaDeniedError` có `reason 'minute_quota'`.
   - `blocks a paid model in the body`: thân `{ model: 'openai/gpt-4o' }` hoặc `{ models: ['openai/gpt-4o'] }` ⇒ `AiModelPolicyError`, `reserve` không được gọi.
   - `aborted`: signal hủy trong lúc chờ ⇒ `complete` với `aborted`.
   - `provider-call-quota.test.ts`: lỗi `PGRST202` ⇒ `AiQuotaObjectMissingError`, `providerCallQuotaAvailable()` sai, cảnh báo một lần qua hai lượt; sau 5 phút (giờ giả) lại `true`; lỗi `XX000` ⇒ 500.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/quota-fetch.test.ts tests/server/ai/provider-call-quota.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt. Không dùng `Date.now()` trực tiếp trong logic thời gian (nhận `now` để test được).
-- [ ] **Step 4:** Chạy lại Step 2, `npm run check:patterns`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `feat(ai): reserve shared quota before every outbound provider request (MM-G07)`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/ai/quota-fetch.test.ts tests/server/ai/provider-call-quota.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt. Không dùng `Date.now()` trực tiếp trong logic thời gian (nhận `now` để test được).
+- [x] **Step 4:** Chạy lại Step 2, `npm run check:patterns`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `feat(ai): reserve shared quota before every outbound provider request (MM-G07)`.
 
 ### Task 39: Facade cho đường đọc AI, bỏ ghi khỏi tool `read`, danh sách tòa phân trang (MM-G06, MM-G22, MM-G23)
 
