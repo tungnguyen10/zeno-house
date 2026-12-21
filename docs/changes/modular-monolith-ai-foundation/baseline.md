@@ -503,3 +503,11 @@ Không có số nào dưới đây là số production.
 - Tool `calculate_billing_draft` chuyển từ `read` sang `plan` (§3 AI) vì nó áp điều khoản hợp đồng đến hạn (ghi `contracts`).
 - `list_buildings` phân trang qua facade Property; `AiBuildingService.list` tối đa 50 tòa (trước đó 100), nên danh sách làm rõ của planner ngắn hơn.
 - Facade Property có thêm export `listBuildingRefMatches` ngoài `listBuildingRefs`, `listAllBuildingRefs`, `resolveBuildingRef`: trả cùng trang nhưng có `address` và `updatedAt` cho planner MM-05B. Câu trả lời không dùng nó.
+
+## 12. Cập nhật PR 08 (MM-07/08)
+
+- Công cụ có trong repo: `npm run perf:load` (`plan` là dry-run không mạng; `run` chỉ GET, sau guard đích và guard DB ref), `npm run perf:cost` (mô hình chi phí từ giả định, có nhãn nguồn) và guard dùng chung `scripts/perf/guard.mjs`.
+- **Số thật vẫn BLOCKED (DEC-08):** không có lần chạy tải hay đo nào; hôm nay guard từ chối vì `NUXT_NONPROD_DB_REF` là project ref production. Usage và giá nhà cung cấp, egress cached: PENDING (DEC-09).
+- Dự toán fixture M từ giả định (không phải số đo): egress không cache 62,4 GB/tháng (1248% của 5 GB) dưới giả định giữ chỗ 20.000 request/ngày.
+- Mẫu: [capacity-report](./capacity-report.md) và [rollout-decision](./rollout-decision.md); bằng chứng ở [verification PR 08](./verification.md).
+- MM-G10: công cụ có, chưa có số. MM-G17: phương pháp (PR 03) và mô hình chi phí (PR 08) có; số BLOCKED/PENDING.

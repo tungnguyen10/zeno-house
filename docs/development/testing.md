@@ -79,6 +79,23 @@ Ví dụ `routes.json` (báo cáo chỉ in `template`, không in `path`):
 
 Ghi kết quả vào bảng §10 của `docs/changes/modular-monolith-ai-foundation/baseline.md`.
 
+## Thử tải pilot
+
+Công cụ: `npm run perf:load` (`scripts/perf/load-run.mjs`) và `npm run perf:cost` (`scripts/perf/cost-model.mjs`).
+
+> **Cảnh báo: không chạy `perf:load run` hay `perf:measure run` khi chưa có môi trường tách biệt (DEC-08).** Chưa có lần chạy tải nào trong repo.
+
+Dry-run, không mạng, an toàn:
+
+```bash
+npm run perf:load -- plan --scenario expected
+npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md
+```
+
+`plan` in lịch VU và số request ước tính, không qua guard. `perf:cost` chỉ tính từ giả định có nhãn nguồn; giá chưa biết là `UNPRICED`, egress cached là `UNVERIFIED`.
+
+`run` chỉ gửi GET và chỉ chạy khi guard đủ điều kiện: cờ `--i-confirm-isolated-environment`, host không nằm trong danh sách chặn (`*.supabase.co`, `*.vercel.app`, `NUXT_PUBLIC_SITE_URL`, `MEASURE_DENY_HOSTS`), `PERF_LOAD_ALLOW` đúng bằng hostname của `--base-url`, `PERF_LOAD_DB_REF` (20 ký tự) khác `PERF_PRODUCTION_DB_REF`, và `NUXT_NONPROD_DB_REF` không phải ref production; cookie theo vai trò lấy từ `PERF_LOAD_COOKIE_<ROLE>`. Hôm nay guard từ chối vì `NUXT_NONPROD_DB_REF` là ref production. Chi tiết, giới hạn đã biết và lệnh tham khảo: [capacity-report](../changes/modular-monolith-ai-foundation/capacity-report.md).
+
 ## Risk-based V2 verification
 
 Follow [Project Standards ZS-12 and V1–V8](../architecture/project-standards.md) and the [V2 master regression matrix](../changes/zeno-house-v2-optimization/regression-matrix.md). Run the affected scenario subset with deterministic fictional data; the matrix is a catalog, not proof of execution or a second task checklist. Record exact revision/environment, expected/actual, artifacts and blockers in the [verification record](../changes/zeno-house-v2-optimization/verification.md) or the owning domain change.
