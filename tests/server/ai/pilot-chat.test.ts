@@ -300,6 +300,65 @@ describe('streamPilotTurn', () => {
     expect(rpc).not.toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false }))
   })
 
+  it('I-1 circuit half-open: the probe turn closes the circuit after its first ok response, so its tool step is allowed', async () => {
+    // Simulates reserve_ai_provider_call over a half-open circuit: the first reservation takes the probe lease;
+    // until a success is recorded every later reservation is refused with circuit_open.
+    let circuit: 'half-open' | 'probing' | 'closed' = 'half-open'
+    reserveResult = () => {
+      if (circuit === 'probing') {
+        return { data: [{ allowed: false, reason: 'circuit_open', retry_after_seconds: 30, reservation_id: null }], error: null }
+      }
+      if (circuit === 'half-open') circuit = 'probing'
+      return { data: [{ allowed: true, reason: null, retry_after_seconds: 0, reservation_id: `res-${++reservations}` }], error: null }
+    }
+    const baseRpc = rpc.getMockImplementation()!
+    rpc.mockImplementation(async (name: string, args: { p_succeeded?: boolean }) => {
+      if (name === 'record_ai_provider_outcome' && args.p_succeeded) circuit = 'closed'
+      return baseRpc(name, args)
+    })
+    fetchMock
+      .mockResolvedValueOnce(toolCallResponse())
+      .mockResolvedValueOnce(sse('Có 3 tòa.'))
+
+    const events = await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps()))
+
+    expect(events.some(e => e.type === 'answer')).toBe(false)
+    expect(events.filter(e => e.type === 'text-delta').map(e => (e as { text: string }).text).join('')).toBe('Có 3 tòa.')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(circuit).toBe('closed')
+    await vi.waitFor(() => expect(conversations.appendAssistantMessage).toHaveBeenCalled())
+    // One success per turn, not one per step and not again at the end of the turn.
+    expect(rpcNames('record_ai_provider_outcome')).toBe(1)
+  })
+
+  it('I-1 circuit rule: an ok step then a provider failure records one success and one failure', async () => {
+    fetchMock
+      .mockResolvedValueOnce(toolCallResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 502 }))
+
+    expectUnavailable(await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps())), 'PROVIDER_ERROR')
+    await vi.waitFor(() => expect(conversations.appendAssistantMessage).toHaveBeenCalled())
+    const records = rpc.mock.calls.filter(call => call[0] === 'record_ai_provider_outcome').map(call => call[1].p_succeeded)
+    expect(records).toEqual([true, false])
+  })
+
+  it('M-5 circuit: a database error from our own reserve after a sent request is not a provider failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let calls = 0
+    reserveResult = () => (++calls === 1
+      ? { data: [{ allowed: true, reason: null, retry_after_seconds: 0, reservation_id: 'res-1' }], error: null }
+      : { data: null, error: { code: '55P03', message: 'canceling statement due to lock timeout' } })
+    fetchMock.mockResolvedValueOnce(toolCallResponse())
+
+    const events = await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps()))
+
+    expectUnavailable(events, 'QUOTA_UNAVAILABLE')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(conversations.appendAssistantMessage).toHaveBeenCalled())
+    expect(rpc).not.toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false }))
+    warn.mockRestore()
+  })
+
   it('telemetry keeps a paid model apart from an unconfirmed one', () => {
     const deadline = new AbortController().signal
     expect(classifyFailure(new AiModelPolicyError('openai/gpt-4o'), deadline)).toBe('PAID_MODEL_BLOCKED')

@@ -3,7 +3,7 @@ import { streamText } from 'ai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { AiRuntimePolicy } from '../../../server/utils/ai-runtime'
 
-import { AiModelPolicyError, AiQuotaDeniedError, createQuotaFetch } from '../../../server/services/ai/quota-fetch'
+import { AiModelPolicyError, AiQuotaDeniedError, AiQuotaStoreError, createQuotaFetch } from '../../../server/services/ai/quota-fetch'
 import { AiQuotaObjectMissingError, __resetProviderCallQuotaState } from '../../../server/services/ai/provider-call-quota'
 
 const { repo, telemetry } = vi.hoisted(() => ({
@@ -41,7 +41,11 @@ function sse(text: string): Response {
   return new Response(payload, { status: 200, headers: { 'content-type': 'text/event-stream' } })
 }
 
-function makeFetch(baseFetch: typeof fetch, signal: AbortSignal = new AbortController().signal) {
+function makeFetch(
+  baseFetch: typeof fetch,
+  signal: AbortSignal = new AbortController().signal,
+  onProviderSuccess?: () => Promise<void>,
+) {
   return createQuotaFetch({
     event: { context: {}, path: '/api/ai/chat' } as never,
     provider: 'openrouter',
@@ -51,6 +55,7 @@ function makeFetch(baseFetch: typeof fetch, signal: AbortSignal = new AbortContr
     allowedModels: new Set([PRIMARY, FALLBACK]),
     signal,
     baseFetch,
+    onProviderSuccess,
   })
 }
 
@@ -228,5 +233,44 @@ describe('createQuotaFetch', () => {
     expect(response.status).toBe(200)
     expect(warn).toHaveBeenCalledWith('[ai] PROVIDER_CALL_COMPLETE_FAILED')
     warn.mockRestore()
+  })
+
+  it('I-1: reports the first ok response once, before it is returned, so the next step sees a closed circuit', async () => {
+    const order: string[] = []
+    const onProviderSuccess = vi.fn(async () => {
+      order.push('success')
+    })
+    const baseFetch = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    const quotaFetch = makeFetch(baseFetch, undefined, onProviderSuccess)
+
+    await quotaFetch(URL_, body({ model: PRIMARY }))
+    expect(onProviderSuccess).not.toHaveBeenCalled()
+    await quotaFetch(URL_, body({ model: PRIMARY }))
+    order.push('returned')
+    await quotaFetch(URL_, body({ model: PRIMARY }))
+
+    expect(onProviderSuccess).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(['success', 'returned'])
+  })
+
+  it('I-1: a failing success report does not change the response', async () => {
+    const response = await makeFetch(
+      vi.fn<typeof fetch>().mockResolvedValue(new Response('ok')), undefined, () => Promise.reject(new Error('db down')),
+    )(URL_, body({ model: PRIMARY }))
+    expect(response.status).toBe(200)
+  })
+
+  it('M-5: a database error from our own reserve call is an AiQuotaStoreError, not a provider error', async () => {
+    const cause = new Error('canceling statement due to lock timeout')
+    repo.reserve.mockRejectedValue(cause)
+    const baseFetch = vi.fn<typeof fetch>()
+
+    const error = await makeFetch(baseFetch)(URL_, body({ model: PRIMARY })).catch((value: unknown) => value)
+    expect(error).toBeInstanceOf(AiQuotaStoreError)
+    expect((error as AiQuotaStoreError).cause).toBe(cause)
+    expect(baseFetch).not.toHaveBeenCalled()
   })
 })

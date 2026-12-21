@@ -20,7 +20,7 @@ import {
   selectBoundedHistory,
   type AiProviderConfig,
 } from './provider'
-import { AiModelPolicyError, AiQuotaDeniedError, createQuotaFetch } from './quota-fetch'
+import { AiModelPolicyError, AiQuotaDeniedError, AiQuotaStoreError, createQuotaFetch } from './quota-fetch'
 import { enforceAiRateLimit } from './rate-limit'
 import { redactForLlm } from './redaction'
 import { buildLinks, routeAiQuestion, type AiReadPorts } from './read'
@@ -166,7 +166,10 @@ function findInChain(error: unknown, match: (value: unknown) => boolean): boolea
 }
 
 export function classifyFailure(error: unknown, deadline: AbortSignal): PilotFallbackReason {
-  if (findInChain(error, value => value instanceof AiQuotaObjectMissingError)) return 'QUOTA_UNAVAILABLE'
+  // Missing quota objects or a failing quota store are ours, never the provider's (review M-5).
+  if (findInChain(error, value => value instanceof AiQuotaObjectMissingError || value instanceof AiQuotaStoreError)) {
+    return 'QUOTA_UNAVAILABLE'
+  }
   let denied: AiQuotaDeniedError | null = null
   findInChain(error, (value) => {
     if (value instanceof AiQuotaDeniedError) denied = value
@@ -273,8 +276,21 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
   deadline.addEventListener('abort', () => {
     if (toolsRunning > 0) abortedDuringTool = true
   }, { once: true })
+  const recordCircuit = (succeeded: boolean) => AiProviderControlService.record(event, {
+    provider: config.provider,
+    succeeded,
+    failureThreshold: runtimePolicy.circuitFailureThreshold,
+  }).catch(() => undefined)
+  // Circuit rule (review I-1): at most one success per turn, recorded at the turn's first `ok` provider response
+  // (before its next step reserves, so a half-open probe closes the circuit); a provider failure later in the same
+  // turn is still recorded once at the end of the turn.
+  let successRecorded = false
   const quotaFetch = createQuotaFetch({
     event,
+    onProviderSuccess: async () => {
+      successRecorded = true
+      await recordCircuit(true)
+    },
     provider: config.provider,
     subjectHash: subjectHash(user),
     requestId: turn.requestId,
@@ -409,13 +425,8 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
     // after a request was sent while no tool was running (waiting for headers or a slow body stream).
     // Our quota refusals, policy blocks and slow tools do not.
     const providerFault = reason === 'PROVIDER_ERROR' || (reason === 'TIMEOUT' && !abortedDuringTool)
-    if (sent > 0 && (!failed || providerFault)) {
-      await AiProviderControlService.record(event, {
-        provider: config.provider,
-        succeeded: !failed,
-        failureThreshold: runtimePolicy.circuitFailureThreshold,
-      }).catch(() => undefined)
-    }
+    if (sent > 0 && failed && providerFault) await recordCircuit(false)
+    else if (sent > 0 && !failed && !successRecorded) await recordCircuit(true)
 
     const fallback = failed ? pilotFallbackAnswer(user, turn.context) : null
     if (fallback) {

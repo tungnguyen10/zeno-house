@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import type { AiRuntimePolicy } from '../../utils/ai-runtime'
 import { emitAiTelemetry } from '../../utils/ai-telemetry'
 import {
+  AiQuotaObjectMissingError,
   completeProviderCall,
   reserveProviderCall,
   type AiProviderCallOutcome,
@@ -23,6 +24,18 @@ export class AiQuotaDeniedError extends Error {
   }
 }
 
+/**
+ * Our own quota store failed (lock timeout, connection, unexpected row) while reserving: the provider was not
+ * asked, so this must never count against the provider circuit (review M-5). Missing objects keep
+ * `AiQuotaObjectMissingError`.
+ */
+export class AiQuotaStoreError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('AI provider call quota store failed')
+    this.name = 'AiQuotaStoreError'
+  }
+}
+
 export interface QuotaFetchContext {
   event: H3Event
   provider: string
@@ -33,6 +46,12 @@ export interface QuotaFetchContext {
   signal: AbortSignal
   baseFetch?: typeof fetch
   now?: () => number
+  /**
+   * Called once per quota fetch (one chat turn), after the first `ok` response and before that response is
+   * returned, so a half-open circuit is closed before the turn's next step reserves (review I-1). Errors are
+   * swallowed.
+   */
+  onProviderSuccess?: () => Promise<void> | void
 }
 
 async function readBodyText(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<string | null> {
@@ -95,6 +114,7 @@ function combineSignals(turn: AbortSignal, request: AbortSignal | undefined): Ab
 export function createQuotaFetch(ctx: QuotaFetchContext): typeof fetch {
   const baseFetch = ctx.baseFetch ?? globalThis.fetch
   const now = ctx.now ?? Date.now
+  let successReported = false
 
   const report = (model: string, outcome: AiProviderCallOutcome | 'rejected', reason: string | null, httpStatus: number | null) => {
     emitAiTelemetry(ctx.event, {
@@ -130,7 +150,10 @@ export function createQuotaFetch(ctx: QuotaFetchContext): typeof fetch {
       minuteLimit: ctx.policy.globalMinuteLimit,
       userDailyLimit: ctx.policy.userDailyProviderLimit,
       cooldownSeconds: Math.ceil(ctx.policy.circuitCooldownMs / 1000),
-    }, now())
+    }, now()).catch((error: unknown) => {
+      if (error instanceof AiQuotaObjectMissingError) throw error
+      throw new AiQuotaStoreError(error)
+    })
     if (!reservation.allowed || !reservation.reservationId) {
       const reason = reservation.reason ?? 'denied'
       report(model, 'rejected', reason, null)
@@ -158,6 +181,14 @@ export function createQuotaFetch(ctx: QuotaFetchContext): typeof fetch {
     const outcome: AiProviderCallOutcome = response.ok ? 'succeeded' : 'failed'
     await complete(reservation.reservationId, outcome, response.status)
     report(model, outcome, null, response.status)
+    if (response.ok && !successReported && ctx.onProviderSuccess) {
+      successReported = true
+      try {
+        await ctx.onProviderSuccess()
+      } catch {
+        // Circuit bookkeeping must not change the provider's answer.
+      }
+    }
     return response
   }
 
