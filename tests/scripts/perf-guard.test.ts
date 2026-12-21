@@ -14,6 +14,8 @@ describe('assertTargetAllowed', () => {
     for (const host of ['x.supabase.co', 'x.vercel.app', 'app.example.org', 'shared.example.net']) {
       expect(() => assertTargetAllowed({ baseUrl: `https://${host}`, confirmIsolated: true, allowHost: host, env })).toThrow(/deny list/)
     }
+    // Built-in suffixes hold with an empty env too.
+    expect(() => assertTargetAllowed({ baseUrl: 'https://x.vercel.app', confirmIsolated: true, allowHost: 'x.vercel.app', env: {} })).toThrow(/deny list/)
   })
   it('requires --allow-host for non-local hosts', () => {
     expect(() => assertTargetAllowed({ baseUrl: 'https://load.example.test', confirmIsolated: true, env: {} })).toThrow(/--allow-host/)
@@ -52,7 +54,11 @@ describe('assertIsolatedDb', () => {
   it('passes only when all four conditions hold', () => {
     expect(() => run(good)).not.toThrow()
     expect(() => run({ ...good, NUXT_NONPROD_DB_REF: ` ${LOAD.toUpperCase()} ` })).not.toThrow()
-    expect(() => assertTargetAllowed({ baseUrl: 'https://x.vercel.app', confirmIsolated: true, allowHost: 'x.vercel.app', env: {} })).toThrow()
+  })
+  it('refuses a missing or invalid baseUrl even when the env is otherwise valid', () => {
+    for (const baseUrl of [undefined, '', 'not a url', 'load.example.test']) {
+      expect(() => assertIsolatedDb({ baseUrl, env: good }), String(baseUrl)).toThrow(/PERF_LOAD_ALLOW must be set to exactly the hostname/)
+    }
   })
   it('error messages never contain ref values', () => {
     const cases = [

@@ -1463,17 +1463,17 @@ Nghiệm thu: công cụ và mẫu có test không mạng; mọi số đo thật
 - `summarizeRun(records)`: `{ accounts, maxVus, maxInflight, completedRps, byTemplate: { count, p50, p95, p99, errorRate, status429, timeouts } }` (dùng `percentile` từ `measure-api.mjs`).
 - `main(argv, { env, fetchImpl, stdout, stderr })`: `plan --scenario` không gọi guard, không `fetch`; `run` gọi `assertTargetAllowed` rồi `assertIsolatedDb` rồi `validateRoutes` trước mọi `fetch`; `month_end` ⇒ từ chối.
 
-- [ ] **Step 1: Viết test thất bại** `perf-load-run.test.ts`:
+- [x] **Step 1: Viết test thất bại** `perf-load-run.test.ts`:
   - `plan never fetches` (`fetchImpl` là `vi.fn()`, gọi 0 lần với cả 7 kịch bản chạy được) và in `estRps`.
   - `run refuses before any fetch` cho từng thiếu sót: không cờ xác nhận; host `*.supabase.co`; host `*.vercel.app`; thiếu `PERF_LOAD_ALLOW`; `NUXT_NONPROD_DB_REF` = `PERF_PRODUCTION_DB_REF`; kịch bản `month_end`; route POST. Mỗi ca: `fetchImpl` gọi 0 lần, exit khác 0.
   - `closed loop follows the VU schedule` (đồng hồ giả, smoke rút gọn bằng stage tùy chỉnh trong test: số VU đồng thời ≤ `vusAt`).
   - `stops on error rate over 2% in 60s`, `stops on any 403`, `stops at max-requests`, `stops on monotonic inflight growth` (qua `evaluateStop` thuần và một lần qua `runLoad` với fetch giả trả 500).
   - `records only templates`: NDJSON không chứa `path`, cookie hay chuỗi UUID; stdout và stderr không chứa giá trị cookie.
   - `summary reports accounts, VUs, inflight and RPS separately`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/perf-load-run.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy lại Step 2. Kết quả mong đợi: PASS. Chạy `npm run perf:load -- plan --scenario expected`; kết quả mong đợi: in lịch và `estRps`, exit 0, không mạng. Chạy `npm run perf:load -- run --scenario smoke --base-url https://localhost:3000 --routes scripts/perf/load/routes.example.json`; kết quả mong đợi: từ chối vì thiếu cờ, exit khác 0 (kiểm guard, không gửi gì). Không chạy lệnh `run` nào khác.
-- [ ] **Step 5:** Commit với message `feat(perf): guarded Node load runner with dry-run plan and stop conditions (not run, DEC-08)`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-load-run.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy lại Step 2. Kết quả mong đợi: PASS. Chạy `npm run perf:load -- plan --scenario expected`; kết quả mong đợi: in lịch và `estRps`, exit 0, không mạng. Chạy `npm run perf:load -- run --scenario smoke --base-url https://localhost:3000 --routes scripts/perf/load/routes.example.json`; kết quả mong đợi: từ chối vì thiếu cờ, exit khác 0 (kiểm guard, không gửi gì). Không chạy lệnh `run` nào khác.
+- [x] **Step 5:** Commit với message `feat(perf): guarded Node load runner with dry-run plan and stop conditions (not run, DEC-08)`.
 
 ### Task 47: Mô hình chi phí và file giả định
 

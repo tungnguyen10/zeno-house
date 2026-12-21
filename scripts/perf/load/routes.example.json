@@ -1,0 +1,17 @@
+{
+  "_notice": "Mẫu route cho perf:load run. Chỉ GET. \"path\" để trống: người chạy điền path thật của môi trường tách biệt (id thật chỉ nằm trong path, không bao giờ trong template). Cookie theo vai trò lấy từ PERF_LOAD_COOKIE_<ROLE>, không ghi vào file này. Chưa chạy trong PR 08: BLOCKED (DEC-08).",
+  "routes": [
+    { "group": "portal", "role": "tenant", "template": "/api/tenant/bootstrap", "path": "", "_note": "người chạy điền" },
+    { "group": "portal", "role": "tenant", "template": "/api/tenant/invoices", "path": "", "_note": "người chạy điền" },
+    { "group": "dashboard", "role": "admin", "template": "/api/dashboard/summary", "path": "", "_note": "người chạy điền" },
+    { "group": "property", "role": "admin", "template": "/api/buildings/:id", "path": "", "_note": "người chạy điền, dạng /api/buildings/<id tòa trong môi trường tách biệt>" },
+    { "group": "property", "role": "admin", "template": "/api/buildings/:id/summary", "path": "", "_note": "người chạy điền" },
+    { "group": "tenant_contract", "role": "admin", "template": "/api/contracts", "path": "", "_note": "người chạy điền" },
+    { "group": "tenant_contract", "role": "admin", "template": "/api/tenants", "path": "", "_note": "người chạy điền" },
+    { "group": "billing", "role": "admin", "template": "/api/invoices", "path": "", "_note": "người chạy điền" },
+    { "group": "billing", "role": "admin", "template": "/api/billing/periods", "path": "", "_note": "người chạy điền" },
+    { "group": "payment", "role": "admin", "template": "/api/contracts/:id/payments", "path": "", "_note": "người chạy điền, dạng /api/contracts/<id hợp đồng>/payments" },
+    { "group": "meter", "role": "admin", "template": "/api/meter-readings/latest", "path": "", "_note": "người chạy điền" },
+    { "group": "ai", "role": "admin", "template": "/api/ai/suggestions", "path": "", "_note": "người chạy điền; nhóm ai chỉ cho phép GET /api/ai/suggestions" }
+  ]
+}

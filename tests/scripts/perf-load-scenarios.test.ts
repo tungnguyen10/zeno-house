@@ -67,6 +67,7 @@ describe('validateRoutes', () => {
     const r = validateRoutes(partial, { reweightMissing: true })
     expect(r.reweighted.sort()).toEqual(['meter', 'payment'])
     expect(Object.values(r.mix).reduce((a, b) => a + b, 0)).toBe(100)
-    expect(r.mix.meter).toBe(0)
+    // 90 points remain; largest remainder gives the three leftover points to portal, dashboard, billing.
+    expect(r.mix).toEqual({ portal: 39, dashboard: 17, property: 11, tenant_contract: 11, billing: 17, payment: 0, meter: 0, ai: 5 })
   })
 })
