@@ -137,9 +137,11 @@ export function collectionText(input: { period: PeriodRef, isCurrent: boolean, s
   return `${input.subject}. ${label} (${periodLabel(period)}): ${month}${year ? ` ${year}` : ''}`
 }
 
+// The Dashboard sends a placeholder `count: 1` per building-period for readings and unissued invoices, so those two
+// use its labels without a number; only the overdue count is real (review I-2).
 const PENDING_TEXT: Record<PendingOperation['type'], (count: number) => string> = {
-  missing_readings: count => `thiếu ${count} chỉ số`,
-  unissued_invoices: count => `${count} hóa đơn chưa phát hành`,
+  missing_readings: () => 'chưa chốt số',
+  unissued_invoices: () => 'chưa phát hành hóa đơn',
   overdue_invoices: count => `${count} hóa đơn quá hạn`,
 }
 

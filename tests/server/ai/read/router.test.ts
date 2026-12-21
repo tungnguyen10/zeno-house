@@ -374,6 +374,29 @@ describe('routeAiQuestion', () => {
     expect(expiring.links.map(l => l.href)).toContain('/dashboard/contracts')
   })
 
+  it('I-2: pending readings and unissued invoices carry no count (the Dashboard count is a placeholder)', async () => {
+    const base = dashboards.owner!
+    const overdue = base.data.pendingOperations.find(op => op.type === 'overdue_invoices')!
+    const dashboard = {
+      ...base,
+      data: {
+        ...base.data,
+        pendingOperations: [
+          { type: 'missing_readings' as const, building: overdue.building, period: '2026-12', count: 1, severity: 'warning' as const },
+          { type: 'unissued_invoices' as const, building: overdue.building, period: '2026-11', count: 1, severity: 'info' as const },
+          overdue,
+        ],
+      },
+    }
+    const answer = await routeAiQuestion(event, owner, { message: 'Hôm nay cần xử lý gì?', now }, makeFakePorts({ dashboards: { owner: dashboard } }))
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.figures).toMatchObject({ count: 3, missingReadings: 1, unissuedInvoices: 1, overdueInvoices: 1 })
+    expect(answer.text).toContain(`- ${overdue.building.name} · Tháng 12/2026: chưa chốt số`)
+    expect(answer.text).toContain(`- ${overdue.building.name} · Tháng 11/2026: chưa phát hành hóa đơn`)
+    expect(answer.text).not.toMatch(/thiếu 1 chỉ số|1 hóa đơn chưa phát hành/)
+    expect(answer.text).toContain(`${overdue.count} hóa đơn quá hạn`)
+  })
+
   it('scopes a manager aggregate to the assigned building', async () => {
     const answer = await routeAiQuestion(event, manager, { message: 'Hóa đơn nào quá hạn?', now }, ports())
     if (answer.kind === 'llm') throw new Error('unexpected llm')
