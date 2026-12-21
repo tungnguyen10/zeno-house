@@ -1,3 +1,5 @@
+import type { BuildingRefMatch, BuildingRefResolution } from '~/types/property'
+
 export type AiConversationStatus = 'active' | 'completed' | 'expired'
 export type AiMessageRole = 'user' | 'assistant'
 export type AiActionPlanStatus =
@@ -98,19 +100,10 @@ export interface AiConversationTranscript {
   actionPlans: AiActionPlanDto[]
 }
 
-export interface AiBuildingSummary {
-  id: string
-  slug: string
-  name: string
-  address: string
-  status: 'active' | 'inactive'
-  updatedAt: string
-}
+/** Building lookups come from the property facade (MM-G06). */
+export type AiBuildingSummary = BuildingRefMatch
 
-export type AiBuildingResolution =
-  | { status: 'resolved'; building: AiBuildingSummary }
-  | { status: 'ambiguous'; candidates: AiBuildingSummary[] }
-  | { status: 'not_found' }
+export type AiBuildingResolution = BuildingRefResolution
 
 export type AiMeterImportField = 'row' | 'room' | 'electricity' | 'water'
 

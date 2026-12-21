@@ -1244,7 +1244,7 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
 - `AiBuildingService.list/resolve` gọi facade với `scope: 'visible'` (planner giữ hành vi). Tool `list_buildings` nhận `{ page?, page_size? }` (Zod trong `app/utils/validators/ai.ts`) và trả `BuildingRefPage`.
 - `AI_TOOL_POLICIES`: `calculate_billing_draft` có `mode: 'plan'`. `get_meter_status` lấy kỳ mặc định từ `vietnamDateISO()`.
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `read-tools-no-writes.test.ts`: `createFakeSupabase` ghi lại mọi thao tác; với mỗi tool `mode: 'read'`, gọi `execute` bằng tham số hợp lệ trên dữ liệu fixture BI; khẳng định không có `insert`, `update`, `upsert`, `delete`
     và mọi `rpc` thuộc danh sách đọc cho phép (`billing_period_input_snapshot`, `dashboard_source_snapshot`, `dashboard_source_snapshot_v2`, `search_match_ids`); riêng `apply_due_contract_amendments` không xuất hiện.
     Thêm `calculate_billing_draft is not a read tool`: `AI_TOOL_POLICIES.find(...).mode === 'plan'`; với `readToolsEnabled: true`, `mutationPlanningEnabled: false` ⇒ không có trong `allowedAiToolNames`.
@@ -1252,11 +1252,11 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   - `building-refs.test.ts`: 120 tòa giả trong phạm vi ⇒ trang 1 có 50 mục, `total 120`, `hasMore true`; trang 3 có 20 mục, `hasMore false`; `listAllBuildingRefs` trả đủ 120;
     `scope 'real'` loại tòa QA, `scope 'visible'` giữ; manager được gán 1 tòa ⇒ `total 1`; `pageSize 51` ⇒ lỗi validate.
   - `building-service.test.ts`: tên trùng hai tòa ⇒ `ambiguous` với 2 ứng viên; tòa ngoài phạm vi ⇒ `not_found`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai tests/server/property tests/server/buildings`. Kết quả mong đợi: FAIL ở các test mới.
-- [ ] **Step 3:** Cài đặt. `tools.ts` không còn import `../meter-readings`, `../billing/periods`, `../billing/drafts`. Xóa ba dòng tương ứng của `tools.ts` khỏi `baseline.json`
+- [x] **Step 2:** Chạy `npx vitest run tests/server/ai tests/server/property tests/server/buildings`. Kết quả mong đợi: FAIL ở các test mới.
+- [x] **Step 3:** Cài đặt. `tools.ts` không còn import `../meter-readings`, `../billing/periods`, `../billing/drafts`. Xóa ba dòng tương ứng của `tools.ts` khỏi `baseline.json`
   (không sửa tay dòng khác). Nếu checker báo cạnh mới từ facade vào module khác, giải thích trong commit và không thêm baseline.
-- [ ] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS; baseline ít hơn trước đúng 3 dòng; ghi số dòng `ai` trước/sau cho Task 44.
-- [ ] **Step 5:** Commit với message `refactor(ai): read tools through public facades, paged building refs, draft tool leaves the read set (MM-G06, MM-G23)`.
+- [x] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS; baseline ít hơn trước đúng 3 dòng; ghi số dòng `ai` trước/sau cho Task 44.
+- [x] **Step 5:** Commit với message `refactor(ai): read tools through public facades, paged building refs, draft tool leaves the read set (MM-G06, MM-G23)`.
 
 ### Task 40: Bộ định tuyến câu hỏi xác định
 

@@ -14,10 +14,16 @@ export interface FakeChainOp { method: string, args: unknown[] }
 
 export type FakeTableRows = unknown[] | ((ops: FakeChainOp[]) => unknown[])
 
+/** A fixed count, or one computed from the chain (e.g. the filtered total before `range`). */
+export type FakeTableCount = number | ((ops: FakeChainOp[]) => number)
+
+/** Every chain method called, in order, on any table or RPC (MM-G06 "read tools write nothing"). */
+export interface FakeOperation { kind: 'from' | 'rpc', name: string, method: string, args: unknown[] }
+
 export interface FakeSupabaseConfig {
   tables?: Record<string, FakeTableRows>
   rpc?: Record<string, unknown>
-  counts?: Record<string, number>
+  counts?: Record<string, FakeTableCount>
 }
 
 const CHAIN_METHODS = [
@@ -27,14 +33,16 @@ const CHAIN_METHODS = [
 
 export function createFakeSupabase(config: FakeSupabaseConfig = {}) {
   const calls: FakeCall[] = []
+  const operations: FakeOperation[] = []
 
-  function makeBuilder(name: string, resolve: (single: boolean, ops: FakeChainOp[]) => { data: unknown, count: number | null }) {
+  function makeBuilder(kind: FakeCall['kind'], name: string, resolve: (single: boolean, ops: FakeChainOp[]) => { data: unknown, count: number | null }) {
     const ops: FakeChainOp[] = []
     let single = false
     const builder: Record<string, unknown> = {}
     for (const method of CHAIN_METHODS) {
       builder[method] = (...args: unknown[]) => {
         ops.push({ method, args })
+        operations.push({ kind, name, method, args })
         return builder
       }
     }
@@ -50,26 +58,28 @@ export function createFakeSupabase(config: FakeSupabaseConfig = {}) {
       const { data, count } = resolve(single, ops)
       return Promise.resolve({ data, error: null, count }).then(onFulfilled, onRejected)
     }
-    void name
     return builder
   }
 
   return {
     calls,
+    operations,
     from(table: string) {
       calls.push({ kind: 'from', name: table })
-      return makeBuilder(table, (single, ops) => {
+      return makeBuilder('from', table, (single, ops) => {
         const configured = config.tables?.[table] ?? []
         const rows = typeof configured === 'function' ? configured(ops) : configured
+        const count = config.counts?.[table]
         return {
           data: single ? (rows[0] ?? null) : rows,
-          count: config.counts?.[table] ?? rows.length,
+          count: typeof count === 'function' ? count(ops) : count ?? rows.length,
         }
       })
     },
-    rpc(name: string, _args?: unknown) {
+    rpc(name: string, args?: unknown) {
       calls.push({ kind: 'rpc', name })
-      return makeBuilder(name, () => ({ data: config.rpc?.[name] ?? null, count: null }))
+      operations.push({ kind: 'rpc', name, method: 'rpc', args: [args] })
+      return makeBuilder('rpc', name, () => ({ data: config.rpc?.[name] ?? null, count: null }))
     },
   }
 }

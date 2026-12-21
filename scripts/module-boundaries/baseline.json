@@ -368,30 +368,6 @@
     "removeBy": "MM-05A"
   },
   {
-    "from": "server/services/ai/tools.ts",
-    "to": "server/services/billing/drafts.ts",
-    "kind": "deep-import",
-    "owner": "ai",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-05A"
-  },
-  {
-    "from": "server/services/ai/tools.ts",
-    "to": "server/services/billing/periods.ts",
-    "kind": "deep-import",
-    "owner": "ai",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-05A"
-  },
-  {
-    "from": "server/services/ai/tools.ts",
-    "to": "server/services/meter-readings/index.ts",
-    "kind": "deep-import",
-    "owner": "ai",
-    "reason": "pre-existing at b5d11252",
-    "removeBy": "MM-05A"
-  },
-  {
     "from": "server/services/ai/utility-override-executor.ts",
     "to": "server/services/billing/utility-usages.ts",
     "kind": "deep-import",

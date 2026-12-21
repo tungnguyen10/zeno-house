@@ -27,7 +27,10 @@ export const aiToolGetMeterStatusSchema = z.object({
   period_month: z.number().int().min(1).max(12).optional(),
 })
 
-export const aiToolListBuildingsSchema = z.object({})
+export const aiToolListBuildingsSchema = z.object({
+  page: z.number().int().min(1).max(1000).optional(),
+  page_size: z.number().int().min(1).max(50).optional(),
+})
 
 export const aiToolPlanOpenBillingPeriodSchema = z.object({
   building_ref: z.string().trim().min(1).max(200),

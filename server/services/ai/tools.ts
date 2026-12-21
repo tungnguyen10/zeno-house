@@ -21,12 +21,13 @@ import {
 import { getAssignedBuildingIds } from '../../utils/scope'
 import { can } from '../../utils/permissions'
 import { emitAiTelemetry } from '../../utils/ai-telemetry'
-import { MeterReadingService } from '../meter-readings'
-import { BillingPeriodService } from '../billing/periods'
+import { calculateBillingDraft, getBillingPeriodOverview } from '../../domains/billing'
+import { listBuildingRefs } from '../../domains/property'
+import { getMeterStatus } from '../../domains/utilities'
+import { vietnamDateISO } from '../../utils/date'
 import { AiBuildingService } from './buildings'
 import { AiBillingPeriodPlanner } from './billing-period-planner'
 import { AiMeterPlanner } from './meter-planner'
-import { BillingDraftService } from '../billing/drafts'
 import { summarizeBillingDraft } from './draft-summary'
 import { AiUtilityOverridePlanner } from './utility-override-planner'
 import { AiInvoiceIssuePlanner } from './invoice-issue-planner'
@@ -36,6 +37,8 @@ import type { AiRuntimePolicy } from '../../utils/ai-runtime'
 import { isAiToolRuntimeEnabled } from '../../utils/ai-runtime'
 
 export type AiToolMode = 'read' | 'plan'
+
+const LIST_BUILDINGS_PAGE_SIZE = 20
 
 export interface AiToolPolicy {
   name: string
@@ -57,7 +60,8 @@ export const AI_TOOL_POLICIES = Object.freeze([
   { name: 'list_buildings', mode: 'read', requiredCapability: 'buildings.read' },
   { name: 'get_meter_status', mode: 'read', requiredCapability: 'meter-readings.read' },
   { name: 'get_billing_period_overview', mode: 'read', requiredCapability: 'billing.read' },
-  { name: 'calculate_billing_draft', mode: 'read', requiredCapability: 'billing.read' },
+  // Not a read tool: the draft applies due contract amendments first (writes contracts). MM-05B.
+  { name: 'calculate_billing_draft', mode: 'plan', requiredCapability: 'billing.read' },
   { name: 'plan_open_billing_period', mode: 'plan', requiredCapability: 'billing.write' },
   { name: 'preview_meter_import', mode: 'plan', requiredCapability: 'meter-readings.write' },
   { name: 'plan_meter_reading_update', mode: 'plan', requiredCapability: 'meter-readings.write' },
@@ -117,11 +121,12 @@ export function buildAiTools(ctx: AiToolContext) {
     } : {}),
     ...(allowed.has('list_buildings') ? {
       list_buildings: tool({
-        description: 'List safe summaries of buildings in the authenticated user scope.',
+        description: 'List buildings (id, slug, name, status) in the authenticated user scope, one page at a time, with the total count.',
         inputSchema: zodSchema(aiToolListBuildingsSchema),
-        execute: async () => runObserved(ctx, 'list_buildings', async () => ({
-          buildings: await AiBuildingService.list(ctx.event, ctx.user),
-        })),
+        execute: async args => runObserved(ctx, 'list_buildings', () =>
+          listBuildingRefs(ctx.event, ctx.user, {
+            scope: 'visible', page: args.page ?? 1, pageSize: args.page_size ?? LIST_BUILDINGS_PAGE_SIZE,
+          })),
       }),
     } : {}),
     ...(allowed.has('get_meter_status') ? {
@@ -129,12 +134,12 @@ export function buildAiTools(ctx: AiToolContext) {
         description: 'Get room meter submission status for a building and period.',
         inputSchema: zodSchema(aiToolGetMeterStatusSchema),
         execute: async (args) => runObserved(ctx, 'get_meter_status', async () => {
-          const now = new Date()
+          const today = vietnamDateISO()
           const resolution = await AiBuildingService.resolve(ctx.event, ctx.user, args.building_ref)
           if (resolution.status !== 'resolved') return resolution
-          const readings = await MeterReadingService.getBuildingStatus(
+          const readings = await getMeterStatus(
             ctx.event, ctx.user, resolution.building.id,
-            args.period_year ?? now.getFullYear(), args.period_month ?? now.getMonth() + 1,
+            args.period_year ?? Number(today.slice(0, 4)), args.period_month ?? Number(today.slice(5, 7)),
           )
           return { status: 'resolved' as const, building: resolution.building, readings }
         }),
@@ -145,15 +150,15 @@ export function buildAiTools(ctx: AiToolContext) {
         description: 'Get billing workspace overview for a period id.',
         inputSchema: zodSchema(aiToolGetBillingPeriodOverviewSchema),
         execute: async (args) => runObserved(ctx, 'get_billing_period_overview', () =>
-          BillingPeriodService.getOverview(ctx.event, ctx.user, args.period_id)),
+          getBillingPeriodOverview(ctx.event, ctx.user, args.period_id)),
       }),
     } : {}),
     ...(allowed.has('calculate_billing_draft') ? {
       calculate_billing_draft: tool({
-        description: 'Calculate a scoped server-authoritative billing draft and deterministic explanation. Read-only; never issues invoices.',
+        description: 'Calculate a scoped server-authoritative billing draft and deterministic explanation. Never issues invoices.',
         inputSchema: zodSchema(aiToolCalculateBillingDraftSchema),
         execute: async args => runObserved(ctx, 'calculate_billing_draft', async () => {
-          const draft = await BillingDraftService.calculateDraft(ctx.event, ctx.user, args.period_id)
+          const draft = await calculateBillingDraft(ctx.event, ctx.user, args.period_id)
           return { draft, explanation: summarizeBillingDraft(draft) }
         }),
       }),
