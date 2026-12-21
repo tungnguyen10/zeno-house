@@ -1157,7 +1157,7 @@ Nghiệm thu: BI-01, BI-03, BI-05, BI-08 (brief §5.3) và bộ đánh giá §7.
   Không ném lỗi. Thứ tự kiểm: `modelEnabled` → provider `openrouter` → `aiAllowPaidPrimary !== true` → primary, fallback thuộc danh sách và khác nhau → có key.
 - `isConfirmedFreeModel(provider: string, model: string): boolean`.
 
-- [ ] **Step 1: Viết test thất bại** `model-policy.test.ts`:
+- [x] **Step 1: Viết test thất bại** `model-policy.test.ts`:
   - mặc định (hai model `:free` có trong danh sách, key có, `modelEnabled`) → `available: true`.
   - `aiAllowPaidPrimary: true` → `PAID_MODEL_BLOCKED`; primary `openai/gpt-4o` → `PAID_MODEL_BLOCKED`; primary `foo/bar:free` không có trong danh sách → `UNCONFIRMED_MODEL`;
     fallback ngoài danh sách → `UNCONFIRMED_MODEL`; primary = fallback → `UNCONFIRMED_MODEL`; provider `google` → `PROVIDER_NOT_CONFIRMED`; key rỗng → `MISSING_KEY`;
@@ -1165,10 +1165,10 @@ Nghiệm thu: BI-01, BI-03, BI-05, BI-08 (brief §5.3) và bộ đánh giá §7.
   - `resolveAiRuntimePolicy({})` → `readPilot false`, `globalMinuteLimit 15`, `userDailyProviderLimit 10`; `aiGlobalMinuteLimit: 0` → kẹp về 1.
   - `production-runtime.test.ts`: test cũ về opt-in trả phí khi pilot tắt giữ nguyên và PASS.
   - `verify-ai-models.test.ts`: model `:free` giá 0 nhưng không có trong JSON → lỗi `not in confirmed free list`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/model-policy.test.ts tests/server/ai/production-runtime.test.ts tests/scripts/verify-ai-models.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
-- [ ] **Step 3:** Cài đặt. `resolveAiProviderConfig` không đổi hành vi; `model-policy.ts` gọi nó trong `try` và đổi lỗi thành lý do.
-- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/ai`. Kết quả mong đợi: PASS.
-- [ ] **Step 5:** Commit với message `feat(ai): confirmed-free model policy and model kill switch for the read pilot`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/ai/model-policy.test.ts tests/server/ai/production-runtime.test.ts tests/scripts/verify-ai-models.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt. `resolveAiProviderConfig` không đổi hành vi; `model-policy.ts` gọi nó trong `try` và đổi lỗi thành lý do.
+- [x] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/ai`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `feat(ai): confirmed-free model policy and model kill switch for the read pilot`.
 
 ### Task 37: File migration quota theo lần gọi (MM-G07), chưa áp
 

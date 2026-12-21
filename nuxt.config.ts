@@ -93,6 +93,10 @@ export default defineNuxtConfig({
     aiRetentionCleanupEnabled: process.env.NUXT_AI_RETENTION_CLEANUP_ENABLED !== "false", // NUXT_AI_RETENTION_CLEANUP_ENABLED
     aiRetentionCleanupBatchSize: process.env.NUXT_AI_RETENTION_CLEANUP_BATCH_SIZE ? parseInt(process.env.NUXT_AI_RETENTION_CLEANUP_BATCH_SIZE) : 500, // NUXT_AI_RETENTION_CLEANUP_BATCH_SIZE
     aiRetentionCleanupSecret: process.env.NUXT_AI_RETENTION_CLEANUP_SECRET || "", // NUXT_AI_RETENTION_CLEANUP_SECRET
+    aiReadPilot: process.env.NUXT_AI_READ_PILOT === "true", // NUXT_AI_READ_PILOT; deterministic read path + free-model LLM, off in every environment by default
+    aiModelEnabled: process.env.NUXT_AI_MODEL_ENABLED !== "false", // NUXT_AI_MODEL_ENABLED; kill switch for provider calls in the read pilot
+    aiGlobalMinuteLimit: process.env.NUXT_AI_GLOBAL_MINUTE_LIMIT ? parseInt(process.env.NUXT_AI_GLOBAL_MINUTE_LIMIT) : 15, // NUXT_AI_GLOBAL_MINUTE_LIMIT; provider calls per minute
+    aiUserDailyProviderLimit: process.env.NUXT_AI_USER_DAILY_PROVIDER_LIMIT ? parseInt(process.env.NUXT_AI_USER_DAILY_PROVIDER_LIMIT) : 10, // NUXT_AI_USER_DAILY_PROVIDER_LIMIT; provider calls per user per day
     aiTenantVisionEnabled: process.env.NUXT_AI_TENANT_VISION_ENABLED === "true", // NUXT_AI_TENANT_VISION_ENABLED; off until privacy, benchmark and security gates pass
     aiTenantAnthropicApiKey: process.env.NUXT_AI_TENANT_ANTHROPIC_API_KEY || "", // NUXT_AI_TENANT_ANTHROPIC_API_KEY
     aiTenantAnthropicWorkspaceId: process.env.NUXT_AI_TENANT_ANTHROPIC_WORKSPACE_ID || "", // NUXT_AI_TENANT_ANTHROPIC_WORKSPACE_ID; only for keys not scoped to a workspace

@@ -1,5 +1,7 @@
 import type { AiMessageRole } from '~/types/ai'
 
+export { CONFIRMED_FREE_MODELS } from './model-policy'
+
 export const DEFAULT_AI_MODEL = 'nvidia/nemotron-3-super-120b-a12b:free'
 export const DEFAULT_AI_FALLBACK_MODEL = 'google/gemma-4-31b-it:free'
 

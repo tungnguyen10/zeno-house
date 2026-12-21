@@ -20,6 +20,10 @@ export interface AiRuntimePolicy {
   actionLeaseSeconds: number
   retentionCleanupEnabled: boolean
   retentionCleanupBatchSize: number
+  readPilot: boolean
+  modelEnabled: boolean
+  globalMinuteLimit: number
+  userDailyProviderLimit: number
 }
 
 function booleanValue(value: unknown, fallback: boolean): boolean {
@@ -57,6 +61,10 @@ export function resolveAiRuntimePolicy(runtime: ReturnType<typeof useRuntimeConf
     actionLeaseSeconds: boundedNumber(runtime.aiActionLeaseSeconds, 30, 5, 300),
     retentionCleanupEnabled: booleanValue(runtime.aiRetentionCleanupEnabled, true),
     retentionCleanupBatchSize: boundedNumber(runtime.aiRetentionCleanupBatchSize, 500, 1, 5_000),
+    readPilot: booleanValue(runtime.aiReadPilot, false),
+    modelEnabled: booleanValue(runtime.aiModelEnabled, true),
+    globalMinuteLimit: boundedNumber(runtime.aiGlobalMinuteLimit, 15, 1, 10_000),
+    userDailyProviderLimit: boundedNumber(runtime.aiUserDailyProviderLimit, 10, 1, 10_000),
   }
 }
 
