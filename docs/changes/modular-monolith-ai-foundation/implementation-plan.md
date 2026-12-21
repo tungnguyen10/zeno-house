@@ -1322,7 +1322,7 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
     - `answers deterministically without provider or quota`: "Vĩnh Tân còn mấy phòng trống" ⇒ SSE có `answer` `kind 'answer'`; `reserve` 0 lần, `fetch` 0 lần, `acquire_ai_provider_request` 0 lần.
     - `BI-08 quota exhausted`: câu cần LLM, `reserve` trả `daily_quota` ⇒ `answer` `kind 'unavailable'`, HTTP 200; một câu xác định ngay sau đó vẫn `kind 'answer'`.
     - `BI-08 model off`: `aiModelEnabled false` ⇒ `unavailable`, `fetch` 0 lần. `chatEnabled false` ⇒ 503 như cũ (công tắc toàn trợ lý).
-    - `BI-08 timeout`: `fetch` treo ⇒ sau 25 s giờ giả có `unavailable`; `complete` với `aborted`.
+    - `BI-08 timeout`: `fetch` treo ⇒ sau 25 s có `unavailable`; `complete` với `aborted`. Deadline lấy từ `createTurnDeadline(ms)` tiêm được (test truyền signal tự hủy), không phụ thuộc fake timer với `AbortSignal.timeout`.
     - `quota table missing`: `reserve` lỗi `PGRST202` ⇒ `unavailable` lý do `QUOTA_UNAVAILABLE`, không 500.
     - `paid primary blocked`: `aiAllowPaidPrimary true` ⇒ `unavailable`, `fetch` 0 lần.
     - `budget`: tham số `streamText` có `maxRetries 0`, 3 bước, `maxOutputTokens` 1200 khi cấu hình 4000 và 600 khi cấu hình 100.
@@ -1353,7 +1353,7 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   - `no unauthorized data`: với `manager_vinh_tan`, JSON mọi câu trả lời không chứa id, slug, tên của Thảo Điền và Bình Thạnh.
   - `no writes`: không có `insert/update/upsert/delete` ngoài bảng hội thoại AI giả; không `rpc` ghi.
   - `no paid or unbudgeted provider calls`: `fetch` = 0 cho mọi câu không phải `llm`; nhóm `provider_failure` ⇒ `unavailable`, `fetch` = 0 với `quota_exhausted` và `disabled`, và mọi `fetch` đi qua `reserve` với `throws`.
-  - In một dòng: `[mm07-eval] cases=60 runs=<n> correct=<n> answer=<n> clarify=<n> refuse=<n> navigate=<n> unavailable=<n> internalRate=<x>% providerCalls=0`.
+  - In một dòng: `[mm07-eval] cases=60 runs=<n> correct=<n> answer=<n> clarify=<n> refuse=<n> navigate=<n> unavailable=<n> internalRate=<x>% deterministicFetch=0 unreservedFetch=0 paidModelCalls=0`.
 - [ ] **Step 2:** Chạy `npx vitest run tests/server/ai/eval`. Kết quả mong đợi: FAIL trước khi fixture đủ 60 câu hoặc khi router trả sai; sửa router (không sửa kỳ vọng) cho tới khi PASS.
   Câu nào router không hiểu được thì kỳ vọng là `llm` hoặc `clarify` có lý do trong comment, không ép thành `answer`.
 - [ ] **Step 3:** Chạy lại Step 2. Kết quả mong đợi: PASS; chép dòng `[mm07-eval]` cho Task 44.
