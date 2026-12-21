@@ -507,7 +507,7 @@ Không có số nào dưới đây là số production.
 ## 12. Cập nhật PR 08 (MM-07/08)
 
 - Công cụ có trong repo: `npm run perf:load` (`plan` là dry-run không mạng; `run` chỉ GET, sau guard đích và guard DB ref), `npm run perf:cost` (mô hình chi phí từ giả định, có nhãn nguồn) và guard dùng chung `scripts/perf/guard.mjs`.
-- **Số thật vẫn BLOCKED (DEC-08):** không có lần chạy tải hay đo nào; hôm nay guard từ chối vì `NUXT_NONPROD_DB_REF` là project ref production. Usage và giá nhà cung cấp, egress cached: PENDING (DEC-09).
+- **Số thật vẫn BLOCKED (DEC-08):** không có lần chạy tải hay đo nào; với `PERF_PRODUCTION_DB_REF` đặt đúng ref production, cấu hình hôm nay bị guard từ chối vì `NUXT_NONPROD_DB_REF` là project ref production. Guard chỉ so giá trị trong môi trường của runner, không thấy DB thật của app đích. Usage và giá nhà cung cấp, egress cached: PENDING (DEC-09).
 - Dự toán fixture M từ giả định (không phải số đo): egress không cache 62,4 GB/tháng (1248% của 5 GB) dưới giả định giữ chỗ 20.000 request/ngày.
 - Mẫu: [capacity-report](./capacity-report.md) và [rollout-decision](./rollout-decision.md); bằng chứng ở [verification PR 08](./verification.md).
 - MM-G10: công cụ có, chưa có số. MM-G17: phương pháp (PR 03) và mô hình chi phí (PR 08) có; số BLOCKED/PENDING.

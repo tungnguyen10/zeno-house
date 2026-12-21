@@ -93,6 +93,9 @@ Cột SLO là mục tiêu đề xuất của brief (DEC-06: mục tiêu thử ng
   rằng hệ thống sẽ vượt hạn mức.
 - Egress cached **không được mô hình hóa**: `UNVERIFIED`, cần usage thật của Supabase (PENDING DEC-09). Cached và
   uncached tính riêng, không cộng thành một quỹ.
+- Lần gọi provider thất bại cũng tính vào hạn mức free (brief §9); mô hình chưa có hệ số retry hay thất bại, nên số lần
+  gọi AI là cận dưới khi provider lỗi.
+- Mô hình từ chối giả định có tỷ lệ thao tác (`traffic.operationMix`) không cộng đủ 100.
 - Giá chưa biết là `UNPRICED` (không phải 0); tổng có dòng `UNPRICED` thì cũng `UNPRICED`.
 - OCR: 0 vì đang tắt, không phải vì đã biết giá.
 - Hạn mức Function của Vercel: `UNVERIFIED`.
@@ -134,13 +137,19 @@ expected và peak đạt SLO ở ≥ 3 lần chạy lặp lại, còn dư địa
 - Điều kiện dừng của runner: lỗi (5xx, timeout, lỗi mạng, redirect, lỗi đọc body) > 2% trong 60 giây; `auth_mismatch` (401, 403 hoặc 3xx trên route đã khai báo cho vai trò); số request đang xử lý tăng liên tục (giá trị nhỏ nhất của 150 giây cuối lớn hơn giá trị lớn nhất của 150 giây đầu); ở chế độ open-loop, `inflight_cap` (2 × VU cao điểm, đổi bằng `--max-inflight`); chạm `--max-requests`.
 - **Khoảng trống đã biết:** runner không có điều kiện dừng theo p95 và không dừng theo tỷ lệ 429. Lỗi 429 vẫn được đếm trong báo cáo nhưng không tự dừng lần chạy; người chạy phải theo dõi.
 - Smoke phục hồi sau khi dừng là **thủ công**: runner không tự chạy.
+- **Percentile không tính mẫu timeout.** Khi so p95 với SLO, đọc kèm số timeout của cùng lần chạy; p95 có thể đẹp hơn thực tế khi có timeout.
+- **Open loop bỏ qua ramp** và không bù độ trôi của sleep; số RPS đạt được có thể thấp hơn mục tiêu.
+- Không có `--out` thì NDJSON và tóm tắt cùng ra stdout; dòng cuối là tóm tắt. Luôn truyền `--out` khi chạy thật.
 - Chỉ GET. Kịch bản cuối tháng `runnable: false`. Lát AI chỉ `GET /api/ai/suggestions`.
 - Một tiến trình Node; ở 100 VU có thể tự thành nút cổ chai (ghi CPU máy chạy).
 
 ## Lệnh chạy khi có môi trường (chỉ để tham khảo)
 
-> **Cảnh báo: không chạy khi chưa có môi trường tách biệt (DEC-08).** Hôm nay `perf:load run` từ chối trước mọi
-> `fetch` vì `NUXT_NONPROD_DB_REF` trên máy dev bằng project ref production; đó là chủ đích. Không chạy `perf:load run`
+> **Cảnh báo: không chạy khi chưa có môi trường tách biệt (DEC-08).** Với `PERF_PRODUCTION_DB_REF` đặt đúng ref
+> production, cấu hình hôm nay bị `perf:load run` từ chối trước mọi `fetch` vì `NUXT_NONPROD_DB_REF` trên máy dev bằng
+> project ref production; đó là chủ đích. Guard chỉ so các giá trị người chạy đặt trong môi trường của runner (cùng ref
+> trong `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` nếu có); nó không thấy app đích thật sự dùng DB nào. **App đích phải tự
+> được khởi động với DB tách biệt.** Không chạy `perf:load run`
 > hay `perf:measure run` với localhost hay bất kỳ đích nào khác khi DB phía sau là production.
 
 Dry-run, không mạng, an toàn:

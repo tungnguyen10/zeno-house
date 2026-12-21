@@ -447,20 +447,36 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | `npm run test:coverage` | PASS: 766/766 file, 5967/5967 test; cổng chỉ phủ `server/services/billing/**` (statements 79,15%, branches 64,77%, functions 83,89%, lines 85,7%) |
 | `npm run knowledge:check` | PASS: "OKF structure verified: 410 concepts, 43 index files" |
 | `npm run perf:load -- plan --scenario <tên>` | Chạy được, không mạng. Kịch bản `smoke`: 300 giây, 5 VU, khoảng 400 request, 1–2 RPS. Các kịch bản `expected`, `peak`… in kế hoạch tương tự, không gửi request |
-| `perf:load run` | **Không chạy** (DEC-08). Hôm nay guard sẽ từ chối trước mọi `fetch` vì `NUXT_NONPROD_DB_REF` trên máy dev bằng project ref production. Hành vi từ chối được kiểm bằng test (bên dưới), không bằng lần chạy thật |
+| `perf:load run` | **Không chạy** (DEC-08). Với `PERF_PRODUCTION_DB_REF` đặt đúng ref production, cấu hình hôm nay bị từ chối trước mọi `fetch` vì `NUXT_NONPROD_DB_REF` trên máy dev bằng project ref production. Guard chỉ so các giá trị người chạy đặt trong môi trường của runner (xác nhận, không phải phát hiện); nó không thấy app đích thật sự dùng DB nào, nên app đích phải tự được khởi động với DB tách biệt. Hành vi từ chối được kiểm bằng test (bên dưới), không bằng lần chạy thật |
 | `npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md` | Chạy được: dự toán từ giả định, xem [capacity-report](./capacity-report.md) |
+
+### Bản sửa review cuối PR 08 (21/12/2026)
+
+Sửa theo `.superpowers/sdd/implementation-plan-modular-monolith-ai-foundation/pr08-final-review.md`: C1 (công tắc tắt bước 5 là
+`NUXT_AI_CHAT_ENABLED=false`; hai cờ AI lên cùng một deploy), I1 (đổi env trên Vercel cần redeploy), I2 (số đếm checklist 43/9/52,
+gom mục PR 08), I3 (guard là xác nhận, không phải phát hiện; thêm kiểm `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` của runner),
+I4 (bỏ dấu chấm cuối hostname trước kiểm deny/allow), minor M1–M5, M8, M11. Không chạy `perf:load run` hay `perf:measure run`.
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm test` | PASS: 766/766 file, 5972/5972 test |
+| `npm run test:coverage` | PASS: 766/766 file, 5972/5972 test (statements 79,15%, branches 64,77%, functions 83,89%, lines 85,7%) |
+| `npm run typecheck` | PASS (exit 0) |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo có từ trước |
+| `npm run check:boundaries` / `check:patterns` | PASS |
+| `npm run knowledge:check` | PASS: "OKF structure verified: 410 concepts, 43 index files" |
 
 ### Kết quả theo mục
 
 | Mục | Kết quả | Lý do |
 |---|---|---|
-| Guard đích tải | PASS (test) | `tests/scripts/perf-guard.test.ts`: 11 test từ chối/chấp nhận (thiếu cờ xác nhận, thiếu `--base-url`, URL sai, host trong danh sách chặn, host ngoài localhost không có `--allow-host`, ref DB production/không khớp/sai định dạng). Thông báo lỗi chỉ nêu tên biến, không in ref, cookie hay URL |
+| Guard đích tải | PASS (test) | `tests/scripts/perf-guard.test.ts`: 14 test từ chối/chấp nhận (thiếu cờ xác nhận, thiếu `--base-url`, URL sai, host trong danh sách chặn kể cả dạng có dấu chấm cuối như `zeno.vercel.app.`, host ngoài localhost không có `--allow-host`, ref DB production/không khớp/sai định dạng, `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` của runner trỏ production hoặc khác ref tải). Thông báo lỗi chỉ nêu tên biến, không in ref, cookie hay URL |
 | Kịch bản khớp brief §8.3 | PASS (test) | `tests/scripts/perf-load-scenarios.test.ts`: 9 test (tám kịch bản, tỷ lệ thao tác, kiểm tra route, VU theo giai đoạn) |
 | Runner không gọi `fetch` khi bị từ chối | PASS (test) | `tests/scripts/perf-load-run.test.ts`: 34 test, gồm kiểm tra `fetch` không được gọi khi guard hoặc kiểm route thất bại; chỉ GET; điều kiện dừng (auth sai, tỷ lệ lỗi, inflight) |
-| Mô hình chi phí | PASS (test) | `tests/scripts/perf-cost-model.test.ts`: 17 test. Giá chưa biết ⇒ `UNPRICED`, không bao giờ là 0; egress được cached không bị cộng khi chưa có số thật (UNVERIFIED, cần usage Supabase, DEC-09); mọi số mang nhãn nguồn |
+| Mô hình chi phí | PASS (test) | `tests/scripts/perf-cost-model.test.ts`: 19 test (thêm: tỷ lệ thao tác phải cộng đủ 100; nhóm byte không có trong tỷ lệ thao tác bị từ chối và nêu tên khóa). Giá chưa biết ⇒ `UNPRICED`, không bao giờ là 0; egress được cached không bị cộng khi chưa có số thật (UNVERIFIED, cần usage Supabase, DEC-09); mọi số mang nhãn nguồn |
 | Dự toán fixture M | Từ giả định, không phải số đo | Egress không cache 62,4 GB/tháng (1248% của 5 GB, shed) dưới giả định giữ chỗ 20.000 request/ngày; egress cached UNVERIFIED |
 | Mẫu báo cáo năng lực | Có, số BLOCKED | [capacity-report.md](./capacity-report.md) |
-| Mẫu quyết định rollout | Có, NO-GO hiện tại | [rollout-decision.md](./rollout-decision.md): 47 mục checklist cho chủ dự án gom từ PR 02–07 và X-1..5; bước 5 cần `NUXT_AI_CHAT_ENABLED=true` cùng `NUXT_AI_READ_PILOT=true` |
+| Mẫu quyết định rollout | Có, NO-GO hiện tại | [rollout-decision.md](./rollout-decision.md): 52 mục checklist cho chủ dự án gom từ PR 02–08 và X-1..7; bước 5 cần `NUXT_AI_CHAT_ENABLED=true` cùng `NUXT_AI_READ_PILOT=true` trong cùng một deploy, công tắc tắt là `NUXT_AI_CHAT_ENABLED=false` (tắt riêng pilot mở đường LLM cũ); đổi cờ trên Vercel cần redeploy |
 | F-1, M-3 | Đánh đổi PR 07 được giữ lại | Không sửa trong PR 08; điều kiện mở lại ở [rollout-decision mục (d)](./rollout-decision.md) (mục X-4) |
 
 ### Giới hạn đã biết của công cụ tải
@@ -470,6 +486,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - `runLoad` được export mà không tự có guard; CLI là nơi gọi guard.
 - Percentile không tính mẫu timeout.
 - Open loop bỏ qua ramp.
+- Không có `--out` thì NDJSON và tóm tắt cùng ra stdout; dòng cuối là tóm tắt.
 - Smoke khôi phục (recovery) làm thủ công.
 
 ### Mức bằng chứng
@@ -500,4 +517,4 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 - [ ] Cấp DB và runtime tách biệt (DEC-08) trước khi chạy `perf:load run`; không chạy với production hay DB dùng chung.
 - [ ] Cung cấp usage Supabase/Vercel và bảng giá để điền các ô PENDING (DEC-09).
-- [ ] Duyệt 47 mục checklist trong [rollout-decision](./rollout-decision.md) mục (e).
+- [ ] Duyệt các mục checklist trong [rollout-decision](./rollout-decision.md) mục (e).

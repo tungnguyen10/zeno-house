@@ -18,8 +18,12 @@ Mức bằng chứng V1–V8 của từng PR: xem [verification](./verification.
 
 ## (a) Thứ tự bật cờ và công tắc tắt
 
-Mỗi bước theo dõi ít nhất một chu kỳ nghiệp vụ phù hợp trước bước sau. Công tắc tắt của bước là chính cờ của bước đó;
-tắt trên Vercel, không cần redeploy.
+Mỗi bước theo dõi ít nhất một chu kỳ nghiệp vụ phù hợp trước bước sau. Công tắc tắt của bước là chính cờ của bước đó,
+**trừ bước 5** (công tắc là `NUXT_AI_CHAT_ENABLED=false`, xem dưới bảng).
+
+**Đổi cờ = đổi biến môi trường trên Vercel rồi redeploy.** Vercel chỉ áp biến môi trường cho deployment mới, nên đổi biến mà
+không redeploy thì đường cũ vẫn chạy. Quay lui dùng "Redeploy" bản hiện tại: không cần build code mới hay sửa code. Thời gian
+quay lui gồm cả một lần build và deploy (thường vài phút; ghi thời gian thật của lần redeploy gần nhất vào phê duyệt release).
 
 | Bước | Bật | Điều kiện đi trước | Công tắc tắt |
 |---|---|---|---|
@@ -27,9 +31,21 @@ tắt trên Vercel, không cần redeploy.
 | 2 | `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=true` | bước 1 theo dõi xong | `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=false` |
 | 3 | `NUXT_DASHBOARD_SNAPSHOT_V2=true` | áp migration `20261221090000` (sau hoặc độc lập với R-019) | `NUXT_DASHBOARD_SNAPSHOT_V2=false` (quay về RPC v1) |
 | 4 | `NUXT_BUILDING_FINANCE_SUMMARY=true` | bước 3; quyết định `billing.read` hay `finance.read` | `NUXT_BUILDING_FINANCE_SUMMARY=false` |
-| 5 | `NUXT_AI_CHAT_ENABLED=true` **và** `NUXT_AI_READ_PILOT=true`, với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định) | `NUXT_AI_CHAT_ENABLED` mặc định tắt ở production và mọi đường pilot đều kiểm cờ này, nên `NUXT_AI_READ_PILOT=true` một mình không có tác dụng; áp migration `20261222090000` sau R-019; lên lịch hàm dọn | `NUXT_AI_READ_PILOT=false` |
+| 5 | `NUXT_AI_CHAT_ENABLED=true` **và** `NUXT_AI_READ_PILOT=true`, với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định) | `NUXT_AI_CHAT_ENABLED` mặc định tắt ở production và mọi đường pilot đều kiểm cờ này, nên `NUXT_AI_READ_PILOT=true` một mình không có tác dụng; áp migration `20261222090000` sau R-019; lên lịch hàm dọn | `NUXT_AI_CHAT_ENABLED=false` (có thể kèm `NUXT_AI_READ_PILOT=false`); **không** dùng `NUXT_AI_READ_PILOT=false` một mình |
 | 6 | `NUXT_AI_MODEL_ENABLED=true` | bước 5 theo dõi xong; quyết định opt-in trả phí | `NUXT_AI_MODEL_ENABLED=false` |
 | Toàn bộ | — | — | `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý (cũng là công tắc quay lui của điều kiện bước 5) |
+
+**Bước 5: hai cờ lên cùng một lần deploy, không bao giờ tắt pilot khi chat còn bật.** Trong `streamAiChat`
+(`server/services/ai/chat.ts`), khi `NUXT_AI_CHAT_ENABLED=true` mà `NUXT_AI_READ_PILOT=false`, lượt chat đi vào **đường LLM
+cũ** (`streamText`). Đường này không xét `NUXT_AI_MODEL_ENABLED`, không qua quota theo lần gọi provider của PR 07
+(10/người/ngày, 15/phút, 40/ngày) và route chỉ yêu cầu đăng nhập, không kiểm capability. Vì vậy:
+
+- `NUXT_AI_CHAT_ENABLED=true` và `NUXT_AI_READ_PILOT=true` lên production trong **cùng một** deploy; không bật chat trước.
+- Không bao giờ đặt `NUXT_AI_READ_PILOT=false` trong khi `NUXT_AI_CHAT_ENABLED` còn `true`. `NUXT_AI_READ_PILOT=false` một
+  mình **không** phải công tắc tắt: nó mở đường LLM cũ cho mọi người dùng nội bộ.
+- Công tắc tắt của bước 5 là `NUXT_AI_CHAT_ENABLED=false` (rồi redeploy).
+
+Hành vi của đường cũ là việc ngoài PR 08 (đổi `server/**`); chủ dự án quyết định có sửa không (mục X-6).
 
 `NUXT_AI_MODEL_ENABLED` hiện mặc định **tắt ở production nếu không đặt** và bật ở môi trường khác (design §13.7, M-1).
 Chủ dự án cần kiểm `.env.example` có khóa này và ghi chú hành vi mặc định (mục X-3 bên dưới); agent soạn mẫu này không đọc file `.env*`.
@@ -54,7 +70,8 @@ gọi model trả phí, hoặc dự toán vượt 95% hạn mức.
 ## (c) Quay lui (brief §11)
 
 1. Khi sai quyền, sai tiền, gửi nhầm hoặc có phí ngoài chính sách: ngừng đường liên quan ngay bằng cách tắt cờ của bước đó
-   (hoặc `NUXT_AI_CHAT_ENABLED=false` cho trợ lý) trên Vercel, **không redeploy**.
+   (bước 5 và mọi sự cố của trợ lý: `NUXT_AI_CHAT_ENABLED=false`, không phải `NUXT_AI_READ_PILOT=false` một mình) trên
+   Vercel, **rồi redeploy** bản hiện tại (không cần build code mới). Đường cũ chạy tiếp cho tới khi bản redeploy lên xong.
 2. Khi lỗi hiệu năng: dừng mở rộng và xác minh lại baseline ([baseline](./baseline.md)); tắt cờ nếu cần.
 3. Trở về bản đọc an toàn, hoặc khóa thao tác nếu đường cũ cũng không an toàn.
 4. **Giữ migration đã áp** (hàm mới vô hại khi cờ tắt). Không xóa đường cũ trước khi hết thời gian theo dõi và không còn caller.
@@ -79,7 +96,7 @@ Hai mục này đã ghi trong [design §13.8](./design.md#138-pr-08--mm-0708-cô
 
 ## (e) Checklist cho chủ dự án
 
-Gom nguyên văn mọi dòng `- [ ]` trong "Checklist cho chủ dự án" và "Câu hỏi cho chủ dự án" của PR 02, 03, 05, 07 cùng
+Gom nguyên văn mọi dòng `- [ ]` trong "Checklist cho chủ dự án" và "Câu hỏi cho chủ dự án" của PR 02, 03, 05, 07, 08 cùng
 các mục PENDING của PR 04 ("Checklist trình duyệt…" và "Trước khi bật cờ `propertySummaryV2`") trong
 [verification](./verification.md), nhóm theo bước rollout. Mã `C-<PR>-<n>` (`C-04b-<n>` = nhóm "Trước khi bật cờ `propertySummaryV2`" của PR 04) = dòng checklist thứ n của PR đó; `Q-<PR>-<n>` =
 câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi quyết định). Mỗi dòng dẫn về mục gốc.
@@ -93,6 +110,11 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 - [ ] **C-02-5** Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token). ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-6** Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-7** Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05). ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
+- [ ] **Q-08-1** Xem báo cáo plan PR 08 và [rollout-decision](./rollout-decision.md) mục (e). ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-3))
+- [ ] **Q-08-2** Khi nào cấp môi trường tách biệt (DEC-08) và số usage/giá (DEC-09)? ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-3))
+- [ ] **C-08-1** Cấp DB và runtime tách biệt (DEC-08) trước khi chạy `perf:load run`; không chạy với production hay DB dùng chung. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-4))
+- [ ] **C-08-2** Cung cấp usage Supabase/Vercel và bảng giá để điền các ô PENDING (DEC-09). ([nguồn](./verification.md#checklist-cho-chủ-dự-án-4))
+- [ ] **C-08-3** Duyệt các mục checklist trong [rollout-decision](./rollout-decision.md) mục (e). ([nguồn](./verification.md#checklist-cho-chủ-dự-án-4))
 - [ ] **C-05-5** Xác nhận không có tích hợp Supabase GitHub tự động áp `supabase/migrations` khi merge (CI của repo không có); quan trọng cho R-019 và các file migration v2. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 
 #### Bước 1 — `NUXT_API_PERF_SAMPLE_RATE`
@@ -100,7 +122,7 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 - [ ] **Q-03-1** Định nghĩa "tổng phải thu" cho cửa sổ fixture (10–12/2026): hiện lấy tổng phát hành không tính `void` (142.700.000), tỷ lệ thu 87,2%. Xác nhận hay đổi. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án))
 - [ ] **Q-03-2** Có cho đặt `NUXT_API_PERF_SAMPLE_RATE` nhỏ (ví dụ 0,05) trên production để có p95 thật không? Log tăng theo tỷ lệ; mặc định vẫn 0. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án))
 - [ ] **C-03-1** Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
-- [ ] **C-03-2** Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng (Dashboard, Building Detail, danh sách công nợ), ghi vào [baseline §10](./baseline.md). ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
+- [ ] **C-03-2** Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng (Dashboard, Building Detail, danh sách công nợ), ghi vào [baseline §10](./baseline.md). ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1)) Ghi chú PR 08: chỉ chạy khi chính app đích dùng DB tách biệt; `perf:measure` không có guard DB.
 - [ ] **C-03-3** Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
 - [ ] **C-03-4** Trả lời hai câu hỏi ở trên. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
 
@@ -160,17 +182,19 @@ Các mục này có trong tài liệu nhưng không phải dòng `- [ ]` của m
 - [ ] **X-2** Hàng có mốc thời gian ở tương lai trong `ai_provider_calls` sẽ chặn quota theo phút: ghi chú rollout của migration `20261222090000_ai_provider_call_quota.sql`; kiểm bảng trước khi bật bước 5 và khi dọn. ([nguồn](./verification.md#kết-quả-theo-mục-2), dòng migration quota)
 - [ ] **X-3** (F-2) Kiểm `.env.example` có `NUXT_AI_MODEL_ENABLED` và ghi chú: công tắc model nay mặc định **tắt ở production** nếu không đặt, bật ở môi trường khác. Đặt `NUXT_AI_MODEL_ENABLED=true` chỉ ở bước 6 (và ở môi trường thử khi kiểm BI). Agent không đọc file `.env*` nên chưa xác nhận. ([nguồn](./verification.md#kết-quả-theo-mục-2), dòng `NUXT_AI_MODEL_ENABLED` mặc định)
 - [ ] **X-4** Rủi ro chấp nhận có điều kiện F-1 và M-3 ở mục (d): xác nhận ngưỡng 20% và điều kiện mở lại. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
-- [ ] **X-5** Duyệt cách chạm guard của runner tải: `PERF_PRODUCTION_DB_REF` và `PERF_LOAD_DB_REF` khác nhau, cộng `NUXT_NONPROD_DB_REF` khớp; chỉ GET; Node thuần, không k6; giá chưa biết là `UNPRICED`. Danh sách quyết định của người lập plan ở design §13.8. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
+- [ ] **X-5** Duyệt cách chạm guard của runner tải: `PERF_PRODUCTION_DB_REF` và `PERF_LOAD_DB_REF` khác nhau, cộng `NUXT_NONPROD_DB_REF` khớp; nếu runner có `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` thì ref trong URL phải là `PERF_LOAD_DB_REF`; chỉ GET; Node thuần, không k6; giá chưa biết là `UNPRICED`. **Guard là xác nhận của người chạy, không phải phát hiện:** nó chỉ so các giá trị người chạy đặt trong môi trường của runner và không thấy app đích thật sự dùng DB nào. App đích phải tự được khởi động với DB tách biệt. Danh sách quyết định của người lập plan ở design §13.8. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
+- [ ] **X-6** Công tắc tắt bước 5 là `NUXT_AI_CHAT_ENABLED=false`; `NUXT_AI_CHAT_ENABLED` và `NUXT_AI_READ_PILOT` lên cùng một deploy; không tắt `NUXT_AI_READ_PILOT` khi chat còn bật. Quyết định có sửa đường LLM cũ trong `server/services/ai/chat.ts` (không xét `NUXT_AI_MODEL_ENABLED`, không qua quota theo lần gọi của PR 07, route chỉ `requireAuth`) để nó tôn trọng công tắc model hoặc từ chối ở production khi pilot tắt (việc ngoài PR 08). ([nguồn](#a-thứ-tự-bật-cờ-và-công-tắc-tắt))
+- [ ] **X-7** Mọi lần đổi cờ trên Vercel cần redeploy; ghi thời gian một lần redeploy bản hiện tại để biết thời gian quay lui thật. ([nguồn](#a-thứ-tự-bật-cờ-và-công-tắc-tắt))
 
 ### Kiểm đủ checklist
 
 | Phép đếm | Số |
 |---|---:|
-| Dòng `- [ ]` trong các mục nguồn của `verification.md` ("Checklist cho chủ dự án" PR 02, 03, 05, 07; "Checklist trình duyệt…" và "Trước khi bật cờ `propertySummaryV2`" của PR 04) | 40 |
-| Dòng gạch đầu dòng trong "Câu hỏi cho chủ dự án" (PR 03: 2, PR 05: 2, PR 07: 3) | 7 |
-| **Tổng nguồn** | 47 |
-| Dòng gom `C-…` và `Q-…` trong file này | 47 |
-| Dòng bổ sung `X-…` (không thuộc số đếm nguồn) | 5 |
+| Dòng `- [ ]` trong các mục nguồn của `verification.md` ("Checklist cho chủ dự án" PR 02, 03, 05, 07, 08; "Checklist trình duyệt…" và "Trước khi bật cờ `propertySummaryV2`" của PR 04) | 43 |
+| Dòng gạch đầu dòng trong "Câu hỏi cho chủ dự án" (PR 03: 2, PR 05: 2, PR 07: 3, PR 08: 2) | 9 |
+| **Tổng nguồn** | 52 |
+| Dòng gom `C-…` và `Q-…` trong file này | 52 |
+| Dòng bổ sung `X-…` (không thuộc số đếm nguồn) | 7 |
 
 Lệnh kiểm (chạy ở thư mục bundle):
 
@@ -181,5 +205,9 @@ grep -c '^- \[ \] \*\*[CQ]-' rollout-decision.md
 ```
 
 Không có mục nào bị gộp: mỗi dòng nguồn có đúng một dòng gom. PR 02 không có mục "Câu hỏi cho chủ dự án"; mục "Mục chấp
-nhận rủi ro" của PR 02 (rủi ro 15 giây) được phủ bởi C-02-7. Lệnh `grep -c '^- \[ \]'` trên toàn `verification.md` ra 40:
-mọi dòng `- [ ]` của `verification.md` đều nằm trong các mục nguồn, khớp phần `- [ ]` của số nguồn.
+nhận rủi ro" của PR 02 (rủi ro 15 giây) được phủ bởi C-02-7. Lệnh `grep -c '^- \[ \]'` trên toàn `verification.md` ra 43:
+mọi dòng `- [ ]` của `verification.md` đều nằm trong các mục nguồn, khớp phần `- [ ]` của số nguồn. Q-08-1 và C-08-3 trỏ
+về chính file này; vẫn gom để giữ quy tắc một dòng nguồn một dòng gom.
+
+Kết quả chạy ngày 21/12/2026 (sau bản sửa review cuối PR 08), theo thứ tự ba lệnh trên: `43`, `9`, `52`;
+`grep -c '^- \[ \]' verification.md` ra `43`; `grep -c '^- \[ \] \*\*X-' rollout-decision.md` ra `7`.

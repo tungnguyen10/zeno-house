@@ -837,7 +837,9 @@ confirmIsolated, allowHost, env })` (đúng hành vi hiện tại của `assertR
 - `PERF_LOAD_ALLOW` bằng đúng hostname của `--base-url` (cho phép tường minh, không wildcard);
 - `PERF_LOAD_DB_REF` và `PERF_PRODUCTION_DB_REF` đều là project ref 20 ký tự `[a-z0-9]` và khác nhau;
 - `NUXT_NONPROD_DB_REF` bằng `PERF_LOAD_DB_REF` (cùng kiểu kiểm với `isNonprodDbAcknowledged`);
-- host không thuộc deny list. Hôm nay điều kiện thứ ba luôn sai vì `NUXT_NONPROD_DB_REF` là ref production, nên runner không thể chạy: đó là chủ đích.
+- host không thuộc deny list. Với `PERF_PRODUCTION_DB_REF` đặt đúng ref production, hôm nay điều kiện thứ ba sai vì `NUXT_NONPROD_DB_REF` là ref production, nên runner không chạy được: đó là chủ đích.
+
+Guard là **xác nhận** của người chạy, không phải phát hiện: mọi ref đến từ môi trường của runner, nên guard không thấy app đích thật sự dùng DB nào; app đích phải tự được khởi động với DB tách biệt. Bản sửa review cuối thêm hai lớp rẻ: hostname được bỏ dấu chấm cuối và chữ hoa trước mọi kiểm tra deny/allow (`x.vercel.app.` vẫn bị chặn), và nếu runner có `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` thì ref trong URL phải bằng `PERF_LOAD_DB_REF` (khác `PERF_PRODUCTION_DB_REF`).
 
 Thông báo lỗi chỉ nêu tên biến, không in giá trị ref hay cookie.
 
@@ -892,11 +894,15 @@ so SLO brief §8.1; forecast tháng từ `perf:cost`; mức tải cao nhất đ�
 **Quyết định rollout (mẫu).** Thứ tự bật cờ, mỗi bước theo dõi ít nhất một chu kỳ nghiệp vụ phù hợp trước bước sau:
 (1) `NUXT_API_PERF_SAMPLE_RATE` nhỏ (đề xuất 0,05, chờ chủ dự án); (2) `NUXT_PUBLIC_PROPERTY_SUMMARY_V2`; (3) áp migration
 snapshot v2 rồi `NUXT_DASHBOARD_SNAPSHOT_V2`; (4) `NUXT_BUILDING_FINANCE_SUMMARY`; (5) áp migration quota rồi
-`NUXT_AI_READ_PILOT` với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định); (6) `NUXT_AI_MODEL_ENABLED=true`. Công tắc tắt
-cho từng bước là cờ của bước đó; `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý. Go khi: V1–V3 PASS, V4 PASS cho migration
+`NUXT_AI_CHAT_ENABLED` cùng `NUXT_AI_READ_PILOT` với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định); (6) `NUXT_AI_MODEL_ENABLED=true`. Công tắc tắt
+cho từng bước là cờ của bước đó, trừ bước 5; `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý và là công tắc tắt của bước 5.
+`NUXT_AI_CHAT_ENABLED` và `NUXT_AI_READ_PILOT` lên production trong cùng một deploy; không bao giờ tắt `NUXT_AI_READ_PILOT` khi
+chat còn bật: khi đó `streamAiChat` (`server/services/ai/chat.ts`) đi vào đường LLM cũ, không xét `NUXT_AI_MODEL_ENABLED`, không
+qua quota theo lần gọi provider của PR 07 và route chỉ `requireAuth`. Sửa đường cũ là việc ngoài PR 08 (mục X-6 của rollout). Go khi: V1–V3 PASS, V4 PASS cho migration
 của bước, V5 PASS cho BI của bước, không P0 mở, số tải và chi phí của bước không còn BLOCKED, có phê duyệt release riêng.
 No-go/quay lui ngay khi sai quyền, sai tiền, gọi model trả phí, hoặc dự toán vượt 95% hạn mức; lỗi hiệu năng ⇒ dừng mở
-rộng và đo lại baseline (brief §11). Quay lui = tắt cờ (không redeploy), giữ migration đã áp (hàm mới vô hại khi cờ tắt),
+rộng và đo lại baseline (brief §11). Quay lui = đổi biến môi trường trên Vercel rồi redeploy bản hiện tại (Vercel chỉ áp env cho deployment mới; không cần build code
+mới, thời gian quay lui gồm một lần build và deploy), giữ migration đã áp (hàm mới vô hại khi cờ tắt),
 không rollback dữ liệu bằng backup. Checklist chủ dự án gom nguyên văn mọi mục PENDING trong verification PR 02–07, mỗi mục
 dẫn về mục gốc.
 
