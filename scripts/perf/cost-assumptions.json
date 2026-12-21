@@ -18,7 +18,7 @@
     "dailyBudgetUsd": { "value": 1, "unit": "USD/day", "basis": "source", "note": "nuxt.config.ts aiTenantOcrDailyBudgetMicroUsd = 1.000.000 micro-USD" }
   },
   "traffic": {
-    "requestsPerDay": { "value": 20000, "unit": "requests/day", "basis": "assumption", "note": "Giả định tổng request API mỗi ngày; không phải số đo" },
+    "requestsPerDay": { "value": 20000, "unit": "requests/day", "basis": "assumption", "note": "Giả định tổng API request mỗi ngày (không phải số thao tác); không phải số đo" },
     "operationMix": {
       "portal": { "value": 35, "unit": "percent", "basis": "source", "note": "brief §8.3" },
       "dashboard": { "value": 15, "unit": "percent", "basis": "source", "note": "brief §8.3" },
@@ -29,15 +29,17 @@
       "meter": { "value": 5, "unit": "percent", "basis": "source", "note": "brief §8.3" },
       "ai": { "value": 5, "unit": "percent", "basis": "source", "note": "brief §8.3" }
     },
-    "dashboardCacheHitRate": { "value": 0.5, "unit": "ratio 0-1", "basis": "assumption", "note": "Giả định tỷ lệ trúng cache của Dashboard; chưa đo" },
+    "apiRequestsPerOperation": { "value": 2, "unit": "requests/operation", "basis": "source", "note": "brief §8.3: mỗi thao tác 2 API request; requestsPerDay là số API request, không phải số thao tác" },
+    "snapshotCallsPerDashboardOperation": { "value": 1, "unit": "snapshot builds/dashboard operation", "basis": "assumption", "note": "Giả định mỗi thao tác Dashboard gọi snapshot một lần; chưa xác minh số request thật mỗi lần mở Dashboard" },
+    "dashboardCacheHitRate": { "value": 0.5, "unit": "ratio 0-1", "basis": "assumption", "note": "Giả định tỷ lệ trúng cache trong tiến trình (TtlCache) của Dashboard; chỉ giảm egress uncached từ DB, không tạo egress cached; chưa đo" },
     "bytesPerRequestByGroup": {
-      "portal": { "value": 20000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
-      "property": { "value": 60000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
-      "tenant_contract": { "value": 40000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
-      "billing": { "value": 80000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
-      "payment": { "value": 10000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
-      "meter": { "value": 30000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" },
-      "ai": { "value": 5000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định" }
+      "portal": { "value": 20000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" },
+      "property": { "value": 60000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" },
+      "tenant_contract": { "value": 40000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" },
+      "billing": { "value": 80000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" },
+      "payment": { "value": 10000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" },
+      "meter": { "value": 30000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" },
+      "ai": { "value": 5000, "unit": "bytes/request", "basis": "assumption", "note": "Giả định byte response; dùng làm xấp xỉ cho byte DB→app" }
     }
   },
   "egress": {
@@ -48,6 +50,7 @@
     },
     "backupMbPerNight": { "value": 100, "unit": "MB/night", "basis": "assumption", "note": "Ví dụ brief §9: 100 MB mỗi đêm; archive nén 19 MB không dùng để suy ngược" },
     "supabaseFreeUncachedGb": { "value": 5, "unit": "GB/month", "basis": "public-pricing-unverified", "note": "Brief §9: 5 GB uncached, riêng với cached" },
+    "cachedEgressGbPerMonth": { "value": null, "unit": "GB/month", "basis": "public-pricing-unverified", "note": "Egress cached do Supabase tính (CDN); không suy ra từ cache Dashboard. Cần số usage Supabase thật (PENDING DEC-09) ⇒ UNVERIFIED" },
     "supabaseFreeCachedGb": { "value": 5, "unit": "GB/month", "basis": "public-pricing-unverified", "note": "Brief §9: 5 GB cached, riêng với uncached" }
   },
   "functions": {

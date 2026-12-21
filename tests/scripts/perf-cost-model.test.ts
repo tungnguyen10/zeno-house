@@ -69,34 +69,53 @@ describe('perf cost model', () => {
   })
 
   it('cached and uncached egress are never summed', () => {
-    const r = computeCostModel(load(), { fixture: 'M' })
+    const a = load()
+    a.egress.cachedEgressGbPerMonth.value = 2.5
+    const r = computeCostModel(a, { fixture: 'M' })
     const ids = r.lines.map((l: Line) => l.id)
-    expect(ids).toContain('egress.uncachedUsage')
-    expect(ids).toContain('egress.cachedUsage')
     expect(ids.filter((i: string) => /total.*egress|egress.*total|egress\.(all|combined)/i.test(i))).toEqual([])
     const unc = line(r, 'egress.uncachedGbMonth').value as number
-    const cac = line(r, 'egress.cachedGbMonth').value as number
     expect(line(r, 'egress.uncachedUsage').value).toBeCloseTo((unc / 5) * 100, 9)
-    expect(line(r, 'egress.cachedUsage').value).toBeCloseTo((cac / 5) * 100, 9)
+    expect(line(r, 'egress.cachedGbMonth').value).toBe(2.5)
+    expect(line(r, 'egress.cachedUsage').value).toBe(50)
+    expect(line(r, 'egress.cachedUsage').status).toBe('ok')
   })
 
-  it('egress uses the fixture snapshot bytes and cache hit rate', () => {
+  it('cached egress is UNVERIFIED without Supabase usage and never derived from the Dashboard cache', () => {
+    const a = load()
+    expect(a.egress.cachedEgressGbPerMonth.value).toBeNull()
+    for (const rate of [0, 0.9]) {
+      a.traffic.dashboardCacheHitRate.value = rate
+      const r = computeCostModel(a, { fixture: 'M' })
+      expect(line(r, 'egress.cachedGbMonth').value).toBe('UNVERIFIED')
+      expect(line(r, 'egress.cachedUsage').value).toBe('UNVERIFIED')
+    }
+  })
+
+  it('egress uses the fixture snapshot bytes, operations and cache hit rate', () => {
     const a = load()
     a.traffic.requestsPerDay.value = 1000
     a.traffic.dashboardCacheHitRate.value = 0
     a.egress.backupMbPerNight.value = 0
     for (const k of Object.keys(a.traffic.bytesPerRequestByGroup)) a.traffic.bytesPerRequestByGroup[k].value = 0
     const miss = computeCostModel(a, { fixture: 'M' })
-    // 1000 x 15% = 150 dashboard builds/day, all misses, x 1.806.491 bytes x 30 days
-    expect(line(miss, 'egress.uncachedGbMonth').value).toBeCloseTo((150 * 1806491 * 30) / 1e9, 9)
-    expect(line(miss, 'egress.cachedGbMonth').value).toBe(0)
+    // 1000 requests / 2 per operation = 500 operations x 15% = 75 snapshot builds/day, all misses
+    expect(line(miss, 'egress.uncachedGbMonth').value).toBeCloseTo((75 * 1806491 * 30) / 1e9, 9)
     a.traffic.dashboardCacheHitRate.value = 0.9
     const hit = computeCostModel(a, { fixture: 'M' })
     expect(line(miss, 'egress.uncachedGbMonth').value).toBeGreaterThan(line(hit, 'egress.uncachedGbMonth').value as number)
-    expect(line(hit, 'egress.uncachedGbMonth').value).toBeCloseTo((15 * 1806491 * 30) / 1e9, 9)
-    expect(line(hit, 'egress.cachedGbMonth').value).toBeCloseTo((135 * 1806491 * 30) / 1e9, 9)
-    const small = computeCostModel(a, { fixture: 'S' })
-    expect(line(small, 'egress.cachedGbMonth').value).toBeCloseTo((135 * 382859 * 30) / 1e9, 9)
+    expect(line(hit, 'egress.uncachedGbMonth').value).toBeCloseTo((7.5 * 1806491 * 30) / 1e9, 9)
+    a.traffic.snapshotCallsPerDashboardOperation.value = 2
+    expect(line(computeCostModel(a, { fixture: 'S' }), 'egress.uncachedGbMonth').value).toBeCloseTo((15 * 382859 * 30) / 1e9, 9)
+    expect(line(hit, 'egress.dashboardUncachedGbMonth').label).toMatch(/estimate from assumptions/i)
+  })
+
+  it('rejects ocr.enabled other than 0 or 1, negatives and a mix group without bytes', () => {
+    for (const bad of [2, 0.5]) expect(() => computeCostModel(withValue('ocr.enabled', bad), { fixture: 'M' })).toThrow(/ocr\.enabled/)
+    expect(() => computeCostModel(withValue('traffic.requestsPerDay', -1), { fixture: 'M' })).toThrow(/requestsPerDay/)
+    const a = load()
+    delete a.traffic.bytesPerRequestByGroup.billing
+    expect(() => computeCostModel(a, { fixture: 'M' })).toThrow(/billing/)
   })
 
   it('OCR disabled is 0 with a note; enabled is a 30 USD monthly ceiling', () => {

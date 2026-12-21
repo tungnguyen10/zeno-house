@@ -23,7 +23,7 @@ export function validateAssumptions(assumptions) {
     if (!node || typeof node !== 'object' || Array.isArray(node)) throw new Error(`Invalid assumptions: ${path} must be an object`)
     if (isInput(node)) {
       if (!BASES.includes(node.basis)) throw new Error(`Invalid assumptions: ${path} has no valid basis (one of ${BASES.join(', ')})`)
-      if (node.value !== null && (typeof node.value !== 'number' || !Number.isFinite(node.value))) throw new Error(`Invalid assumptions: ${path}.value must be a finite number or null`)
+      if (node.value !== null && (typeof node.value !== 'number' || !Number.isFinite(node.value) || node.value < 0)) throw new Error(`Invalid assumptions: ${path}.value must be a non-negative finite number or null`)
       if (typeof node.unit !== 'string' || !node.unit) throw new Error(`Invalid assumptions: ${path} has no unit`)
       if (typeof node.note !== 'string' || !node.note) throw new Error(`Invalid assumptions: ${path} has no note`)
       return
@@ -80,6 +80,7 @@ export function computeCostModel(assumptions, { fixture = 'M' } = {}) {
   add('ai.costUsdMonth', 'AI model cost per month', aiCost, 'USD/month', aiInputs)
 
   // OCR: disabled is a real 0 (nothing runs); enabled is the hard budget ceiling.
+  if (ocr.enabled.value !== 0 && ocr.enabled.value !== 1) throw new Error('Invalid assumptions: ocr.enabled must be exactly 0 or 1')
   const ocrOn = ocr.enabled.value === 1
   const ocrCost = ocrOn ? needNumber(ocr.dailyBudgetUsd, 'ocr.dailyBudgetUsd') * DAYS : 0
   add('ocr.costUsdMonth', 'OCR cost ceiling per month', ocrCost, 'USD/month', [ocr.enabled, ocr.dailyBudgetUsd], {
@@ -95,28 +96,41 @@ export function computeCostModel(assumptions, { fixture = 'M' } = {}) {
   if (hit < 0 || hit > 1) throw new Error('Invalid assumptions: traffic.dashboardCacheHitRate must be within 0..1')
   const share = group => needNumber(traffic.operationMix[group] ?? { value: 0 }, `traffic.operationMix.${group}`) / 100
   const snap = egress.snapshotBytes[fixture]
-  const dashReq = perDay * share('dashboard')
-  const dashMissBytes = dashReq * (1 - hit) * snap.value
-  const dashHitBytes = dashReq * hit * snap.value
+  const perOp = needNumber(traffic.apiRequestsPerOperation, 'traffic.apiRequestsPerOperation')
+  if (perOp <= 0) throw new Error('Invalid assumptions: traffic.apiRequestsPerOperation must be positive')
+  const dashOps = (perDay / perOp) * share('dashboard')
+  const snapshotBuilds = dashOps * needNumber(traffic.snapshotCallsPerDashboardOperation, 'traffic.snapshotCallsPerDashboardOperation') * (1 - hit)
+  const dashMissBytes = snapshotBuilds * snap.value
   let otherBytes = 0
   const otherInputs = []
+  for (const group of Object.keys(traffic.operationMix)) {
+    if (group === 'dashboard') continue
+    if (!Object.hasOwn(traffic.bytesPerRequestByGroup, group)) throw new Error(`Invalid assumptions: traffic.bytesPerRequestByGroup.${group} is missing`)
+  }
   for (const [group, bytes] of Object.entries(traffic.bytesPerRequestByGroup)) {
     otherBytes += perDay * share(group) * needNumber(bytes, `traffic.bytesPerRequestByGroup.${group}`)
     otherInputs.push(bytes, traffic.operationMix[group])
   }
   const backupBytes = needNumber(egress.backupMbPerNight, 'egress.backupMbPerNight') * 1e6
-  const common = [traffic.requestsPerDay, traffic.operationMix.dashboard, traffic.dashboardCacheHitRate, snap]
-  add('egress.dashboardUncachedGbMonth', `Dashboard cache misses (fixture ${fixture})`, (dashMissBytes * DAYS) / GB, 'GB/month', common)
-  add('egress.otherRoutesGbMonth', 'Other routes', (otherBytes * DAYS) / GB, 'GB/month', [traffic.requestsPerDay, ...otherInputs])
+  const common = [traffic.requestsPerDay, traffic.apiRequestsPerOperation, traffic.snapshotCallsPerDashboardOperation, traffic.operationMix.dashboard, traffic.dashboardCacheHitRate, snap]
+  add('egress.dashboardUncachedGbMonth', `Estimate from assumptions: Dashboard snapshot builds on cache misses (fixture ${fixture}); operations/day x dashboard share x snapshot calls x miss rate`, (dashMissBytes * DAYS) / GB, 'GB/month', common)
+  add('egress.otherRoutesGbMonth', 'Estimate from assumptions: other routes (response bytes used as proxy for DB bytes)', (otherBytes * DAYS) / GB, 'GB/month', [traffic.requestsPerDay, ...otherInputs])
   add('egress.backupGbMonth', 'Backup download', (backupBytes * DAYS) / GB, 'GB/month', [egress.backupMbPerNight])
   const uncached = ((dashMissBytes + otherBytes + backupBytes) * DAYS) / GB
   const uncachedPct = (uncached / needNumber(egress.supabaseFreeUncachedGb, 'egress.supabaseFreeUncachedGb')) * 100
-  add('egress.uncachedGbMonth', 'Uncached egress per month (misses + other routes + backup)', uncached, 'GB/month', [...common, ...otherInputs, egress.backupMbPerNight])
+  add('egress.uncachedGbMonth', 'Estimate from assumptions: uncached egress per month (snapshot misses + other routes + backup)', uncached, 'GB/month', [...common, ...otherInputs, egress.backupMbPerNight])
   add('egress.uncachedUsage', 'Uncached egress vs free uncached limit', uncachedPct, '% of uncached limit', [...common, ...otherInputs, egress.backupMbPerNight, egress.supabaseFreeUncachedGb], { status: thresholdStatus(uncachedPct) })
-  const cached = (dashHitBytes * DAYS) / GB
-  const cachedPct = (cached / needNumber(egress.supabaseFreeCachedGb, 'egress.supabaseFreeCachedGb')) * 100
-  add('egress.cachedGbMonth', 'Cached egress per month (Dashboard cache hits)', cached, 'GB/month', common)
-  add('egress.cachedUsage', 'Cached egress vs free cached limit', cachedPct, '% of cached limit', [...common, egress.supabaseFreeCachedGb], { status: thresholdStatus(cachedPct) })
+  // Supabase cached egress (CDN) is its own input; the in-process Dashboard cache never produces it.
+  const cachedIn = egress.cachedEgressGbPerMonth
+  if (cachedIn.value === null) {
+    add('egress.cachedGbMonth', 'Supabase cached egress per month', 'UNVERIFIED', 'GB/month', [cachedIn], { note: 'Needs Supabase usage (PENDING DEC-09); not derived from the Dashboard cache' })
+    add('egress.cachedUsage', 'Cached egress vs free cached limit', 'UNVERIFIED', '% of cached limit', [cachedIn, egress.supabaseFreeCachedGb])
+  }
+  else {
+    const cachedPct = (cachedIn.value / needNumber(egress.supabaseFreeCachedGb, 'egress.supabaseFreeCachedGb')) * 100
+    add('egress.cachedGbMonth', 'Supabase cached egress per month', cachedIn.value, 'GB/month', [cachedIn])
+    add('egress.cachedUsage', 'Cached egress vs free cached limit', cachedPct, '% of cached limit', [cachedIn, egress.supabaseFreeCachedGb], { status: thresholdStatus(cachedPct) })
+  }
 
   // Function invocations: request volume plus cron; the plan limit is unverified when null.
   const cron = needNumber(functions.cronInvocationsPerDay, 'functions.cronInvocationsPerDay')
