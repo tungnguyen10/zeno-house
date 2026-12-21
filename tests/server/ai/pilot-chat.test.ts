@@ -323,6 +323,35 @@ describe('streamPilotTurn', () => {
     expect(rpc).not.toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false }))
   })
 
+  it('circuit: a timeout while the provider streams the body is a provider failure; streamed text stays', async () => {
+    const controller = new AbortController()
+    fetchMock.mockImplementation(async (_input, init) => {
+      const first = `data: ${JSON.stringify({
+        id: 'gen-1', object: 'chat.completion.chunk', created: 1, model: PRIMARY,
+        choices: [{ index: 0, delta: { role: 'assistant', content: 'Đang' }, finish_reason: null }],
+      })}\n\n`
+      const body = new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode(first))
+          // Never closes; only the request signal ends it.
+          init?.signal?.addEventListener('abort', () => stream.error(new DOMException('Aborted', 'AbortError')))
+        },
+      })
+      return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })
+
+    const response = await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps({ createTurnDeadline: () => controller.signal }))
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 20))
+    controller.abort()
+    const events = await readEvents(response)
+
+    expectUnavailable(events, 'TIMEOUT')
+    const deltas = events.filter(e => e.type === 'text-delta').map(e => (e as { text: string }).text)
+    expect(deltas).toEqual(['Đang'])
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false })))
+  })
+
   it('circuit: a provider 5xx is a provider failure', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 502 }))
     expectUnavailable(await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps())), 'PROVIDER_ERROR')

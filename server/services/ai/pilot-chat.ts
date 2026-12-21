@@ -267,11 +267,11 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
   const deadline = (deps.createTurnDeadline ?? (ms => AbortSignal.timeout(ms)))(PILOT_TURN_DEADLINE_MS)
   const networkFetch = deps.baseFetch ?? globalThis.fetch
   let sent = 0
-  let inFlight = 0
-  // The deadline fired while the provider was answering (not while a tool read the database).
-  let abortedInFlight = false
+  let toolsRunning = 0
+  // The deadline fired while a pilot tool was reading the database: that time is ours, not the provider's.
+  let abortedDuringTool = false
   deadline.addEventListener('abort', () => {
-    if (inFlight > 0) abortedInFlight = true
+    if (toolsRunning > 0) abortedDuringTool = true
   }, { once: true })
   const quotaFetch = createQuotaFetch({
     event,
@@ -282,20 +282,17 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
     allowedModels: input.allowedModels,
     signal: deadline,
     now,
-    baseFetch: (async (request, init) => {
+    baseFetch: ((request, init) => {
       sent += 1
-      inFlight += 1
-      try {
-        return await networkFetch(request, init)
-      }
-      finally {
-        inFlight -= 1
-      }
+      return networkFetch(request, init)
     }) as typeof fetch,
   })
   const tools = buildPilotTools({
     event, user, requestId: turn.requestId, conversationId: turn.conversationId, signal: deadline,
     dataScope: turn.context?.dataScope, ports: deps.ports, now,
+    onToolActivity: (delta) => {
+      toolsRunning += delta
+    },
   })
 
   emitAiTelemetry(event, {
@@ -409,8 +406,9 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
 
     const reason = failed ? classifyFailure(failure, deadline) : null
     // Only the provider's own failures count against the shared circuit: an error response, or the deadline
-    // while a provider request was in flight. Our quota refusals, policy blocks and slow tools do not.
-    const providerFault = reason === 'PROVIDER_ERROR' || (reason === 'TIMEOUT' && abortedInFlight)
+    // after a request was sent while no tool was running (waiting for headers or a slow body stream).
+    // Our quota refusals, policy blocks and slow tools do not.
+    const providerFault = reason === 'PROVIDER_ERROR' || (reason === 'TIMEOUT' && !abortedDuringTool)
     if (sent > 0 && (!failed || providerFault)) {
       await AiProviderControlService.record(event, {
         provider: config.provider,

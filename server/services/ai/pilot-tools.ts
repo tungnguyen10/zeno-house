@@ -22,6 +22,8 @@ export interface PilotToolContext {
   dataScope?: DataScope
   ports?: AiReadPorts
   now?: () => number
+  /** Called with +1 when a tool starts and -1 when it ends (success or failure). */
+  onToolActivity?: (delta: 1 | -1) => void
 }
 
 /** Exactly the `AiReadAnswer` keys, so nothing else from a facade can reach the model. */
@@ -47,6 +49,7 @@ export function buildPilotTools(ctx: PilotToolContext) {
   const run = async (toolName: string, query: Omit<AiReadIntentQuery, 'dataScope' | 'now'>): Promise<AiReadAnswer> => {
     ctx.signal.throwIfAborted()
     const startedAt = Date.now()
+    ctx.onToolActivity?.(1)
     try {
       const answer = await answerReadIntent(ctx.event, ctx.user, {
         ...query,
@@ -67,6 +70,9 @@ export function buildPilotTools(ctx: PilotToolContext) {
         errorCategory: 'INTERNAL_TOOL_FAILURE',
       })
       throw error
+    }
+    finally {
+      ctx.onToolActivity?.(-1)
     }
   }
 
