@@ -4,8 +4,10 @@ import { streamText } from 'ai'
 import type { AiReadAnswer, AiStreamEvent } from '~/types/ai'
 import { parseAiSseFrames } from '~/composables/useAiChat'
 import { streamAiChat } from '../../../server/services/ai/chat'
-import { PILOT_SUGGESTIONS, streamPilotTurn, type PilotChatDeps } from '../../../server/services/ai/pilot-chat'
+import { classifyFailure, PILOT_SUGGESTIONS, streamPilotTurn, type PilotChatDeps } from '../../../server/services/ai/pilot-chat'
+import { AiModelPolicyError } from '../../../server/services/ai/quota-fetch'
 import { __resetProviderCallQuotaState } from '../../../server/services/ai/provider-call-quota'
+import { buildPilotTools } from '../../../server/services/ai/pilot-tools'
 import { detectIntent, normalizeText } from '../../../server/services/ai/read'
 import { BI_AS_OF_INSTANT } from '../../__fixtures__/property/finance'
 import { makeFakePorts, owner, stubCapabilities } from './read/fake-ports'
@@ -21,6 +23,10 @@ vi.mock('#supabase/server', () => ({
 }))
 vi.mock('../../../server/utils/ai-telemetry', () => ({ emitAiTelemetry: telemetry }))
 vi.mock('../../../server/services/ai/conversations', () => ({ AiConversationService: conversations }))
+vi.mock('../../../server/services/ai/pilot-tools', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../server/services/ai/pilot-tools')>()
+  return { ...actual, buildPilotTools: vi.fn(actual.buildPilotTools) }
+})
 vi.mock('ai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ai')>()
   return { ...actual, streamText: vi.fn(actual.streamText) }
@@ -48,6 +54,17 @@ function sse(text: string): Response {
     choices: [{ index: 0, delta, finish_reason: finish }],
   })}\n\n`
   return new Response(chunk({ role: 'assistant', content: text }, null) + chunk({}, 'stop') + 'data: [DONE]\n\n', {
+    status: 200, headers: { 'content-type': 'text/event-stream' },
+  })
+}
+
+function toolCallResponse(): Response {
+  const chunk = (delta: object, finish: string | null) => `data: ${JSON.stringify({
+    id: 'gen-0', object: 'chat.completion.chunk', created: 1, model: PRIMARY,
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  })}\n\n`
+  const call = { index: 0, id: 'call_1', type: 'function', function: { name: 'list_buildings', arguments: '{}' } }
+  return new Response(chunk({ role: 'assistant', tool_calls: [call] }, null) + chunk({}, 'tool_calls') + 'data: [DONE]\n\n', {
     status: 200, headers: { 'content-type': 'text/event-stream' },
   })
 }
@@ -193,6 +210,8 @@ describe('streamPilotTurn', () => {
     expect(rpc).toHaveBeenCalledWith('complete_ai_provider_call', expect.objectContaining({ p_outcome: 'aborted' }))
     // The deadline is the SDK abort signal too.
     expect(vi.mocked(streamText).mock.calls[0]![0].abortSignal).toBe(controller.signal)
+    // …and the signal every pilot tool checks.
+    expect(vi.mocked(buildPilotTools).mock.calls[0]![0].signal).toBe(controller.signal)
     await vi.waitFor(() => expect(rpcNames('record_ai_provider_outcome')).toBe(1))
     expect(rpc).toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false }))
   })
@@ -248,15 +267,8 @@ describe('streamPilotTurn', () => {
   })
 
   it('a tool round is a second provider request with its own quota slot', async () => {
-    const toolCall = `data: ${JSON.stringify({
-      id: 'gen-0', object: 'chat.completion.chunk', created: 1, model: PRIMARY,
-      choices: [{ index: 0, delta: { role: 'assistant', tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'list_buildings', arguments: '{}' } }] }, finish_reason: null }],
-    })}\n\ndata: ${JSON.stringify({
-      id: 'gen-0', object: 'chat.completion.chunk', created: 1, model: PRIMARY,
-      choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
-    })}\n\ndata: [DONE]\n\n`
     fetchMock
-      .mockResolvedValueOnce(new Response(toolCall, { status: 200, headers: { 'content-type': 'text/event-stream' } }))
+      .mockResolvedValueOnce(toolCallResponse())
       .mockResolvedValueOnce(sse('Có 3 tòa.'))
 
     const events = await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps()))
@@ -270,6 +282,74 @@ describe('streamPilotTurn', () => {
     const second = JSON.parse(String(fetchMock.mock.calls[1]![1]!.body)) as { messages: Array<{ role: string, content: unknown }> }
     const toolMessage = second.messages.find(m => m.role === 'tool')
     expect(JSON.stringify(toolMessage)).toContain('building_list')
+  })
+
+  it('circuit: a later step refused by our own minute quota is not a provider failure', async () => {
+    let calls = 0
+    reserveResult = () => (++calls === 1
+      ? { data: [{ allowed: true, reason: null, retry_after_seconds: 0, reservation_id: 'res-1' }], error: null }
+      : { data: [{ allowed: false, reason: 'minute_quota', retry_after_seconds: 30, reservation_id: null }], error: null })
+    fetchMock.mockResolvedValueOnce(toolCallResponse())
+
+    const events = await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps()))
+
+    expectUnavailable(events, 'QUOTA_EXHAUSTED')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(rpcNames('reserve_ai_provider_call')).toBe(2)
+    await vi.waitFor(() => expect(conversations.appendAssistantMessage).toHaveBeenCalled())
+    expect(rpc).not.toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false }))
+  })
+
+  it('telemetry keeps a paid model apart from an unconfirmed one', () => {
+    const deadline = new AbortController().signal
+    expect(classifyFailure(new AiModelPolicyError('openai/gpt-4o'), deadline)).toBe('PAID_MODEL_BLOCKED')
+    expect(classifyFailure({ cause: new AiModelPolicyError('foo/bar:free') }, deadline)).toBe('UNCONFIRMED_MODEL')
+    expect(classifyFailure(new AiModelPolicyError(null), deadline)).toBe('UNCONFIRMED_MODEL')
+  })
+
+  it('circuit: a timeout while a tool reads the database is not a provider failure', async () => {
+    const controller = new AbortController()
+    const ports = makeFakePorts({ dashboards: {} })
+    ports.listBuildingRefs.mockImplementation(() => new Promise((_resolve, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    fetchMock.mockResolvedValueOnce(toolCallResponse())
+
+    const response = await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps({ ports, createTurnDeadline: () => controller.signal }))
+    await vi.waitFor(() => expect(ports.listBuildingRefs).toHaveBeenCalled())
+    controller.abort()
+    expectUnavailable(await readEvents(response), 'TIMEOUT')
+    await vi.waitFor(() => expect(conversations.appendAssistantMessage).toHaveBeenCalled())
+    expect(rpc).not.toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false }))
+  })
+
+  it('circuit: a provider 5xx is a provider failure', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 502 }))
+    expectUnavailable(await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps())), 'PROVIDER_ERROR')
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('record_ai_provider_outcome', expect.objectContaining({ p_succeeded: false })))
+  })
+
+  it('a failed turn leaves no unhandled rejection', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500 }))
+      await readEvents(await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps()))
+      const controller = new AbortController()
+      fetchMock.mockImplementation((_input, init) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }))
+      const timedOut = await streamPilotTurn(makeEvent(), owner, { message: LLM_QUESTION }, deps({ createTurnDeadline: () => controller.signal }))
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+      controller.abort()
+      await readEvents(timedOut)
+      await vi.waitFor(() => expect(conversations.appendAssistantMessage).toHaveBeenCalledTimes(2))
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(unhandled).not.toHaveBeenCalled()
+    }
+    finally {
+      process.off('unhandledRejection', unhandled)
+    }
   })
 
   it('redacts personal data before the model sees it', async () => {

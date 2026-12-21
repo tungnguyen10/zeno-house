@@ -165,7 +165,7 @@ function findInChain(error: unknown, match: (value: unknown) => boolean): boolea
   return false
 }
 
-function classifyFailure(error: unknown, deadline: AbortSignal): PilotFallbackReason {
+export function classifyFailure(error: unknown, deadline: AbortSignal): PilotFallbackReason {
   if (findInChain(error, value => value instanceof AiQuotaObjectMissingError)) return 'QUOTA_UNAVAILABLE'
   let denied: AiQuotaDeniedError | null = null
   findInChain(error, (value) => {
@@ -173,7 +173,16 @@ function classifyFailure(error: unknown, deadline: AbortSignal): PilotFallbackRe
     return denied !== null
   })
   if (denied) return (denied as AiQuotaDeniedError).reason === 'circuit_open' ? 'CIRCUIT_OPEN' : 'QUOTA_EXHAUSTED'
-  if (findInChain(error, value => value instanceof AiModelPolicyError)) return 'UNCONFIRMED_MODEL'
+  let blocked: AiModelPolicyError | null = null
+  findInChain(error, (value) => {
+    if (value instanceof AiModelPolicyError) blocked = value
+    return blocked !== null
+  })
+  if (blocked) {
+    const model = (blocked as AiModelPolicyError).model
+    // Same split as `resolvePilotLlmPolicy`: a non-`:free` model is paid; a `:free` one off the list is unconfirmed.
+    return model !== null && !model.endsWith(':free') ? 'PAID_MODEL_BLOCKED' : 'UNCONFIRMED_MODEL'
+  }
   if (deadline.aborted) return 'TIMEOUT'
   return 'PROVIDER_ERROR'
 }
@@ -258,6 +267,12 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
   const deadline = (deps.createTurnDeadline ?? (ms => AbortSignal.timeout(ms)))(PILOT_TURN_DEADLINE_MS)
   const networkFetch = deps.baseFetch ?? globalThis.fetch
   let sent = 0
+  let inFlight = 0
+  // The deadline fired while the provider was answering (not while a tool read the database).
+  let abortedInFlight = false
+  deadline.addEventListener('abort', () => {
+    if (inFlight > 0) abortedInFlight = true
+  }, { once: true })
   const quotaFetch = createQuotaFetch({
     event,
     provider: config.provider,
@@ -267,9 +282,15 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
     allowedModels: input.allowedModels,
     signal: deadline,
     now,
-    baseFetch: ((request, init) => {
+    baseFetch: (async (request, init) => {
       sent += 1
-      return networkFetch(request, init)
+      inFlight += 1
+      try {
+        return await networkFetch(request, init)
+      }
+      finally {
+        inFlight -= 1
+      }
     }) as typeof fetch,
   })
   const tools = buildPilotTools({
@@ -302,6 +323,9 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
   catch (error) {
     return answerResponse(turn, pilotFallbackAnswer(user, turn.context), classifyFailure(error, deadline))
   }
+
+  // The response promise rejects on a failed turn; keep that rejection handled even when it is not awaited.
+  Promise.resolve(result.response).catch(() => undefined)
 
   let controllerRef: ReadableStreamDefaultController<Uint8Array> | null = null
   let closed = false
@@ -383,8 +407,11 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
       }
     }
 
-    // Only a request that reached the provider says anything about its health.
-    if (sent > 0) {
+    const reason = failed ? classifyFailure(failure, deadline) : null
+    // Only the provider's own failures count against the shared circuit: an error response, or the deadline
+    // while a provider request was in flight. Our quota refusals, policy blocks and slow tools do not.
+    const providerFault = reason === 'PROVIDER_ERROR' || (reason === 'TIMEOUT' && abortedInFlight)
+    if (sent > 0 && (!failed || providerFault)) {
       await AiProviderControlService.record(event, {
         provider: config.provider,
         succeeded: !failed,
@@ -392,7 +419,6 @@ function streamModelTurn(turn: Turn, input: ModelTurnInput): Response | Promise<
       }).catch(() => undefined)
     }
 
-    const reason = failed ? classifyFailure(failure, deadline) : null
     const fallback = failed ? pilotFallbackAnswer(user, turn.context) : null
     if (fallback) {
       // Text the model already streamed stays; the fallback follows it.
