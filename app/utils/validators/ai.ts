@@ -12,6 +12,12 @@ export const aiChatContextSchema = z.object({
   dataScope: z.enum(DATA_SCOPES).optional(),
 }).strict()
 
+/** `GET /api/ai/suggestions` query: an unknown screen is rejected, never guessed. */
+export const aiSuggestionsQuerySchema = z.object({
+  screen: z.enum(AI_CHAT_SCREENS),
+  buildingRef: z.string().trim().min(1).max(200).optional(),
+})
+
 export const aiChatRequestSchema = z.object({
   id: z.string().uuid().optional(),
   message: z.string().trim().min(1).max(8000),

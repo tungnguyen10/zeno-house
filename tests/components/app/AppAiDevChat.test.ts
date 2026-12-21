@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AiActionPlanDto } from '~/types/ai'
+import type { AiActionPlanDto, AiReadAnswer } from '~/types/ai'
 import AppAiDevChat from '../../../app/components/app/AppAiDevChat.vue'
 
 const completedPayment: AiActionPlanDto = {
@@ -23,6 +23,9 @@ const iconStubs = {
   IconSend: true,
   IconTrash: true,
   IconX: true,
+  IconArrowUpRight: true,
+  IconMaximize: true,
+  IconMinimize: true,
 }
 
 function mountChat() {
@@ -33,6 +36,7 @@ function mountChat() {
           props: ['plan'],
           template: '<div data-testid="action-card">{{ plan.title }}</div>',
         },
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         ...iconStubs,
       },
     },
@@ -42,6 +46,8 @@ function mountChat() {
 function stubAiChat(options: {
   messages?: Array<{ role: 'user' | 'assistant', content: string, actionPlanIds: string[] }>
   actionPlans?: AiActionPlanDto[]
+  answers?: Map<number, AiReadAnswer>
+  suggestions?: string[]
 } = {}) {
   const prompt = ref('')
   const send = vi.fn()
@@ -51,6 +57,9 @@ function stubAiChat(options: {
     conversationId: ref('conversation-1'),
     messages: ref(options.messages ?? []),
     actionPlans: ref(actionPlans),
+    answers: ref(options.answers ?? new Map<number, AiReadAnswer>()),
+    suggestions: ref(options.suggestions ?? []),
+    loadSuggestions: vi.fn(),
     prompt,
     sending: ref(false),
     canSend: ref(false),
@@ -143,5 +152,81 @@ describe('AppAiDevChat', () => {
 
     expect(prompt.value).toBe('Ghi thu các phòng còn nợ kỳ hiện tại.')
     expect(send).toHaveBeenCalledOnce()
+  })
+
+  const baseAnswer: AiReadAnswer = {
+    kind: 'answer', intent: 'overdue', text: 'Có 3 hóa đơn quá hạn.', asOf: '2026-12-21T03:05:00.000Z',
+    scope: { dataScope: 'real', buildingCount: 2, buildingIds: ['a', 'b'], period: null },
+    figures: { count: 3 }, total: 1, hasMore: false,
+    links: [{ label: 'Hóa đơn quá hạn', href: '/dashboard/invoices?status=overdue' }],
+    choices: [], source: 'deterministic',
+  }
+
+  it('shows the as-of time in Vietnam time, the scope and a keyboard-reachable link', async () => {
+    stubAiChat({
+      messages: [
+        { role: 'user', content: 'Hóa đơn nào quá hạn?', actionPlanIds: [] },
+        { role: 'assistant', content: 'Có 3 hóa đơn quá hạn.', actionPlanIds: [] },
+      ],
+      answers: new Map([[1, baseAnswer]]),
+    })
+    const wrapper = mountChat()
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    expect(wrapper.get('[data-testid="ai-answer-meta"]').text()).toBe('Số liệu lúc 10:05 21/12/2026 · Phạm vi: 2 tòa')
+    const link = wrapper.get('[data-testid="ai-answer-link"]')
+    expect(link.attributes('href')).toBe('/dashboard/invoices?status=overdue')
+    expect(link.text()).toContain('Hóa đơn quá hạn')
+  })
+
+  it('omits the as-of line for an answer without a time', async () => {
+    stubAiChat({
+      messages: [{ role: 'user', content: 'x', actionPlanIds: [] }, { role: 'assistant', content: 'Bạn không có quyền.', actionPlanIds: [] }],
+      answers: new Map([[1, { ...baseAnswer, kind: 'refuse', asOf: null, links: [] }]]),
+    })
+    const wrapper = mountChat()
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="ai-answer-meta"]').exists()).toBe(false)
+  })
+
+  it('renders clarify choices and sends the message of the clicked choice', async () => {
+    const { send } = stubAiChat({
+      messages: [{ role: 'user', content: 'Phòng trống ở Tân?', actionPlanIds: [] }, { role: 'assistant', content: 'Bạn muốn hỏi tòa nào?', actionPlanIds: [] }],
+      answers: new Map([[1, {
+        ...baseAnswer, kind: 'clarify', asOf: null, links: [],
+        choices: [
+          { label: 'Vĩnh Tân — vinh-tan', message: 'Phòng trống ở Vĩnh Tân' },
+          { label: 'Tân Bình — tan-binh', message: 'Phòng trống ở Tân Bình' },
+        ],
+      }]]),
+    })
+    const wrapper = mountChat()
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    const buttons = wrapper.findAll('[data-testid="ai-answer-choice"]')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]!.text()).toBe('Vĩnh Tân — vinh-tan')
+    await buttons[1]!.trigger('click')
+    expect(send).toHaveBeenCalledWith('Phòng trống ở Tân Bình')
+  })
+
+  it('shows at most five suggestions from the API in the empty state', async () => {
+    const { send } = stubAiChat({
+      suggestions: ['Hôm nay cần xử lý gì?', 'Hóa đơn nào quá hạn?', 'Còn bao nhiêu phòng trống?', 'Tháng này thu được bao nhiêu?', 'Có bao nhiêu tòa?', 'Thừa'],
+    })
+    const wrapper = mountChat()
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    const items = wrapper.findAll('[data-testid="ai-screen-suggestion"]')
+    expect(items).toHaveLength(5)
+    expect(items[0]!.text()).toBe('Hôm nay cần xử lý gì?')
+    await items[1]!.trigger('click')
+    expect(send).toHaveBeenCalledWith('Hóa đơn nào quá hạn?')
+    expect(wrapper.find('[data-testid^="ai-suggestion-"]').exists()).toBe(false)
   })
 })

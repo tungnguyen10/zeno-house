@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onClickOutside, onKeyStroke, StorageSerializers, useDraggable, useStorage, useWindowSize } from '@vueuse/core'
 import clsx from 'clsx'
+import type { AiReadAnswer } from '~/types/ai'
 import { renderChatMarkdown } from '~/utils/format/chat-markdown'
+import { formatTimeAndDateVi } from '~/utils/format/time'
 
 interface FabPosition {
   x: number
@@ -150,6 +152,8 @@ const widgetStyle = computed(() => {
 const {
   conversationId,
   messages,
+  answers,
+  suggestions,
   prompt,
   sending,
   canSend,
@@ -163,11 +167,38 @@ const {
   actionPlansForMessage,
   send,
   resume,
+  loadSuggestions,
   confirmAction,
   cancelAction,
   clearChat,
   abort,
 } = useAiChat()
+
+const suggestionsLoading = ref(false)
+const SCREEN_SUGGESTION_LIMIT = 5
+const screenSuggestions = computed(() => suggestions.value.slice(0, SCREEN_SUGGESTION_LIMIT))
+
+async function refreshSuggestions() {
+  if (messages.value.length > 0 || suggestionsLoading.value) return
+  suggestionsLoading.value = true
+  try {
+    await loadSuggestions()
+  }
+  finally {
+    suggestionsLoading.value = false
+  }
+}
+
+watch(open, (isOpen) => {
+  if (isOpen) refreshSuggestions()
+})
+
+/** "Số liệu lúc HH:mm dd/MM/yyyy · Phạm vi: N tòa"; an answer without a data time shows no claim about freshness. */
+function answerMeta(answer: AiReadAnswer): string | null {
+  const asOf = formatTimeAndDateVi(answer.asOf)
+  if (!asOf) return null
+  return `Số liệu lúc ${asOf} · Phạm vi: ${answer.scope.buildingCount} tòa`
+}
 
 onClickOutside(widgetEl, onClose, { ignore: [fabEl] })
 onKeyStroke('Escape', () => {
@@ -237,6 +268,13 @@ const suggestionGroups = [
 
 async function onSend() {
   await send()
+  await nextTick()
+  messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
+}
+
+async function onChoice(message: string) {
+  if (sending.value) return
+  await send(message)
   await nextTick()
   messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
 }
@@ -379,7 +417,27 @@ function onFabClick() {
               <p class="text-center text-xs text-ui-muted">
                 Chào bạn! Tôi có thể giúp vận hành kỳ billing. Bắt đầu với:
               </p>
-              <div class="mt-3 space-y-3">
+              <p
+                v-if="suggestionsLoading && screenSuggestions.length === 0"
+                class="mt-3 text-center text-xs text-ui-muted"
+                role="status"
+              >
+                Đang tải gợi ý…
+              </p>
+              <ul v-else-if="screenSuggestions.length > 0" class="mt-3 space-y-1.5">
+                <li v-for="suggestion in screenSuggestions" :key="suggestion">
+                  <button
+                    type="button"
+                    :disabled="sending"
+                    data-testid="ai-screen-suggestion"
+                    class="w-full rounded-lg border border-ui-border bg-ui-surface px-3 py-2 text-left text-xs text-ui-primary/80 transition-colors hover:border-ui-accent/40 hover:text-ui-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="onChoice(suggestion)"
+                  >
+                    {{ suggestion }}
+                  </button>
+                </li>
+              </ul>
+              <div v-else class="mt-3 space-y-3">
                 <section
                   v-for="group in suggestionGroups"
                   :key="group.label"
@@ -428,6 +486,46 @@ function onFabClick() {
                 />
               </div>
   
+              <div
+                v-if="answers.get(index)"
+                class="max-w-[85%] space-y-1.5"
+                data-testid="ai-answer"
+              >
+                <p
+                  v-if="answerMeta(answers.get(index)!)"
+                  class="text-[11px] leading-snug text-ui-muted"
+                  data-testid="ai-answer-meta"
+                >
+                  {{ answerMeta(answers.get(index)!) }}
+                </p>
+                <ul v-if="answers.get(index)!.links.length > 0" class="space-y-0.5" aria-label="Liên kết liên quan">
+                  <li v-for="link in answers.get(index)!.links" :key="link.href">
+                    <NuxtLink
+                      :to="link.href"
+                      data-testid="ai-answer-link"
+                      class="inline-flex items-center gap-1 rounded text-xs text-ui-primary underline decoration-ui-border underline-offset-2 transition-colors hover:decoration-ui-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+                      @click="onClose"
+                    >
+                      {{ link.label }}
+                      <IconArrowUpRight class="size-3 shrink-0 text-ui-muted" aria-hidden="true" />
+                    </NuxtLink>
+                  </li>
+                </ul>
+                <ul v-if="answers.get(index)!.kind === 'clarify' && answers.get(index)!.choices.length > 0" class="space-y-1">
+                  <li v-for="choice in answers.get(index)!.choices" :key="choice.message">
+                    <button
+                      type="button"
+                      :disabled="sending"
+                      data-testid="ai-answer-choice"
+                      class="w-full rounded-lg border border-ui-border bg-ui-surface px-3 py-1.5 text-left text-xs text-ui-primary/80 transition-colors hover:border-ui-accent/40 hover:text-ui-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40 disabled:cursor-not-allowed disabled:opacity-50"
+                      @click="onChoice(choice.message)"
+                    >
+                      {{ choice.label }}
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
               <AppAiActionCard
                 v-for="plan in actionPlansForMessage(message)"
                 :key="plan.id"

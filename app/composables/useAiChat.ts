@@ -1,4 +1,4 @@
-import type { AiActionPlanDto, AiConversationTranscript, AiStreamEvent } from '~/types/ai'
+import type { AiActionPlanDto, AiChatContext, AiChatScreen, AiConversationTranscript, AiReadAnswer, AiStreamEvent } from '~/types/ai'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
 import { formatCurrencyNumber } from '~/utils/format/currency'
 import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
@@ -64,10 +64,32 @@ export function invoicePaymentConfirmationMessage(
   return `Đã ghi thu ${count} phòng: ${formatCurrencyNumber(totalAmount)} ₫.`
 }
 
+/**
+ * Screen context for the read pilot, from the route name and params. It only narrows: the server
+ * re-resolves `buildingRef` inside the actor's scope.
+ */
+export function aiContextFromRoute(route: { name?: unknown, params?: Record<string, unknown> } | null | undefined): AiChatContext {
+  const name = typeof route?.name === 'string' ? route.name : ''
+  let screen: AiChatScreen = 'other'
+  if (name === 'dashboard' || name === 'dashboard-index') screen = 'dashboard'
+  else if (name.startsWith('dashboard-buildings-id')) screen = 'building'
+  else if (name.startsWith('dashboard-invoices')) screen = 'invoices'
+  else if (name.startsWith('dashboard-billing')) screen = 'billing'
+  else if (name.startsWith('dashboard-contracts')) screen = 'contracts'
+  const id = route?.params?.id
+  const rawRef = Array.isArray(id) ? id[0] : id
+  const buildingRef = screen === 'building' && typeof rawRef === 'string' && rawRef.trim() ? rawRef.trim() : undefined
+  return { screen, ...(buildingRef && { buildingRef }) }
+}
+
 export function useAiChat() {
+  const route = useRoute()
   const conversationId = ref<string | null>(null)
   const messages = ref<ChatMessage[]>([])
   const actionPlans = ref<AiActionPlanDto[]>([])
+  /** Sourced answers keyed by the index of the assistant message they belong to. */
+  const answers = ref(new Map<number, AiReadAnswer>())
+  const suggestions = ref<string[]>([])
   const prompt = ref('')
   const sending = ref(false)
   const resuming = ref(false)
@@ -133,6 +155,9 @@ export function useAiChat() {
       if (index === -1) lastToolCalls.value.push(summary)
       else lastToolCalls.value[index] = summary
     }
+    else if (event.type === 'answer') {
+      answers.value = new Map(answers.value).set(assistantIndex, event.answer)
+    }
     else if (event.type === 'action-plan') {
       upsertPlan(event.plan)
       attachPlanToMessage(assistantIndex, event.plan.id)
@@ -152,8 +177,10 @@ export function useAiChat() {
     }
   }
 
-  async function send() {
-    const content = prompt.value.trim()
+  /** Without an argument the draft is sent; a clarify choice passes its own message and leaves the draft alone. */
+  async function send(message?: string) {
+    const fromDraft = typeof message !== 'string'
+    const content = (fromDraft ? prompt.value : message).trim()
     if (!content || sending.value) return
 
     errorMessage.value = null
@@ -161,7 +188,7 @@ export function useAiChat() {
     errorDetails.value = null
     lastToolCalls.value = []
     messages.value.push({ role: 'user', content, actionPlanIds: [] })
-    prompt.value = ''
+    if (fromDraft) prompt.value = ''
     sending.value = true
     messages.value.push({ role: 'assistant', content: '', actionPlanIds: [] })
     const assistantIndex = messages.value.length - 1
@@ -175,7 +202,7 @@ export function useAiChat() {
       const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: conversationId.value ?? undefined, message: content }),
+        body: JSON.stringify({ id: conversationId.value ?? undefined, message: content, context: aiContextFromRoute(route) }),
         signal: activeController.signal,
       })
       if (!response.ok) {
@@ -214,6 +241,20 @@ export function useAiChat() {
       finish()
       if (controller === activeController) controller = null
       sending.value = false
+    }
+  }
+
+  async function loadSuggestions() {
+    const { screen, buildingRef } = aiContextFromRoute(route)
+    try {
+      const response = await $fetch<{ data: { suggestions: string[] } }>('/api/ai/suggestions', {
+        query: { screen, ...(buildingRef && { buildingRef }) },
+      })
+      suggestions.value = Array.isArray(response.data.suggestions) ? response.data.suggestions.slice(0, 5) : []
+    }
+    catch {
+      // Suggestions are optional; the chat stays usable without them.
+      suggestions.value = []
     }
   }
 
@@ -293,6 +334,7 @@ export function useAiChat() {
     conversationId.value = null
     messages.value = []
     actionPlans.value = []
+    answers.value = new Map()
     prompt.value = ''
     lastModel.value = null
     lastFallbackUsed.value = false
@@ -308,9 +350,9 @@ export function useAiChat() {
   }
 
   return {
-    conversationId, messages, actionPlans, prompt, sending, resuming, canSend,
+    conversationId, messages, actionPlans, answers, suggestions, prompt, sending, resuming, canSend,
     lastModel, lastFallbackUsed, lastProvider, lastRequestId, lastToolCalls, errorMessage, errorCode, errorDetails,
     actionErrors, actionBusyId, actionPlansForMessage,
-    send, resume, confirmAction, cancelAction, clearChat, abort,
+    send, resume, loadSuggestions, confirmAction, cancelAction, clearChat, abort,
   }
 }

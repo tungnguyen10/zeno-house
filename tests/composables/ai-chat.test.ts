@@ -63,6 +63,7 @@ describe('AI invoice payment confirmation feedback', () => {
 describe('AI action message association', () => {
   it('attaches a streamed action plan only to the assistant message for that turn', async () => {
     vi.stubGlobal('useToast', () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ name: 'dashboard', params: {} }))
     const actionPlan = {
       id: 'plan-1', conversationId: 'conversation-1', actionType: 'record_invoice_payments',
       status: 'pending', title: 'Ghi thu phòng 02', summary: 'Xác nhận ghi thu.',
@@ -88,5 +89,86 @@ describe('AI action message association', () => {
     expect(chat.messages.value[0]?.actionPlanIds).toEqual([])
     expect(chat.messages.value[1]?.actionPlanIds).toEqual(['plan-1'])
     expect(chat.actionPlansForMessage(chat.messages.value[1]!)).toEqual([actionPlan])
+  })
+})
+
+describe('AI read answers and screen context', () => {
+  const answer = {
+    kind: 'answer', intent: 'overdue', text: 'Có 3 hóa đơn quá hạn.', asOf: '2026-12-21T03:00:00.000Z',
+    scope: { dataScope: 'real', buildingCount: 2, buildingIds: ['a', 'b'], period: null },
+    figures: { count: 3 }, total: 1, hasMore: false,
+    links: [{ label: 'Hóa đơn quá hạn', href: '/dashboard/invoices?status=overdue' }],
+    choices: [], source: 'deterministic',
+  }
+
+  function stubStream(events: object[]) {
+    const body = events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body, {
+      status: 200, headers: { 'Content-Type': 'text/event-stream' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  const done = {
+    type: 'done', conversationId: 'conversation-1', requestId: 'request-1',
+    model: 'deterministic', requestedModel: 'deterministic', fallbackUsed: false, provider: 'internal',
+  }
+
+  it('stores an answer event against the assistant message of that turn', async () => {
+    vi.stubGlobal('useToast', () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ name: 'dashboard', params: {} }))
+    stubStream([{ type: 'text-delta', text: answer.text }, { type: 'answer', answer }, done])
+
+    const chat = useAiChat()
+    chat.prompt.value = 'Hóa đơn nào quá hạn?'
+    await chat.send()
+
+    expect(chat.answers.value.get(1)).toEqual(answer)
+    expect(chat.answers.value.has(0)).toBe(false)
+  })
+
+  it('sends the screen and the building reference from the route', async () => {
+    vi.stubGlobal('useToast', () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ name: 'dashboard-buildings-id', params: { id: 'vinh-tan' } }))
+    const fetchMock = stubStream([done])
+
+    const chat = useAiChat()
+    chat.prompt.value = 'Còn mấy phòng trống?'
+    await chat.send()
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))
+    expect(body.context).toEqual({ screen: 'building', buildingRef: 'vinh-tan' })
+  })
+
+  it('send(message) sends a choice without touching the draft', async () => {
+    vi.stubGlobal('useToast', () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ name: 'dashboard-invoices', params: {} }))
+    const fetchMock = stubStream([done])
+
+    const chat = useAiChat()
+    chat.prompt.value = 'draft in progress'
+    await chat.send('Vĩnh Tân — vinh-tan')
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))
+    expect(body.message).toBe('Vĩnh Tân — vinh-tan')
+    expect(body.context).toEqual({ screen: 'invoices' })
+    expect(chat.prompt.value).toBe('draft in progress')
+  })
+
+  it('loads suggestions for the current screen and keeps them empty on failure', async () => {
+    vi.stubGlobal('useToast', () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ name: 'dashboard-buildings-id', params: { id: 'vinh-tan' } }))
+    const fetchApi = vi.fn(async () => ({ data: { suggestions: ['Còn bao nhiêu phòng trống?'] } }))
+    vi.stubGlobal('$fetch', fetchApi)
+
+    const chat = useAiChat()
+    await chat.loadSuggestions()
+    expect(fetchApi).toHaveBeenCalledWith('/api/ai/suggestions', { query: { screen: 'building', buildingRef: 'vinh-tan' } })
+    expect(chat.suggestions.value).toEqual(['Còn bao nhiêu phòng trống?'])
+
+    vi.stubGlobal('$fetch', vi.fn(async () => { throw new Error('boom') }))
+    await chat.loadSuggestions()
+    expect(chat.suggestions.value).toEqual([])
   })
 })

@@ -1372,16 +1372,16 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
 - `AppAiDevChat`: dưới tin nhắn có `answer`: dòng nhỏ "Số liệu lúc HH:mm dd/MM/yyyy · Phạm vi: N tòa" (`asOf` định dạng giờ Việt Nam), danh sách liên kết `NuxtLink`, nút lựa chọn khi `clarify`;
   khi chưa có tin nhắn: tối đa 5 nút gợi ý. Dùng primitive và token hiện có; không inline `<svg>`.
 
-- [ ] **Step 1: Đọc theo UI polish workflow** (`docs/architecture/frontend.md`, `docs/ui-patterns/design-system.md`, SKILL.md của `frontend-design` và Hallmark). Hướng: giữ khung chat; nguồn và liên kết là thông tin phụ, nhỏ, không màu làm tín hiệu duy nhất.
+- [x] **Step 1: Đọc theo UI polish workflow** (`docs/architecture/frontend.md`, `docs/ui-patterns/design-system.md`, SKILL.md của `frontend-design` và Hallmark). Hướng: giữ khung chat; nguồn và liên kết là thông tin phụ, nhỏ, không màu làm tín hiệu duy nhất.
   Trạng thái: rỗng có gợi ý, đang tải, `answer`, `clarify`, `refuse`, `unavailable`, focus-visible của nút, 360 px.
-- [ ] **Step 2: Viết test thất bại.**
+- [x] **Step 2: Viết test thất bại.**
   - `suggestions.test.ts`: owner ở `dashboard` có câu quá hạn; manager thiếu `billing.read` (bỏ capability trong test) không có câu tiền; pilot tắt ⇒ rỗng; `screen` lạ ⇒ 400.
   - `ai-chat.test.ts`: sự kiện `answer` lưu theo tin nhắn; body POST có `context.screen 'building'` và `buildingRef` khi route là trang tòa.
   - `AppAiDevChat.test.ts`: render liên kết có `href` đúng; `clarify` có hai nút, bấm nút gửi `message` của lựa chọn; trạng thái rỗng hiện gợi ý từ API.
-- [ ] **Step 3:** Chạy `npx vitest run tests/server/ai/suggestions.test.ts tests/composables/ai-chat.test.ts tests/components/app/AppAiDevChat.test.ts`. Kết quả mong đợi: FAIL.
-- [ ] **Step 4:** Cài đặt; rà Hallmark (nhãn trung thực "Số liệu lúc…", không phóng đại; liên kết đọc được bằng bàn phím).
-- [ ] **Step 5:** Chạy lại Step 3 và `npm run typecheck`. Kết quả mong đợi: PASS. Kiểm tra trên trình duyệt 360/1440 px: PENDING (không có phiên), ghi cho Task 44.
-- [ ] **Step 6:** Commit với message `feat(ai): screen-aware suggestions and sourced answers in the dev chat`.
+- [x] **Step 3:** Chạy `npx vitest run tests/server/ai/suggestions.test.ts tests/composables/ai-chat.test.ts tests/components/app/AppAiDevChat.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 4:** Cài đặt; rà Hallmark (nhãn trung thực "Số liệu lúc…", không phóng đại; liên kết đọc được bằng bàn phím).
+- [x] **Step 5:** Chạy lại Step 3 và `npm run typecheck`. Kết quả mong đợi: PASS. Kiểm tra trên trình duyệt 360/1440 px: PENDING (không có phiên), ghi cho Task 44. (browser 360/1440 px: PENDING, handed to Task 44)
+- [x] **Step 6:** Commit với message `feat(ai): screen-aware suggestions and sourced answers in the dev chat`.
 
 ### Task 44: Đóng PR 07
 
