@@ -1181,17 +1181,17 @@ Nghiệm thu: BI-01, BI-03, BI-05, BI-08 (brief §5.3) và bộ đánh giá §7.
 `p_user_daily_limit < 1`, `p_subject_hash` không phải 64 ký tự hex, `p_provider` rỗng) ⇒ `raise exception 'AI_PROVIDER_CALL_INPUT_INVALID' using errcode = 'P0001'`.
 Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
 
-- [ ] **Step 1: Viết test tĩnh thất bại** `ai-provider-call-quota-migration.test.ts` (đọc file): có `create table if not exists public.ai_provider_calls`, `enable row level security`,
+- [x] **Step 1: Viết test tĩnh thất bại** `ai-provider-call-quota-migration.test.ts` (đọc file): có `create table if not exists public.ai_provider_calls`, `enable row level security`,
   `revoke all on table public.ai_provider_calls from public, anon, authenticated`; ba hàm có `security invoker`, `set search_path = ''`, `revoke all on function … from public, anon, authenticated`,
   `grant execute … to service_role`; có `pg_advisory_xact_lock`; không có `security definer`; không `alter`/`drop` bảng có sẵn; không gọi `acquire_ai_provider_request`.
-- [ ] **Step 2:** Chạy `npx vitest run tests/config/ai-provider-call-quota-migration.test.ts`. Kết quả mong đợi: FAIL (file chưa có).
-- [ ] **Step 3:** Viết migration. Viết SQL test theo mẫu `supabase/tests/r4-list-search-match-ids.sql` (dữ liệu giả, `rollback` ở cuối, `p_now` cố định):
+- [x] **Step 2:** Chạy `npx vitest run tests/config/ai-provider-call-quota-migration.test.ts`. Kết quả mong đợi: FAIL (file chưa có).
+- [x] **Step 3:** Viết migration. Viết SQL test theo mẫu `supabase/tests/r4-list-search-match-ids.sql` (dữ liệu giả, `rollback` ở cuối, `p_now` cố định):
   CHECK 1 15 lần giữ chỗ trong cùng phút đều `allowed`, lần 16 `minute_quota`; CHECK 2 sau 61 giây lại được; CHECK 3 lần 41 trong ngày UTC `daily_quota`;
   CHECK 4 người dùng thứ hai vẫn được khi người thứ nhất hết `user_daily_quota`; CHECK 5 dòng `failed` vẫn được đếm; CHECK 6 circuit mở ⇒ `circuit_open` và không chèn dòng;
   CHECK 7 `complete_ai_provider_call` đổi `outcome` và `http_status`. Ghi chú negative control: bỏ điều kiện đếm dòng `failed` thì FAIL ở CHECK 5. Ghi chú: đồng thời giữa hai phiên
   không kiểm được trong một phiên; khóa advisory là bằng chứng thiết kế, kiểm thật PENDING.
-- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/security/r019-grants-migration.test.ts`. Kết quả mong đợi: PASS. Không chạy SQL ở đâu cả.
-- [ ] **Step 5:** Commit với message `feat(ai): per-call provider quota migration file, not applied (MM-G07)`.
+- [x] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/server/security/r019-grants-migration.test.ts`. Kết quả mong đợi: PASS. Không chạy SQL ở đâu cả.
+- [x] **Step 5:** Commit với message `feat(ai): per-call provider quota migration file, not applied (MM-G07)`.
 
 ### Task 38: Giữ chỗ trước từng HTTP request ra provider
 
