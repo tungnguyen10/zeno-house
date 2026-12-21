@@ -167,20 +167,40 @@ describe('routeAiQuestion', () => {
     expect(p.getBuildingSummary).toHaveBeenLastCalledWith(event, owner, { buildingIdentifier: 'building-vinh-tan-b' })
   })
 
-  it('never reveals a building outside the manager scope', async () => {
+  it('never reveals a building outside the manager scope (explicit marker ⇒ not found)', async () => {
     const p = ports()
-    const answer = await routeAiQuestion(event, manager, { message: 'Thảo Điền còn phòng trống không', now }, p)
+    const answer = await routeAiQuestion(event, manager, { message: 'Tòa Thảo Điền còn phòng trống không', now }, p)
     if (answer.kind === 'llm') throw new Error('unexpected llm')
     expect(answer.text).toBe('Không tìm thấy tòa trong phạm vi của bạn.')
     const json = JSON.stringify(answer)
     for (const leak of ['thao-dien', 'Thảo Điền', '12']) expect(json).not.toContain(leak)
     expect(p.getBuildingSummary).not.toHaveBeenCalled()
+    expect(p.getDashboardSummary).not.toHaveBeenCalled()
   })
 
-  it('says not found for an unknown name made of common syllables', async () => {
+  it('answers an out-of-scope name without a marker for the manager scope only (controller ruling, fix round 2)', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, manager, { message: 'Thảo Điền còn phòng trống không', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.figures).toEqual({ occupied: 14, total: 16, available: 1, maintenance: 1 })
+    expect(answer.scope.buildingIds).toEqual(['building-vinh-tan'])
+    expect(JSON.stringify(answer)).not.toMatch(/thao-dien|Thảo Điền/)
+    expect(p.getBuildingSummary).not.toHaveBeenCalled()
+  })
+
+  it('resolves a known name without a marker to that building', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, { message: 'Thảo Điền còn phòng trống không', now }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.figures).toEqual({ occupied: 10, total: 12, available: 2, maintenance: 0 })
+    expect(p.getBuildingSummary).toHaveBeenCalledWith(event, owner, { buildingIdentifier: 'building-thao-dien' })
+  })
+
+  it('says not found for an unknown name after a marker, even with a building on screen', async () => {
     const p = ports()
     const answer = await routeAiQuestion(event, owner, {
-      message: 'Thanh Long còn phòng trống',
+      message: 'tòa Thanh Long còn phòng trống',
       context: { screen: 'building', buildingRef: 'building-vinh-tan' },
       now,
     }, p)
@@ -189,6 +209,17 @@ describe('routeAiQuestion', () => {
     expect(answer.figures).toEqual({})
     expect(p.getBuildingSummary).not.toHaveBeenCalled()
     expect(p.getDashboardSummary).not.toHaveBeenCalled()
+  })
+
+  it('answers an unknown name without a marker for the building on screen', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, {
+      message: 'Thanh Long còn phòng trống',
+      context: { screen: 'building', buildingRef: 'building-vinh-tan' },
+      now,
+    }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.figures).toEqual({ occupied: 14, total: 16, available: 1, maintenance: 1 })
   })
 
   it('answers "tỷ lệ thu tiền tháng này" instead of refusing it', async () => {

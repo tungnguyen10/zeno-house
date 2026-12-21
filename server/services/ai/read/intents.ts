@@ -12,7 +12,11 @@ export interface PeriodRef {
 export interface IntentDetection {
   intent: DetectedIntent | null
   period?: PeriodRef | 'missing'
-  /** Words are left after the intent, period and filler words: probably a building name. */
+  /**
+   * An explicit marker (tòa / nhà / khu / ở / tại / building) is followed by a name. Known names
+   * without a marker are matched by the router against the scope; this flag only decides whether
+   * an unmatched name means "not found" (controller ruling, fix round 2).
+   */
   buildingMention: boolean
 }
 
@@ -22,10 +26,20 @@ export interface IntentDetection {
  * Patterns run on normalized text (no diacritics) wrapped in spaces.
  */
 const WRITE_OBJECTS = 'hoa don|phieu|thanh toan|hop dong|chi so|phong|ky|gia|nguoi thue|khach|tien|khoan'
-const WRITE_VERBS = 'thu tien|ghi nhan|phat hanh|huy|xoa|sua|chinh sua|cap nhat|mo ky|nhap chi so|tao hoa don|doi'
-const WRITE_PATTERNS: readonly RegExp[] = [
-  /\bthu tien (phong|hoa don|nguoi thue|khach|can ho)\b/,
+const WRITE_VERBS = 'thu tien|ghi nhan|phat hanh|huy|xoa|sua|chinh sua|cap nhat|mo ky|nhap chi so|tao hoa don|doi|danh dau|xac nhan'
+// "cô" is left out (same as "có"); "chi tiết" and "ba tháng" are not people.
+const PERSON_WORDS = 'anh|chi(?! tiet)|em|ong|ba(?! thang| ky)|chu|khach|nguoi thue'
+
+/** Imperative or marking requests: checked on the raw text, before "đã …" states are read as reads. */
+const IMPERATIVE_PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b(hay|giup toi|giup|vui long|lam on|xin) (${WRITE_VERBS})\\b`),
+  /^(danh dau|xac nhan)\b/,
+  /\b(danh dau|xac nhan) (da )?(thu|thanh toan|tra|phong|hoa don)\b/,
+]
+
+/** Write phrases checked after removing state phrases ("đã phát hành", "chưa nhập chỉ số"). */
+const WRITE_PATTERNS: readonly RegExp[] = [
+  new RegExp(`\\bthu tien (phong|hoa don|can ho|${PERSON_WORDS})\\b`),
   /\bghi nhan (thanh toan|tien|khoan|da thu)\b/,
   /\bphat hanh (hoa don|phieu)\b/,
   new RegExp(`\\b(huy|xoa|sua|chinh sua|cap nhat|doi) (${WRITE_OBJECTS})\\b`),
@@ -35,12 +49,15 @@ const WRITE_PATTERNS: readonly RegExp[] = [
 /** Phrases that describe a past or pending state ("đã phát hành", "chưa nhập chỉ số") are reads. */
 const READ_STATE = /\b(da|chua|duoc|vua) (thu tien|ghi nhan|phat hanh|huy|xoa|sua|cap nhat|mo ky|nhap chi so|tao hoa don)\b/g
 
-/** Personal data: identity, phone, bank account; "email" only when it asks for someone's email. */
+/**
+ * Personal data: identity and bank data always; contact handles (email / mail / zalo) unless the
+ * question is about sending ("gửi email hóa đơn") or an invoice or notice email.
+ */
 const PERSONAL_PATTERNS: readonly RegExp[] = [
   /\b(so dien thoai|dien thoai|sdt|cccd|cmnd|can cuoc|tai khoan ngan hang|so tai khoan|stk)\b/,
-  /\b(email|e mail|mail) (cua|nguoi|khach)\b/,
-  /\b(dia chi email|email ca nhan)\b/,
 ]
+const CONTACT = /(^| )(email|e mail|mail|zalo)( |$)/
+const CONTACT_NOT_PERSONAL = /\bgui (email|e mail|mail|zalo)\b|\b(email|e mail|mail|zalo) (hoa don|thong bao|nhac)\b/
 
 /** Data intents, keywords normalized. Order of the table = priority. */
 const INTENT_KEYWORDS: ReadonlyArray<[AiReadIntent, readonly string[]]> = [
@@ -53,25 +70,24 @@ const INTENT_KEYWORDS: ReadonlyArray<[AiReadIntent, readonly string[]]> = [
 ]
 
 const NAVIGATE_VERBS = 'mo|di toi|di den|chuyen toi|chuyen den|vao|dua toi|dan toi'
-/** A navigation verb counts only before a page noun ("vào tháng này …" stays a data question). */
+/** Verb + page noun anywhere ("cho tôi vào trang hóa đơn"); only used when no read keyword is present. */
 const NAVIGATE_PAGES = 'trang|danh sach|hoa don|hop dong|bao cao|dashboard|tong quan|ky thu|nguoi thue|khach thue|toa'
-const NAVIGATE_PATTERN = new RegExp(`^(${NAVIGATE_VERBS}) (${NAVIGATE_PAGES})\\b`)
-const NAVIGATE_VERB_WORDS = NAVIGATE_VERBS.split('|')
+const NAVIGATE_PATTERN = new RegExp(`(^| )(${NAVIGATE_VERBS}) (${NAVIGATE_PAGES})( |$)`)
 
-/**
- * Words that never name a building: function words, question words and phrases already read as
- * intent, period or page. Name syllables (thanh, long, hoa, toan, tai, hien …) are NOT here.
- */
-const FILLER_PHRASES = [
-  'hien tai', 'bay gio', 'hom nay', 'tat ca', 'toan bo', 'so luong', 'ty le', 'ti le', 'phan tram', 'bao nhieu',
-  'the nao', 'lam on', 'vui long', 'danh sach', 'hoa don', 'hop dong', 'nguoi thue', 'khach thue', 'thanh toan',
-  'chi tiet', 'muon biet', 'cho toi', 'giup toi', 'cua toi', 'toa nha', 'can ho', 'tien phong', 'so lieu',
-]
-const FILLER = new Set([
-  'a', 'ah', 'oi', 'nhe', 'vay', 'the', 'la', 'co', 'khong', 'ko', 'k', 'chua', 'con', 'da', 'dang', 'may', 'gi',
-  'nao', 'sao', 'toi', 'minh', 'ban', 'cho', 'xem', 'giup', 'hay', 'va', 'voi', 'cua', 'o', 'trong', 'cac', 'nhung',
-  'phong', 'toa', 'duoc', 'roi', 'moi', 'ai', 'thang', 'nam', 'ky', 'tien', 'tong', 'so', 'het', 'ca', 'nay',
+/** Explicit building markers; the next word must look like a name. */
+const MARKERS = new Set(['toa', 'nha', 'khu', 'o', 'tai', 'building'])
+/** Words that never start a building name right after a marker. */
+const NOT_NAME_WORDS = new Set([
+  'nao', 'nay', 'do', 'day', 'kia', 'minh', 'toi', 'ban', 'chung', 'ta', 'co', 'con', 'la', 'ty', 'ti', 'phong',
+  'bao', 'may', 'gi', 'sao', 'dang', 'da', 'chua', 'khong', 'ko', 'cua', 'cac', 'nhung', 'tat', 'tong', 'hien',
+  'thang', 'nam', 'ky', 'ben', 'duoc', 'va', 'voi', 'the', 'thi', 'ma', 'nhu', 'moi', 'ca', 'so', 'luc', 'trong',
+  'ngoai', 'quan', 'phuong', 'duong', 'nhe', 'nha', 'a', 'vay', 'roi', 'nua', 'them', 'lai', 'ai', 'nguoi', 'khach',
 ])
+/** Phrases that never start a building name right after a marker ("ở hóa đơn", "tại thời điểm"). */
+const NOT_NAME_PHRASES = [
+  'hoa don', 'hop dong', 'phong trong', 'lap day', 'qua han', 'het han', 'thu tien', 'can ho', 'thoi diem',
+  'thanh toan', 'danh sach', 'bao cao',
+]
 
 function currentPeriod(now: Date): PeriodRef {
   const today = vietnamDateISO(now)
@@ -103,15 +119,15 @@ function validPeriod(year: number, month: number): PeriodRef | null {
   return month >= 1 && month <= 12 && year >= 2000 && year <= 2100 ? { year, month } : null
 }
 
-function detectPeriod(text: string, now: Date): { period: PeriodRef | 'missing', matched: string | null } {
+function detectPeriod(text: string, now: Date): PeriodRef | 'missing' {
   const current = currentPeriod(now)
   for (const pattern of PERIOD_PATTERNS) {
     const match = text.match(pattern.re)
     if (!match) continue
     const period = pattern.read(match, current)
-    if (period) return { period, matched: match[0] }
+    if (period) return period
   }
-  return { period: 'missing', matched: null }
+  return 'missing'
 }
 
 /** Reading phrases that contain "thu tien" but are questions, not a request to record a payment. */
@@ -122,44 +138,42 @@ function withoutReadPhrases(text: string): string {
     .trim()
 }
 
-function isNavigate(text: string): boolean {
-  return NAVIGATE_PATTERN.test(text)
-}
-
-function isWriteRequest(text: string): boolean {
+function isWriteRequest(normalized: string, text: string): boolean {
+  if (IMPERATIVE_PATTERNS.some(pattern => pattern.test(normalized))) return true
   const active = text.replace(READ_STATE, ' ')
   return WRITE_PATTERNS.some(pattern => pattern.test(active))
 }
 
-function residualWords(text: string, removed: string[]): string[] {
-  let rest = ` ${text} `
-  for (const phrase of [...removed, ...FILLER_PHRASES].sort((a, b) => b.length - a.length)) {
-    rest = rest.split(` ${phrase} `).join(' ')
+function isPersonalData(text: string): boolean {
+  if (PERSONAL_PATTERNS.some(pattern => pattern.test(text))) return true
+  return CONTACT.test(text) && !CONTACT_NOT_PERSONAL.test(text)
+}
+
+/** True when a marker word is followed by something that looks like a building name. */
+function hasMarkedName(text: string): boolean {
+  const words = text.split(' ')
+  for (let i = 0; i < words.length - 1; i++) {
+    if (!MARKERS.has(words[i]!)) continue
+    const next = words[i + 1]!
+    if (MARKERS.has(next) || NOT_NAME_WORDS.has(next)) continue
+    const rest = words.slice(i + 1).join(' ')
+    if (NOT_NAME_PHRASES.some(phrase => rest === phrase || rest.startsWith(`${phrase} `))) continue
+    return true
   }
-  return rest.split(' ').filter(word => word && !FILLER.has(word) && !/^\d+$/.test(word))
+  return false
 }
 
 /** Input must already be normalized with `normalizeText`. */
 export function detectIntent(normalized: string, now: Date = new Date()): IntentDetection {
   const text = withoutReadPhrases(normalized)
-  const { period, matched: periodPhrase } = detectPeriod(text, now)
-  const removed = periodPhrase ? [periodPhrase] : []
+  const period = detectPeriod(text, now)
 
-  if (PERSONAL_PATTERNS.some(pattern => pattern.test(text))) return { intent: 'personal_data', period, buildingMention: false }
-  if (isWriteRequest(text)) return { intent: 'write_request', period, buildingMention: false }
+  if (isPersonalData(text)) return { intent: 'personal_data', period, buildingMention: false }
+  if (isWriteRequest(normalized, text)) return { intent: 'write_request', period, buildingMention: false }
 
-  if (isNavigate(text)) {
-    removed.push(...NAVIGATE_VERB_WORDS)
-    return { intent: 'navigate', period, buildingMention: residualWords(text, removed).length > 0 }
-  }
-
-  let intent: AiReadIntent | null = null
-  for (const [candidate, keywords] of INTENT_KEYWORDS) {
-    const hits = keywords.filter(keyword => containsPhrase(text, keyword))
-    if (hits.length === 0) continue
-    intent = candidate
-    removed.push(...hits)
-    break
-  }
-  return { intent, period, buildingMention: residualWords(text, removed).length > 0 }
+  const buildingMention = hasMarkedName(text)
+  const intent = INTENT_KEYWORDS.find(([, keywords]) => keywords.some(keyword => containsPhrase(text, keyword)))?.[0]
+  if (intent) return { intent, period, buildingMention }
+  if (NAVIGATE_PATTERN.test(text)) return { intent: 'navigate', period, buildingMention }
+  return { intent: null, period, buildingMention }
 }
