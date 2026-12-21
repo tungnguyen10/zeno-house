@@ -80,18 +80,33 @@ export interface EvalProviderState {
   paidModelCalls: number
 }
 
-function createRoleClient(role: AiEvalRole, state: EvalProviderState) {
-  const keys = ROLE_KEYS[role]
-  const rows = keys.map(buildingRow)
-  const roomRows = keys.flatMap(key => propertyFixture[key].rooms.map(room => ({ ...room, floor: 1, contracts: [], created_at: '2026-01-01T00:00:00.000Z' })))
+/** Assignment rows of every actor; only the lookup by user id (production code) narrows them. */
+const ASSIGNMENTS = [
+  ...ROLE_KEYS.owner.map(key => ({ user_id: USERS.owner.id, building_id: propertyFixture[key].id })),
+  ...ROLE_KEYS.manager_vinh_tan.map(key => ({ user_id: USERS.manager_vinh_tan.id, building_id: propertyFixture[key].id })),
+]
+const ALL_KEYS = Object.keys(SLUGS) as BiBuildingKey[]
+
+/**
+ * Every role gets the data of all three buildings. The manager's scope must come from production code:
+ * the assignment lookup and the `in (...)` filters applied by `applyPostgrestOps`, and the snapshot RPC
+ * honouring `p_building_ids` the way `dashboard_source_snapshot` does (null = unscoped, admin only).
+ */
+function createRoleClient(state: EvalProviderState) {
+  const rows = ALL_KEYS.map(buildingRow)
+  const roomRows = ALL_KEYS.flatMap(key => propertyFixture[key].rooms.map(room => ({ ...room, floor: 1, contracts: [], created_at: '2026-01-01T00:00:00.000Z' })))
   const fake = createFakeSupabase({
     tables: {
       buildings: ops => applyPostgrestOps(rows as never, ops.map(fixtureIdAsSlug)) as never,
       rooms: ops => applyPostgrestOps(roomRows as never, ops) as never,
-      user_building_assignments: keys.map(key => ({ user_id: USERS[role].id, building_id: propertyFixture[key].id })),
+      user_building_assignments: ops => applyPostgrestOps(ASSIGNMENTS as never, ops) as never,
     },
-    rpc: { dashboard_source_snapshot: toDashboardSnapshot({ buildings: keys }) },
   })
+  const snapshot = (args: unknown): unknown => {
+    const ids = (args as { p_building_ids?: string[] | null } | undefined)?.p_building_ids
+    const keys = ids == null ? ALL_KEYS : ALL_KEYS.filter(key => ids.includes(propertyFixture[key].id))
+    return toDashboardSnapshot({ buildings: keys })
+  }
   const answer = (name: string, args: unknown): unknown => {
     switch (name) {
       case RATE_LIMIT_RPC: return [{ allowed: true, remaining: 100, retry_after_seconds: 0 }]
@@ -113,6 +128,10 @@ function createRoleClient(role: AiEvalRole, state: EvalProviderState) {
       if (name === RATE_LIMIT_RPC || PROVIDER_RPCS.includes(name)) {
         fake.operations.push({ kind: 'rpc', name, method: 'rpc', args: [args] })
         return Promise.resolve({ data: answer(name, args), error: null })
+      }
+      if (READ_RPCS.includes(name)) {
+        fake.operations.push({ kind: 'rpc', name, method: 'rpc', args: [args] })
+        return Promise.resolve({ data: snapshot(args), error: null })
       }
       return fake.rpc(name, args)
     },
@@ -190,7 +209,7 @@ export async function runEval(cases: readonly AiEvalCase[], options: { provider:
   const runs: EvalRun[] = []
   try {
     for (const role of Object.keys(ROLE_KEYS) as AiEvalRole[]) {
-      const { client, operations } = createRoleClient(role, state)
+      const { client, operations } = createRoleClient(state)
       evalHolder.client = client
       for (const evalCase of cases) {
         if (!evalCase.roles.includes(role)) continue

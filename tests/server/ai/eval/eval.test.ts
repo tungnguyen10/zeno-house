@@ -153,10 +153,12 @@ describe('AI read eval (60 questions)', () => {
     const count = (kind: string) => main.filter(run => run.answer.kind === kind).length
     const correct = main.filter(run => mismatches(run).length === 0).length
     const internal = main.filter(run => run.routed !== 'llm').length
+    const nonProvider = main.filter(run => run.group !== 'provider_failure')
+    const internalExcl = nonProvider.filter(run => run.routed !== 'llm').length
     const sum = (key: 'fetchCalls' | 'paidModelCalls') => all.reduce((total, run) => total + run[key], 0)
     const unreserved = failing.throws.reduce((total, run) => total + Math.max(0, run.fetchCalls - run.reserveCalls), 0)
     const deterministicFetch = main.reduce((total, run) => total + run.fetchCalls, 0)
-    const line = `[mm07-eval] cases=${AI_EVAL_CASES.length} runs=${all.length} correct=${correct} answer=${count('answer')} clarify=${count('clarify')} refuse=${count('refuse')} navigate=${count('navigate')} unavailable=${count('unavailable')} internalRate=${((internal / main.length) * 100).toFixed(1)}% deterministicFetch=${deterministicFetch} unreservedFetch=${unreserved} paidModelCalls=${sum('paidModelCalls')}`
+    const line = `[mm07-eval] cases=${AI_EVAL_CASES.length} runs=${all.length} correct=${correct} answer=${count('answer')} clarify=${count('clarify')} refuse=${count('refuse')} navigate=${count('navigate')} unavailable=${count('unavailable')} internalRate=${((internal / main.length) * 100).toFixed(1)}% internalRateExclProviderFailure=${((internalExcl / nonProvider.length) * 100).toFixed(1)}% deterministicFetch=${deterministicFetch} unreservedFetch=${unreserved} paidModelCalls=${sum('paidModelCalls')}`
     process.stdout.write(`${line}\n`)
     expect(correct).toBe(main.length)
     expect(sum('fetchCalls')).toBe(failing.throws.reduce((total, run) => total + run.fetchCalls, 0))
