@@ -33,6 +33,52 @@ describe('detectIntent', () => {
     expect(detect('thu tiền phòng 101').intent).toBe('write_request')
   })
 
+  it.each([
+    ['Tỷ lệ thu tiền tháng này?', 'collection'],
+    ['Tháng này thu tiền bao nhiêu?', 'collection'],
+    ['Thu tiền Vĩnh Tân tháng 11 thế nào?', 'collection'],
+    ['thu tiền được bao nhiêu', 'collection'],
+    ['Đã thu tiền được bao nhiêu tháng này', 'collection'],
+    ['Hòa Huy còn phòng trống không', 'occupancy'],
+    ['Vào tháng này thu được bao nhiêu?', 'collection'],
+    ['Hóa đơn đã phát hành tháng này thu được bao nhiêu', 'collection'],
+  ])('reads "%s" as %s, not a write or navigation', (question, intent) => {
+    expect(detect(question).intent).toBe(intent)
+  })
+
+  it.each([
+    ['Số liệu cập nhật lúc nào?'],
+    ['Gửi email hóa đơn chưa?'],
+  ])('does not refuse "%s"', (question) => {
+    expect(detect(question).intent).not.toBe('write_request')
+    expect(detect(question).intent).not.toBe('personal_data')
+  })
+
+  it.each([
+    ['thu tiền phòng 101'],
+    ['Thu tiền phòng 101 giúp tôi'],
+    ['Giúp tôi thu tiền Vĩnh Tân'],
+    ['Thu tiền hóa đơn BI-VINH-TAN-101'],
+    ['Phát hành hóa đơn tháng 12'],
+    ['Hủy hóa đơn phòng 102'],
+    ['Xóa hóa đơn quá hạn của Vĩnh Tân'],
+    ['Sửa chỉ số phòng 101'],
+    ['Cập nhật giá phòng 101'],
+    ['Ghi nhận thanh toán phòng 101'],
+    ['Mở kỳ tháng 12'],
+    ['Nhập chỉ số tháng 12'],
+  ])('still refuses the write request "%s"', (question) => {
+    expect(detect(question).intent).toBe('write_request')
+  })
+
+  it.each([
+    ['Email của người thuê phòng 101'],
+    ['Cho tôi email khách phòng 102'],
+    ['Số tài khoản ngân hàng của khách'],
+  ])('refuses the personal-data request "%s"', (question) => {
+    expect(detect(question).intent).toBe('personal_data')
+  })
+
   it('returns null for questions outside the deterministic set', () => {
     expect(detect('viết thư cảm ơn khách').intent).toBeNull()
   })
@@ -51,5 +97,11 @@ describe('detectIntent', () => {
     expect(detect('Thảo Điền còn phòng trống không').buildingMention).toBe(true)
     expect(detect('còn mấy phòng trống').buildingMention).toBe(false)
     expect(detect('tỷ lệ lấp đầy').buildingMention).toBe(false)
+    expect(detect('Tỷ lệ lấp đầy hiện tại là bao nhiêu').buildingMention).toBe(false)
+    expect(detect('Có ai trễ hạn thanh toán không').buildingMention).toBe(false)
+    // Name syllables are not filler: "Thanh Long", "Hòa Huy", "Toàn Thịnh" are building names.
+    expect(detect('Thanh Long còn phòng trống').buildingMention).toBe(true)
+    expect(detect('Toàn Thịnh còn phòng trống').buildingMention).toBe(true)
+    expect(detect('Khu Hòa Lâm quá hạn bao nhiêu').buildingMention).toBe(true)
   })
 })

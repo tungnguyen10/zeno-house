@@ -23,6 +23,20 @@ export function choiceMessage(question: string, building: BuildingRef): string {
   return `${question.replace(/\s*\([a-z0-9-]+\)\s*$/i, '').trim()} (${building.slug || building.id})`
 }
 
+/**
+ * Label of a clarify choice. Names that repeat among the candidates get the address when the ref
+ * carries one (a `BuildingRefMatch`), otherwise the slug, so the buttons differ: "Vĩnh Tân — 12 Lê Lợi".
+ */
+export function choiceLabels(candidates: BuildingRef[]): string[] {
+  const counts = new Map<string, number>()
+  for (const ref of candidates) counts.set(ref.name, (counts.get(ref.name) ?? 0) + 1)
+  return candidates.map((ref) => {
+    if ((counts.get(ref.name) ?? 0) < 2) return ref.name
+    const address = (ref as BuildingRef & { address?: string | null }).address?.trim()
+    return `${ref.name} — ${address || ref.slug || ref.id}`
+  })
+}
+
 /** Names found in the question, longest match wins (design §13.7). */
 function nameMatches(normalized: string, refs: BuildingRef[]): BuildingRef[] {
   let best: BuildingRef[] = []

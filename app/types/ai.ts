@@ -280,7 +280,12 @@ export interface AiReadAnswer {
     period: string | null
   }
   figures: Record<string, number>
+  /**
+   * Rows of the listed set (e.g. overdue: buildings with overdue debt; building list: buildings in scope),
+   * not an item count: item counts live in `figures` (overdue: `figures.count` = invoices).
+   */
   total: number | null
+  /** More rows exist than the answer lists. */
   hasMore: boolean
   links: AiAnswerLink[]
   choices: AiAnswerChoice[]

@@ -141,17 +141,18 @@ describe('routeAiQuestion', () => {
     expect(answer.links).toContainEqual({ label: 'Báo cáo vận hành', href: '/dashboard/operations-report?period_year=2025&period_month=12' })
   })
 
-  it('asks back on duplicate names with names only', async () => {
+  it('asks back on duplicate names with distinct labels and no figures', async () => {
     const extra: BuildingRef[] = [
       { id: 'building-vinh-tan-2', slug: 'vinh-tan-2', name: 'Vĩnh Tân 2', status: 'active' },
-      { id: 'building-vinh-tan-b', slug: 'vinh-tan-b', name: 'Vĩnh Tân', status: 'active' },
+      { id: 'building-vinh-tan-b', slug: 'vinh-tan-b', name: 'Vĩnh Tân', status: 'active', address: '12 Lê Lợi' } as BuildingRef,
     ]
     const p = ports({ refs: { owner: [...defaultRefs('owner'), ...extra] } })
     const answer = await routeAiQuestion(event, owner, { message: 'Vĩnh Tân còn mấy phòng trống', now }, p)
     if (answer.kind === 'llm') throw new Error('unexpected llm')
     expect(answer.kind).toBe('clarify')
     expect(answer.figures).toEqual({})
-    expect(answer.choices.map(c => c.label)).toEqual(['Vĩnh Tân', 'Vĩnh Tân'])
+    // Same name: the label adds the address when the ref has one, otherwise the slug.
+    expect(answer.choices.map(c => c.label)).toEqual(['Vĩnh Tân — vinh-tan', 'Vĩnh Tân — 12 Lê Lợi'])
     expect(new Set(answer.choices.map(c => c.message)).size).toBe(2)
     expect(p.getBuildingSummary).not.toHaveBeenCalled()
     expect(p.getDashboardSummary).not.toHaveBeenCalled()
@@ -174,6 +175,50 @@ describe('routeAiQuestion', () => {
     const json = JSON.stringify(answer)
     for (const leak of ['thao-dien', 'Thảo Điền', '12']) expect(json).not.toContain(leak)
     expect(p.getBuildingSummary).not.toHaveBeenCalled()
+  })
+
+  it('says not found for an unknown name made of common syllables', async () => {
+    const p = ports()
+    const answer = await routeAiQuestion(event, owner, {
+      message: 'Thanh Long còn phòng trống',
+      context: { screen: 'building', buildingRef: 'building-vinh-tan' },
+      now,
+    }, p)
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.text).toBe('Không tìm thấy tòa trong phạm vi của bạn.')
+    expect(answer.figures).toEqual({})
+    expect(p.getBuildingSummary).not.toHaveBeenCalled()
+    expect(p.getDashboardSummary).not.toHaveBeenCalled()
+  })
+
+  it('answers "tỷ lệ thu tiền tháng này" instead of refusing it', async () => {
+    const answer = await routeAiQuestion(event, owner, { message: 'Tỷ lệ thu tiền tháng này?', now }, ports())
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.kind).toBe('answer')
+    expect(answer.intent).toBe('collection')
+    expect(answer.figures.issuedVnd).toBe(27_200_000)
+  })
+
+  it('overdue: total counts buildings (list rows), figures.count counts invoices', async () => {
+    const base = dashboards.owner!
+    const overdue = base.data.pendingOperations.filter(op => op.type === 'overdue_invoices')
+    const vinhTan = overdue.find(op => op.building.id === 'building-vinh-tan')!
+    const dashboard = {
+      ...base,
+      data: {
+        ...base.data,
+        pendingOperations: [
+          { ...vinhTan, count: 3, periodCount: 2, amount: 9_000_000 },
+          ...overdue.filter(op => op !== vinhTan),
+        ],
+      },
+    }
+    const answer = await routeAiQuestion(event, owner, { message: 'Hóa đơn nào quá hạn?', now }, makeFakePorts({ dashboards: { owner: dashboard } }))
+    if (answer.kind === 'llm') throw new Error('unexpected llm')
+    expect(answer.total).toBe(3)
+    expect(answer.figures).toEqual({ count: 5, amountVnd: 15_300_000 })
+    expect(answer.text).toContain('Có 5 hóa đơn quá hạn')
+    expect(answer.text).toContain('ở 3 tòa')
   })
 
   it('treats an out-of-scope context building the same way', async () => {

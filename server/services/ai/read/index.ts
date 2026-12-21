@@ -30,7 +30,7 @@ import { detectIntent, type IntentDetection, type PeriodRef } from './intents'
 import { buildLinks, type AiLinkTarget } from './links'
 import { normalizeText } from './normalize'
 import { defaultAiReadPorts, type AiReadPorts } from './ports'
-import { choiceMessage, resolveQuestionBuilding, type BuildingResolution } from './resolve'
+import { choiceLabels, choiceMessage, resolveQuestionBuilding, type BuildingResolution } from './resolve'
 
 export { defaultAiReadPorts, type AiReadPorts } from './ports'
 export { formatRate, formatVnd } from './answers'
@@ -92,9 +92,10 @@ async function buildingOrAnswer(state: RouteState, intent: AiReadIntent): Promis
   const resolution = await resolveBuilding(state)
   if (resolution.status === 'not_found') return { answer: notFound(state.user, intent, state.dataScope) }
   if (resolution.status === 'ambiguous') {
+    const labels = choiceLabels(resolution.candidates)
     return {
-      answer: ambiguous(intent, state.dataScope, resolution.candidates.map(b => ({
-        label: b.name,
+      answer: ambiguous(intent, state.dataScope, resolution.candidates.map((b, i) => ({
+        label: labels[i]!,
         message: choiceMessage(state.input.message, b),
       }))),
     }
@@ -186,6 +187,7 @@ async function answerOverdue(state: RouteState): Promise<AiReadAnswer> {
     text: overdueText(items, count, amount, building?.name ?? null),
     asOf: meta.generatedAt,
     scope: scopeOf(state, data, building),
+    // `figures.count` = overdue invoices; `total` = list rows = buildings with overdue debt.
     figures: { count, amountVnd: amount },
     total: items.length,
     hasMore: items.length > ANSWER_LIST_LIMIT,
