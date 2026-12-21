@@ -62,7 +62,8 @@ export function resolveAiRuntimePolicy(runtime: ReturnType<typeof useRuntimeConf
     retentionCleanupEnabled: booleanValue(runtime.aiRetentionCleanupEnabled, true),
     retentionCleanupBatchSize: boundedNumber(runtime.aiRetentionCleanupBatchSize, 500, 1, 5_000),
     readPilot: booleanValue(runtime.aiReadPilot, false),
-    modelEnabled: booleanValue(runtime.aiModelEnabled, true),
+    // Off in production unless NUXT_AI_MODEL_ENABLED is set (design §13.7).
+    modelEnabled: booleanValue(runtime.aiModelEnabled, process.env.NODE_ENV !== 'production'),
     globalMinuteLimit: boundedNumber(runtime.aiGlobalMinuteLimit, 15, 1, 10_000),
     userDailyProviderLimit: boundedNumber(runtime.aiUserDailyProviderLimit, 10, 1, 10_000),
   }
