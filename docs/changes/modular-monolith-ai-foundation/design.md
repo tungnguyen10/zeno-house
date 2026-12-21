@@ -788,3 +788,144 @@ Ghi chú khi viết migration (Task 37): `reserve_ai_provider_call` có thêm th
 - BLOCKED: chạy đường LLM của bộ đánh giá và đối chiếu số request provider ghi nhận (cần provider, quota và DB riêng; DEC-08); đo p95 25 s trên host.
 - BLOCKED (DEC-11): giao diện trợ lý mới.
 - PENDING: áp `20261222090000_ai_provider_call_quota.sql` sau R-019, chạy `supabase/tests/mm07-ai-provider-call-quota.sql` trong transaction rollback; bật `NUXT_AI_READ_PILOT` ở môi trường thử; BI-01, BI-05, BI-08 trên trình duyệt với tòa QA; quyết định opt-in trả phí toàn cục.
+
+## 13.8 PR 08 — MM-07/08: công cụ tải có chặn, mô hình chi phí và mẫu quyết định rollout
+
+### Phạm vi
+
+Theo quyết định ràng buộc của chủ dự án (20–21/12/2026): chưa có DB và runtime tách biệt (DEC-08), nên PR 08
+chỉ viết **công cụ, mô hình và mẫu báo cáo**. Không chạy bất kỳ bài smoke, normal, expected, peak, burst, soak
+hay stress nào lên bất kỳ đích nào; mọi số đo thật ghi `BLOCKED (DEC-08)`.
+
+| Gap / mục | Việc PR 08 làm trong repo | Còn lại (trạng thái) | Liên kết |
+|---|---|---|---|
+| MM-G09, brief §8.3 | Định nghĩa 8 kịch bản (smoke, normal, expected, peak, burst, soak, stress, cuối tháng) và tỷ trọng thao tác dạng dữ liệu; runner Node thuần có chế độ `plan` (dry-run, không mạng) và `run` (chỉ GET, chặn bằng guard) | Chạy thật, p50/p95/p99, RPS, điểm bão hòa: BLOCKED (DEC-08) | V2 P09-4 |
+| Guard đích tách biệt | Tách guard của `measure-api.mjs` thành module dùng chung, thêm kiểm DB ref cho runner tải | Có đích hợp lệ: BLOCKED (DEC-08) | design §13.3 |
+| MM-G17, brief §9 | Mô hình chi phí thuần: lần gọi provider theo quota, egress Supabase từ byte snapshot S/M/L, số lần gọi function, backup; file giả định có nhãn nguồn từng dòng | Số usage thật của Supabase, Vercel, OpenRouter: PENDING (DEC-09); egress đo trên môi trường tách biệt: BLOCKED (DEC-08) | baseline §6, §10 |
+| MM-07 báo cáo | Mẫu báo cáo năng lực và forecast (`capacity-report.md`), mọi ô số là `BLOCKED (DEC-08)` | Điền số: BLOCKED | brief §8.3 "Báo cáo cuối" |
+| MM-08 rollout | Mẫu quyết định rollout pilot (`rollout-decision.md`): tiêu chí go/no-go, thứ tự bật cờ, công tắc tắt, các bước quay lui, checklist gom mọi mục PENDING của PR 02–07, đánh đổi PR 07 được giữ lại | Quyết định go/no-go: chủ dự án, sau khi có bằng chứng | brief §11 "Quy tắc phát hành", "Quay lui" |
+
+### Ngoài phạm vi
+
+- Chạy tải, đo provider thật, đọc dashboard thanh toán, đổi gói hay mua dịch vụ (DEC-02, DEC-09).
+- Kịch bản có ghi (Billing phát hành, Payment, Meter, cuối tháng phát hành hàng loạt và push): chỉ định nghĩa,
+  đánh dấu `runnable: false`; runner từ chối. Công cụ tải có ghi cần fixture ghi và DB riêng, làm ở PR sau DEC-08.
+- Gọi `POST /api/ai/chat` trong bài tải (POST và có thể chạm provider). Lát AI 5% chỉ dùng `GET /api/ai/suggestions`.
+- Sửa F-1 và M-3 của PR 07 (xem dưới), sửa capability đã chấp nhận, migration mới, UI (PR 06, DEC-11).
+- Thêm dependency npm (k6, autocannon…). Không có file k6.
+
+### Phát hiện khi lập plan
+
+1. `scripts/perf/measure-api.mjs` đã có guard (cờ `--i-confirm-isolated-environment`, deny list `*.supabase.co`,
+   `*.vercel.app`, host của `NUXT_PUBLIC_SITE_URL`, `MEASURE_DENY_HOSTS`, `--allow-host` cho host không local,
+   chỉ GET) nhưng không kiểm DB phía sau app. Theo verification PR 02, `NUXT_NONPROD_DB_REF` trên máy dev hiện
+   bằng project ref **production**, nên "có `NUXT_NONPROD_DB_REF`" không chứng minh được đích tách biệt.
+2. Byte snapshot chỉ có từ dữ liệu mock: `[mm03-snapshot-bytes] S=561419 M=2787131 L=8340553` và
+   `[mm05-snapshot-bytes] v1 S=285524 M=1417151 L=4240603 v2 S=382859 M=1806491 L=5662153`. Đây là cận trên
+   thô của byte DB→ứng dụng cho một lần dựng Dashboard không trúng cache, không phải egress nhà cung cấp.
+3. Hạn mức trong source: provider 40/ngày, 15/phút toàn hệ thống, 10/người/ngày (PR 07); chat 20/60 giây mỗi
+   người; cache Dashboard 20 giây mỗi instance; OCR tắt, trần 1 USD/ngày. Hạn mức OpenRouter `:free` (50/ngày,
+   20/phút) và Supabase Free (5 GB uncached, 5 GB cached) là số công khai ngày 19/12/2026, chưa xác minh trên tài
+   khoản (DEC-09).
+
+### Quy tắc và hợp đồng
+
+**Guard dùng chung** (`scripts/perf/guard.mjs`): xuất `denyList(env)`, `assertTargetAllowed({ baseUrl,
+confirmIsolated, allowHost, env })` (đúng hành vi hiện tại của `assertRunAllowed` phần host) và
+`assertIsolatedDb(env)`. `measure-api.mjs` dùng lại `assertTargetAllowed`; test hiện có của nó giữ nguyên và PASS.
+`assertIsolatedDb` (chỉ runner tải bắt buộc) từ chối trừ khi đủ cả bốn điều kiện:
+- `PERF_LOAD_ALLOW` bằng đúng hostname của `--base-url` (cho phép tường minh, không wildcard);
+- `PERF_LOAD_DB_REF` và `PERF_PRODUCTION_DB_REF` đều là project ref 20 ký tự `[a-z0-9]` và khác nhau;
+- `NUXT_NONPROD_DB_REF` bằng `PERF_LOAD_DB_REF` (cùng kiểu kiểm với `isNonprodDbAcknowledged`);
+- host không thuộc deny list. Hôm nay điều kiện thứ ba luôn sai vì `NUXT_NONPROD_DB_REF` là ref production, nên runner không thể chạy: đó là chủ đích.
+
+Thông báo lỗi chỉ nêu tên biến, không in giá trị ref hay cookie.
+
+**Kịch bản** (`scripts/perf/load/scenarios.mjs`, dữ liệu thuần). Mỗi kịch bản: `id`, `stages:
+Array<{ durationSec, startVus, endVus }>`, `thinkTimeSec: [5, 10]`, `runnable`, `reason?`, `proves` (câu "điều cần
+chứng minh" của brief). Giá trị đúng bảng brief §8.3: smoke 5 VU × 5 phút; normal 15 × 15; expected 30 × 30; peak
+50 × 15; burst 10 → 50 trong 5 phút; soak 20 × 2 giờ; stress 50 → 100 tối đa 10 phút; cuối tháng `runnable: false`
+(`reason: 'needs writes and push; BLOCKED until an isolated DB and write fixture exist (DEC-08)'`).
+`OPERATION_MIX`: Portal 35, Dashboard 15, Property 10, Tenant/Contract 10, Billing 15, Payment 5, Meter 5, AI 5
+(tổng 100). File route do người chạy cung cấp: `{ group, role, template, path }[]`, chỉ GET; cookie theo vai trò
+lấy từ `PERF_LOAD_COOKIE_<ROLE>`, không bao giờ in. Nhóm không có route ⇒ từ chối, trừ khi có `--reweight-missing`
+(chia lại tỷ trọng và ghi rõ trong báo cáo).
+
+**Runner** (`scripts/perf/load-run.mjs`, `npm run perf:load`):
+- `plan --scenario <id>`: không mạng, không cần guard; in lịch VU theo giây, số request ước tính (VU × 2 request /
+  nhịp trung bình; ví dụ brief: 30 VU, nhịp 10 giây ⇒ khoảng 6 RPS) và trần request. Đây là chế độ duy nhất được
+  chạy trong PR này.
+- `run --scenario <id> --base-url <url> --routes <file> --i-confirm-isolated-environment [--allow-host <h>]
+  [--arrival-rate <rps>] [--max-requests <n>] [--out <ndjson>]`: gọi `assertTargetAllowed` rồi `assertIsolatedDb`
+  trước mọi `fetch`; kịch bản `runnable: false` bị từ chối. Mặc định closed-loop (VU, nhịp ngẫu nhiên có seed);
+  `--arrival-rate` là open-loop để đối chiếu (brief: phát hiện suy giảm bị che bởi thời gian chờ). `redirect: 'manual'`,
+  timeout mỗi request 30 giây.
+- Điều kiện dừng sớm (hàm thuần `evaluateStop`): lỗi (5xx, timeout, lỗi mạng) > 2% trong cửa sổ 60 giây; số request
+  đang xử lý tăng liên tục 5 phút; bất kỳ 401/403 trên route đã khai báo cho vai trò đó (sai quyền); chạm
+  `--max-requests` (ngân sách). Ghi thời điểm dừng và lý do; sau khi dừng đo thời gian phục hồi bằng smoke 60 giây.
+- Đầu ra: NDJSON mỗi request `{ t, vu, group, template, status, durationMs, bytes }` (chỉ template, không path, không
+  body) và bản tóm tắt: số tài khoản (vai trò có cookie), VU tối đa, request đồng thời tối đa, RPS hoàn thành, p50/p95/p99
+  theo template (dùng `percentile` của `measure-api.mjs`), tỷ lệ lỗi, số 429, timeout, lý do dừng, seed, SHA (`git rev-parse`
+  do người chạy truyền qua `--sha`).
+- Seam test: `fetchImpl`, `now`, `sleep`, `random` truyền vào; test không mở socket.
+
+**Mô hình chi phí** (`scripts/perf/cost-model.mjs`, hàm thuần `computeCostModel(assumptions)`; CLI `npm run perf:cost --
+--assumptions scripts/perf/cost-assumptions.json [--fixture S|M|L] [--format md|json]`). Mỗi giá trị trong file giả định
+là `{ value, unit, basis: 'assumption' | 'source' | 'measured-mock' | 'public-pricing-unverified', note }`; mọi dòng
+kết quả mang `basis` yếu nhất trong các đầu vào của nó. Quy tắc:
+- Lần gọi provider/ngày = `min(globalDaily 40, userDaily 10 × người dùng AI hoạt động, globalMinute 15 × phút cao điểm)`;
+  tháng = ngày × 30. So với hạn mức provider (OpenRouter `:free` 50/ngày, `public-pricing-unverified`): dùng > 70/85/95%
+  ⇒ `warn`/`reduce`/`shed` theo brief §9.
+- Giá chưa biết (`null`) ⇒ chi phí `UNPRICED`, **không bao giờ là 0**; tổng có dòng `UNPRICED` thì tổng cũng `UNPRICED`.
+  Model `:free` có giá 0 kiểu `public-pricing-unverified`. OCR: tắt ⇒ 0 có ghi chú; bật ⇒ trần `1 USD/ngày × 30` (source).
+- Egress Supabase: lượt dựng Dashboard không trúng cache/ngày × byte snapshot (`measured-mock`, v2 theo fixture) + các
+  route khác (byte/request giả định) + backup (`MB/đêm × 30`; test ví dụ brief 100 MB × 30 = 3 GB). Uncached và cached tính
+  **riêng**, so riêng với 5 GB mỗi loại, không cộng thành một quỹ.
+- Function invocations/tháng = request/ngày theo tỷ trọng thao tác × 30 + cron; so với hạn mức Vercel giả định (placeholder `null` ⇒ `UNVERIFIED`).
+- Đầu ra markdown có tiêu đề "Dự toán từ giả định — không phải số đo" và cột `basis`.
+
+**Mẫu tài liệu** (trong bundle này, OKF `type: Verification Record`, `status: draft`): `capacity-report.md` (môi trường,
+seed, SHA, runtime, vùng, gói compute, pool, cache, tải nền; bảng theo kịch bản × lần chạy (≥ 3 lần cho expected và peak);
+so SLO brief §8.1; forecast tháng từ `perf:cost`; mức tải cao nhất đạt lặp lại; mọi ô `BLOCKED (DEC-08)`) và
+`rollout-decision.md` (xem dưới). `index.md` của bundle liên kết hai file.
+
+**Quyết định rollout (mẫu).** Thứ tự bật cờ, mỗi bước theo dõi ít nhất một chu kỳ nghiệp vụ phù hợp trước bước sau:
+(1) `NUXT_API_PERF_SAMPLE_RATE` nhỏ (đề xuất 0,05, chờ chủ dự án); (2) `NUXT_PUBLIC_PROPERTY_SUMMARY_V2`; (3) áp migration
+snapshot v2 rồi `NUXT_DASHBOARD_SNAPSHOT_V2`; (4) `NUXT_BUILDING_FINANCE_SUMMARY`; (5) áp migration quota rồi
+`NUXT_AI_READ_PILOT` với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định); (6) `NUXT_AI_MODEL_ENABLED=true`. Công tắc tắt
+cho từng bước là cờ của bước đó; `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý. Go khi: V1–V3 PASS, V4 PASS cho migration
+của bước, V5 PASS cho BI của bước, không P0 mở, số tải và chi phí của bước không còn BLOCKED, có phê duyệt release riêng.
+No-go/quay lui ngay khi sai quyền, sai tiền, gọi model trả phí, hoặc dự toán vượt 95% hạn mức; lỗi hiệu năng ⇒ dừng mở
+rộng và đo lại baseline (brief §11). Quay lui = tắt cờ (không redeploy), giữ migration đã áp (hàm mới vô hại khi cờ tắt),
+không rollback dữ liệu bằng backup. Checklist chủ dự án gom nguyên văn mọi mục PENDING trong verification PR 02–07, mỗi mục
+dẫn về mục gốc.
+
+### Đánh đổi PR 07 được giữ lại (ghi vào rollout, không sửa)
+
+- **F-1.** Trong `streamPilotTurn` (`server/services/ai/pilot-chat.ts`), phản hồi `ok` đầu tiên của lượt ghi circuit thành công
+  và đặt lại bộ đếm lỗi; lỗi ở bước sau (sau bước tool) vẫn được ghi ở cuối lượt nhưng bộ đếm chỉ lên 1, nên provider chỉ
+  lỗi ở bước sau không bao giờ đạt ngưỡng 5 để mở circuit. Chi phí bị chặn bởi quota theo lần gọi (40/ngày, 15/phút,
+  10/người/ngày), nên hậu quả xấu nhất là tiêu hết quota ngày cho lượt thất bại. Theo dõi: tỷ lệ `ai.request` `failed` có
+  `sent > 0`; quá 20% trong một ngày (ngưỡng đề xuất, chờ chủ dự án) ⇒ tắt `NUXT_AI_MODEL_ENABLED`.
+- **M-3.** Câu occupancy toàn phạm vi trong bộ định tuyến chỉ kiểm `rooms.read`, không kiểm `dashboard.read` trước khi đọc
+  `getDashboardSummary`. Không đạt được với role hiện tại (mọi role có `rooms.read` đều có `dashboard.read`). Điều kiện mở lại:
+  bất kỳ thay đổi ma trận role nào tách hai quyền này phải sửa và thêm test trước khi merge.
+
+### Quyết định của người lập plan (chờ chủ dự án xác nhận)
+
+- Guard runner tải đòi `PERF_PRODUCTION_DB_REF` và `PERF_LOAD_DB_REF` khác nhau, cộng `NUXT_NONPROD_DB_REF` khớp. Sai (quá chặt):
+  người chạy phải đặt thêm hai biến; chi phí nhỏ. Sai theo hướng lỏng mới nguy hiểm, nên chọn chặt.
+- Runner chỉ GET; kịch bản ghi `runnable: false`. Sai: cần PR sau cho bài cuối tháng; không mất gì trong PR này.
+- Node thuần, một tiến trình, closed-loop mặc định và open-loop tùy chọn; không file k6. Sai: ở 100 VU một tiến trình Node có
+  thể tự thành nút cổ chai, khi đó báo cáo phải ghi CPU máy chạy; có thể thêm k6 sau khi chủ dự án duyệt dependency.
+- Lát AI chỉ `GET /api/ai/suggestions`. Sai: số tải AI không gồm đường LLM; đường LLM bị quota 15/phút chặn nên không phải nút tải.
+- Giá chưa biết là `UNPRICED`, không 0. Sai: báo cáo có nhiều ô chưa có giá; đúng tinh thần free-first DEC-02.
+- Hai mẫu nằm trong bundle change, không ở `docs/development/`; chuyển khi promote. Sai: dời file, chi phí nhỏ.
+- Thêm `NUXT_PUBLIC_PROPERTY_SUMMARY_V2` và `NUXT_AI_CHAT_ENABLED` vào danh sách công tắc ngoài năm cờ chủ dự án nêu.
+
+### BLOCKED và PENDING
+
+- BLOCKED (DEC-08): mọi lần chạy `perf:load run`; p50/p95/p99, RPS, điểm bão hòa, thời gian phục hồi, egress đo được; ô số của `capacity-report.md`.
+- PENDING (DEC-09): usage và hạn mức thật của Supabase, Vercel, OpenRouter; giá model; tính hợp lệ Vercel Hobby (DEC-07).
+- PENDING chủ dự án: quyết định go/no-go từng bước trong `rollout-decision.md`; các mục PENDING của PR 02–07 gom trong checklist.
+- BLOCKED (DEC-11): mọi thay đổi bố cục.
