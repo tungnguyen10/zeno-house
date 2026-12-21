@@ -35,7 +35,7 @@ const AI_TEMPLATE = '/api/ai/suggestions'
 export function validateRoutes(routes, { reweightMissing = false } = {}) {
   if (!Array.isArray(routes)) throw new Error('Refusing to run: routes must be an array')
   for (const route of routes) {
-    if (!route || !(route.group in OPERATION_MIX)) throw new Error('Refusing to run: route group is unknown')
+    if (!route || !Object.hasOwn(OPERATION_MIX, route.group)) throw new Error('Refusing to run: route group is unknown')
     if ((route.method ?? 'GET') !== 'GET') throw new Error('Refusing to run: only GET routes are allowed')
     if (typeof route.path !== 'string' || !/^\/(?!\/)/.test(route.path) || route.path.includes('\\')) {
       throw new Error('Refusing to run: route path must start with a single "/" (no absolute or protocol-relative URLs)')
@@ -43,10 +43,11 @@ export function validateRoutes(routes, { reweightMissing = false } = {}) {
     if (typeof route.template !== 'string' || /\d/.test(route.template)) {
       throw new Error('Refusing to run: route template must not contain digits')
     }
-    if (route.group === 'ai' && route.template !== AI_TEMPLATE) {
+    if (route.group === 'ai' && (route.template !== AI_TEMPLATE || new URL(route.path, 'http://x.invalid').pathname !== AI_TEMPLATE)) {
       throw new Error(`Refusing to run: the ai group only allows GET ${AI_TEMPLATE}`)
     }
   }
+  if (!routes.length) throw new Error('Refusing to run: no routes given')
   const present = new Set(routes.map(r => r.group))
   const missing = Object.keys(OPERATION_MIX).filter(g => !present.has(g))
   if (missing.length && !reweightMissing) {

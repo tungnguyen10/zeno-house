@@ -53,6 +53,13 @@ describe('validateRoutes', () => {
   it('ai group only allows suggestions', () => {
     expect(() => validateRoutes([ok('ai', '/api/ai/chat')], { reweightMissing: true })).toThrow(/suggestions/)
     expect(() => validateRoutes([ok('ai', '/api/ai/suggestions')], { reweightMissing: true })).not.toThrow()
+    expect(() => validateRoutes([{ ...ok('ai', '/api/ai/suggestions'), path: '/api/ai/chat' }], { reweightMissing: true })).toThrow(/suggestions/)
+    expect(() => validateRoutes([{ ...ok('ai', '/api/ai/suggestions'), path: '/api/ai/suggestions?x=1' }], { reweightMissing: true })).not.toThrow()
+  })
+  it('rejects unknown groups (including inherited keys) and empty route sets', () => {
+    expect(() => validateRoutes([ok('toString')], { reweightMissing: true })).toThrow(/unknown/)
+    expect(() => validateRoutes([ok('nope')], { reweightMissing: true })).toThrow(/unknown/)
+    expect(() => validateRoutes([], { reweightMissing: true })).toThrow(/no routes/)
   })
   it('missing group refuses without reweight and is listed when reweighted', () => {
     const partial = full.filter(r => r.group !== 'meter' && r.group !== 'payment')

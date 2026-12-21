@@ -31,8 +31,13 @@ describe('assertIsolatedDb', () => {
     expect(() => run({ ...good, PERF_LOAD_ALLOW: 'other.example.test' })).toThrow(/PERF_LOAD_ALLOW/)
   })
   it('refuses malformed refs', () => {
-    expect(() => run({ ...good, PERF_LOAD_DB_REF: 'short' })).toThrow(/PERF_LOAD_DB_REF/)
-    expect(() => run({ ...good, PERF_PRODUCTION_DB_REF: 'UPPERCASE-NOT-VALID!!' })).toThrow(/PERF_PRODUCTION_DB_REF/)
+    for (const bad of ['short', 'a'.repeat(19), 'a'.repeat(21), 'abcdefghij012345678!']) {
+      // Every other condition stays valid, so only the format check of the named variable can fire.
+      expect(() => run({ ...good, PERF_LOAD_DB_REF: bad, NUXT_NONPROD_DB_REF: bad }), bad)
+        .toThrow(/PERF_LOAD_DB_REF must be a 20-character project ref/)
+      expect(() => run({ ...good, PERF_PRODUCTION_DB_REF: bad }), bad)
+        .toThrow(/PERF_PRODUCTION_DB_REF must be a 20-character project ref/)
+    }
   })
   it('refuses when load ref equals production ref', () => {
     expect(() => run({ ...good, PERF_PRODUCTION_DB_REF: LOAD })).toThrow(/must differ/)
