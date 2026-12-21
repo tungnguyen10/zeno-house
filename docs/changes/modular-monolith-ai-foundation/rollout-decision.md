@@ -27,9 +27,9 @@ tắt trên Vercel, không cần redeploy.
 | 2 | `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=true` | bước 1 theo dõi xong | `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=false` |
 | 3 | `NUXT_DASHBOARD_SNAPSHOT_V2=true` | áp migration `20261221090000` (sau hoặc độc lập với R-019) | `NUXT_DASHBOARD_SNAPSHOT_V2=false` (quay về RPC v1) |
 | 4 | `NUXT_BUILDING_FINANCE_SUMMARY=true` | bước 3; quyết định `billing.read` hay `finance.read` | `NUXT_BUILDING_FINANCE_SUMMARY=false` |
-| 5 | `NUXT_AI_READ_PILOT=true` với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định) | áp migration `20261222090000` sau R-019; lên lịch hàm dọn | `NUXT_AI_READ_PILOT=false` |
+| 5 | `NUXT_AI_CHAT_ENABLED=true` **và** `NUXT_AI_READ_PILOT=true`, với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định) | `NUXT_AI_CHAT_ENABLED` mặc định tắt ở production và mọi đường pilot đều kiểm cờ này, nên `NUXT_AI_READ_PILOT=true` một mình không có tác dụng; áp migration `20261222090000` sau R-019; lên lịch hàm dọn | `NUXT_AI_READ_PILOT=false` |
 | 6 | `NUXT_AI_MODEL_ENABLED=true` | bước 5 theo dõi xong; quyết định opt-in trả phí | `NUXT_AI_MODEL_ENABLED=false` |
-| Toàn bộ | — | — | `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý |
+| Toàn bộ | — | — | `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý (cũng là công tắc quay lui của điều kiện bước 5) |
 
 `NUXT_AI_MODEL_ENABLED` hiện mặc định **tắt ở production nếu không đặt** và bật ở môi trường khác (design §13.7, M-1).
 Chủ dự án cần kiểm `.env.example` có khóa này và ghi chú hành vi mặc định (mục X-3 bên dưới); agent soạn mẫu này không đọc file `.env*`.
@@ -81,7 +81,7 @@ Hai mục này đã ghi trong [design §13.8](./design.md#138-pr-08--mm-0708-cô
 
 Gom nguyên văn mọi dòng `- [ ]` trong "Checklist cho chủ dự án" và "Câu hỏi cho chủ dự án" của PR 02, 03, 05, 07 cùng
 các mục PENDING của PR 04 ("Checklist trình duyệt…" và "Trước khi bật cờ `propertySummaryV2`") trong
-[verification](./verification.md), nhóm theo bước rollout. Mã `C-<PR>-<n>` = dòng checklist thứ n của PR đó; `Q-<PR>-<n>` =
+[verification](./verification.md), nhóm theo bước rollout. Mã `C-<PR>-<n>` (`C-04b-<n>` = nhóm "Trước khi bật cờ `propertySummaryV2`" của PR 04) = dòng checklist thứ n của PR đó; `Q-<PR>-<n>` =
 câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi quyết định). Mỗi dòng dẫn về mục gốc.
 
 #### Bước 0 — Điều kiện chung trước mọi cờ
@@ -116,11 +116,11 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 - [ ] **C-04-8** So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-9** Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-10** Ghi kết quả vào mục này và cập nhật R-021 khi bật cờ production. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
-- [ ] **C-04-1** Xác nhận trên trình duyệt ô "Phòng" và "Đang ở" khớp `total` trên tòa có phòng archived (sửa I2 của review cuối). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
-- [ ] **C-04-2** Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chạy mỗi request, kể cả khi trúng cache. Chuyển về nhánh cache-miss hoặc giới hạn tần suất trước khi bật cờ. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
-- [ ] **C-04-3** Hero loading: đã có `aria-busy` và "Đang tải"; còn cần nút thử lại cho trạng thái "Không tải được" (hiện chỉ làm mới cả trang). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
-- [ ] **C-04-4** Test phạm vi manager được gán (200 kèm occupancy) đã có; xác nhận thêm bằng phiên manager thật trên tòa QA. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
-- [ ] **C-04-5** Hoàn tất checklist trình duyệt ở trên và ghi kết quả. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [ ] **C-04b-1** Xác nhận trên trình duyệt ô "Phòng" và "Đang ở" khớp `total` trên tòa có phòng archived (sửa I2 của review cuối). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [ ] **C-04b-2** Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chạy mỗi request, kể cả khi trúng cache. Chuyển về nhánh cache-miss hoặc giới hạn tần suất trước khi bật cờ. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [ ] **C-04b-3** Hero loading: đã có `aria-busy` và "Đang tải"; còn cần nút thử lại cho trạng thái "Không tải được" (hiện chỉ làm mới cả trang). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [ ] **C-04b-4** Test phạm vi manager được gán (200 kèm occupancy) đã có; xác nhận thêm bằng phiên manager thật trên tòa QA. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [ ] **C-04b-5** Hoàn tất checklist trình duyệt ở trên và ghi kết quả. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
 
 #### Bước 3 — migration snapshot v2 và `NUXT_DASHBOARD_SNAPSHOT_V2`
 
@@ -151,6 +151,7 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 - [ ] **Q-07-3** Có xác nhận model Google nào là miễn phí để dùng trong pilot không? ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-2))
 - [ ] **C-07-4** BI-08: đặt `NUXT_AI_MODEL_ENABLED=false`, rồi `NUXT_AI_GLOBAL_DAILY_LIMIT=1`; câu xác định vẫn trả lời, câu cần LLM nhận câu dự phòng; Dashboard, phòng, báo cáo không bị ảnh hưởng. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-3))
 - [ ] **C-07-6** Đối chiếu số dòng `ai_provider_calls` trong ngày với số request OpenRouter ghi nhận (BLOCKED DEC-08 đến khi có môi trường). ([nguồn](./verification.md#checklist-cho-chủ-dự-án-3))
+
 #### Bổ sung từ các mục khác của verification (không nằm trong số đếm nguồn)
 
 Các mục này có trong tài liệu nhưng không phải dòng `- [ ]` của mục nguồn; thêm để không bỏ sót.
