@@ -1441,13 +1441,13 @@ Nghiệm thu: công cụ và mẫu có test không mạng; mọi số đo thật
 - `validateRoutes(routes, { reweightMissing }): { routes, mix, reweighted: string[] }` — route `{ group, role, template, path, method? }`; từ chối `method` ≠ GET, `path` không bắt đầu bằng một `/`, `template` có chữ số, nhóm `ai` có template khác `/api/ai/suggestions`, nhóm không có route khi `reweightMissing` sai.
 - `vusAt(scenario, tSec): number` (nội suy tuyến tính, làm tròn lên).
 
-- [ ] **Step 1: Viết test thất bại.**
+- [x] **Step 1: Viết test thất bại.**
   - `perf-guard.test.ts`: `denies supabase.co, vercel.app, site url host and MEASURE_DENY_HOSTS`; `requires --allow-host for non-local hosts`; `assertIsolatedDb refuses when PERF_LOAD_ALLOW is missing or differs from the host`; `refuses malformed refs`; `refuses when load ref equals production ref`; `refuses when NUXT_NONPROD_DB_REF differs from PERF_LOAD_DB_REF`; `refuses today's setup where NUXT_NONPROD_DB_REF is the production ref`; `passes only when all four conditions hold`; `error messages never contain ref values` (kiểm `message` không chứa chuỗi ref thử).
   - `perf-load-scenarios.test.ts`: `matches brief §8.3` (smoke 5 VU 300 s; normal 15/900; expected 30/1800; peak 50/900; burst 10→50 trong 300 s; soak 20/7200; stress 50→100 ≤ 600 s); `month_end is not runnable and says why`; `operation mix sums to 100`; `vusAt interpolates burst` (`vusAt(burst, 150) === 30`); `rejects POST, absolute paths, digits in templates`; `ai group only allows suggestions`; `missing group refuses without reweight and is listed when reweighted` (mix tổng vẫn 100).
-- [ ] **Step 2:** Chạy `npx vitest run tests/scripts/perf-guard.test.ts tests/scripts/perf-load-scenarios.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
-- [ ] **Step 3:** Cài đặt; chuyển phần host của `assertRunAllowed` sang `assertTargetAllowed`, `assertRunAllowed` gọi nó rồi kiểm route như cũ.
-- [ ] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/scripts/perf-measure-api.test.ts`. Kết quả mong đợi: PASS (18 test cũ không sửa).
-- [ ] **Step 5:** Commit với message `feat(perf): shared isolated-target guard and brief §8.3 load scenarios`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-guard.test.ts tests/scripts/perf-load-scenarios.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt; chuyển phần host của `assertRunAllowed` sang `assertTargetAllowed`, `assertRunAllowed` gọi nó rồi kiểm route như cũ.
+- [x] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/scripts/perf-measure-api.test.ts`. Kết quả mong đợi: PASS (18 test cũ không sửa).
+- [x] **Step 5:** Commit với message `feat(perf): shared isolated-target guard and brief §8.3 load scenarios`.
 
 ### Task 46: Runner tải có chặn, chế độ `plan` và điều kiện dừng
 
