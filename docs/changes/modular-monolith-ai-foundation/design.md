@@ -913,9 +913,8 @@ dẫn về mục gốc.
   lỗi ở bước sau không bao giờ đạt ngưỡng 5 để mở circuit. Chi phí bị chặn bởi quota theo lần gọi (40/ngày, 15/phút,
   10/người/ngày), nên hậu quả xấu nhất là tiêu hết quota ngày cho lượt thất bại. Theo dõi: tỷ lệ `ai.request` `failed` có
   `sent > 0`; quá 20% trong một ngày (ngưỡng đề xuất, chờ chủ dự án) ⇒ tắt `NUXT_AI_MODEL_ENABLED`.
-- **M-3.** Câu occupancy toàn phạm vi trong bộ định tuyến chỉ kiểm `rooms.read`, không kiểm `dashboard.read` trước khi đọc
-  `getDashboardSummary`. Không đạt được với role hiện tại (mọi role có `rooms.read` đều có `dashboard.read`). Điều kiện mở lại:
-  bất kỳ thay đổi ma trận role nào tách hai quyền này phải sửa và thêm test trước khi merge.
+- **M-3 (đã sửa 23/12/2026, sau PR 08).** Trước đó câu occupancy toàn phạm vi chỉ kiểm `rooms.read` trước khi đọc
+  `getDashboardSummary`. Nay kiểm thêm `dashboard.read`, có test; không role hiện tại nào đổi hành vi.
 
 ### Quyết định của người lập plan (chờ chủ dự án xác nhận)
 

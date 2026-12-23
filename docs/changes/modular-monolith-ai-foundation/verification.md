@@ -127,8 +127,8 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 ### Trước khi bật cờ `propertySummaryV2`
 
 - [ ] Xác nhận trên trình duyệt ô "Phòng" và "Đang ở" khớp `total` trên tòa có phòng archived (sửa I2 của review cuối).
-- [ ] Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chạy mỗi request, kể cả khi trúng cache. Chuyển về nhánh cache-miss hoặc giới hạn tần suất trước khi bật cờ.
-- [ ] Hero loading: đã có `aria-busy` và "Đang tải"; còn cần nút thử lại cho trạng thái "Không tải được" (hiện chỉ làm mới cả trang).
+- [x] Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chỉ ghi một lần cho mỗi bản cache (20 giây), không lặp lại khi trúng cache (sửa 23/12/2026, có test).
+- [x] Hero: trạng thái "Không tải được" có nút "Thử lại", chỉ tải lại số của ô này và giữ focus bàn phím (sửa 23/12/2026, có test component; chưa xem trên trình duyệt, kiểm cùng C-04-4).
 - [ ] Test phạm vi manager được gán (200 kèm occupancy) đã có; xác nhận thêm bằng phiên manager thật trên tòa QA.
 - [ ] Hoàn tất checklist trình duyệt ở trên và ghi kết quả.
 
@@ -476,8 +476,9 @@ I4 (bỏ dấu chấm cuối hostname trước kiểm deny/allow), minor M1–M5
 | Mô hình chi phí | PASS (test) | `tests/scripts/perf-cost-model.test.ts`: 19 test (thêm: tỷ lệ thao tác phải cộng đủ 100; nhóm byte không có trong tỷ lệ thao tác bị từ chối và nêu tên khóa). Giá chưa biết ⇒ `UNPRICED`, không bao giờ là 0; egress được cached không bị cộng khi chưa có số thật (UNVERIFIED, cần usage Supabase, DEC-09); mọi số mang nhãn nguồn |
 | Dự toán fixture M | Từ giả định, không phải số đo | Egress không cache 62,4 GB/tháng (1248% của 5 GB, shed) dưới giả định giữ chỗ 20.000 request/ngày; egress cached UNVERIFIED |
 | Mẫu báo cáo năng lực | Có, số BLOCKED | [capacity-report.md](./capacity-report.md) |
-| Mẫu quyết định rollout | Có, NO-GO hiện tại | [rollout-decision.md](./rollout-decision.md): 52 mục checklist cho chủ dự án gom từ PR 02–08 và X-1..7; bước 5 cần `NUXT_AI_CHAT_ENABLED=true` cùng `NUXT_AI_READ_PILOT=true` trong cùng một deploy, công tắc tắt là `NUXT_AI_CHAT_ENABLED=false` (tắt riêng pilot mở đường LLM cũ); đổi cờ trên Vercel cần redeploy |
-| F-1, M-3 | Đánh đổi PR 07 được giữ lại | Không sửa trong PR 08; điều kiện mở lại ở [rollout-decision mục (d)](./rollout-decision.md) (mục X-4) |
+| Mẫu quyết định rollout | Có, NO-GO hiện tại | [rollout-decision.md](./rollout-decision.md): 50 mục checklist còn mở cho chủ dự án gom từ PR 02–08 và X-1..7; bước 5 cần `NUXT_AI_CHAT_ENABLED=true` cùng `NUXT_AI_READ_PILOT=true` trong cùng một deploy, công tắc tắt là `NUXT_AI_CHAT_ENABLED=false` (tắt riêng pilot mở đường LLM cũ); đổi cờ trên Vercel cần redeploy |
+| F-1 | Đánh đổi PR 07 được giữ lại | Không sửa trong PR 08; điều kiện mở lại ở [rollout-decision mục (d)](./rollout-decision.md) (mục X-4) |
+| M-3 | Đã sửa 23/12/2026 | Câu occupancy toàn phạm vi và gợi ý phòng ngoài màn hình tòa đòi thêm `dashboard.read`; test ở `tests/server/ai/read/router.test.ts`, `tests/server/ai/suggestions.test.ts` |
 
 ### Giới hạn đã biết của công cụ tải
 

@@ -124,7 +124,7 @@ describe('Dashboard occupancy with propertySummaryV2', () => {
     expect(summary.occupancy?.total).toBe(dashboardRooms.total)
   })
 
-  it('warns once per request about unknown statuses without building ids or names', async () => {
+  it('warns once about unknown statuses without building ids or names', async () => {
     setFlag(true)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     rpc.mockResolvedValue({
@@ -146,5 +146,31 @@ describe('Dashboard occupancy with propertySummaryV2', () => {
     expect(JSON.stringify(calls[0])).not.toContain('Vĩnh Tân')
     // Unknown statuses count toward total (as `other`) but not the three named buckets.
     expect(breakdownOf(data, VINH_TAN)).toEqual({ total: 17, occupied: 14, available: 1, maintenance: 1 })
+  })
+
+  it('does not repeat the unknown status warning on cache hits, and still warns when the flag turns on later', async () => {
+    setFlag(false)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const unknownWarnings = () => warn.mock.calls.filter(call => call[0] === '[property] UNKNOWN_ROOM_STATUS').length
+    rpc.mockResolvedValue({
+      data: snapshot([...vinhTanRooms, { id: 'w1', building_id: VINH_TAN, status: 'weird' }]),
+      error: null,
+    })
+    const { clearDashboardSummaryCache } = await import('../../../server/services/dashboard')
+    const DashboardService = await loadDashboard()
+    await DashboardService.getSummary(makeEvent(), owner, real)
+    expect(unknownWarnings()).toBe(0)
+
+    setFlag(true)
+    await DashboardService.getSummary(makeEvent(), owner, real)
+    await DashboardService.getSummary(makeEvent(), owner, real)
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(unknownWarnings()).toBe(1)
+
+    // A fresh load is a new cache entry, so a problem that persists is reported again.
+    clearDashboardSummaryCache()
+    await DashboardService.getSummary(makeEvent(), owner, real)
+    expect(rpc).toHaveBeenCalledTimes(2)
+    expect(unknownWarnings()).toBe(2)
   })
 })

@@ -151,6 +151,8 @@ async function answerOccupancy(state: RouteState): Promise<AiReadAnswer> {
     })
   }
 
+  // The whole-scope number comes from the Dashboard; one building needs only rooms.read.
+  if (!can(user, 'dashboard.read')) return refuse(user, 'occupancy', DENIED.dashboard!, dataScope)
   const { data, meta } = await dashboardSummary(state)
   const rooms = data.rooms
   return makeAnswer({

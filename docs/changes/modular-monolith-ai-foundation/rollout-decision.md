@@ -87,12 +87,11 @@ gọi model trả phí, hoặc dự toán vượt 95% hạn mức.
   ngày cho các lượt thất bại. **Tín hiệu theo dõi:** tỷ lệ `ai.request` `failed` có `sent > 0`; quá 20% trong một ngày
   (ngưỡng đề xuất, chờ chủ dự án) ⇒ tắt `NUXT_AI_MODEL_ENABLED`. **Điều kiện mở lại:** trước khi bật bước 6 cho nhóm rộng
   hơn, hoặc khi tín hiệu vượt ngưỡng.
-- **M-3 — `dashboard.read` không được kiểm trước câu occupancy toàn phạm vi.** Bộ định tuyến chỉ kiểm `rooms.read` trước khi
-  đọc `getDashboardSummary` và trước gợi ý phòng. Hiện không đạt được: mọi role có `rooms.read` đều có `dashboard.read`.
-  **Điều kiện mở lại:** bất kỳ thay đổi ma trận role nào tách hai quyền này phải sửa kiểm tra và thêm test trước khi merge.
-  **Tín hiệu theo dõi:** diff của `server/utils/permissions.ts`/`roles.ts` trong review.
+- **M-3 — đã sửa 23/12/2026.** Câu occupancy toàn phạm vi nay từ chối khi người hỏi thiếu `dashboard.read`; câu hỏi về một tòa
+  vẫn chỉ cần `rooms.read`. Gợi ý "Còn bao nhiêu phòng trống?" ngoài màn hình tòa cũng đòi `dashboard.read`. Không role hiện
+  tại nào đổi hành vi.
 
-Hai mục này đã ghi trong [design §13.8](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout).
+Hai mục này cũng được ghi trong [design §13.8](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout).
 
 ## (e) Checklist cho chủ dự án
 
@@ -139,8 +138,8 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 - [ ] **C-04-9** Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-10** Ghi kết quả vào mục này và cập nhật R-021 khi bật cờ production. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04b-1** Xác nhận trên trình duyệt ô "Phòng" và "Đang ở" khớp `total` trên tòa có phòng archived (sửa I2 của review cuối). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
-- [ ] **C-04b-2** Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chạy mỗi request, kể cả khi trúng cache. Chuyển về nhánh cache-miss hoặc giới hạn tần suất trước khi bật cờ. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
-- [ ] **C-04b-3** Hero loading: đã có `aria-busy` và "Đang tải"; còn cần nút thử lại cho trạng thái "Không tải được" (hiện chỉ làm mới cả trang). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [x] **C-04b-2** Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chỉ ghi một lần cho mỗi bản cache (20 giây), không lặp lại khi trúng cache (sửa 23/12/2026, có test). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
+- [x] **C-04b-3** Hero: trạng thái "Không tải được" có nút "Thử lại", chỉ tải lại số của ô này và giữ focus bàn phím (sửa 23/12/2026, có test component; chưa xem trên trình duyệt, kiểm cùng C-04-4). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
 - [ ] **C-04b-4** Test phạm vi manager được gán (200 kèm occupancy) đã có; xác nhận thêm bằng phiên manager thật trên tòa QA. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
 - [ ] **C-04b-5** Hoàn tất checklist trình duyệt ở trên và ghi kết quả. ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
 
@@ -181,7 +180,7 @@ Các mục này có trong tài liệu nhưng không phải dòng `- [ ]` của m
 - [ ] **X-1** Thời hạn signed URL (MM-G18, DEC-10): `SIGNED_URL_TTL` có trần 600 giây, ảnh giấy tờ tùy thân 300 giây; URL đã cấp vẫn dùng được tới hết hạn sau khi thu hồi quyền. Khoảng trễ này là đề xuất, chờ Security xác nhận (DEC-10). ([nguồn](./verification.md#kết-quả-theo-gap), dòng MM-G18; quy tắc ở [design](./design.md))
 - [ ] **X-2** Hàng có mốc thời gian ở tương lai trong `ai_provider_calls` sẽ chặn quota theo phút: ghi chú rollout của migration `20261222090000_ai_provider_call_quota.sql`; kiểm bảng trước khi bật bước 5 và khi dọn. ([nguồn](./verification.md#kết-quả-theo-mục-2), dòng migration quota)
 - [ ] **X-3** (F-2) Kiểm `.env.example` có `NUXT_AI_MODEL_ENABLED` và ghi chú: công tắc model nay mặc định **tắt ở production** nếu không đặt, bật ở môi trường khác. Đặt `NUXT_AI_MODEL_ENABLED=true` chỉ ở bước 6 (và ở môi trường thử khi kiểm BI). Agent không đọc file `.env*` nên chưa xác nhận. ([nguồn](./verification.md#kết-quả-theo-mục-2), dòng `NUXT_AI_MODEL_ENABLED` mặc định)
-- [ ] **X-4** Rủi ro chấp nhận có điều kiện F-1 và M-3 ở mục (d): xác nhận ngưỡng 20% và điều kiện mở lại. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
+- [ ] **X-4** Rủi ro chấp nhận có điều kiện F-1 ở mục (d) (M-3 đã sửa 23/12/2026): xác nhận ngưỡng 20% và điều kiện mở lại. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
 - [ ] **X-5** Duyệt cách chạm guard của runner tải: `PERF_PRODUCTION_DB_REF` và `PERF_LOAD_DB_REF` khác nhau, cộng `NUXT_NONPROD_DB_REF` khớp; nếu runner có `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` thì ref trong URL phải là `PERF_LOAD_DB_REF`; chỉ GET; Node thuần, không k6; giá chưa biết là `UNPRICED`. **Guard là xác nhận của người chạy, không phải phát hiện:** nó chỉ so các giá trị người chạy đặt trong môi trường của runner và không thấy app đích thật sự dùng DB nào. App đích phải tự được khởi động với DB tách biệt. Danh sách quyết định của người lập plan ở design §13.8. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
 - [ ] **X-6** Công tắc tắt bước 5 là `NUXT_AI_CHAT_ENABLED=false`; `NUXT_AI_CHAT_ENABLED` và `NUXT_AI_READ_PILOT` lên cùng một deploy; không tắt `NUXT_AI_READ_PILOT` khi chat còn bật. Quyết định có sửa đường LLM cũ trong `server/services/ai/chat.ts` (không xét `NUXT_AI_MODEL_ENABLED`, không qua quota theo lần gọi của PR 07, route chỉ `requireAuth`) để nó tôn trọng công tắc model hoặc từ chối ở production khi pilot tắt (việc ngoài PR 08). ([nguồn](#a-thứ-tự-bật-cờ-và-công-tắc-tắt))
 - [ ] **X-7** Mọi lần đổi cờ trên Vercel cần redeploy; ghi thời gian một lần redeploy bản hiện tại để biết thời gian quay lui thật. ([nguồn](#a-thứ-tự-bật-cờ-và-công-tắc-tắt))
@@ -190,10 +189,10 @@ Các mục này có trong tài liệu nhưng không phải dòng `- [ ]` của m
 
 | Phép đếm | Số |
 |---|---:|
-| Dòng `- [ ]` trong các mục nguồn của `verification.md` ("Checklist cho chủ dự án" PR 02, 03, 05, 07, 08; "Checklist trình duyệt…" và "Trước khi bật cờ `propertySummaryV2`" của PR 04) | 43 |
+| Dòng `- [ ]` trong các mục nguồn của `verification.md` ("Checklist cho chủ dự án" PR 02, 03, 05, 07, 08; "Checklist trình duyệt…" và "Trước khi bật cờ `propertySummaryV2`" của PR 04) | 41 |
 | Dòng gạch đầu dòng trong "Câu hỏi cho chủ dự án" (PR 03: 2, PR 05: 2, PR 07: 3, PR 08: 2) | 9 |
-| **Tổng nguồn** | 52 |
-| Dòng gom `C-…` và `Q-…` trong file này | 52 |
+| **Tổng nguồn** | 50 |
+| Dòng gom `C-…` và `Q-…` trong file này còn mở | 50 |
 | Dòng bổ sung `X-…` (không thuộc số đếm nguồn) | 7 |
 
 Lệnh kiểm (chạy ở thư mục bundle):
@@ -205,9 +204,9 @@ grep -c '^- \[ \] \*\*[CQ]-' rollout-decision.md
 ```
 
 Không có mục nào bị gộp: mỗi dòng nguồn có đúng một dòng gom. PR 02 không có mục "Câu hỏi cho chủ dự án"; mục "Mục chấp
-nhận rủi ro" của PR 02 (rủi ro 15 giây) được phủ bởi C-02-7. Lệnh `grep -c '^- \[ \]'` trên toàn `verification.md` ra 43:
+nhận rủi ro" của PR 02 (rủi ro 15 giây) được phủ bởi C-02-7. Lệnh `grep -c '^- \[ \]'` trên toàn `verification.md` ra 41:
 mọi dòng `- [ ]` của `verification.md` đều nằm trong các mục nguồn, khớp phần `- [ ]` của số nguồn. Q-08-1 và C-08-3 trỏ
 về chính file này; vẫn gom để giữ quy tắc một dòng nguồn một dòng gom.
 
-Kết quả chạy ngày 21/12/2026 (sau bản sửa review cuối PR 08), theo thứ tự ba lệnh trên: `43`, `9`, `52`;
-`grep -c '^- \[ \]' verification.md` ra `43`; `grep -c '^- \[ \] \*\*X-' rollout-decision.md` ra `7`.
+Kết quả chạy ngày 23/12/2026 (sau khi C-04b-2 và C-04b-3 được sửa và đánh dấu xong), theo thứ tự ba lệnh trên: `41`, `9`, `50`;
+`grep -c '^- \[ \]' verification.md` ra `41`; `grep -c '^- \[ \] \*\*X-' rollout-decision.md` ra `7`.
