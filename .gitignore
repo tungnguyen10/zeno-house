@@ -44,3 +44,6 @@ typecheck_output.txt
 tests/e2e/.auth/
 test-results/
 playwright-report/
+
+# graphify output
+graphify-out/
