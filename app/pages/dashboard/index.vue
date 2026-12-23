@@ -2,7 +2,7 @@
 import { buildingOptionLabel } from '~/utils/building-label'
 
 import { useIntervalFn } from '@vueuse/core'
-import { formatTimeHHmm } from '~/utils/format/time'
+import { formatTimeAndDateVi, formatTimeHHmm } from '~/utils/format/time'
 import { formatRelativeTime } from '~/utils/format/relative-time'
 import type {
   BillingTrendEntry,
@@ -68,8 +68,19 @@ const absoluteLabel = computed(() =>
   meta.value?.generatedAt ? formatTimeHHmm(meta.value.generatedAt) : '',
 )
 
+// Approved layout (design §13.6); off keeps the current layout and makes no receivables request.
+const intelligenceUi = useRuntimeConfig().public.buildingIntelligenceUi === true
+const {
+  overview: receivables,
+  state: receivablesState,
+  refresh: refreshReceivables,
+} = useReceivables(
+  () => `/api/dashboard/receivables?data_scope=${dataScope.value}`,
+  intelligenceUi && useAuthStore().can('billing.read'),
+)
+
 async function handleRefresh() {
-  await refresh()
+  await Promise.all([refresh(), refreshReceivables()])
   tick.value = Date.now()
 }
 
@@ -82,6 +93,25 @@ const buildingFilterOptions = computed(() => {
     { value: ALL_BUILDINGS, label: `Tất cả tòa nhà (${buildings.length})` },
     ...buildings.map(b => ({ value: b.id, label: buildingOptionLabel(b) })),
   ]
+})
+
+const CHIP_LIMIT = 5
+const showBuildingFilter = computed(() => intelligenceUi && (summary.value?.buildingBreakdown.length ?? 0) > 1)
+const showChips = computed(() => (summary.value?.buildingBreakdown.length ?? 0) <= CHIP_LIMIT)
+const chipOptions = computed(() => buildingFilterOptions.value.map(option =>
+  option.value === ALL_BUILDINGS ? { ...option, label: 'Tất cả tòa' } : option))
+// One building at a time: a tap on another chip replaces the choice, a tap on the active one clears it.
+const chipSelection = computed({
+  get: () => [selectedBuildingId.value],
+  set: (values: string[]) => {
+    selectedBuildingId.value = values.find(value => value !== selectedBuildingId.value) ?? ALL_BUILDINGS
+  },
+})
+const headerDescription = computed(() => {
+  if (!intelligenceUi || !summary.value) return 'Tổng quan vận hành nhà cho thuê'
+  const count = `${summary.value.buildingBreakdown.length} tòa trong phạm vi của bạn`
+  const asOf = formatTimeAndDateVi(meta.value?.generatedAt)
+  return asOf ? `${count} · Số liệu lúc ${asOf}` : count
 })
 
 watchEffect(() => {
@@ -171,7 +201,7 @@ const previousCollectionRate = computed<number | null>(() => {
 <template>
   <AppPullToRefresh :on-refresh="handleRefresh">
     <div class="space-y-3 sm:space-y-4 lg:space-y-6">
-      <UiPageHeader title="Dashboard" description="Tổng quan vận hành nhà cho thuê">
+      <UiPageHeader title="Dashboard" :description="headerDescription">
       <div ref="titleSentinel" aria-hidden="true" />
       <p v-if="scopeBadgeLabel" class="mt-1.5">
         <UiBadge variant="warning">{{ scopeBadgeLabel }}</UiBadge>
@@ -221,6 +251,29 @@ const previousCollectionRate = computed<number | null>(() => {
     </UiAlert>
 
     <template v-else>
+      <template v-if="intelligenceUi">
+        <template v-if="showBuildingFilter">
+          <UiFilterChips v-if="showChips" v-model="chipSelection" :options="chipOptions" aria-label="Lọc theo tòa nhà" />
+          <UiSelect
+            v-else
+            v-model="selectedBuildingId"
+            :options="buildingFilterOptions"
+            density="compact"
+            aria-label="Lọc theo tòa nhà"
+            class="w-full sm:w-56"
+          />
+        </template>
+        <DashboardIntelligence
+          :summary="isLoading ? null : summary"
+          :overview="receivables"
+          :receivables-state="receivablesState"
+          :building-id="selectedBuildingId === ALL_BUILDINGS ? null : selectedBuildingId"
+          :qa-buildings-available="qaBuildingsAvailable"
+          @retry-receivables="refreshReceivables"
+        />
+      </template>
+
+      <template v-else>
       <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
         <UiSurfacePanel
           data-dashboard-card="collection"
@@ -292,11 +345,13 @@ const previousCollectionRate = computed<number | null>(() => {
         </UiSurfacePanel>
       </div>
 
+      </template>
+
       <UiSurfacePanel as="section" data-dashboard-section="revenue">
         <header class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 class="text-sm font-semibold text-ui-primary">Doanh thu năm {{ trendYear }}</h2>
           <UiSelect
-            v-if="summary && summary.buildingBreakdown.length > 1"
+            v-if="!intelligenceUi && summary && summary.buildingBreakdown.length > 1"
             v-model="selectedBuildingId"
             :options="buildingFilterOptions"
             density="compact"

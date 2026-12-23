@@ -123,6 +123,9 @@ export default defineNuxtConfig({
       billingAutoIssueEnabled: process.env.NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED === "true", // NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED
       // Feature flag: Dashboard and Building Detail read occupancy from the Property facade. Default off.
       propertySummaryV2: process.env.NUXT_PUBLIC_PROPERTY_SUMMARY_V2 === "true", // NUXT_PUBLIC_PROPERTY_SUMMARY_V2
+      // Feature flag: approved Dashboard and Building Detail layout (receivables first, rooms by floor). Default off;
+      // turn on after propertySummaryV2 and buildingFinanceSummary.
+      buildingIntelligenceUi: process.env.NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI === "true", // NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI
       invoiceEmailEnabled: process.env.NUXT_PUBLIC_INVOICE_EMAIL_ENABLED === "true", // NUXT_PUBLIC_INVOICE_EMAIL_ENABLED
       vapidPublicKey: process.env.NUXT_PUBLIC_VAPID_PUBLIC_KEY || "", // NUXT_PUBLIC_VAPID_PUBLIC_KEY; empty → device push shows "not configured", inbox still works
     },

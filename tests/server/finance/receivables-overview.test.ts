@@ -4,6 +4,7 @@ import type { AuthUser } from '~/types/auth'
 import { can as realCan, requireCapability as realRequireCapability } from '../../../server/utils/permissions'
 import { biFinanceFixture, BI_AS_OF_INSTANT, BI_FINANCE_EXPECTED, toInvoiceBrowseRows } from '../../__fixtures__/property/finance'
 import { propertyFixture } from '../../__fixtures__/property/buildings'
+import { biReceivablesOverview } from '../../helpers/receivables-overview'
 import { createFakeSupabase, type FakeSupabase } from '../performance/fake-supabase'
 import { applyPostgrestOps } from '../performance/postgrest-eval'
 
@@ -94,6 +95,15 @@ describe('getReceivablesOverview', () => {
     ])
     expect(result.items.find(i => i.roomNumber === '102')).toMatchObject({ partial: true, period: '2026-12', dueDate: '2026-12-25' })
     expect(JSON.stringify(result)).not.toMatch(/tenant|Người thuê/i)
+  })
+
+  it('answers what the UI tests assume', async () => {
+    const result = (await overview(owner, { buildingIds: IDS }))!
+    const withoutSlugs = (o: typeof result) => o.items.map(i => ({ ...i, building: { id: i.building.id, name: i.building.name } }))
+    const expected = biReceivablesOverview()
+    expect(withoutSlugs(result)).toEqual(withoutSlugs(expected))
+    expect({ ...result, items: [] , buildings: [] }).toEqual({ ...expected, items: [], buildings: [] })
+    expect(result.buildings).toEqual(expect.arrayContaining(expected.buildings))
   })
 
   it('keeps an invoice inside its grace days out of the overdue group', async () => {

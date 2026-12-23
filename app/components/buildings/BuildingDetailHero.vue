@@ -10,6 +10,8 @@ const props = withDefaults(defineProps<{
   occupancy?: Occupancy | null
   occupancyState?: OccupancyState
   activeServices?: number
+  /** Hide the three figures when the screen shows its own metrics. */
+  hideMetrics?: boolean
 }>(), {
   occupancy: null,
   occupancyState: 'legacy',
@@ -59,7 +61,7 @@ const occupancyGap = computed(() => {
       <p v-if="building.description" class="mt-1.5 text-sm text-ui-muted">{{ building.description }}</p>
     </div>
 
-    <dl class="mt-4 grid grid-cols-1 divide-y divide-ui-border overflow-hidden rounded-lg border border-ui-border bg-ui-deep/30 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+    <dl v-if="!hideMetrics" class="mt-4 grid grid-cols-1 divide-y divide-ui-border overflow-hidden rounded-lg border border-ui-border bg-ui-deep/30 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       <div class="px-4 py-2.5" data-test="hero-rooms">
         <dt class="flex items-center gap-1.5 text-xs text-ui-muted">
           <IconDoor class="h-3.5 w-3.5" aria-hidden="true" />
