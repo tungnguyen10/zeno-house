@@ -139,7 +139,7 @@ Wave 1 execution detail (S2, S3, S7, P03-1, P03-2, P04-1): [wave-1-plan.md](./wa
 - [ ] P09-1 dec: Bank reconciliation — provider, credentials, matching policy (no integration exists; external dependency).
 - [ ] P09-2 dec+impl: Payment and expiry reminders — cadence, recipients, dedupe, kill switch; reuses the notification queue.
 - [ ] P09-3 ver: Confirm actual scheduler configuration (`vercel.json` declares no crons; Supabase Cron per docs).
-- [ ] P09-4 ver: Performance baseline (P95, payload, query count) on fictional data; no load test on production.
+- [ ] P09-4 ver: Performance baseline (P95, payload, query count) on fictional data; no load test on production. Tooling from MM-03 (`npm run perf:measure`, route-template telemetry, query budgets, Playwright timing spec) is in the repo; real P95/RPS/egress numbers stay BLOCKED (DEC-08) until an isolated environment exists — see [baseline §10](../modular-monolith-ai-foundation/baseline.md).
 
 ### Phase 10 — Production Acceptance
 

@@ -417,18 +417,18 @@ cập nhật tại task gốc.
 | MM-G06 | mới | PR 07 (MM-05A) | Mở; tool đang import sâu billing, utilities, property, finance (§1) |
 | MM-G07 | mới | PR 07 | Mở; source chỉ có quota ngày và theo người dùng (§6) |
 | MM-G08 | P02-4 (R-012) | V2 P02-4 | Mở; OCR tắt mặc định |
-| MM-G09 | P09-4 (R-014) | V2 P09-4 | Mở |
+| MM-G09 | P09-4 (R-014) | V2 P09-4 | Một phần: công cụ và telemetry (PR 03); số thật BLOCKED (§10) |
 | MM-G10 | mới, liên quan P09-3 | PR 08 | Mở |
 | MM-G11 | ⊃ P07-2 (R-011) | V2 P07-2 | Một phần: A→B→A và thu hồi roommate có bằng chứng Playwright 19/12/2026; thiết bị thật còn mở; PR 02 thêm xóa dữ liệu riêng khi logout và đổi người dùng, có test |
 | MM-G12 | mới (DEC-07) | Chủ sản phẩm | Mở |
 | MM-G13 | R-015 | V2 Phase 00 | Mở |
-| MM-G14 | liên quan P09-4 | PR 03, PR 05 | Mở; phần ngân sách query theo số phòng/tòa là mới |
+| MM-G14 | liên quan P09-4 | PR 03, PR 05 | Một phần: budget có test (PR 03); so trên DB thật BLOCKED |
 | MM-G15 | R-013 | Đã đóng (S6, P10-3 restore drill 18/12/2026) | Đóng |
 | MM-G16 | mới | Bundle `offsite-backup` | Một phần: manifest v2 và digest có test (PR 02); backup và drill thật PENDING sau merge |
-| MM-G17 | mới | PR 08 | Mở |
+| MM-G17 | mới | PR 08 | Một phần: phương pháp (PR 03, §10); số PR 08 |
 | MM-G18 | liên quan P10-3 | V2 P10-3; phần Storage và quyền tải file là mới | Một phần: ma trận tải file và `SIGNED_URL_TTL` có test (PR 02); khôi phục Storage đầu cuối BLOCKED (DEC-08) |
 | MM-G19 | R-021 | V2 W5b-4; đóng bằng test parity ở PR 04 | Mở |
-| MM-G20 | mới | PR 05 | Mở |
+| MM-G20 | mới | PR 05 | Đặc tả D1–D4 (PR 03); sửa PR 05 |
 | MM-G21 | R-022 | V2 W5b-4 | Mở |
 | MM-G22 | liên quan R-009, P06-1 | PR 07; phần AI là mới | Mở; ba cách lấy phạm vi khác nhau (§2.2, §2.3) |
 | MM-G23 | mới | PR 07 | Mở; `server/repositories/ai/buildings.ts:43` |
@@ -474,3 +474,24 @@ Bảng gán tạm ở §3.7: `building_invoice_email_settings`, `building_invoic
 | 10 | `GET /api/rooms?building_id=` ngoài phạm vi trả danh sách rỗng, còn `GET /api/buildings/[id]` trả 404 (Review Focus 4 cho endpoint summary) | Người triển khai PR 04 |
 | 11 | Danh sách 72 bảng lấy từ `app/types/database.types.ts`, có thể lệch schema cloud hiện tại | DB maintainer (`PENDING`) |
 | 12 | Owner của các bảng checkout chứa tiền (`contract_checkout_refunds`, `contract_checkout_sources`, `contract_checkout_statements`): leasing theo `modules.mjs`, có thể là finance | Chủ dự án (DEC-05) |
+
+## 10. Baseline hiệu năng (MM-03)
+
+Nguồn: PR 03 (`feat/mm-03-fixtures-telemetry`). Số round-trip lấy từ test mock (V3), không phải DB thật. Mọi cột
+thời gian và egress là `BLOCKED (DEC-08)`: chưa có DB và runtime tách biệt, và brief cấm chạy đo trên DB dùng chung.
+Không có số nào dưới đây là số production.
+
+| Route | p50 | p95 | p99 | cold | round-trip (`QUERY_BUDGET`) | bytes | egress |
+|---|---|---|---|---|---|---|---|
+| Dashboard `GET /api/dashboard/summary` | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | 4 | BLOCKED (DEC-08); snapshot RPC mock ở dưới | BLOCKED (DEC-08) |
+| Building Detail `GET /api/buildings/:id` | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | 3 | BLOCKED (DEC-08) | BLOCKED (DEC-08) |
+| Building Detail `GET /api/buildings/:id/summary` | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | 4 | BLOCKED (DEC-08) | BLOCKED (DEC-08) |
+| Building Detail `GET /api/rooms?building_id=` | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | 5 | BLOCKED (DEC-08) | BLOCKED (DEC-08) |
+| Danh sách công nợ `GET /api/invoices?status=overdue` | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | BLOCKED (DEC-08) | 3 | BLOCKED (DEC-08) | BLOCKED (DEC-08) |
+
+- Round-trip giống nhau ở BI, S, M, L (không có N+1; `tests/server/performance/budgets.ts`, ratchet chỉ giảm). Đếm theo đường mã trên fake Supabase không lọc, nên không phản ánh khối lượng dữ liệu thật. Budget là số đo hiện tại, không phải mục tiêu.
+- `[mm03-snapshot-bytes] S=561419 M=2787131 L=8340553`: kích thước JSON snapshot Dashboard từ dữ liệu mock, không phải egress. Đầu vào cho MM-G20 và MM-G17.
+- Lệnh cần chạy khi có môi trường tách biệt (đặt `NUXT_API_PERF_SAMPLE_RATE=1`, `MEASURE_COOKIE`, `MEASURE_DENY_HOSTS`):
+  `npm run perf:measure -- run --base-url <url> --routes routes.json --i-confirm-isolated-environment` (thêm `--allow-host <host>` nếu host khác localhost), sau đó `npm run perf:measure -- summarize --log perf.log` để lấy p50/p95/p99, 5xx, 429 và cold start. Hướng dẫn và mẫu `routes.json`: `docs/development/testing.md`.
+- Trình duyệt: `npx playwright test --project=qa mm03-perf-timing` (PENDING owner), xuất `mm03-perf.json`.
+- Phương pháp egress (design §13.3), ba số tách nhau: (1) byte response ứng dụng (`responseBytes` của telemetry), (2) byte DB→ứng dụng (kích thước JSON kết quả RPC/PostgREST: test mock S/M/L ở trên, và script trên môi trường tách biệt), (3) egress nhà cung cấp (bảng usage Supabase và Vercel theo ngày, đối chiếu với tổng hai số trên). Số (3) chỉ ghi ở PR 08, BLOCKED (DEC-08).

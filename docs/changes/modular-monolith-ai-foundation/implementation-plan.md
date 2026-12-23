@@ -637,3 +637,211 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
   - Quyết định TTL của báo cáo đã chốt (PR 05).
 - [x] **Step 4:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-02): record PR 02 evidence and pending cloud checks`.
 - [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
+
+---
+
+## PR 03 · MM-03 — fixture BI, telemetry và baseline đo lường
+
+Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì dùng `propertyFixture`). Song song
+được với PR 02. Thiết kế:
+[design §13.3](./design.md#133-pr-03--mm-03-fixture-bi-telemetry-và-baseline-đo-lường).
+
+### Global Constraints (bổ sung cho PR 03)
+
+- Không gọi DB, không đọc `.env*`, không chạy script đo vào bất kỳ URL nào. Mọi test dùng `#supabase/server` mock.
+  Số thật (p50/p95/p99, egress, budget trên DB thật) ghi BLOCKED (DEC-08).
+- Không thêm dependency. Script đo là Node ESM thuần, export hàm thuần để test, CLI chỉ chạy khi gọi trực tiếp.
+- Không đổi hành vi nghiệp vụ hay payload API. Lỗi D1–D4 (design §13.3) chỉ được đặc tả bằng `it.fails`.
+- Telemetry: production không đổi khi không đặt `NUXT_API_PERF_SAMPLE_RATE`; log không chứa path thật, query,
+  id người dùng hay số tiền.
+- Fixture là dữ liệu giả: không tên, số điện thoại hay địa chỉ thật. Dùng lại `propertyFixture`, không tạo
+  fixture BI thứ hai.
+- Task chồng V2 P09-4 chỉ cập nhật dòng P09-4, không chép task.
+
+### Review Focus
+
+1. **Fixture khớp brief §5.3:** test tự kiểm của fixture phải ra đúng 142.700.000 / 124.500.000 / 18.200.000 / 9.500.000, 6 và 3 hóa đơn, tỷ lệ thu hiển thị 87,2% và lấp đầy 87,5%. Task 22.
+2. **`it.fails` đúng chỗ:** chỉ D1–D4 dùng `.fails`; số chuẩn của Dashboard là test thường và PASS. Task 23.
+3. **Không rò định danh:** log telemetry và báo cáo script chỉ có route template; test với path chứa UUID và slug. Task 24, 26.
+4. **Budget không nhân theo kích thước:** cùng số round-trip ở S, M, L cho cả năm route. Task 25.
+5. **Script không tự chạy vào mạng:** thiếu cờ, thiếu `--base-url`, host lạ, method khác GET đều bị từ chối trước mọi `fetch`. Task 26.
+
+### Task 22: Fixture tài chính BI và bộ sinh S/M/L
+
+**Files:**
+- Modify: `tests/__fixtures__/property/buildings.ts` (thêm `room_number`), `tests/__fixtures__/README.md` (mục fixture BI)
+- Create: `tests/__fixtures__/property/finance.ts`, `tests/__fixtures__/property/scale.ts`
+- Test: `tests/server/property/finance-fixture.test.ts`
+
+**Interfaces:**
+- `PropertyFixtureRoom` thêm `room_number: string`; mỗi tòa đánh số `101`, `102`, … theo thứ tự phòng hiện có
+  (thuê trước, rồi trống, bảo trì). `id` giữ nguyên để test cũ không đổi.
+- `finance.ts`:
+  - `BI_AS_OF = '2026-12-19'` (ngày Việt Nam), `BI_AS_OF_INSTANT = '2026-12-19T03:00:00.000Z'` (10:00 giờ Việt Nam).
+  - `BiPeriod = { id, building_id, period_year, period_month, status: BillingPeriodStatus }`; kỳ 10 và 11 `closed`, kỳ 12 `collecting`.
+  - `BiInvoice = { id, invoice_code, billing_period_id, building_id, room_id, room_number, period_year, period_month, status: InvoiceStatus, total_amount, paid_amount, balance_amount, due_date, overdue_date, supersedes_invoice_id: string | null, superseded_by_invoice_id: string | null, tenant_name, invoice_charges: Array<{ charge_type: 'rent', amount }> }`.
+  - `BiPayment = { id, invoice_id, amount, paid_at }`.
+  - `biFinanceFixture: { periods: BiPeriod[], invoices: BiInvoice[], payments: BiPayment[] }` đúng bảng design §13.3; id dạng `bi-inv-<tòa>-<phòng>-<yyyymm>`, hóa đơn `void` có hậu tố `-void`.
+  - `BI_CANONICAL = { asOf: BI_AS_OF, occupancy: { total: 48, occupied: 42 }, issuedVnd: 142_700_000, collectedVnd: 124_500_000, outstandingVnd: 18_200_000, overdueVnd: 9_500_000, overdueCount: 3, unpaidCount: 6, collectionRate: collected ÷ issued (tỷ lệ chính xác, hiển thị 87,2%), byBuilding: { vinhTan: {...}, thaoDien: {...}, binhThanh: {...} } }` theo bảng brief §5.3.
+  - `BI_02_TARGET = { buildingId: 'building-vinh-tan', roomNumber: '101', period: '2026-10', balanceVnd: 3_200_000 }`.
+  - `toDashboardSnapshot(options?: { buildings?: ..., extraInvoices?: BiInvoice[] })`: trả đúng dạng `DashboardSourceSnapshot` của repository (buildings `{ id, slug, name }`, rooms, `tenant_count`, ba số hợp đồng, periods, invoices có `invoice_charges`).
+  - `toInvoiceBrowseRows(filter?: { status?: 'overdue', today?: string })`: trả dòng dạng `invoice_browse_rows` mà `mapInvoiceBrowseRow` đọc được; `status: 'overdue'` lọc theo đúng điều kiện hiện tại của repository (`issued`, `overdue_date < today`, `balance > 0`).
+- `scale.ts`: `buildScaleFixture(size: 'S' | 'M' | 'L')` trả `{ snapshot, browseRows, counts: { buildings, rooms, invoices } }`; số tòa/phòng/hóa đơn theo brief §8.3 (S 5/100/2.400, M 20/500/12.000, L 50/1.500/36.000); sinh tất định từ chỉ số vòng lặp, không `Math.random`, không `Date.now`.
+
+- [x] **Step 1: Viết test thất bại** `finance-fixture.test.ts`:
+  - `matches the canonical totals of brief §5.3`: cộng từ `biFinanceFixture.invoices` (bỏ `void`) ra đúng `issuedVnd`, `collectedVnd`, `outstandingVnd`; tỷ lệ thu chính xác, làm tròn một chữ số thập phân bằng 87,2%, lấp đầy 87,5%.
+  - `has six unpaid invoices of which three are overdue on 19/12/2026`: lọc `balance_amount > 0` ra 6; thêm `overdue_date < BI_AS_OF` ra 3, tổng 9.500.000.
+  - `matches each building row`: từng tòa khớp đã thu, còn thu, quá hạn của bảng brief §5.3.
+  - `keeps BI-02 room 101 Vĩnh Tân in period 10/2026 with 3.200.000 outstanding`.
+  - `covers BI-06`: có đúng một hóa đơn `partial`, một cặp `void`/phát hành lại trỏ nhau qua `supersedes_invoice_id`/`superseded_by_invoice_id`, một hóa đơn kỳ 12/2026 có `due_date` năm 2027; tổng `payments` theo hóa đơn bằng `paid_amount`.
+  - `room numbers are unique per building and start at 101`.
+  - `toInvoiceBrowseRows({ status: 'overdue', today: BI_AS_OF })` trả 3 dòng.
+  - `buildScaleFixture` trả đúng `counts` cho S, M, L, và hai lần gọi cùng cỡ cho kết quả `toEqual` nhau.
+  - `contains no real-looking personal data`: mọi `tenant_name` khớp `/^Người thuê mẫu \d{2}$/`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/property/finance-fixture.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt fixture và bộ sinh. Thêm mục "Fixture BI" vào `tests/__fixtures__/README.md`: nguồn brief §5.3, ngày chuẩn, PR 05/07 dùng lại, cấm sửa số chuẩn mà không sửa brief.
+- [x] **Step 4:** Chạy `npx vitest run tests/server/property`. Kết quả mong đợi: PASS, test occupancy cũ không đổi.
+- [x] **Step 5:** Commit với message `test(fixtures): deterministic BI finance fixture and S/M/L generator`.
+
+### Task 23: Đặc tả Dashboard bằng fixture BI (D1–D4)
+
+**Files:**
+- Test: `tests/server/dashboard/bi-fixture.test.ts`
+
+**Interfaces:**
+- Consumes: `toDashboardSnapshot`, `BI_CANONICAL`, `biFinanceFixture` (Task 22); `DashboardRepository.getSummary`; `deriveInvoiceListStatus` và `toInvoiceBrowseRows` cho phía danh sách.
+- Mock `#supabase/server` như `large-snapshot.test.ts`; `vi.useFakeTimers()` + `vi.setSystemTime(...)`.
+- Đặt `process.env.TZ = 'UTC'` trong `beforeAll` (giống runtime Vercel, vitest hiện không cố định TZ) và khôi phục trong `afterAll`; nếu không, D3 phụ thuộc múi giờ máy chạy test.
+
+- [x] **Step 1: Viết test**, tại `BI_AS_OF_INSTANT` (tháng hiện tại 12/2026):
+  - Test thường, mong đợi PASS ngay (đặc tả):
+    - `revenueBreakdown.totalIssued` là 142.700.000, `totalPaid` là 124.500.000.
+    - Tổng `outstandingAmount` trên `billingTrend` là 18.200.000; tổng `overdueAmount` là 9.500.000.
+    - Mục `overdue_invoices` của ba tòa có `count` 1 và `amount` 3.200.000, 3.500.000, 2.800.000.
+    - Hóa đơn `void` 3.800.000 không có trong tổng nào.
+    - `rooms` (cờ `propertySummaryV2` tắt) có `total` 48, `occupied` 42.
+  - `it.fails`, mỗi test có comment `// PR 05 lật test này (design §13.3 Dn)`:
+    - D1 `overdue alert points at the invoice period, not the current period`: mục quá hạn Vĩnh Tân mang `period` `2026-10`.
+    - D2 `December debt keeps its amount in January`: đặt giờ `2027-01-10T03:00:00Z`; mục quá hạn Bình Thạnh có `amount` bằng tổng số dư của các hóa đơn được đếm (≠ 0).
+    - D3 `uses the Vietnam business day`: thêm hóa đơn `issued` có `overdue_date = '2026-12-19'`, đặt giờ `2026-12-19T18:00:00Z` (01:00 ngày 20/12 giờ Việt Nam); `deriveInvoiceListStatus(row, '2026-12-20')` là `'overdue'` và Dashboard cũng đếm nó.
+    - D4 `partial overdue invoices appear in the drill-down`: tại `2027-01-10`, `count` của mục quá hạn Vĩnh Tân trên Dashboard (hiện là 2: phòng 101 và phòng 102 `partial`) bằng số dòng `toInvoiceBrowseRows({ status: 'overdue', today: '2027-01-10' })` của cùng tòa (hiện là 1).
+- [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard/bi-fixture.test.ts`. Kết quả mong đợi: PASS (test thường đạt, bốn `it.fails` đạt vì assertion bên trong FAIL). Nếu một test thường FAIL thì đó là lệch fixture hoặc lỗi mới: dừng, ghi vào `verification.md`, không sửa code nghiệp vụ trong PR 03.
+- [x] **Step 3:** Tạm bỏ `.fails` của từng test D1–D4, chạy lại để xác nhận từng assertion thật sự FAIL vì đúng lỗi đó (không phải lỗi dựng dữ liệu); ghi thông báo lỗi ngắn vào commit message; trả lại `.fails`.
+- [x] **Step 4:** Commit với message `test(dashboard): characterize BI fixture totals and overdue defects D1-D4`.
+
+### Task 24: Telemetry theo route template và mẫu đại diện
+
+**Files:**
+- Modify: `server/utils/performance.ts`, `server/plugins/api-performance.ts`, `nuxt.config.ts` (`runtimeConfig.apiPerfSampleRate`, comment tên biến `NUXT_API_PERF_SAMPLE_RATE`)
+- Test: `tests/server/utils/performance.test.ts`, `tests/server/plugins-api-performance.test.ts`
+
+**Interfaces:**
+- `performance.ts`:
+  - `apiRouteTemplate(event: H3Event): string`: `event.context.matchedRoute?.path` nếu là chuỗi bắt đầu bằng `/api/`; ngược lại `/api/*` (không giữ đoạn nào do client nhập).
+  - `parseSampleRate(value: unknown): number`: số trong [0, 1], ngoài ra 0.
+  - `classifyApiRecord(input: { slow: boolean, status: number, sampleRate: number, random?: () => number }): 'slow' | 'error' | 'sample' | null`: `status >= 500` → `'error'`; `slow` → `'slow'`; `random() < sampleRate` → `'sample'`; còn lại `null`.
+- Plugin: dùng `classifyApiRecord` với `parseSampleRate(useRuntimeConfig().apiPerfSampleRate)`; `null` thì không log; log thêm `kind`, `route: apiRouteTemplate(event)`. Header `server-timing` giữ nguyên định dạng.
+
+- [x] **Step 1: Viết test thất bại.**
+  - `performance.test.ts`:
+    - `apiRouteTemplate uses the matched route`: `matchedRoute.path = '/api/buildings/:id/summary'`, path thật `/api/buildings/vinh-tan/summary?x=1` → `/api/buildings/:id/summary`.
+    - `apiRouteTemplate never returns identifiers without a matched route`: `/api/invoices/0b6f…-uuid/print`, `/api/buildings/vinh-tan` → `/api/invoices/*`, `/api/buildings/*`.
+    - `parseSampleRate` với `'0.1'` → 0.1; `'2'`, `'-1'`, `'abc'`, `undefined` → 0.
+    - `classifyApiRecord`: bốn nhánh, `random` tiêm vào.
+  - `plugins-api-performance.test.ts`:
+    - Sửa test cũ `logs the route without the query string`: mong đợi `route: '/api/search'` vẫn đạt khi `matchedRoute.path = '/api/search'`.
+    - `logs a template, never the concrete path`: path `/api/buildings/vinh-tan/summary`, `matchedRoute.path` như trên; chuỗi JSON của mọi tham số `console.warn` không chứa `vinh-tan`.
+    - `logs a sampled fast request only when the sample rate allows it`: rate 0 → không log; rate 1 → log với `kind: 'sample'`.
+    - `keeps logging slow and 5xx requests with kind slow and error`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/utils/performance.test.ts tests/server/plugins-api-performance.test.ts`. Kết quả mong đợi: các test mới FAIL.
+- [x] **Step 3:** Cài đặt. `runtimeConfig.apiPerfSampleRate: process.env.NUXT_API_PERF_SAMPLE_RATE ?? '0'` (server-only, không đặt trong `public`).
+- [x] **Step 4:** Chạy lại lệnh ở Step 2 rồi `npx vitest run tests/server`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `feat(telemetry): route templates and opt-in representative sampling`.
+
+### Task 25: Query và payload budget cho Dashboard, Building Detail, công nợ (MM-G14)
+
+**Files:**
+- Create: `tests/server/performance/fake-supabase.ts`, `tests/server/performance/budgets.ts`
+- Test: `tests/server/performance/query-budget.test.ts`
+
+**Interfaces:**
+- `fake-supabase.ts`: `createFakeSupabase(config: { tables?: Record<string, unknown[]>, rpc?: Record<string, unknown>, counts?: Record<string, number> })` trả client giả có `from(table)` và `rpc(name, args)`; builder chuỗi (`select`, `eq`, `in`, `or`, `order`, `range`, `maybeSingle`, `single`, `limit`, `is`, `not`, `gte`, `lte`) trả chính nó; `then` resolve `{ data, error: null, count }`. Không lọc dữ liệu. Ghi lại `calls: Array<{ kind: 'from' | 'rpc', name: string }>`.
+- `budgets.ts`: `QUERY_BUDGET: Record<'dashboard.summary' | 'buildings.get' | 'buildings.summary' | 'rooms.listByBuilding' | 'invoices.listOverdue', number>`; mỗi số kèm comment ngày đo và "chỉ được giảm".
+- Test gọi service/facade với `event = { method: 'GET', context: {} }`, user owner được gán đủ tòa của fixture; `vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => fake }))`; số đo lấy từ `event.context.apiPerformance.dbRoundTrips`.
+
+- [x] **Step 1: Viết test** `query-budget.test.ts`, mỗi route chạy với fixture BI, S, M, L (`buildScaleFixture`):
+  - `dashboard summary uses the same number of round-trips at every size` (`DashboardService.getSummary`, cache đã `clearDashboardSummaryCache()` trước mỗi lần).
+  - `building detail uses the same number of round-trips at every size` (`getBuilding`, `getBuildingSummary`, `listRooms` của facade Property, tách thành ba số).
+  - `overdue invoice list uses the same number of round-trips at every size` (`InvoiceQueryService.list` với `status: ['overdue']`, trang 1, 50 dòng).
+  - Mỗi route: số ở cỡ L `<= QUERY_BUDGET[...]` và bằng số ở cỡ BI.
+  - `dashboard payload does not grow with invoice count`: cùng tòa và phòng, hóa đơn ×1 và ×10; `JSON.stringify(data).length` của bản ×10 không vượt bản ×1 quá 5% (chỉ chữ số đổi).
+  - `records snapshot sizes for MM-G20 and MM-G17`: tính `Buffer.byteLength(JSON.stringify(snapshot))` cho S/M/L, assert tăng dần, và `console.info` một dòng `[mm03-snapshot-bytes] S=… M=… L=…` (chỉ số byte, không dữ liệu).
+- [x] **Step 2:** Chạy `npx vitest run tests/server/performance/query-budget.test.ts` với `QUERY_BUDGET` tạm đặt 0. Kết quả mong đợi: FAIL ở assertion budget, thông báo cho biết số đo thật của từng route. Nếu số round-trip khác nhau giữa các cỡ thì đó là lỗi MM-G14: ghi vào `verification.md`, đánh dấu test đó `it.fails` với comment `PR 05`, không sửa code nghiệp vụ.
+- [x] **Step 3:** Ghi số đo vào `QUERY_BUDGET`. Chạy lại. Kết quả mong đợi: PASS. Ghi dòng `[mm03-snapshot-bytes]` vào ghi chú cho Task 28.
+- [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/property tests/server/performance`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `test(perf): query-count and payload budgets for dashboard, building detail and debt list`.
+
+### Task 26: Script đo `scripts/perf/measure-api.mjs`
+
+**Files:**
+- Create: `scripts/perf/measure-api.mjs`
+- Delete: `scripts/benchmark-api-performance.mjs`
+- Modify: `package.json` (`"perf:measure": "node scripts/perf/measure-api.mjs"`), `docs/development/testing.md` (mục "Đo baseline hiệu năng")
+- Test: `tests/scripts/perf-measure-api.test.ts`
+
+**Interfaces** (export từ script; CLI chạy khi `import.meta.url === pathToFileURL(process.argv[1]).href`):
+- `percentile(values: number[], p: number): number | null` (nearest-rank, mảng rỗng → `null`).
+- `parseServerTiming(header: string): { appMs: number | null, dbMs: number | null, dbRoundTrips: number | null }`, đọc `desc="N round-trips"`.
+- `parseLogLines(text: string): { records: ApiRecord[], rejectedRoutes: number, invalidLines: number }`; nhận dòng JSON thuần hoặc dòng có tiền tố `[api-performance]`; route có UUID hoặc chữ số bị loại.
+- `summarize(records): Array<{ key: 'METHOD /template', count, p50Ms, p95Ms, p99Ms, errorRate, status429, coldStarts, dbRoundTripsP95, dbRoundTripsMax, responseBytesP95, responseBytesMax }>`.
+- `assertRunAllowed(args: { baseUrl?: string, confirmIsolated: boolean, allowHost?: string, routes: Array<{ template: string, path: string, method?: string }> }): URL`: thiếu cờ → lỗi chứa `--i-confirm-isolated-environment`; thiếu `baseUrl` → lỗi; host khác `localhost`/`127.0.0.1` mà `allowHost` không trùng → lỗi; `method` khác `GET` → lỗi; `template` chứa chữ số → lỗi.
+- `runSequential({ url, routes, iterations, cookie, fetchImpl })`: tuần tự; mẫu đầu mỗi route `cold: true`; trả mẫu `{ template, ms, status, bytes, appMs, dbRoundTrips, cold }`, không giữ `path`.
+- CLI: `summarize --log <file>`; `run --base-url <url> --routes <file.json> [--iterations 30] [--allow-host <h>] --i-confirm-isolated-environment`; cookie từ `MEASURE_COOKIE`; in JSON một dòng mỗi route ra stdout, gồm `runtime: { node: process.version, iterations, startedAt }`.
+
+- [x] **Step 1: Viết test thất bại** `perf-measure-api.test.ts`:
+  - `percentile` với `[1..100]`: p50 50, p95 95, p99 99; `[]` → `null`.
+  - `parseServerTiming('app;dur=12.5, db;dur=4.0;desc="3 round-trips"')` → `{ appMs: 12.5, dbMs: 4, dbRoundTrips: 3 }` (lỗi regex cũ, design §13.3 phát hiện 3).
+  - `parseLogLines` nhận cả hai dạng dòng, loại route `/api/buildings/0b6f…` và `/api/invoices/INV-2026-001`, đếm dòng hỏng.
+  - `summarize` tách cold, tính `errorRate` từ `status >= 500`, đếm 429.
+  - `assertRunAllowed` từ chối năm ca ở trên; chấp nhận `https://localhost:3000` có cờ.
+  - `refuses before any network call`: `fetchImpl = vi.fn()`; CLI `run` thiếu cờ trả exit khác 0 và `fetchImpl` không được gọi (chạy qua hàm `main(argv, { fetchImpl })` được export).
+  - `never prints the concrete path or cookie`: `runSequential` với `fetchImpl` giả, path `/api/buildings/vinh-tan/summary`, cookie `secret`; JSON kết quả không chứa `vinh-tan` hay `secret`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-measure-api.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt script, xóa script cũ, thêm `perf:measure`. Viết mục "Đo baseline hiệu năng" trong `docs/development/testing.md`: chỉ chạy trên môi trường tách biệt (DEC-08); cách lấy log mẫu (`NUXT_API_PERF_SAMPLE_RATE`); ví dụ file routes với `{ template, path }`; cấm dùng `scripts/dashboard-spike*.mjs` để lấy baseline; ghi kết quả vào `baseline.md` §10.
+- [x] **Step 4:** Chạy lại lệnh ở Step 2, rồi `node scripts/perf/measure-api.mjs run --base-url https://localhost:3000 --routes /dev/null` và kiểm exit khác 0 với thông báo thiếu cờ (không có request nào được gửi). Kết quả mong đợi: PASS và từ chối đúng.
+- [x] **Step 5:** Commit với message `feat(perf): guarded sequential measurement and log summary script`.
+
+### Task 27: Spec Playwright đo trình duyệt (chạy PENDING)
+
+**Files:**
+- Create: `tests/e2e/mm03-perf-timing.spec.ts`
+- Test: `tests/scripts/e2e-safety.test.ts` (thêm một ca tĩnh)
+
+**Interfaces:**
+- Theo mẫu `w5b3-excel-export.spec.ts`: `assertLocalBaseUrl`, `loginAs(page, 'admin')`, `expectQaBuilding(page.request, qa)`.
+- Hai lượt cho mỗi trang (`/dashboard?data_scope=qa`, `/dashboard/buildings/<qa>`): lượt 1 cold, lượt 2 sau `page.reload()`. Ghi `performance.getEntriesByType('navigation')[0]` (`responseStart`, `domContentLoadedEventEnd`, `loadEventEnd`), số request `/api/`, tổng `encodedBodySize` của `/api/`, `server-timing` `app` và round-trip của từng response `/api/`. Ghi file JSON vào `testInfo.outputPath('mm03-perf.json')` với route template (`/dashboard`, `/dashboard/buildings/:id`), không ghi id tòa.
+- Chỉ đọc: không click nút ghi, không gửi form.
+
+- [x] **Step 1: Viết test tĩnh thất bại** trong `e2e-safety.test.ts` › `mm03 perf spec is read-only and redacts ids`: đọc nội dung spec; có `assertLocalBaseUrl`, `expectQaBuilding`; không có `method: 'POST'|'PUT'|'PATCH'|'DELETE'`, `.fill(`, `getByRole('button'`; chuỗi ghi ra file không nội suy biến `qa`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/e2e-safety.test.ts`. Kết quả mong đợi: FAIL (file chưa có).
+- [x] **Step 3:** Viết spec. Không chạy (cần phiên thật). Chạy `npx playwright test --list --project=qa mm03-perf-timing` để kiểm biên dịch; nếu lệnh đòi biến môi trường hay trình duyệt chưa cài thì ghi PENDING, không cài gì.
+- [x] **Step 4:** Chạy lại lệnh ở Step 2. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `test(e2e): read-only browser timing spec for dashboard and building detail`.
+
+### Task 28: Đóng PR 03
+
+**Files:**
+- Modify:
+  - `docs/changes/modular-monolith-ai-foundation/verification.md` (mục PR 03)
+  - `docs/changes/modular-monolith-ai-foundation/baseline.md` (thêm §10 "Baseline hiệu năng (MM-03)"; trạng thái MM-G09, G14, G17, G20 trong bảng §7)
+  - `docs/changes/zeno-house-v2-optimization/implementation-plan.md` (P09-4: một câu liên kết công cụ MM-03, số thật BLOCKED)
+  - `docs/changes/zeno-house-v2-optimization/risk-register.md` (R-014: thêm công cụ đã có, chưa đóng)
+
+- [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `check:boundaries` không thêm mục baseline.
+- [x] **Step 2:** `baseline.md` §10: bảng route × (p50, p95, p99, cold, round-trip, bytes, egress) cho Dashboard, Building Detail (ba endpoint), danh sách công nợ; cột round-trip điền `QUERY_BUDGET` (nguồn: test mock, V3); các cột thời gian và egress ghi `BLOCKED (DEC-08)` kèm lệnh `npm run perf:measure -- run …` cần chạy; dòng `[mm03-snapshot-bytes]` của Task 25; phương pháp egress theo design §13.3. Bảng §7: MM-G09 "Một phần: công cụ và telemetry (PR 03); số thật BLOCKED", MM-G14 "Một phần: budget có test (PR 03); so trên DB thật BLOCKED", MM-G17 "Một phần: phương pháp (PR 03); số PR 08", MM-G20 "Đặc tả D1–D4 (PR 03); sửa PR 05".
+- [x] **Step 3:** `verification.md`, mục PR 03: SHA, lệnh đã chạy, kết quả theo mục (fixture, D1–D4 với thông báo FAIL ở Task 23 Step 3, telemetry, budget, script, spec), mức bằng chứng (V1–V3 từ test; V4, V5, V7 PENDING hoặc N/A; tải BLOCKED), checklist cho chủ dự án:
+  - Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`.
+  - Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng, ghi vào `baseline.md` §10.
+  - Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template.
+- [x] **Step 4:** Cập nhật V2 P09-4 và R-014 như phần Files. Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-03): record PR 03 evidence and blocked baseline numbers`.
+- [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
