@@ -17,6 +17,8 @@ export function useReceivables(url: MaybeRefOrGetter<string>, enabled: boolean) 
   const state = computed<ReceivablesState>(() => {
     if (!enabled) return 'off'
     if (overview.value && !error.value) return 'ready'
+    // The server already said the feature is off: no skeleton while asking again.
+    if (data.value?.data === null && !error.value) return 'off'
     if (status.value === 'idle' || status.value === 'pending') return 'loading'
     return error.value ? 'error' : 'off'
   })

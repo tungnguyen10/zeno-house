@@ -46,6 +46,11 @@ describe('useBuildingSummary', () => {
     expect(innerRefresh).toHaveBeenCalledTimes(1)
   })
 
+  it('asks for the rooms only when the screen draws the floor map', () => {
+    useBuildingSummary('b-1', true, true)
+    expect(toValue(useFetchMock.mock.calls[0]![0])).toBe('/api/buildings/b-1/summary?include=rooms')
+  })
+
   it('occupancyState: legacy when disabled', () => {
     expect(useBuildingSummary('b-1', false).occupancyState.value).toBe('legacy')
   })

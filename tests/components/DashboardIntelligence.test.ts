@@ -101,6 +101,14 @@ describe('DashboardIntelligence', () => {
       .toEqual(['87,5%', '42/48', '4', '2', '18.500.000 ₫', '18.200.000 ₫', '9.500.000 ₫'])
   })
 
+  it('links to the unpaid invoices that the list leaves out', () => {
+    expect(mountView().find('[data-test="open-unpaid"]').exists()).toBe(false)
+    const overview = biReceivablesOverview()
+    overview.buildings[0]!.notOverdueCount = 40
+    const link = mountView({ overview }).get('[data-test="open-unpaid"]')
+    expect(link.attributes('href')).toBe('/dashboard/invoices?period_year=all&status=issued&status=partial&status=overdue')
+  })
+
   it('applies the building filter to every block', () => {
     const wrapper = mountView({ buildingId: THAO_DIEN })
     const text = flat(wrapper.text())

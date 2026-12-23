@@ -707,6 +707,7 @@ Chủ dự án duyệt DEC-11 ngày 23/12/2026, gồm ba điểm:
 - Truy vấn nhiều tòa đọc theo trang 1.000 dòng, sắp theo `id`, và chia `building_id` thành lô 100. Số lượt truy vấn vì thế tăng theo số trang, không theo số tòa.
 - Mỗi tòa trả tối đa 5 hóa đơn mỗi nhóm (quá hạn, chưa quá hạn), đến hạn sớm nhất trước; trang tòa nhà nhận đủ hóa đơn quá hạn để đánh dấu phòng. Không trả tên, số điện thoại hay mã người thuê.
 - Tính toán lỗi hoặc DB lỗi thì trả lỗi, không trả số 0.
+- Sơ đồ tầng lấy phòng từ `GET /api/buildings/[id]/summary?include=rooms`, theo quyền và phạm vi như các ô số liệu. Không dùng danh sách phòng chung vì danh sách đó lọc bỏ tòa đang ẩn.
 
 ### Giao diện
 

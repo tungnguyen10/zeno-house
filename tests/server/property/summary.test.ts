@@ -54,6 +54,7 @@ beforeEach(() => {
   vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production', public: { propertySummaryV2: false }, buildingFinanceSummary: false }))
   buildingRepoMocks.findByIdentifier.mockResolvedValue(building())
   roomRepoMocks.listByBuilding.mockResolvedValue(propertyFixture.vinhTan.rooms)
+  vi.stubGlobal('getQuery', () => ({}))
   assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-vinh-tan'])
   assignmentRepoMocks.findByUserAndBuilding.mockResolvedValue(null)
 })
@@ -73,6 +74,15 @@ describe('getBuildingSummary', () => {
     expect(summary.period).toMatch(/^\d{4}-\d{2}$/)
     expect(summary.dataScope).toBe('real')
     expect(summary.dataWarnings).toEqual([])
+  })
+
+  it('returns the rooms only when asked, read by permission scope and not by visibility', async () => {
+    const user = asRole('owner')
+    const { getBuildingSummary } = await loadFacade()
+    expect(await getBuildingSummary(event, user, { buildingIdentifier: 'vinh-tan' })).not.toHaveProperty('rooms')
+    const summary = await getBuildingSummary(event, user, { buildingIdentifier: 'vinh-tan', includeRooms: true })
+    expect(summary.rooms).toHaveLength(16)
+    expect(roomRepoMocks.listByBuilding).toHaveBeenCalledWith(event, 'building-vinh-tan')
   })
 
   it('marks QA buildings with the qa data scope', async () => {

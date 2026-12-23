@@ -543,3 +543,5 @@ Chạy cục bộ ngày 23/12/2026 trên nhánh `feat/mm-06-building-intelligenc
 
 Khác với mẫu đã duyệt: nhãn "Chưa quá hạn" thay cho "Chưa đến hạn"; dòng hóa đơn bấm được cả dòng thay cho nút "Mở hóa đơn";
 trợ lý chưa có dòng "Đang xem: tòa · chỉ đọc" vì còn luồng xác nhận thao tác ghi.
+
+Sau review PR #68 (23/12/2026) đã sửa ba lỗi: tòa đang ẩn mở bằng link trực tiếp hiện "Chưa có phòng"; khung chờ công nợ nháy khi cờ server tắt; nhóm "Chưa quá hạn" không có link tới các hóa đơn còn lại. `npm test` 6.019 test PASS khi chạy riêng, typecheck và lint PASS. Còn lại một lỗi có từ trước, chưa sửa: hóa đơn của kỳ được trả trước ngày 1 làm khối công nợ báo các dòng chưa khớp.

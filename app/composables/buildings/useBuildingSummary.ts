@@ -5,9 +5,9 @@ import type { BuildingSummary } from '~/types/property'
  * Occupancy summary for one building (`GET /api/buildings/[id]/summary`).
  * When `enabled` is false (flag `propertySummaryV2` off) no request is ever made.
  */
-export function useBuildingSummary(id: MaybeRef<string>, enabled: MaybeRef<boolean>) {
+export function useBuildingSummary(id: MaybeRef<string>, enabled: MaybeRef<boolean>, includeRooms = false) {
   const { data, status, error, refresh: refetch } = useFetch<ApiSuccess<BuildingSummary>>(
-    () => `/api/buildings/${encodeURIComponent(toValue(id))}/summary`,
+    () => `/api/buildings/${encodeURIComponent(toValue(id))}/summary${includeRooms ? '?include=rooms' : ''}`,
     { lazy: true, server: false, immediate: toValue(enabled), watch: false },
   )
 

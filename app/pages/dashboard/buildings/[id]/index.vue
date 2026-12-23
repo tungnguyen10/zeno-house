@@ -22,8 +22,10 @@ const {
   summary: buildingSummary,
   occupancyState,
   refresh: refreshSummary,
-} = useBuildingSummary(id, propertySummaryV2 || intelligenceUi)
-const { rooms, state: roomsState, refresh: refreshRooms } = useBuildingRooms(() => building.value?.id ?? null, intelligenceUi)
+} = useBuildingSummary(id, propertySummaryV2 || intelligenceUi, intelligenceUi)
+// The floor map comes with the summary, so it always matches the figures above it.
+const rooms = computed(() => buildingSummary.value?.rooms ?? [])
+const roomsState = computed(() => (occupancyState.value === 'legacy' ? 'loading' : occupancyState.value))
 const {
   overview: receivables,
   state: receivablesState,
@@ -35,7 +37,7 @@ const asOfLabel = computed(() => {
 })
 
 async function refresh() {
-  await Promise.all([refreshBuilding(), refreshSummary(), refreshRooms(), refreshReceivables()])
+  await Promise.all([refreshBuilding(), refreshSummary(), refreshReceivables()])
 }
 const {
   services: buildingServices,
@@ -250,7 +252,7 @@ const waterLabel = computed(() => {
         :receivables-state="receivablesState"
         :can-add-rooms="authStore.can('rooms.create')"
         @retry-occupancy="refreshSummary"
-        @retry-rooms="refreshRooms"
+        @retry-rooms="refreshSummary"
         @retry-receivables="refreshReceivables"
       />
 

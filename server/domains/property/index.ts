@@ -30,7 +30,8 @@ export const getRoom = RoomService.get
 export async function getBuildingSummary(
   event: H3Event,
   user: AuthUser,
-  input: { buildingIdentifier: string },
+  /** `includeRooms`: also return the rooms, for the floor map of the building screen. */
+  input: { buildingIdentifier: string, includeRooms?: boolean },
 ): Promise<BuildingSummary> {
   // Building lookup first: checks buildings.read and scope, so out-of-scope callers get 404.
   const building = await BuildingService.get(event, user, input.buildingIdentifier)
@@ -49,6 +50,7 @@ export async function getBuildingSummary(
     occupancy: computed?.occupancy ?? null,
     dataWarnings: [...(computed?.warnings ?? []), ...financeWarnings],
     ...(finance !== undefined ? { finance } : {}),
+    ...(input.includeRooms ? { rooms } : {}),
   }
 }
 

@@ -1,5 +1,6 @@
 import type { BuildingFinance } from '~/types/finance'
 import type { DataScope } from '~/utils/constants/data-scope'
+import type { Room } from '~/types/rooms'
 
 export interface Occupancy {
   total: number
@@ -30,6 +31,11 @@ export interface BuildingSummary {
   dataWarnings: PropertyDataWarning[]
   /** Present only with billing.read and the flag on; null when nothing is in scope. */
   finance?: BuildingFinance | null
+  /**
+   * Present with `?include=rooms`: every non-archived room. Read by permission scope, so a hidden building
+   * opened by direct link still shows its rooms (the room list would hide them).
+   */
+  rooms?: Room[]
 }
 
 /** Building reference for lists and name resolution: no figures, no tenant data (MM-G23). */

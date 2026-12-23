@@ -36,6 +36,9 @@ const groups = computed(() => [
   },
 ])
 const overduePath = computed(() => invoicesListPath({ buildingId: props.buildingId, status: ['overdue'], allYears: true }))
+// The server sends only a few rows per group; this is the way to the rest.
+const unpaidPath = computed(() =>
+  invoicesListPath({ buildingId: props.buildingId, status: ['issued', 'partial', 'overdue'], allYears: true }))
 const overdueLinkLabel = computed(() =>
   props.listMayDiffer ? 'Mở hóa đơn quá hạn' : `Mở ${props.totals.overdueCount} hóa đơn quá hạn`)
 </script>
@@ -69,6 +72,12 @@ const overdueLinkLabel = computed(() =>
         <p v-else class="py-3 text-sm text-ui-muted">{{ group.empty }}</p>
         <p v-if="group.count > group.items.length" class="border-t border-ui-border pt-2 text-xs text-ui-muted">
           Và {{ group.count - group.items.length }} hóa đơn khác.
+          <NuxtLink
+            v-if="group.key === 'open'"
+            :to="unpaidPath"
+            data-test="open-unpaid"
+            class="rounded-sm font-medium text-ui-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+          >Xem hóa đơn chưa trả đủ</NuxtLink>
         </p>
       </section>
     </div>
