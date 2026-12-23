@@ -636,7 +636,7 @@ Phiên cũ sau thu hồi đã có test ở `tests/server/namespace-middleware.te
   - Kiểm tra A→B trên thiết bị thật: không còn nháp, không còn dữ liệu cũ.
   - Quyết định TTL của báo cáo đã chốt (PR 05).
 - [x] **Step 4:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-02): record PR 02 evidence and pending cloud checks`.
-- [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
+- [x] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
 
 ---
 
@@ -844,7 +844,7 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng, ghi vào `baseline.md` §10.
   - Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template.
 - [x] **Step 4:** Cập nhật V2 P09-4 và R-014 như phần Files. Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-03): record PR 03 evidence and blocked baseline numbers`.
-- [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
+- [x] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
 
 ---
 
@@ -1114,7 +1114,7 @@ Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duy
   - Quyết định: `billing.read` có đủ cho Finance không; TTL báo cáo đã chốt.
   - Sau khi chọn: bật `NUXT_BUILDING_FINANCE_SUMMARY=true`, gọi `/api/buildings/<qa>/summary` và so `closingBalanceVnd` với "Còn thu" của Dashboard.
 - [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-05): record PR 05 evidence and pending rollout`.
-- [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
+- [x] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
 
 ## PR 07 · MM-05A — câu hỏi xác định qua facade, quota theo lần gọi, fallback và liên kết đúng
 
@@ -1403,7 +1403,7 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   - Đối chiếu số dòng `ai_provider_calls` trong ngày với số request OpenRouter ghi nhận.
   - Quyết định: bỏ opt-in model trả phí toàn cục; xác nhận giới hạn người dùng 10/ngày; có xác nhận model Google nào không.
 - [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-07): record PR 07 evidence and pending rollout`.
-- [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
+- [x] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
 
 ## PR 08 · MM-07/08 — công cụ tải có chặn, mô hình chi phí và mẫu quyết định rollout
 
@@ -1533,7 +1533,7 @@ Nghiệm thu: công cụ và mẫu có test không mạng; mọi số đo thật
 - [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS.
 - [x] **Step 2:** `verification.md`, mục PR 08: SHA, lệnh đã chạy (gồm `perf:load plan`, lệnh `run` bị từ chối, `perf:cost`), kết quả từng mục (guard: số ca từ chối có test; kịch bản khớp brief; runner không gọi `fetch` khi từ chối; mô hình chi phí `UNPRICED`/không cộng egress), ghi rõ **không có lần chạy tải nào**. Mức bằng chứng: V1–V2 PASS; V3 N/A (không đổi service); V4–V8 và mọi số tải/egress BLOCKED (DEC-08) hoặc PENDING (DEC-09). Ghi F-1, M-3 là đánh đổi PR 07 được giữ lại (liên kết `rollout-decision.md`). Câu hỏi cho chủ dự án: xem báo cáo plan PR 08.
 - [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-08): record PR 08 evidence, all load and cost numbers BLOCKED`.
-- [ ] **Step 4:** Push và mở PR khi chủ dự án giao.
+- [x] **Step 4:** Push và mở PR khi chủ dự án giao.
 
 ## PR 06 — MM-04A UX: bố cục Dashboard, trang tòa nhà và trợ lý
 
@@ -1591,4 +1591,4 @@ Thiết kế: design §13.6 (DEC-11 duyệt 23/12/2026). Nhánh `feat/mm-06-buil
 - [x] **Step 1:** Xem trên trình duyệt ở 1440 px và 390 px, giao diện sáng và tối; sửa lỗi thấy được.
 - [x] **Step 2:** Chạy `npm test`, `npm run typecheck`, `npm run lint`, `npm run check:boundaries`, `npm run check:patterns`, `npm run knowledge:check`.
 - [x] **Step 3:** Cập nhật `verification.md` và `rollout-decision.md` (cờ mới, trạng thái PR 06). Commit.
-- [ ] **Step 4:** Push và mở PR khi chủ dự án giao.
+- [x] **Step 4:** Push và mở PR khi chủ dự án giao.

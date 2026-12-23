@@ -12,6 +12,7 @@ PASS/FAIL/BLOCKED/PENDING/N/A kèm lý do.
 
 ## PR 01 — MM-00: kiểm kê và script kiểm tra ranh giới
 
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #61); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
 - Nhánh: `feat/mm-00-inventory`
 - SHA đã kiểm tra: `5abd75a5` (cây làm việc sạch)
 - Ngày: 20/12/2026
@@ -54,7 +55,8 @@ Xem [baseline §9](./baseline.md). Quan trọng nhất với PR 04: mục 1–2 
 
 ## PR 04 — MM-01/04A: facade Property, occupancy và CI ranh giới
 
-- Nhánh: `feat/mm-04a-property` (chồng lên `feat/mm-00-inventory`), chưa push
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #62); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
+- Nhánh: `feat/mm-04a-property` (chồng lên `feat/mm-00-inventory`)
 - SHA đã kiểm tra: các lệnh dưới chạy trên cây làm việc sạch tại commit `c05edc35` (sau đợt sửa review cuối). Kiểm tra chạy trên `c05edc35`; commit sau chỉ sửa tài liệu (`npm run knowledge:check` chạy lại sau commit đó).
 - Ngày: 20/12/2026
 - Đổi tên thư mục facade: `server/modules/` → `server/domains/` (commit `495b4110`), vì Nitro dành riêng `server/modules` và `nuxt typecheck` hỏng khi dùng tên đó. Chỉ đổi đường dẫn, không đổi hành vi.
@@ -134,7 +136,8 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 
 ## PR 02 — MM-02: quyền, thu hồi, QA, file và manifest backup
 
-- Nhánh: `feat/mm-02-security-tests`, chưa push
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #63); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
+- Nhánh: `feat/mm-02-security-tests`
 - SHA đã kiểm tra: `27f87528` (cây làm việc sạch; commit đóng PR chỉ sửa tài liệu, `npm run knowledge:check` chạy lại sau commit đó)
 - Ngày: 20/12/2026
 - Phạm vi: không áp migration, không chạy gì lên cloud DB, không chạy workflow. Mọi mục cloud ghi PENDING.
@@ -194,7 +197,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V5 trình duyệt | PENDING | A→B trên trình duyệt thật (P07-2) |
 | V6 phân quyền/phạm vi | PASS | Ma trận actor và ma trận file có test |
 | V7 thiết bị thật | PENDING | P07-2: thiết bị thật, back/forward, hai tab, service worker cũ |
-| V8 rollout production | PENDING | Chưa merge; backup/drill thật và migration R-019 chưa chạy |
+| V8 rollout production | PENDING | Chưa lên `main`; backup/drill thật và migration R-019 chưa chạy |
 
 ### Điều kiện trước rollout
 
@@ -215,7 +218,8 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ## PR 03 — MM-03: fixture BI, telemetry và baseline đo lường
 
-- Nhánh: `feat/mm-03-fixtures-telemetry`, chưa push
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #64); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
+- Nhánh: `feat/mm-03-fixtures-telemetry`
 - SHA đã kiểm tra: `4fdf33c0` (cây làm việc sạch; commit đóng PR chỉ sửa tài liệu, `npm run knowledge:check` chạy lại sau commit đó)
 - Ngày: 21/12/2026
 - Phạm vi: chỉ file và test. Không chạy đo trên DB dùng chung, không áp migration, không chạy Playwright. Số thật BLOCKED (DEC-08).
@@ -252,7 +256,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V5 trình duyệt | PENDING | spec `mm03-perf-timing` chưa chạy |
 | V6 phân quyền/phạm vi | N/A | không đổi quyền hay phạm vi |
 | V7 thiết bị thật | PENDING | không có |
-| V8 rollout production | PENDING | chưa merge; chưa kiểm log mẫu trên Vercel |
+| V8 rollout production | PENDING | chưa lên `main`; chưa kiểm log mẫu trên Vercel |
 | Tải, RPS, egress | BLOCKED (DEC-08) | cần DB và runtime tách biệt; xem [baseline §10](./baseline.md) |
 
 ### Mục cần chuyển vào capability khi PR được chấp nhận (không sửa trong PR này)
@@ -273,7 +277,8 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ## PR 05 — MM-04A/06: quá hạn theo kỳ hóa đơn, đếm một lượt, Finance trong summary
 
-- Nhánh: `feat/mm-05-overdue-finance`, chưa push
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #65); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
+- Nhánh: `feat/mm-05-overdue-finance`
 - SHA đã kiểm tra: `45a4529e` cộng commit đóng PR (test repository Finance, dời ghi chú kế hoạch, tài liệu)
 - Ngày: 21/12/2026
 - Phạm vi: chỉ file và test. Không áp migration, không chạy SQL, không đo trên DB dùng chung, không chạy trình duyệt.
@@ -320,7 +325,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V5 trình duyệt | PENDING | 360/1440 px, focus, BI-02 trên tòa QA |
 | V6 phân quyền/phạm vi | PASS | `billing.read` và phạm vi tòa có test (tenant không có `billing.read`; quản lý tòa khác nhận 404 trước truy vấn Finance) |
 | V7 thiết bị thật | PENDING | không có |
-| V8 rollout production | PENDING | chưa merge, cờ tắt |
+| V8 rollout production | PENDING | chưa lên `main`, cờ tắt |
 | Payload thật, tải, RPS, egress | BLOCKED (DEC-08) | cần DB và runtime tách biệt |
 
 ### Câu hỏi cho chủ dự án
@@ -340,7 +345,8 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ## PR 07 — MM-05A: câu hỏi xác định qua facade, quota theo lần gọi, fallback và liên kết đúng
 
-- Nhánh: `feat/mm-07-ai-read`, chưa push
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #66); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
+- Nhánh: `feat/mm-07-ai-read`
 - SHA đã kiểm tra: `0d957bf6` (commit cuối của Task 43) cộng commit đóng PR (tài liệu). Các commit PR 07 chạy từ `02f270b7` đến `0d957bf6`. Đợt sửa sau rà soát cuối (`fe2501f8` đến `d48344cd`, cộng commit tài liệu này) chạy lại toàn bộ lệnh bên dưới.
 - Ngày: 21/12/2026
 - Phạm vi: chỉ file và test. Không áp migration, không chạy SQL, không gọi provider thật, không chạy trình duyệt. Provider luôn là `fetch` giả.
@@ -403,9 +409,9 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V5 trình duyệt | PENDING | 360/1440 px, focus, BI-01/03/05/08 trên tòa QA |
 | V6 phân quyền/phạm vi | PASS | phạm vi quản lý có test và kiểm tra đột biến |
 | V7 thiết bị thật | PENDING | không có |
-| V8 rollout production | PENDING | chưa merge, cờ tắt |
+| V8 rollout production | PENDING | chưa lên `main`, cờ tắt |
 | Đường LLM thật, đối soát số request provider | BLOCKED (DEC-08) | cần môi trường tách biệt và tài khoản provider |
-| Bố cục trợ lý mới | BLOCKED (DEC-11) | thuộc PR 06 |
+| Bố cục trợ lý mới | xem PR 06 | DEC-11 duyệt 23/12/2026 |
 
 ### Mục cần chuyển vào capability khi PR được chấp nhận (không sửa trong PR này)
 
@@ -430,7 +436,8 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ## PR 08 — MM-07/08: công cụ tải có chặn, mô hình chi phí, mẫu báo cáo năng lực và quyết định rollout
 
-- Nhánh: `feat/mm-08-load-cost-rollout`, chưa push
+- Trạng thái: đã merge vào `develop` ngày 23/12/2026 (PR #67); các ghi chú "chưa push/merge" bên dưới là tại lúc chạy
+- Nhánh: `feat/mm-08-load-cost-rollout`
 - SHA đã kiểm tra: `b19d628a` (commit cuối của Task 48) cộng commit đóng PR (tài liệu). Các commit PR 08 chạy từ `151d4697` đến `b19d628a`.
 - Ngày: 21/12/2026
 - Phạm vi: chỉ file, test và tài liệu. **Không có lần chạy tải hay đo nào.** Chỉ chạy `perf:load plan` (không mạng, không guard) và `perf:cost` (thuần tính toán). Không chạy `perf:load run` hay `perf:measure run`. Không áp migration, không gọi Supabase, không chạy trình duyệt.
@@ -501,7 +508,7 @@ I4 (bỏ dấu chấm cuối hostname trước kiểm deny/allow), minor M1–M5
 | V5 trình duyệt | BLOCKED (DEC-08) | không có |
 | V6 phân quyền/phạm vi | N/A | không đổi quyền |
 | V7 thiết bị thật | BLOCKED (DEC-08) | không có |
-| V8 rollout production | BLOCKED (DEC-08) | NO-GO; PR 06 cũng BLOCKED (DEC-11) |
+| V8 rollout production | BLOCKED (DEC-08) | NO-GO |
 | Mọi số tải, p95, RPS, egress thật | BLOCKED (DEC-08) | chưa có lần chạy nào |
 | Usage và giá Supabase, Vercel, OpenRouter; egress cached | PENDING (DEC-09) | cần số usage thật |
 
@@ -545,3 +552,14 @@ Khác với mẫu đã duyệt: nhãn "Chưa quá hạn" thay cho "Chưa đến 
 trợ lý chưa có dòng "Đang xem: tòa · chỉ đọc" vì còn luồng xác nhận thao tác ghi.
 
 Sau review PR #68 (23/12/2026) đã sửa ba lỗi: tòa đang ẩn mở bằng link trực tiếp hiện "Chưa có phòng"; khung chờ công nợ nháy khi cờ server tắt; nhóm "Chưa quá hạn" không có link tới các hóa đơn còn lại. `npm test` 6.019 test PASS khi chạy riêng, typecheck và lint PASS. Còn lại một lỗi có từ trước, chưa sửa: hóa đơn của kỳ được trả trước ngày 1 làm khối công nợ báo các dòng chưa khớp.
+
+## Merge vào `develop` (23/12/2026)
+
+- #61–#68 merge bằng merge commit, lần lượt; `develop` sau #68 là `bb982a8d`.
+- Một test đỏ trên CI (Node 26) ở #63: `tests/composables/auth-logout.test.ts` đọc khoá bằng `Object.keys`, trong khi
+  CI dùng `Storage` giả của `tests/setup.ts`. Đã sửa test (`61d0da07`), không đổi code ứng dụng.
+- #65–#68: `develop` được merge vào nhánh trước khi CI chạy. CI của #62–#64 chạy trên base cũ (nhánh PR trước).
+- CI trên `develop` tại `bb982a8d`: đạt.
+- Chạy cục bộ tại `bb982a8d`: `npm test` 770 file / 6019 test đạt; `typecheck`, `check:boundaries`, `check:patterns`,
+  `knowledge:check`, `build` đạt; `lint` 0 lỗi, 6 cảnh báo có từ trước.
+- Chưa làm: kiểm dashboard Supabase (C-05-5), E2E, xem giao diện đã đăng nhập, mọi mục rollout.
