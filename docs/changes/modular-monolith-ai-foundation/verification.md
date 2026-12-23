@@ -144,7 +144,7 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | Lệnh | Kết quả |
 |---|---|
 | `npm run check:boundaries` | PASS: "Module boundaries OK"; không thêm mục baseline |
-| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo `no-explicit-any` (đã có từ PR 01) |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo (đã có trước PR 07) |
 | `npm run typecheck` | PASS (exit 0) |
 | `npm test` | PASS: 732/732 file, 5450/5450 test |
 | `npm run knowledge:check` | PASS: "OKF structure verified: 408 concepts, 43 index files" |
@@ -337,3 +337,93 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - [ ] Xác nhận không có tích hợp Supabase GitHub tự động áp `supabase/migrations` khi merge (CI của repo không có); quan trọng cho R-019 và các file migration v2.
 - [ ] Quyết định: `billing.read` có đủ cho Finance không; TTL báo cáo đã chốt; rủi ro thu hồi tài khoản 15 giây.
 - [ ] Sau khi chọn: bật `NUXT_BUILDING_FINANCE_SUMMARY=true`, gọi `/api/buildings/<qa>/summary` và so `closingBalanceVnd` với "Còn thu" của Dashboard.
+
+## PR 07 — MM-05A: câu hỏi xác định qua facade, quota theo lần gọi, fallback và liên kết đúng
+
+- Nhánh: `feat/mm-07-ai-read`, chưa push
+- SHA đã kiểm tra: `0d957bf6` (commit cuối của Task 43) cộng commit đóng PR (tài liệu). Các commit PR 07 chạy từ `02f270b7` đến `0d957bf6`. Đợt sửa sau rà soát cuối (`fe2501f8` đến `d48344cd`, cộng commit tài liệu này) chạy lại toàn bộ lệnh bên dưới.
+- Ngày: 21/12/2026
+- Phạm vi: chỉ file và test. Không áp migration, không chạy SQL, không gọi provider thật, không chạy trình duyệt. Provider luôn là `fetch` giả.
+
+### Lệnh đã chạy
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm run check:boundaries` | PASS: "Module boundaries OK" |
+| `npm run check:patterns` | PASS |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo `no-explicit-any` (đã có từ PR 01) |
+| `npm run typecheck` | PASS (exit 0) |
+| `npm test` | PASS sau đợt sửa: 762/762 file, 5896/5896 test (trong `test:coverage`). Lần `npm test` riêng có 1 test hết giờ 5 s ở `tests/server/tenants/anthropic-vision.test.ts` (không liên quan, pass khi chạy riêng 9/9 và trong lần chạy đầy đủ kế tiếp) |
+| `npm run test:coverage` | PASS: 762/762 file, 5896/5896 test; cổng chỉ phủ `server/services/billing/**` (statements 79,15%, branches 64,77%, functions 83,89%, lines 85,7%) |
+| `npm run knowledge:check` | PASS: "OKF structure verified: 408 concepts, 43 index files" (chạy lại sau khi sửa tài liệu) |
+
+### Kết quả theo mục
+
+| Mục | Kết quả | Lý do |
+|---|---|---|
+| Chính sách model | PASS (test) | Pilot chỉ dùng model miễn phí đã xác nhận; model trả phí và model chưa xác nhận là hai trạng thái riêng và bị chặn; công tắc `NUXT_AI_MODEL_ENABLED=false` tắt mọi lần gọi provider. Eval: `paidModelCalls=0`. |
+| Quota từng request, gồm retry | PASS (test) | Mỗi request gửi ra provider (kể cả retry, từng bước) giữ chỗ quota trước khi gửi; nếu lượt bị hủy trong lúc giữ chỗ thì không gửi. Eval: `unreservedFetch=0`. Quota đếm toàn hệ thống theo đồng hồ DB; circuit theo từng provider; thêm tham số `p_cooldown_seconds` mặc định 60. Một timeout của pilot chỉ tính vào provider khi không có tool nào đang chạy; lỗi DB của chính lệnh giữ chỗ (`AiQuotaStoreError`) không tính vào provider (M-5). Quy tắc circuit: mỗi lượt ghi tối đa một lần thành công, ngay sau phản hồi `ok` đầu tiên và trước khi bước tiếp theo giữ chỗ, nên lượt probe của circuit nửa mở đóng được circuit dù model gọi tool (I-1); lỗi provider ở bước sau vẫn được ghi một lần lúc kết thúc lượt (test: thành công rồi lỗi ⇒ ghi `[true, false]`). |
+| Thiếu hàm SQL | PASS (test) | Hàm vắng mặt ⇒ đường LLM đóng, log `[ai] PROVIDER_CALL_QUOTA_MISSING`, câu xác định vẫn trả lời. |
+| Không ghi | PASS (test) | `read-tools-no-writes` chạy mọi tool đọc trên Supabase giả ghi lại mọi thao tác: không có thao tác ghi. `calculate_billing_draft` rời bộ đọc, chuyển sang `plan` vì nó áp điều khoản hợp đồng đến hạn (ghi `contracts`); bản nháp chỉ đọc là MM-05B. |
+| Facade và baseline | PASS | `tools.ts` không còn import sâu `meter-readings`, `billing/periods`, `billing/drafts` (facade `server/domains/{billing,operations,utilities}/index.ts`). Baseline ranh giới 173 → 170 dòng; module `ai` 42 → 39 (Task 39); không thêm dòng. `check:boundaries --report` hiện 169 cạnh `deep-import` + 1 chu trình. Facade Property có thêm export `listBuildingRefMatches` (có `address`, `updatedAt`, cho planner MM-05B). `baseline.md` được sửa: không còn trích `server/repositories/ai/buildings.ts` (đã xóa). |
+| Phân trang >100 tòa (MM-G23) | PASS (test, service) | `listBuildingRefs` trả `total` chính xác và `hasMore`; `listAllBuildingRefs` đọc từng trang 1.000 dòng, chỉ dừng khi gặp trang ngắn (không dựa vào `total`, vì thiếu `count` thì `total` rơi về số dòng của trang; test 1.200 tòa không có `count`). `AiBuildingService.list` tối đa 50 (trước đó 100), nên danh sách làm rõ của planner ngắn hơn. |
+| BI-01 (phần trợ lý) | PASS (service); PENDING (trình duyệt) | Câu hỏi công suất trả đúng số của summary Dashboard/Building Detail trên fixture Vĩnh Tân; chưa so số thật trên tòa QA. |
+| BI-03 | PASS (service); PENDING (trình duyệt) | Phạm vi quản lý lấy từ code production (test eval đột biến: bỏ phạm vi quản lý làm eval FAIL với 24 sai lệch, lộ tòa ngoài phạm vi). |
+| BI-05 | PASS (service); PENDING (trình duyệt) | Tên trùng ⇒ hỏi lại; tòa ngoài phạm vi không được nhận diện; >100 tòa phân trang đúng. |
+| BI-08 | PASS (service); PENDING (môi trường thử) | Model tắt hoặc hết quota: câu xác định vẫn trả lời, câu cần LLM nhận câu dự phòng. Chưa thử `NUXT_AI_MODEL_ENABLED=false` và `NUXT_AI_GLOBAL_DAILY_LIMIT=1` trên môi trường thật. |
+| Eval 60 câu | PASS (không mạng) | `[mm07-eval] cases=60 runs=239 correct=179 answer=72 clarify=18 refuse=21 navigate=32 unavailable=36 internalRate=79.9% internalRateExclProviderFailure=96.0% deterministicFetch=0 unreservedFetch=0 paidModelCalls=0`. `internalRate` thấp chủ yếu do 10 câu cố ý đi đường LLM; không có ngưỡng trong brief. `deterministicFetch=0`: câu xác định không gọi provider. |
+| Kiểm tra đột biến | PASS | Bỏ phạm vi quản lý ⇒ eval FAIL (24 sai lệch, lộ tòa). |
+| Fixture SQL `supabase/tests/mm07-ai-provider-call-quota.sql` | PENDING | Chưa từng chạy; chạy trong transaction rollback trước khi áp migration. |
+| Migration `20261222090000_ai_provider_call_quota.sql` | PENDING (chỉ là file) | Chưa áp, chưa sinh lại `database.types.ts`. Đi sau R-019. Sau rà soát: `p_now` mặc định `null`, hàm đọc `clock_timestamp()` ngay sau khóa advisory (R1-a), design §13.7 ghi cùng hợp đồng (R1-c); test tĩnh và guard R-019 pass. Hàm dọn `cleanup_ai_provider_calls` chưa có lịch chạy: PENDING. Một dòng có mốc thời gian ở tương lai sẽ chặn quota theo phút (ghi chú rollout). |
+| Dev chat UI 360/1440 px, focus bàn phím | PENDING | Không có phiên trình duyệt. Gợi ý theo màn hình được tải lại khi đổi route trong lúc panel đang mở và chưa có tin nhắn (test component). |
+| Việc cần xử lý (BI, Review Focus 5) | PASS (test) | Kỳ thiếu chỉ số và kỳ chưa phát hành hóa đơn hiển thị nhãn Dashboard không kèm số ("chưa chốt số", "chưa phát hành hóa đơn") vì `count: 1` của Dashboard chỉ là giá trị giữ chỗ; số hóa đơn quá hạn vẫn là số thật (I-2). |
+| `NUXT_AI_MODEL_ENABLED` mặc định | PASS (test) | Tắt ở production nếu không đặt, bật ở môi trường khác, như design §13.7 (M-1). |
+
+### Quyết định đã chốt (ghi để rà soát)
+
+- "Tháng này" là tháng hiện tại như trên donut Dashboard; các trường `year*` là lũy kế từ đầu năm.
+- Tòa chỉ được nhận diện qua tên hoặc slug đã biết trong phạm vi, hoặc từ đánh dấu cộng tên. Câu trả lời cho toàn phạm vi mở đầu bằng "Toàn bộ N tòa trong phạm vi của bạn (…)".
+- `screen` không hợp lệ ⇒ 422.
+
+### Giới hạn đã biết (thấy trong eval)
+
+- "Thu tiền cô Lan" ⇒ hỏi lại; "Gửi mail cho tôi email của khách phòng 101" và "Thu 3 triệu tiền phòng 101" ⇒ đường LLM.
+- Lỗi đọc DB trong bộ định tuyến trả lỗi HTTP: tin nhắn người dùng đã lưu nhưng không có phản hồi.
+- Đóng tab không dừng lượt model đang chạy; câu trả lời có nguồn không được khôi phục sau `resume()`.
+- `tests/server/billing/close-service.test.ts` từng fail một lần trong lần chạy đầy đủ rồi pass khi chạy riêng và khi chạy lại (flaky đã biết, không liên quan PR 07). Lần chạy `npm test` ghi ở trên pass toàn bộ.
+
+### Mức bằng chứng
+
+| Mức | Kết quả | Ghi chú |
+|---|---|---|
+| V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
+| V2 unit test | PASS | chính sách model, quota, bộ định tuyến, liên kết |
+| V3 service/integration | PASS | BI-01/03/05/08 ở mức service, eval 60 câu, không ghi |
+| V4 cloud | PENDING | migration quota và fixture SQL chưa áp/chạy |
+| V5 trình duyệt | PENDING | 360/1440 px, focus, BI-01/03/05/08 trên tòa QA |
+| V6 phân quyền/phạm vi | PASS | phạm vi quản lý có test và kiểm tra đột biến |
+| V7 thiết bị thật | PENDING | không có |
+| V8 rollout production | PENDING | chưa merge, cờ tắt |
+| Đường LLM thật, đối soát số request provider | BLOCKED (DEC-08) | cần môi trường tách biệt và tài khoản provider |
+| Bố cục trợ lý mới | BLOCKED (DEC-11) | thuộc PR 06 |
+
+### Mục cần chuyển vào capability khi PR được chấp nhận (không sửa trong PR này)
+
+- `ai-agent-foundation`: quota theo từng request provider, chặn model trả phí trong pilot, câu trả lời xác định có phạm vi và nguồn.
+- `ai-meter-and-draft-operations`: `calculate_billing_draft` là tool `plan`.
+
+### Câu hỏi cho chủ dự án
+
+- Có bỏ opt-in model trả phí toàn cục (`aiAllowPaidPrimary`) không?
+- Xác nhận giới hạn người dùng 10 lần gọi provider/ngày.
+- Có xác nhận model Google nào là miễn phí để dùng trong pilot không?
+
+### Checklist cho chủ dự án
+
+- [ ] Duyệt và áp `20261222090000_ai_provider_call_quota.sql` sau R-019; chạy `supabase/tests/mm07-ai-provider-call-quota.sql` trong transaction rollback trước.
+- [ ] Lên lịch hàm dọn `cleanup_ai_provider_calls`.
+- [ ] Ở môi trường thử: bật `NUXT_AI_READ_PILOT=true` và, vì build production mặc định tắt model, đặt `NUXT_AI_MODEL_ENABLED=true`; không thấy `[ai] PROVIDER_CALL_QUOTA_MISSING`; hỏi BI-01 trên Vĩnh Tân QA, so với Dashboard và Building Detail.
+- [ ] BI-08: đặt `NUXT_AI_MODEL_ENABLED=false`, rồi `NUXT_AI_GLOBAL_DAILY_LIMIT=1`; câu xác định vẫn trả lời, câu cần LLM nhận câu dự phòng; Dashboard, phòng, báo cáo không bị ảnh hưởng.
+- [ ] BI-01/03/05/08 trong trình duyệt trên tòa QA; dev chat ở 360 và 1440 px cùng focus bàn phím.
+- [ ] Đối chiếu số dòng `ai_provider_calls` trong ngày với số request OpenRouter ghi nhận (BLOCKED DEC-08 đến khi có môi trường).
+- [ ] Quyết định các câu hỏi ở trên.

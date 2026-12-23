@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DATA_SCOPES } from '~/utils/constants/data-scope'
 import { slugifyName } from '~/utils/format/slug'
 import { booleanQuerySchema, limitSchema, orderSchema, pageSchema, searchQuerySchema, toArray } from './_shared'
 import { selectAtLeastOne } from './messages'
@@ -145,3 +146,12 @@ export const buildingBulkActionSchema = z.object({
 })
 
 export type BuildingBulkActionInput = z.infer<typeof buildingBulkActionSchema>
+
+/** Paged building references (MM-G23): at most 50 per page; the total is counted separately. */
+export const buildingRefPageSchema = z.object({
+  scope: z.enum(['visible', ...DATA_SCOPES]),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1).max(50),
+})
+
+export type BuildingRefPageInput = z.infer<typeof buildingRefPageSchema>

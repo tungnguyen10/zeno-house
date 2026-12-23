@@ -20,6 +20,10 @@ export interface AiRuntimePolicy {
   actionLeaseSeconds: number
   retentionCleanupEnabled: boolean
   retentionCleanupBatchSize: number
+  readPilot: boolean
+  modelEnabled: boolean
+  globalMinuteLimit: number
+  userDailyProviderLimit: number
 }
 
 function booleanValue(value: unknown, fallback: boolean): boolean {
@@ -57,6 +61,11 @@ export function resolveAiRuntimePolicy(runtime: ReturnType<typeof useRuntimeConf
     actionLeaseSeconds: boundedNumber(runtime.aiActionLeaseSeconds, 30, 5, 300),
     retentionCleanupEnabled: booleanValue(runtime.aiRetentionCleanupEnabled, true),
     retentionCleanupBatchSize: boundedNumber(runtime.aiRetentionCleanupBatchSize, 500, 1, 5_000),
+    readPilot: booleanValue(runtime.aiReadPilot, false),
+    // Off in production unless NUXT_AI_MODEL_ENABLED is set (design §13.7).
+    modelEnabled: booleanValue(runtime.aiModelEnabled, process.env.NODE_ENV !== 'production'),
+    globalMinuteLimit: boundedNumber(runtime.aiGlobalMinuteLimit, 15, 1, 10_000),
+    userDailyProviderLimit: boundedNumber(runtime.aiUserDailyProviderLimit, 10, 1, 10_000),
   }
 }
 

@@ -53,4 +53,12 @@ describe('AI model release gate', () => {
       model(primary), model(fallback, { supported_parameters: [] }),
     ], primary, fallback)).toThrow(/tools/i)
   })
+
+  it('rejects a zero-price model that is not in the confirmed free list', () => {
+    const unlisted = 'foo/bar:free'
+    expect(() => validateModelCatalog([model(unlisted), model(fallback)], unlisted, fallback))
+      .toThrow(/not in confirmed free list/i)
+    expect(() => validateModelCatalog([model(primary), model(unlisted)], primary, unlisted))
+      .toThrow(/not in confirmed free list/i)
+  })
 })

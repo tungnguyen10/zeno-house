@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isAiActionRuntimeEnabled,
   isAiToolRuntimeEnabled,
@@ -46,6 +48,30 @@ function runtime(overrides: Record<string, unknown> = {}) {
 describe('AI production runtime controls', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  describe('NUXT_AI_MODEL_ENABLED default (design §13.7, review M-1)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it('is off in production unless explicitly set', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      expect(runtime().modelEnabled).toBe(false)
+      expect(runtime({ aiModelEnabled: 'true' }).modelEnabled).toBe(true)
+      expect(runtime({ aiModelEnabled: true }).modelEnabled).toBe(true)
+    })
+
+    it('is on outside production unless explicitly turned off', () => {
+      vi.stubEnv('NODE_ENV', 'development')
+      expect(runtime().modelEnabled).toBe(true)
+      expect(runtime({ aiModelEnabled: 'false' }).modelEnabled).toBe(false)
+    })
+
+    it('nuxt.config defaults the runtime key from NODE_ENV like the other AI flags', () => {
+      const config = readFileSync(resolve(__dirname, '../../../nuxt.config.ts'), 'utf8')
+      expect(config).toMatch(/aiModelEnabled:\s*process\.env\.NODE_ENV\s*!==\s*["']production["']/)
+    })
   })
 
   it('keeps private server switches independent from public UI visibility', () => {

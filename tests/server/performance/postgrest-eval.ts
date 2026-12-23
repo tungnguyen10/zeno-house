@@ -82,6 +82,13 @@ export function applyPostgrestOps(rows: Row[], ops: FakeChainOp[]): Row[] {
         result = result.filter(row => branches.some(branch => matchBranch(row, branch)))
         break
       }
+      case 'ilike': {
+        // Exact pattern only (no `%`/`_` wildcards), with PostgREST backslash escapes undone.
+        const [col, pattern] = args as [string, string]
+        const literal = String(pattern).replace(/\\(.)/g, '$1').toLowerCase()
+        result = result.filter(row => String(column(row, col) ?? '').toLowerCase() === literal)
+        break
+      }
       case 'eq': case 'neq': case 'lt': case 'lte': case 'gt': case 'gte': case 'is': {
         const [col, value] = args as [string, unknown]
         result = result.filter(row => compare(method, column(row, col), String(value)))
