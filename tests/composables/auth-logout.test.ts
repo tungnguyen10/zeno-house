@@ -32,7 +32,8 @@ describe('logout', () => {
     localStorage.setItem('dashboard-theme-preference', 'dark')
     localStorage.setItem('zeno-portal-device', '1')
     await useAuth().logout()
-    const left = Object.keys(localStorage).sort()
+    // Not Object.keys: on Node versions where tests/setup.ts installs the in-memory Storage it lists method names.
+    const left = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).sort()
     expect(left).toEqual(['dashboard-theme-preference', 'zeno-portal-device', 'zeno.sidebar-collapsed'])
     expect(sessionStorage.getItem('zeno-ai-conversation-id')).toBeNull()
   })
