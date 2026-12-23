@@ -519,3 +519,27 @@ I4 (bỏ dấu chấm cuối hostname trước kiểm deny/allow), minor M1–M5
 - [ ] Cấp DB và runtime tách biệt (DEC-08) trước khi chạy `perf:load run`; không chạy với production hay DB dùng chung.
 - [ ] Cung cấp usage Supabase/Vercel và bảng giá để điền các ô PENDING (DEC-09).
 - [ ] Duyệt các mục checklist trong [rollout-decision](./rollout-decision.md) mục (e).
+
+## PR 06 — MM-04A UX (bố cục Dashboard, trang tòa nhà, trợ lý)
+
+Chạy cục bộ ngày 23/12/2026 trên nhánh `feat/mm-06-building-intelligence-ui`, SHA code `3e5c08fa`. Thiết kế: §13.6; DEC-11 đã duyệt 23/12/2026.
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm test` | 770 file, 6.016 test PASS |
+| `npm run typecheck` | PASS |
+| `npm run lint` | 0 lỗi, 6 cảnh báo có từ trước |
+| `npm run check:boundaries`, `npm run check:patterns`, `npm run knowledge:check` | PASS |
+
+| Mức | Kết quả | Ghi chú |
+|---|---|---|
+| V1 static | PASS | các lệnh trên |
+| V2 unit, component | PASS | số BI 18,2 / 9,5 / 27,2 / 18,5 triệu và 87,5%; hơn 1.000 hóa đơn; hóa đơn còn gia hạn; lỗi tách từng khối |
+| V3 service/integration | PASS | client Supabase giả; 2 truy vấn mỗi lô 100 tòa, thêm một truy vấn cho mỗi 1.000 dòng |
+| V4 cloud | PENDING | chưa chạy truy vấn trên DB thật |
+| V5 trình duyệt | Một phần | xem component thật với dữ liệu mẫu ở 390, 768, 900, 1190 và 1440 px, sáng và tối; chưa xem trong app đã đăng nhập, chưa chụp lại trợ lý |
+| V6 phân quyền/phạm vi | PASS (unit) | thiếu `billing.read` trả 403, ngoài phạm vi 404, không trả dữ liệu người thuê |
+| V7, V8 | PENDING | cờ `buildingIntelligenceUi` tắt mặc định |
+
+Khác với mẫu đã duyệt: nhãn "Chưa quá hạn" thay cho "Chưa đến hạn"; dòng hóa đơn bấm được cả dòng thay cho nút "Mở hóa đơn";
+trợ lý chưa có dòng "Đang xem: tòa · chỉ đọc" vì còn luồng xác nhận thao tác ghi.

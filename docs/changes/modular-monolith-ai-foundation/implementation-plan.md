@@ -1551,10 +1551,10 @@ Thiết kế: design §13.6 (DEC-11 duyệt 23/12/2026). Nhánh `feat/mm-06-buil
 **Interfaces:**
 - Produces: `ReceivableItem`, `BuildingReceivables`, `ReceivablesOverview`; `getReceivablesOverview(event, user, { buildingIds: string[] | null, allOverdue?: boolean }): Promise<ReceivablesOverview | null>`; `getBuildingReceivables(event, user, { buildingIdentifier })`.
 
-- [ ] **Step 1:** Viết test fail: tổng BI 9,5/27,2/18,5/18,2 triệu và 3 hóa đơn quá hạn; từng tòa khớp `BI_FINANCE_EXPECTED`; cờ tắt trả `null` và không truy vấn; thiếu `billing.read` trả 403; phạm vi rỗng không truy vấn; hơn 1.000 hóa đơn không bị cắt; giới hạn 5 mỗi nhóm; hóa đơn trong gia hạn không nằm ở nhóm quá hạn; không có dữ liệu người thuê; lỗi DB thì ném lỗi.
-- [ ] **Step 2:** Chạy test, kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy test và `npm run check:boundaries`, kết quả mong đợi: PASS. Commit.
+- [x] **Step 1:** Viết test fail: tổng BI 9,5/27,2/18,5/18,2 triệu và 3 hóa đơn quá hạn; từng tòa khớp `BI_FINANCE_EXPECTED`; cờ tắt trả `null` và không truy vấn; thiếu `billing.read` trả 403; phạm vi rỗng không truy vấn; hơn 1.000 hóa đơn không bị cắt; giới hạn 5 mỗi nhóm; hóa đơn trong gia hạn không nằm ở nhóm quá hạn; không có dữ liệu người thuê; lỗi DB thì ném lỗi.
+- [x] **Step 2:** Chạy test, kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy test và `npm run check:boundaries`, kết quả mong đợi: PASS. Commit.
 
 ### Task 51: Cờ, composable và khối dùng chung
 
@@ -1563,8 +1563,8 @@ Thiết kế: design §13.6 (DEC-11 duyệt 23/12/2026). Nhánh `feat/mm-06-buil
 - Modify: `nuxt.config.ts`
 - Test: `tests/components/billing/receivables.test.ts`, `tests/composables/receivables.test.ts`
 
-- [ ] **Step 1:** Viết test fail: không gọi API khi tắt; lỗi không bị hiểu là "không có số"; bốn dòng công nợ đúng câu chữ; mục hóa đơn dẫn tới đúng hóa đơn.
-- [ ] **Step 2:** Cài đặt, chạy test, kết quả mong đợi: PASS. Commit.
+- [x] **Step 1:** Viết test fail: không gọi API khi tắt; lỗi không bị hiểu là "không có số"; bốn dòng công nợ đúng câu chữ; mục hóa đơn dẫn tới đúng hóa đơn.
+- [x] **Step 2:** Cài đặt, chạy test, kết quả mong đợi: PASS. Commit.
 
 ### Task 52: Dashboard
 
@@ -1573,8 +1573,8 @@ Thiết kế: design §13.6 (DEC-11 duyệt 23/12/2026). Nhánh `feat/mm-06-buil
 - Modify: `app/pages/dashboard/index.vue`
 - Test: `tests/components/DashboardIntelligence.test.ts`
 
-- [ ] **Step 1:** Viết test fail: số BI đúng; lọc một tòa đổi mọi khối; lỗi tài chính giữ nguyên phần phòng và giữ mục quá hạn ở việc cần xử lý; không có quyền thì ẩn khối tài chính; cờ tắt giữ bố cục cũ.
-- [ ] **Step 2:** Cài đặt, chạy test, kết quả mong đợi: PASS. Commit.
+- [x] **Step 1:** Viết test fail: số BI đúng; lọc một tòa đổi mọi khối; lỗi tài chính giữ nguyên phần phòng và giữ mục quá hạn ở việc cần xử lý; không có quyền thì ẩn khối tài chính; cờ tắt giữ bố cục cũ.
+- [x] **Step 2:** Cài đặt, chạy test, kết quả mong đợi: PASS. Commit.
 
 ### Task 53: Trang tòa nhà và trợ lý
 
@@ -1583,12 +1583,12 @@ Thiết kế: design §13.6 (DEC-11 duyệt 23/12/2026). Nhánh `feat/mm-06-buil
 - Modify: `app/pages/dashboard/buildings/[id]/index.vue`, `app/components/app/AppAiDevChat.vue`
 - Test: `tests/components/buildings/BuildingIntelligence.test.ts`, `tests/components/app/AppAiDevChat.test.ts`
 
-- [ ] **Step 1:** Viết test fail: năm ô số liệu; phòng xếp theo tầng, tầng cao trước; phòng nợ quá hạn ghi rõ kỳ; phòng lưu trữ không hiện; tòa hơn 200 phòng tải đủ; lỗi từng khối có "Thử lại".
-- [ ] **Step 2:** Cài đặt, chạy test, kết quả mong đợi: PASS. Commit.
+- [x] **Step 1:** Viết test fail: năm ô số liệu; phòng xếp theo tầng, tầng cao trước; phòng nợ quá hạn ghi rõ kỳ; phòng lưu trữ không hiện; tòa hơn 200 phòng tải đủ; lỗi từng khối có "Thử lại".
+- [x] **Step 2:** Cài đặt, chạy test, kết quả mong đợi: PASS. Commit.
 
 ### Task 54: Đóng PR 06
 
-- [ ] **Step 1:** Xem trên trình duyệt ở 1440 px và 390 px, giao diện sáng và tối; sửa lỗi thấy được.
-- [ ] **Step 2:** Chạy `npm test`, `npm run typecheck`, `npm run lint`, `npm run check:boundaries`, `npm run check:patterns`, `npm run knowledge:check`.
-- [ ] **Step 3:** Cập nhật `verification.md` và `rollout-decision.md` (cờ mới, trạng thái PR 06). Commit.
+- [x] **Step 1:** Xem trên trình duyệt ở 1440 px và 390 px, giao diện sáng và tối; sửa lỗi thấy được.
+- [x] **Step 2:** Chạy `npm test`, `npm run typecheck`, `npm run lint`, `npm run check:boundaries`, `npm run check:patterns`, `npm run knowledge:check`.
+- [x] **Step 3:** Cập nhật `verification.md` và `rollout-decision.md` (cờ mới, trạng thái PR 06). Commit.
 - [ ] **Step 4:** Push và mở PR khi chủ dự án giao.
