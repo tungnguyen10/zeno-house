@@ -79,6 +79,23 @@ Ví dụ `routes.json` (báo cáo chỉ in `template`, không in `path`):
 
 Ghi kết quả vào bảng §10 của `docs/changes/modular-monolith-ai-foundation/baseline.md`.
 
+## Thử tải pilot
+
+Công cụ: `npm run perf:load` (`scripts/perf/load-run.mjs`) và `npm run perf:cost` (`scripts/perf/cost-model.mjs`).
+
+> **Cảnh báo: không chạy `perf:load run` hay `perf:measure run` khi chưa có môi trường tách biệt (DEC-08).** Chưa có lần chạy tải nào trong repo.
+
+Dry-run, không mạng, an toàn:
+
+```bash
+npm run perf:load -- plan --scenario expected
+npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md
+```
+
+`plan` in lịch VU và số request ước tính, không qua guard. `perf:cost` chỉ tính từ giả định có nhãn nguồn; giá chưa biết là `UNPRICED`, egress cached là `UNVERIFIED`.
+
+`run` chỉ gửi GET và chỉ chạy khi guard đủ điều kiện: cờ `--i-confirm-isolated-environment`, host không nằm trong danh sách chặn (`*.supabase.co`, `*.vercel.app`, `NUXT_PUBLIC_SITE_URL`, `MEASURE_DENY_HOSTS`), `PERF_LOAD_ALLOW` đúng bằng hostname của `--base-url`, `PERF_LOAD_DB_REF` (20 ký tự) khác `PERF_PRODUCTION_DB_REF`, `NUXT_NONPROD_DB_REF` bằng `PERF_LOAD_DB_REF`, và nếu runner có `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` thì ref trong URL là `PERF_LOAD_DB_REF`; hostname được bỏ dấu chấm cuối và chữ hoa trước mọi so sánh. Cookie theo vai trò lấy từ `PERF_LOAD_COOKIE_<ROLE>`. Với `PERF_PRODUCTION_DB_REF` đặt đúng ref production, cấu hình hôm nay bị từ chối vì `NUXT_NONPROD_DB_REF` là ref production. Guard chỉ so giá trị người chạy đặt trong môi trường của runner, không thấy app đích dùng DB nào: app đích phải tự được khởi động với DB tách biệt. Chi tiết, giới hạn đã biết và lệnh tham khảo: [capacity-report](../changes/modular-monolith-ai-foundation/capacity-report.md).
+
 ## Risk-based V2 verification
 
 Follow [Project Standards ZS-12 and V1–V8](../architecture/project-standards.md) and the [V2 master regression matrix](../changes/zeno-house-v2-optimization/regression-matrix.md). Run the affected scenario subset with deterministic fictional data; the matrix is a catalog, not proof of execution or a second task checklist. Record exact revision/environment, expected/actual, artifacts and blockers in the [verification record](../changes/zeno-house-v2-optimization/verification.md) or the owning domain change.

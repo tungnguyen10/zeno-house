@@ -328,6 +328,23 @@ describe('routeAiQuestion', () => {
     expect(portCallCount(p)).toBe(0)
   })
 
+  it('whole-scope occupancy needs dashboard.read; a building in scope needs only rooms.read', async () => {
+    stubCapabilities(['dashboard.read'])
+    const p = ports()
+    const whole = await routeAiQuestion(event, owner, { message: 'Còn bao nhiêu phòng trống?', now }, p)
+    if (whole.kind === 'llm') throw new Error('unexpected llm')
+    expect(whole).toMatchObject({ kind: 'refuse', intent: 'occupancy', figures: {} })
+    expect(whole.text).toContain('Dashboard')
+    expect(p.getDashboardSummary).not.toHaveBeenCalled()
+
+    const one = await routeAiQuestion(event, owner, {
+      message: 'còn mấy phòng trống', context: { screen: 'building', buildingRef: 'building-vinh-tan' }, now,
+    }, p)
+    if (one.kind === 'llm') throw new Error('unexpected llm')
+    expect(one.kind).toBe('answer')
+    expect(one.figures).toEqual({ occupied: 14, total: 16, available: 1, maintenance: 1 })
+  })
+
   it('hands other questions to the LLM path', async () => {
     const p = ports()
     expect(await routeAiQuestion(event, owner, { message: 'viết thư cảm ơn khách', now }, p)).toEqual({ kind: 'llm' })

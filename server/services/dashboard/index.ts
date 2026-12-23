@@ -18,6 +18,8 @@ interface DashboardCacheEntry {
   /** Exact resolved scope the result was computed for; checked on every hit. */
   scopeFingerprint: string
   result: DashboardResult
+  /** Unknown room statuses were already reported for this entry; cache hits stay quiet. */
+  unknownStatusWarned?: boolean
 }
 const dashboardCache = new TtlCache<DashboardCacheEntry>(250)
 const DASHBOARD_CACHE_TTL_MS = 20_000
@@ -31,10 +33,11 @@ function toRoomStats(occupancy: Occupancy): BuildingRoomStats {
   }
 }
 
-/** Counts rooms with the shared Property rule (archived excluded); warns once per call. */
+/** Counts rooms with the shared Property rule (archived excluded). */
 function occupancyRoomStats(rooms: DashboardRoomRow[]): {
   total: BuildingRoomStats
   byBuilding: Map<string, BuildingRoomStats>
+  warnings: ReturnType<typeof computeOccupancy>['warnings']
 } {
   const grouped = new Map<string, DashboardRoomRow[]>()
   for (const room of rooms) {
@@ -47,10 +50,7 @@ function occupancyRoomStats(rooms: DashboardRoomRow[]): {
     byBuilding.set(buildingId, toRoomStats(computeOccupancy(list).occupancy))
   }
   const all = computeOccupancy(rooms)
-  for (const warning of all.warnings) {
-    console.warn('[property] UNKNOWN_ROOM_STATUS', { count: warning.count, statuses: warning.statuses })
-  }
-  return { total: toRoomStats(all.occupancy), byBuilding }
+  return { total: toRoomStats(all.occupancy), byBuilding, warnings: all.warnings }
 }
 
 function emptyRoomStats(): BuildingRoomStats {
@@ -102,6 +102,12 @@ export const DashboardService = {
     // Rollback path is the flag: off keeps the repository's legacy counters. The Array.isArray
     // guard only tolerates legacy-shaped repository mocks in tests; the real repository always returns rooms.
     const occupancy = Array.isArray(rooms) && propertySummaryV2Enabled() ? occupancyRoomStats(rooms) : null
+    if (occupancy && !entry.unknownStatusWarned) {
+      entry.unknownStatusWarned = true
+      for (const warning of occupancy.warnings) {
+        console.warn('[property] UNKNOWN_ROOM_STATUS', { count: warning.count, statuses: warning.statuses })
+      }
+    }
     return {
       data: {
         ...summary,

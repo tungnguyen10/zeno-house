@@ -127,8 +127,8 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 ### Trước khi bật cờ `propertySummaryV2`
 
 - [ ] Xác nhận trên trình duyệt ô "Phòng" và "Đang ở" khớp `total` trên tòa có phòng archived (sửa I2 của review cuối).
-- [ ] Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chạy mỗi request, kể cả khi trúng cache. Chuyển về nhánh cache-miss hoặc giới hạn tần suất trước khi bật cờ.
-- [ ] Hero loading: đã có `aria-busy` và "Đang tải"; còn cần nút thử lại cho trạng thái "Không tải được" (hiện chỉ làm mới cả trang).
+- [x] Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chỉ ghi một lần cho mỗi bản cache (20 giây), không lặp lại khi trúng cache (sửa 23/12/2026, có test).
+- [x] Hero: trạng thái "Không tải được" có nút "Thử lại", chỉ tải lại số của ô này và giữ focus bàn phím (sửa 23/12/2026, có test component; chưa xem trên trình duyệt, kiểm cùng C-04-4).
 - [ ] Test phạm vi manager được gán (200 kèm occupancy) đã có; xác nhận thêm bằng phiên manager thật trên tòa QA.
 - [ ] Hoàn tất checklist trình duyệt ở trên và ghi kết quả.
 
@@ -427,3 +427,95 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - [ ] BI-01/03/05/08 trong trình duyệt trên tòa QA; dev chat ở 360 và 1440 px cùng focus bàn phím.
 - [ ] Đối chiếu số dòng `ai_provider_calls` trong ngày với số request OpenRouter ghi nhận (BLOCKED DEC-08 đến khi có môi trường).
 - [ ] Quyết định các câu hỏi ở trên.
+
+## PR 08 — MM-07/08: công cụ tải có chặn, mô hình chi phí, mẫu báo cáo năng lực và quyết định rollout
+
+- Nhánh: `feat/mm-08-load-cost-rollout`, chưa push
+- SHA đã kiểm tra: `b19d628a` (commit cuối của Task 48) cộng commit đóng PR (tài liệu). Các commit PR 08 chạy từ `151d4697` đến `b19d628a`.
+- Ngày: 21/12/2026
+- Phạm vi: chỉ file, test và tài liệu. **Không có lần chạy tải hay đo nào.** Chỉ chạy `perf:load plan` (không mạng, không guard) và `perf:cost` (thuần tính toán). Không chạy `perf:load run` hay `perf:measure run`. Không áp migration, không gọi Supabase, không chạy trình duyệt.
+
+### Lệnh đã chạy
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm run check:boundaries` | PASS: "Module boundaries OK" |
+| `npm run check:patterns` | PASS |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo (1 `vue/no-v-html`, 5 `no-explicit-any`, đã có từ trước) |
+| `npm run typecheck` | PASS (exit 0) |
+| `npm test` | PASS: 766/766 file, 5967/5967 test (không có test flaky thất bại ở lần chạy này) |
+| `npm run test:coverage` | PASS: 766/766 file, 5967/5967 test; cổng chỉ phủ `server/services/billing/**` (statements 79,15%, branches 64,77%, functions 83,89%, lines 85,7%) |
+| `npm run knowledge:check` | PASS: "OKF structure verified: 410 concepts, 43 index files" |
+| `npm run perf:load -- plan --scenario <tên>` | Chạy được, không mạng. Kịch bản `smoke`: 300 giây, 5 VU, khoảng 400 request, 1–2 RPS. Các kịch bản `expected`, `peak`… in kế hoạch tương tự, không gửi request |
+| `perf:load run` | **Không chạy** (DEC-08). Với `PERF_PRODUCTION_DB_REF` đặt đúng ref production, cấu hình hôm nay bị từ chối trước mọi `fetch` vì `NUXT_NONPROD_DB_REF` trên máy dev bằng project ref production. Guard chỉ so các giá trị người chạy đặt trong môi trường của runner (xác nhận, không phải phát hiện); nó không thấy app đích thật sự dùng DB nào, nên app đích phải tự được khởi động với DB tách biệt. Hành vi từ chối được kiểm bằng test (bên dưới), không bằng lần chạy thật |
+| `npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md` | Chạy được: dự toán từ giả định, xem [capacity-report](./capacity-report.md) |
+
+### Bản sửa review cuối PR 08 (21/12/2026)
+
+Sửa theo review cuối toàn nhánh PR 08 (ghi chú review cục bộ, không commit): C1 (công tắc tắt bước 5 là
+`NUXT_AI_CHAT_ENABLED=false`; hai cờ AI lên cùng một deploy), I1 (đổi env trên Vercel cần redeploy), I2 (số đếm checklist 43/9/52,
+gom mục PR 08), I3 (guard là xác nhận, không phải phát hiện; thêm kiểm `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` của runner),
+I4 (bỏ dấu chấm cuối hostname trước kiểm deny/allow), minor M1–M5, M8, M11. Không chạy `perf:load run` hay `perf:measure run`.
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm test` | PASS: 766/766 file, 5972/5972 test |
+| `npm run test:coverage` | PASS: 766/766 file, 5972/5972 test (statements 79,15%, branches 64,77%, functions 83,89%, lines 85,7%) |
+| `npm run typecheck` | PASS (exit 0) |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo có từ trước |
+| `npm run check:boundaries` / `check:patterns` | PASS |
+| `npm run knowledge:check` | PASS: "OKF structure verified: 410 concepts, 43 index files" |
+
+### Kết quả theo mục
+
+| Mục | Kết quả | Lý do |
+|---|---|---|
+| Guard đích tải | PASS (test) | `tests/scripts/perf-guard.test.ts`: 14 test từ chối/chấp nhận (thiếu cờ xác nhận, thiếu `--base-url`, URL sai, host trong danh sách chặn kể cả dạng có dấu chấm cuối như `zeno.vercel.app.`, host ngoài localhost không có `--allow-host`, ref DB production/không khớp/sai định dạng, `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` của runner trỏ production hoặc khác ref tải). Thông báo lỗi chỉ nêu tên biến, không in ref, cookie hay URL |
+| Kịch bản khớp brief §8.3 | PASS (test) | `tests/scripts/perf-load-scenarios.test.ts`: 9 test (tám kịch bản, tỷ lệ thao tác, kiểm tra route, VU theo giai đoạn) |
+| Runner không gọi `fetch` khi bị từ chối | PASS (test) | `tests/scripts/perf-load-run.test.ts`: 34 test, gồm kiểm tra `fetch` không được gọi khi guard hoặc kiểm route thất bại; chỉ GET; điều kiện dừng (auth sai, tỷ lệ lỗi, inflight) |
+| Mô hình chi phí | PASS (test) | `tests/scripts/perf-cost-model.test.ts`: 19 test (thêm: tỷ lệ thao tác phải cộng đủ 100; nhóm byte không có trong tỷ lệ thao tác bị từ chối và nêu tên khóa). Giá chưa biết ⇒ `UNPRICED`, không bao giờ là 0; egress được cached không bị cộng khi chưa có số thật (UNVERIFIED, cần usage Supabase, DEC-09); mọi số mang nhãn nguồn |
+| Dự toán fixture M | Từ giả định, không phải số đo | Egress không cache 62,4 GB/tháng (1248% của 5 GB, shed) dưới giả định giữ chỗ 20.000 request/ngày; egress cached UNVERIFIED |
+| Mẫu báo cáo năng lực | Có, số BLOCKED | [capacity-report.md](./capacity-report.md) |
+| Mẫu quyết định rollout | Có, NO-GO hiện tại | [rollout-decision.md](./rollout-decision.md): 50 mục checklist còn mở cho chủ dự án gom từ PR 02–08 và X-1..7; bước 5 cần `NUXT_AI_CHAT_ENABLED=true` cùng `NUXT_AI_READ_PILOT=true` trong cùng một deploy, công tắc tắt là `NUXT_AI_CHAT_ENABLED=false` (tắt riêng pilot mở đường LLM cũ); đổi cờ trên Vercel cần redeploy |
+| F-1 | Đánh đổi PR 07 được giữ lại | Không sửa trong PR 08; điều kiện mở lại ở [rollout-decision mục (d)](./rollout-decision.md) (mục X-4) |
+| M-3 | Đã sửa 23/12/2026 | Câu occupancy toàn phạm vi và gợi ý phòng ngoài màn hình tòa đòi thêm `dashboard.read`; test ở `tests/server/ai/read/router.test.ts`, `tests/server/ai/suggestions.test.ts` |
+
+### Giới hạn đã biết của công cụ tải
+
+- Không có điều kiện dừng theo p95 hoặc theo 429.
+- `--max-inflight` bị bỏ qua ở vòng lặp đóng (closed loop); open loop có trần inflight.
+- `runLoad` được export mà không tự có guard; CLI là nơi gọi guard.
+- Percentile không tính mẫu timeout.
+- Open loop bỏ qua ramp.
+- Không có `--out` thì NDJSON và tóm tắt cùng ra stdout; dòng cuối là tóm tắt.
+- Smoke khôi phục (recovery) làm thủ công.
+
+### Mức bằng chứng
+
+| Mức | Kết quả | Ghi chú |
+|---|---|---|
+| V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
+| V2 unit test | PASS | guard, kịch bản, runner, mô hình chi phí |
+| V3 service/integration | N/A | PR 08 không đổi service |
+| V4 cloud | BLOCKED (DEC-08) | không có DB tách biệt |
+| V5 trình duyệt | BLOCKED (DEC-08) | không có |
+| V6 phân quyền/phạm vi | N/A | không đổi quyền |
+| V7 thiết bị thật | BLOCKED (DEC-08) | không có |
+| V8 rollout production | BLOCKED (DEC-08) | NO-GO; PR 06 cũng BLOCKED (DEC-11) |
+| Mọi số tải, p95, RPS, egress thật | BLOCKED (DEC-08) | chưa có lần chạy nào |
+| Usage và giá Supabase, Vercel, OpenRouter; egress cached | PENDING (DEC-09) | cần số usage thật |
+
+### Mục cần chuyển vào capability khi PR được chấp nhận (không sửa trong PR này)
+
+- Không có mục mới: PR 08 chỉ thêm công cụ và mẫu tài liệu.
+
+### Câu hỏi cho chủ dự án
+
+- Xem báo cáo plan PR 08 và [rollout-decision](./rollout-decision.md) mục (e).
+- Khi nào cấp môi trường tách biệt (DEC-08) và số usage/giá (DEC-09)?
+
+### Checklist cho chủ dự án
+
+- [ ] Cấp DB và runtime tách biệt (DEC-08) trước khi chạy `perf:load run`; không chạy với production hay DB dùng chung.
+- [ ] Cung cấp usage Supabase/Vercel và bảng giá để điền các ô PENDING (DEC-09).
+- [ ] Duyệt các mục checklist trong [rollout-decision](./rollout-decision.md) mục (e).

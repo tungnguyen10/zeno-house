@@ -2,10 +2,8 @@
 // Only GET, sequential, one connection. Run mode requires an explicit isolated-environment flag.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { assertTargetAllowed, CONFIRM_FLAG } from './guard.mjs'
 
-const CONFIRM_FLAG = '--i-confirm-isolated-environment'
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
-const BUILTIN_DENY_SUFFIXES = ['supabase.co', 'vercel.app']
 const LOG_PREFIX = '[api-performance]'
 
 export function percentile(values, p) {
@@ -91,36 +89,8 @@ export function summarize(records) {
   })
 }
 
-function denyList(env) {
-  const extra = (env.MEASURE_DENY_HOSTS ?? '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean)
-  try {
-    if (env.NUXT_PUBLIC_SITE_URL) extra.push(new URL(env.NUXT_PUBLIC_SITE_URL).hostname.toLowerCase())
-  }
-  catch { /* ignore malformed site url */ }
-  return [...BUILTIN_DENY_SUFFIXES, ...extra]
-}
-
 export function assertRunAllowed({ baseUrl, confirmIsolated, allowHost, routes, env = process.env }) {
-  if (!confirmIsolated) {
-    throw new Error(`Refusing to run: pass ${CONFIRM_FLAG} to confirm an isolated environment (never production or shared data)`)
-  }
-  if (!baseUrl) throw new Error('Refusing to run: --base-url is required')
-  let url
-  try {
-    url = new URL(baseUrl)
-  }
-  catch {
-    throw new Error('Refusing to run: --base-url is not a valid URL')
-  }
-  const host = url.hostname.toLowerCase()
-  if (denyList(env).some(d => host === d || host.endsWith(`.${d}`))) {
-    throw new Error(`Refusing to run: ${host} is on the production deny list (supabase.co, vercel.app, NUXT_PUBLIC_SITE_URL, MEASURE_DENY_HOSTS)`)
-  }
-  if (!LOCAL_HOSTS.has(url.hostname)) {
-    if (!allowHost || allowHost !== url.hostname) {
-      throw new Error(`Refusing to run: host ${url.hostname} is not local; pass --allow-host ${url.hostname} to confirm`)
-    }
-  }
+  const url = assertTargetAllowed({ baseUrl, confirmIsolated, allowHost, env })
   for (const route of routes ?? []) {
     if ((route.method ?? 'GET') !== 'GET') throw new Error('Refusing to run: only GET routes are allowed')
     if (typeof route.path !== 'string' || !/^\/(?!\/)/.test(route.path) || route.path.includes('\\')) {

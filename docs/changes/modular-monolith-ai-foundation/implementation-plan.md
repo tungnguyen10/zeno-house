@@ -1404,3 +1404,133 @@ Chỉ mục `(reserved_at)` và `(subject_hash, reserved_at)`.
   - Quyết định: bỏ opt-in model trả phí toàn cục; xác nhận giới hạn người dùng 10/ngày; có xác nhận model Google nào không.
 - [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-07): record PR 07 evidence and pending rollout`.
 - [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.
+
+## PR 08 · MM-07/08 — công cụ tải có chặn, mô hình chi phí và mẫu quyết định rollout
+
+Nhánh: `feat/mm-08-load-cost-rollout` từ tip PR 07 (`1311cf2a`). Thiết kế:
+[design §13.8](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout).
+Nghiệm thu: công cụ và mẫu có test không mạng; mọi số đo thật `BLOCKED (DEC-08)`, số usage/giá `PENDING (DEC-09)`.
+
+### Global Constraints (bổ sung cho PR 08)
+
+- **Không chạy tải ở đâu cả.** Không chạy `perf:load run` hay `perf:measure run`, kể cả với localhost. Chỉ chạy `perf:load plan` và `perf:cost` (không mạng). Test dùng `fetchImpl`, `now`, `sleep`, `random` giả; không mở socket, không `fetch` thật.
+- Không dependency npm mới, không file k6. Script là Node thuần ESM (`.mjs`) trong `scripts/perf/`; chỉ thêm khóa `scripts` vào `package.json`.
+- Không migration, không đổi code ứng dụng trong `server/**` hay `app/**`; F-1 và M-3 của PR 07 chỉ được ghi lại, không sửa.
+- Mọi số trong docs PR 08 có nhãn nguồn: `BLOCKED (DEC-08)`, `PENDING (DEC-09)`, `assumption`, `source` (kèm file:dòng) hoặc `measured-mock` (kèm dòng log gốc). Không có số nào được trình bày như số đo production.
+- Không in cookie, project ref hay URL đầy đủ trong output hoặc lỗi; báo cáo chỉ có route template.
+
+### Review Focus
+
+1. **Guard không thể vượt:** `perf:load run` từ chối trước mọi `fetch` khi thiếu bất kỳ điều kiện nào của `assertIsolatedDb`; với `PERF_PRODUCTION_DB_REF` đặt đúng ref production, cấu hình hôm nay (`NUXT_NONPROD_DB_REF` = ref production) bị từ chối. Guard chỉ so giá trị trong môi trường của runner (xác nhận, không phải phát hiện), không thấy DB thật của app đích. Task 45, 46.
+2. **Chỉ GET, không ghi:** kịch bản cuối tháng và route không phải GET bị từ chối; lát AI chỉ `GET /api/ai/suggestions`. Task 45, 46.
+3. **Chi phí trung thực:** giá chưa biết là `UNPRICED`, không 0; cached và uncached không cộng; mọi dòng mang `basis`. Task 47.
+4. **Checklist rollout đủ và đúng nguồn:** mọi mục PENDING của PR 02–07 có mặt và dẫn về mục gốc; F-1, M-3 ghi đúng hành vi code. Task 48.
+
+### Task 45: Guard dùng chung và định nghĩa kịch bản tải
+
+**Files:**
+- Create: `scripts/perf/guard.mjs`, `scripts/perf/load/scenarios.mjs`
+- Modify: `scripts/perf/measure-api.mjs` (dùng `assertTargetAllowed`, `denyList` từ `guard.mjs`; hành vi và thông báo lỗi giữ nguyên)
+- Test: `tests/scripts/perf-guard.test.ts`, `tests/scripts/perf-load-scenarios.test.ts`; `tests/scripts/perf-measure-api.test.ts` PASS nguyên trạng
+
+**Interfaces:**
+- `denyList(env): string[]`; `assertTargetAllowed({ baseUrl, confirmIsolated, allowHost, env }): URL` (phần host của `assertRunAllowed` hiện tại).
+- `assertIsolatedDb({ baseUrl, env }): void` — ném `Error('Refusing to run: …')` nêu **tên biến**, không nêu giá trị, khi: `PERF_LOAD_ALLOW` ≠ hostname của `baseUrl`; `PERF_LOAD_DB_REF` hoặc `PERF_PRODUCTION_DB_REF` không khớp `/^[a-z0-9]{20}$/`; hai ref bằng nhau; `NUXT_NONPROD_DB_REF` (trim, lowercase) ≠ `PERF_LOAD_DB_REF`.
+- `SCENARIOS: Record<'smoke'|'normal'|'expected'|'peak'|'burst'|'soak'|'stress'|'month_end', { stages: Array<{ durationSec, startVus, endVus }>, thinkTimeSec: [number, number], runnable: boolean, reason?: string, proves: string }>`.
+- `OPERATION_MIX: Record<'portal'|'dashboard'|'property'|'tenant_contract'|'billing'|'payment'|'meter'|'ai', number>`.
+- `validateRoutes(routes, { reweightMissing }): { routes, mix, reweighted: string[] }` — route `{ group, role, template, path, method? }`; từ chối `method` ≠ GET, `path` không bắt đầu bằng một `/`, `template` có chữ số, nhóm `ai` có template khác `/api/ai/suggestions`, nhóm không có route khi `reweightMissing` sai.
+- `vusAt(scenario, tSec): number` (nội suy tuyến tính, làm tròn lên).
+
+- [x] **Step 1: Viết test thất bại.**
+  - `perf-guard.test.ts`: `denies supabase.co, vercel.app, site url host and MEASURE_DENY_HOSTS`; `requires --allow-host for non-local hosts`; `assertIsolatedDb refuses when PERF_LOAD_ALLOW is missing or differs from the host`; `refuses malformed refs`; `refuses when load ref equals production ref`; `refuses when NUXT_NONPROD_DB_REF differs from PERF_LOAD_DB_REF`; `refuses today's setup where NUXT_NONPROD_DB_REF is the production ref`; `passes only when all four conditions hold`; `error messages never contain ref values` (kiểm `message` không chứa chuỗi ref thử).
+  - `perf-load-scenarios.test.ts`: `matches brief §8.3` (smoke 5 VU 300 s; normal 15/900; expected 30/1800; peak 50/900; burst 10→50 trong 300 s; soak 20/7200; stress 50→100 ≤ 600 s); `month_end is not runnable and says why`; `operation mix sums to 100`; `vusAt interpolates burst` (`vusAt(burst, 150) === 30`); `rejects POST, absolute paths, digits in templates`; `ai group only allows suggestions`; `missing group refuses without reweight and is listed when reweighted` (mix tổng vẫn 100).
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-guard.test.ts tests/scripts/perf-load-scenarios.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt; chuyển phần host của `assertRunAllowed` sang `assertTargetAllowed`, `assertRunAllowed` gọi nó rồi kiểm route như cũ.
+- [x] **Step 4:** Chạy lại Step 2 và `npx vitest run tests/scripts/perf-measure-api.test.ts`. Kết quả mong đợi: PASS (18 test cũ không sửa).
+- [x] **Step 5:** Commit với message `feat(perf): shared isolated-target guard and brief §8.3 load scenarios`.
+
+### Task 46: Runner tải có chặn, chế độ `plan` và điều kiện dừng
+
+**Files:**
+- Create: `scripts/perf/load-run.mjs`, `scripts/perf/load/routes.example.json` (template và `path` giả dạng `/api/buildings/:id` → `path` để trống với chú thích "người chạy điền", không id thật)
+- Modify: `package.json` (`"perf:load": "node scripts/perf/load-run.mjs"`)
+- Test: `tests/scripts/perf-load-run.test.ts`
+
+**Interfaces:**
+- `planScenario(scenario, { routesPerVuAction = 2 }): { totalSec, peakVus, estRequests, estRps: { min, max } }` — ví dụ brief: 30 VU, nhịp 10 s ⇒ `estRps.min` = 6.
+- `evaluateStop(window: { now, samples: Array<{ t, ok, status, authExpected }>, inflightHistory: Array<{ t, inflight }>, completed, maxRequests }): null | 'error_rate' | 'inflight_growth' | 'auth_mismatch' | 'budget'` — lỗi > 2% trong 60 s gần nhất (cần ≥ 50 mẫu); inflight tăng đơn điệu suốt 300 s; bất kỳ 401/403; `completed ≥ maxRequests`.
+- `runLoad({ scenario, url, routes, cookies, fetchImpl, now, sleep, random, arrivalRate?, maxRequests, out })` — closed-loop theo `vusAt`, open-loop khi có `arrivalRate`; `redirect: 'manual'`; timeout 30 s bằng `AbortSignal`; trả `{ stopReason, summary }`.
+- `summarizeRun(records)`: `{ accounts, maxVus, maxInflight, completedRps, byTemplate: { count, p50, p95, p99, errorRate, status429, timeouts } }` (dùng `percentile` từ `measure-api.mjs`).
+- `main(argv, { env, fetchImpl, stdout, stderr })`: `plan --scenario` không gọi guard, không `fetch`; `run` gọi `assertTargetAllowed` rồi `assertIsolatedDb` rồi `validateRoutes` trước mọi `fetch`; `month_end` ⇒ từ chối.
+
+- [x] **Step 1: Viết test thất bại** `perf-load-run.test.ts`:
+  - `plan never fetches` (`fetchImpl` là `vi.fn()`, gọi 0 lần với cả 7 kịch bản chạy được) và in `estRps`.
+  - `run refuses before any fetch` cho từng thiếu sót: không cờ xác nhận; host `*.supabase.co`; host `*.vercel.app`; thiếu `PERF_LOAD_ALLOW`; `NUXT_NONPROD_DB_REF` = `PERF_PRODUCTION_DB_REF`; kịch bản `month_end`; route POST. Mỗi ca: `fetchImpl` gọi 0 lần, exit khác 0.
+  - `closed loop follows the VU schedule` (đồng hồ giả, smoke rút gọn bằng stage tùy chỉnh trong test: số VU đồng thời ≤ `vusAt`).
+  - `stops on error rate over 2% in 60s`, `stops on any 403`, `stops at max-requests`, `stops on monotonic inflight growth` (qua `evaluateStop` thuần và một lần qua `runLoad` với fetch giả trả 500).
+  - `records only templates`: NDJSON không chứa `path`, cookie hay chuỗi UUID; stdout và stderr không chứa giá trị cookie.
+  - `summary reports accounts, VUs, inflight and RPS separately`.
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-load-run.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy lại Step 2. Kết quả mong đợi: PASS. Chạy `npm run perf:load -- plan --scenario expected`; kết quả mong đợi: in lịch và `estRps`, exit 0, không mạng. Chạy `npm run perf:load -- run --scenario smoke --base-url https://localhost:3000 --routes scripts/perf/load/routes.example.json`; kết quả mong đợi: từ chối vì thiếu cờ, exit khác 0 (kiểm guard, không gửi gì). Không chạy lệnh `run` nào khác.
+- [x] **Step 5:** Commit với message `feat(perf): guarded Node load runner with dry-run plan and stop conditions (not run, DEC-08)`.
+
+### Task 47: Mô hình chi phí và file giả định
+
+**Files:**
+- Create: `scripts/perf/cost-model.mjs`, `scripts/perf/cost-assumptions.json`
+- Modify: `package.json` (`"perf:cost": "node scripts/perf/cost-model.mjs"`)
+- Test: `tests/scripts/perf-cost-model.test.ts`
+
+**Interfaces:**
+- Mỗi đầu vào: `{ value: number | null, unit: string, basis: 'assumption' | 'source' | 'measured-mock' | 'public-pricing-unverified', note: string }`. `cost-assumptions.json` có `_notice: "Dự toán từ giả định — không phải số đo. Số thật: BLOCKED (DEC-08), usage/giá: PENDING (DEC-09)."` và các nhóm:
+  - `ai`: `globalDaily 40`, `globalMinute 15`, `userDaily 10` (`source`, ghi `nuxt.config.ts`/`server/utils/ai-runtime.ts`); `activeAiUsers`, `peakMinutes` (`assumption`); `providerFreeDaily 50`, `providerFreeMinute 20` (`public-pricing-unverified`); `pricePerMTokIn/Out: null`; `tokensInPerCall`/`tokensOutPerCall` (`assumption`, output ≤ 1.200 theo source).
+  - `ocr`: `enabled false`, `dailyBudgetUsd 1` (`source`).
+  - `traffic`: `requestsPerDay` (`assumption`), `operationMix` (brief §8.3), `dashboardCacheHitRate` (`assumption`), `bytesPerRequestByGroup` (`assumption`).
+  - `egress`: `snapshotBytes` S/M/L = `382859`/`1806491`/`5662153` (`measured-mock`, dòng `[mm05-snapshot-bytes]` v2), `backupMbPerNight` (`assumption`), `supabaseFreeUncachedGb 5`, `supabaseFreeCachedGb 5` (`public-pricing-unverified`).
+  - `functions`: `cronInvocationsPerDay` (`assumption`), `vercelMonthlyInvocationLimit: null`.
+- `computeCostModel(assumptions, { fixture: 'S'|'M'|'L' }): { lines: Array<{ id, label, value: number | 'UNPRICED' | 'UNVERIFIED', unit, basis, status?: 'ok'|'warn'|'reduce'|'shed' }>, notice }`; `basis` của dòng là yếu nhất theo thứ tự `source` > `measured-mock` > `public-pricing-unverified` > `assumption`.
+- `formatMarkdown(result)`; `main(argv, { stdout, readFile })`.
+
+- [x] **Step 1: Viết test thất bại** `perf-cost-model.test.ts`:
+  - `provider calls are capped by the global daily quota` (`activeAiUsers 100` ⇒ 40/ngày, 1.200/tháng); `user cap binds when few users` (`activeAiUsers 2` ⇒ 20/ngày); `minute cap binds when peak minutes are few`.
+  - `unknown price is UNPRICED, never 0`, và tổng chứa một dòng `UNPRICED` cũng là `UNPRICED`.
+  - `threshold statuses follow brief §9` (69% `ok`, 70% `warn`, 85% `reduce`, 95% `shed`).
+  - `backup example from the brief` (100 MB/đêm × 30 = 3 GB, ghi đúng đơn vị GB thập phân như brief).
+  - `cached and uncached egress are never summed` (hai dòng riêng, so riêng với 5 GB mỗi loại; không có dòng tổng gộp).
+  - `egress uses the fixture snapshot bytes and cache hit rate` (M, `hitRate 0` lớn hơn `hitRate 0.9`; tính tay một ca).
+  - `OCR disabled is 0 with a note; enabled is a 30 USD monthly ceiling`.
+  - `every line carries the weakest basis`; `markdown starts with the assumptions notice`.
+  - `rejects an input without basis` (ném lỗi nêu khóa).
+  - `cost-assumptions.json is valid and every value has a basis` (đọc file thật).
+- [x] **Step 2:** Chạy `npx vitest run tests/scripts/perf-cost-model.test.ts`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy lại Step 2. Kết quả mong đợi: PASS. Chạy `npm run perf:cost -- --assumptions scripts/perf/cost-assumptions.json --fixture M --format md`; chép output cho Task 48 (dự toán từ giả định).
+- [x] **Step 5:** Commit với message `feat(perf): pure cost model with labelled assumptions (MM-G17, no real usage)`.
+
+### Task 48: Mẫu báo cáo năng lực và quyết định rollout
+
+**Files:**
+- Create: `docs/changes/modular-monolith-ai-foundation/capacity-report.md`, `docs/changes/modular-monolith-ai-foundation/rollout-decision.md` (frontmatter `type: Verification Record`, `status: draft`, `tags`)
+- Modify: `docs/changes/modular-monolith-ai-foundation/index.md` (liên kết hai file; dòng trạng thái thêm PR 02, 03, 05, 07 đã xong cục bộ, PR 08 đang làm, PR 06 BLOCKED DEC-11)
+- Test: `npm run knowledge:check`
+
+- [x] **Step 1: `capacity-report.md`** theo design §13.8 và brief §8.3 "Báo cáo cuối": khối môi trường (seed, SHA, runtime, vùng, gói compute, pool, cache, tải nền, CPU máy chạy runner); bảng kịch bản × lần chạy (≥ 3 cho expected và peak) với cột tài khoản, VU, request đồng thời tối đa, RPS hoàn thành, p50/p95/p99 theo nhóm, lỗi %, 429, timeout, lý do dừng, thời gian phục hồi; cột SLO brief §8.1; mọi ô số `BLOCKED (DEC-08)`. Mục "Dự toán tháng" chép output `perf:cost` của Task 47 dưới tiêu đề "Dự toán từ giả định — không phải số đo". Mục "Mức tải bền vững công bố": `BLOCKED (DEC-08)`; ghi rõ "Chưa có mức bảo đảm 30 hay 50 người đồng thời; stress 100 VU chỉ thăm dò". Lệnh chạy khi có môi trường (chỉ để tham khảo, có cảnh báo không chạy khi chưa có DEC-08).
+- [x] **Step 2: `rollout-decision.md`**: (a) thứ tự sáu bước bật cờ và công tắc tắt từng bước (`NUXT_API_PERF_SAMPLE_RATE`, `NUXT_PUBLIC_PROPERTY_SUMMARY_V2`, `NUXT_DASHBOARD_SNAPSHOT_V2`, `NUXT_BUILDING_FINANCE_SUMMARY`, `NUXT_AI_READ_PILOT`, `NUXT_AI_MODEL_ENABLED`; `NUXT_AI_CHAT_ENABLED` tắt toàn bộ và là công tắc tắt của bước 5); (b) bảng go/no-go từng bước, cột trạng thái hiện tại (hầu hết `PENDING`/`BLOCKED`) — kết luận hiện tại **NO-GO cho mọi bước có cờ production** cho tới khi đủ bằng chứng; (c) các bước quay lui theo brief §11 (đổi biến môi trường trên Vercel rồi redeploy bản hiện tại, không cần build code mới; bước 5 tắt bằng `NUXT_AI_CHAT_ENABLED=false`, không bằng `NUXT_AI_READ_PILOT=false` một mình vì nó mở đường LLM cũ; `NUXT_AI_CHAT_ENABLED` và `NUXT_AI_READ_PILOT` lên cùng một deploy; giữ migration đã áp; không rollback dữ liệu tiền bằng backup; đối soát trước retry); (d) "Đánh đổi chấp nhận có điều kiện": F-1, M-3 đúng như design §13.8, kèm tín hiệu theo dõi và điều kiện mở lại; (e) checklist chủ dự án gom **mọi** dòng `- [ ]` trong mục "Checklist cho chủ dự án" và "Câu hỏi cho chủ dự án" của PR 02, 03, 05, 07 (và PR 08 từ bản sửa review cuối) trong `verification.md` cộng các mục PENDING của PR 04 (checklist trình duyệt và "Trước khi bật cờ `propertySummaryV2`"), nhóm theo bước rollout, mỗi dòng dẫn về mục gốc (liên kết `./verification.md#…`), không viết lại nội dung khác nghĩa.
+- [x] **Step 3: Kiểm đủ checklist.** Đếm dòng `- [ ]` trong các mục nguồn của `verification.md` và số dòng gom trong `rollout-decision.md` (lệnh `grep -c`), ghi hai số vào cuối file; mục nào cố ý gộp thì ghi lý do. Không được thiếu.
+- [x] **Step 4:** Chạy `npm run knowledge:check`. Kết quả mong đợi: PASS.
+- [x] **Step 5:** Commit với message `docs(mm-08): capacity report and pilot rollout decision templates, numbers BLOCKED (DEC-08)`.
+
+### Task 49: Đóng PR 08
+
+**Files:**
+- Modify:
+  - `docs/changes/modular-monolith-ai-foundation/verification.md` (mục PR 08)
+  - `docs/changes/modular-monolith-ai-foundation/baseline.md` (§12 "PR 08": công cụ có, số thật BLOCKED; liên kết capacity-report)
+  - `docs/development/testing.md` (mục "Thử tải pilot": `perf:load plan`, điều kiện guard, `perf:cost`; cảnh báo không chạy khi chưa có DEC-08)
+  - `docs/changes/zeno-house-v2-optimization/implementation-plan.md`: **update V2 P09-4** — thêm một câu: công cụ tải (`perf:load`, chỉ GET, guard DB ref) và mô hình chi phí (`perf:cost`) từ MM PR 08 có trong repo; số tải/egress vẫn BLOCKED (DEC-08). Không thêm task V2 mới.
+
+- [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS.
+- [x] **Step 2:** `verification.md`, mục PR 08: SHA, lệnh đã chạy (gồm `perf:load plan`, lệnh `run` bị từ chối, `perf:cost`), kết quả từng mục (guard: số ca từ chối có test; kịch bản khớp brief; runner không gọi `fetch` khi từ chối; mô hình chi phí `UNPRICED`/không cộng egress), ghi rõ **không có lần chạy tải nào**. Mức bằng chứng: V1–V2 PASS; V3 N/A (không đổi service); V4–V8 và mọi số tải/egress BLOCKED (DEC-08) hoặc PENDING (DEC-09). Ghi F-1, M-3 là đánh đổi PR 07 được giữ lại (liên kết `rollout-decision.md`). Câu hỏi cho chủ dự án: xem báo cáo plan PR 08.
+- [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-08): record PR 08 evidence, all load and cost numbers BLOCKED`.
+- [ ] **Step 4:** Push và mở PR khi chủ dự án giao.

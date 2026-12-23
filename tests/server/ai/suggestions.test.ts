@@ -33,6 +33,15 @@ describe('listAiSuggestions', () => {
     expect(suggestions).toContain('Còn bao nhiêu phòng trống?')
   })
 
+  it('offers the room question without dashboard.read only on a building screen', async () => {
+    stubCapabilities(['dashboard.read'])
+    const rooms = 'Còn bao nhiêu phòng trống?'
+    for (const screen of ['dashboard', 'invoices', 'billing', 'contracts', 'other'] as const) {
+      expect(await listAiSuggestions(event, owner, { screen }, ports as never), screen).not.toContain(rooms)
+    }
+    expect(await listAiSuggestions(event, owner, { screen: 'building', buildingRef: 'vinh-tan' }, ports as never)).toContain(rooms)
+  })
+
   it('returns nothing while the pilot or the chat is off', async () => {
     runtime.aiReadPilot = false
     expect(await listAiSuggestions(event, owner, { screen: 'dashboard' }, ports as never)).toEqual([])

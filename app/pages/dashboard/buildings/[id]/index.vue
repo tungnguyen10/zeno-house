@@ -209,6 +209,7 @@ const waterLabel = computed(() => {
           :occupancy="buildingSummary?.occupancy ?? null"
           :occupancy-state="occupancyState"
           :active-services="activeServicesCount"
+          @retry="refreshSummary"
         />
       </div>
 

@@ -16,6 +16,16 @@ const props = withDefaults(defineProps<{
   activeServices: undefined,
 })
 
+const emit = defineEmits<{ retry: [] }>()
+
+const occupancyCell = ref<HTMLElement | null>(null)
+
+// The button unmounts as soon as loading starts; park focus on the cell so keyboard users keep their place.
+function retry() {
+  occupancyCell.value?.focus()
+  emit('retry')
+}
+
 // With the shared rule on, Phòng shows the same total as Đang ở (archived rooms excluded).
 const roomCount = computed(() =>
   props.occupancyState === 'ready' && props.occupancy ? props.occupancy.total : props.building.totalRooms,
@@ -67,7 +77,12 @@ const occupancyGap = computed(() => {
         </dd>
       </div>
 
-      <div class="px-4 py-2.5" data-test="hero-occupancy">
+      <div
+        ref="occupancyCell"
+        tabindex="-1"
+        class="px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ui-accent/40"
+        data-test="hero-occupancy"
+      >
         <dt class="flex items-center gap-1.5 text-xs text-ui-muted">
           <IconUsers class="h-3.5 w-3.5" aria-hidden="true" />
           Đang ở
@@ -79,6 +94,14 @@ const occupancyGap = computed(() => {
         <dd v-else-if="occupancyGap" class="mt-0.5 flex items-baseline gap-2">
           <span class="text-base font-semibold text-ui-muted" aria-hidden="true">—</span>
           <span class="text-xs text-ui-muted">{{ occupancyGap }}</span>
+          <button
+            v-if="occupancyState === 'error'"
+            type="button"
+            class="rounded-sm text-xs text-ui-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+            @click="retry"
+          >
+            Thử lại
+          </button>
         </dd>
         <dd v-else-if="occupancyState === 'ready' && occupancy" class="mt-0.5 text-base font-semibold text-ui-primary tabular-nums">
           {{ occupancy.occupied }}/{{ occupancy.total }}<span class="sr-only"> phòng</span>

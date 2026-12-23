@@ -35,8 +35,9 @@ function occupancyOf(rooms: { status: string }[]): Occupancy {
   }
 }
 
-function mountHero(props: Record<string, unknown>) {
+function mountHero(props: Record<string, unknown>, options: { attachTo?: HTMLElement } = {}) {
   return mount(BuildingDetailHero, {
+    ...options,
     props: { building, ...props },
     global: {
       stubs: {
@@ -105,6 +106,25 @@ describe('BuildingDetailHero occupancy cell', () => {
     const dash = dd.findAll('span').find(s => s.text() === '—')
     expect(dash?.attributes('aria-hidden')).toBe('true')
     expect(dd.findAll('span').some(s => s.text() === 'Không tải được' && s.attributes('aria-hidden') === undefined)).toBe(true)
+  })
+
+  it('error: "Thử lại" emits retry and keeps keyboard focus in the cell while it reloads', async () => {
+    const wrapper = mountHero({ occupancyState: 'error' }, { attachTo: document.body })
+    const button = occupancyCell(wrapper).get('button')
+    expect(button.text()).toBe('Thử lại')
+    expect(button.attributes('type')).toBe('button')
+    button.element.focus()
+    await button.trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+
+    await wrapper.setProps({ occupancyState: 'loading' })
+    expect(occupancyCell(wrapper).find('button').exists()).toBe(false)
+    expect(document.activeElement).toBe(occupancyCell(wrapper).element)
+    wrapper.unmount()
+  })
+
+  it.each(['legacy', 'loading', 'ready'])('%s: offers no retry', (occupancyState) => {
+    expect(occupancyCell(mountHero({ occupancyState, occupancy: null })).find('button').exists()).toBe(false)
   })
 })
 

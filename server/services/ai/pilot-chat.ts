@@ -66,7 +66,9 @@ interface PilotSuggestion {
 const SUGGESTION = {
   pending: { message: 'Hôm nay cần xử lý gì?', capabilities: ['dashboard.read'] },
   overdue: { message: 'Hóa đơn nào quá hạn?', capabilities: ['billing.read', 'dashboard.read'] },
-  rooms: { message: 'Còn bao nhiêu phòng trống?', capabilities: ['rooms.read'] },
+  rooms: { message: 'Còn bao nhiêu phòng trống?', capabilities: ['rooms.read', 'dashboard.read'] },
+  // On a building screen the answer comes from the building summary, not the Dashboard.
+  buildingRooms: { message: 'Còn bao nhiêu phòng trống?', capabilities: ['rooms.read'] },
   collection: { message: 'Tháng này thu được bao nhiêu?', capabilities: ['billing.read', 'dashboard.read'] },
   contracts: { message: 'Hợp đồng nào sắp hết hạn?', capabilities: ['contracts.read', 'dashboard.read'] },
   buildings: { message: 'Có bao nhiêu tòa?', capabilities: ['buildings.read'] },
@@ -75,7 +77,7 @@ const SUGGESTION = {
 /** Deterministic questions offered by the fallback answer, per screen, in order; the first 3 the actor may ask are shown. */
 export const PILOT_SUGGESTIONS: Record<AiChatScreen, readonly PilotSuggestion[]> = {
   dashboard: [SUGGESTION.pending, SUGGESTION.overdue, SUGGESTION.rooms, SUGGESTION.collection, SUGGESTION.buildings],
-  building: [SUGGESTION.rooms, SUGGESTION.overdue, SUGGESTION.collection, SUGGESTION.pending],
+  building: [SUGGESTION.buildingRooms, SUGGESTION.overdue, SUGGESTION.collection, SUGGESTION.pending],
   invoices: [SUGGESTION.overdue, SUGGESTION.collection, SUGGESTION.pending, SUGGESTION.rooms],
   billing: [SUGGESTION.collection, SUGGESTION.pending, SUGGESTION.overdue, SUGGESTION.rooms],
   contracts: [SUGGESTION.contracts, SUGGESTION.rooms, SUGGESTION.pending, SUGGESTION.buildings],
