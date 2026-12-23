@@ -188,16 +188,14 @@ describe('auth landing routes', () => {
     expect(refreshSession).toHaveBeenCalledOnce()
   })
 
-  it('clears all tenant portal account data after a successful sign-out', async () => {
+  it('clears all async data after a successful sign-out', async () => {
     signOut.mockResolvedValue({ error: null })
 
     await useAuth().logout()
 
     expect(signOut).toHaveBeenCalledOnce()
-    const predicate = clearNuxtData.mock.calls[0]![0] as (key: string) => boolean
-    expect(predicate('portal-tenant-a-bootstrap')).toBe(true)
-    expect(predicate('portal-tenant-b-requests')).toBe(true)
-    expect(predicate('dashboard-buildings')).toBe(false)
+    // No predicate: all internal async data is cleared, which includes every portal key.
+    expect(clearNuxtData).toHaveBeenCalledWith()
     expect(navigateTo).toHaveBeenCalledWith('/login')
   })
 

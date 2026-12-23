@@ -131,3 +131,84 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 - [ ] Hero loading: đã có `aria-busy` và "Đang tải"; còn cần nút thử lại cho trạng thái "Không tải được" (hiện chỉ làm mới cả trang).
 - [ ] Test phạm vi manager được gán (200 kèm occupancy) đã có; xác nhận thêm bằng phiên manager thật trên tòa QA.
 - [ ] Hoàn tất checklist trình duyệt ở trên và ghi kết quả.
+
+## PR 02 — MM-02: quyền, thu hồi, QA, file và manifest backup
+
+- Nhánh: `feat/mm-02-security-tests`, chưa push
+- SHA đã kiểm tra: `27f87528` (cây làm việc sạch; commit đóng PR chỉ sửa tài liệu, `npm run knowledge:check` chạy lại sau commit đó)
+- Ngày: 20/12/2026
+- Phạm vi: không áp migration, không chạy gì lên cloud DB, không chạy workflow. Mọi mục cloud ghi PENDING.
+
+### Lệnh đã chạy
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm run check:boundaries` | PASS: "Module boundaries OK"; không thêm mục baseline |
+| `npm run lint` | PASS: 0 lỗi, 6 cảnh báo `no-explicit-any` (đã có từ PR 01) |
+| `npm run typecheck` | PASS (exit 0) |
+| `npm test` | PASS: 732/732 file, 5450/5450 test |
+| `npm run knowledge:check` | PASS: "OKF structure verified: 408 concepts, 43 index files" |
+
+### Kết quả theo gap
+
+| Gap | Kết quả | Lý do, test đỏ trước sửa, lỗi đã sửa |
+|---|---|---|
+| MM-G16 manifest backup | PASS (test); PENDING (chạy thật) | Task 12: thêm bucket `expense-receipts`, phát hiện thiếu bảng và chép thiếu file; đỏ trước sửa: 9 test fail + 2 file lỗi import. Task 13: digest nội dung, `changedKeys`, verdict PASS/FAIL/CHANGED; đỏ trước sửa: 16 test. Chưa chạy `workflow_dispatch` backup và drill trên cloud. |
+| MM-G04 ghi từ môi trường thử | PASS (guard, registry); BLOCKED (DB riêng) | Task 14: từ chối ghi thử khi không rõ DB đích (`NUXT_NONPROD_DB_REF`); đỏ trước sửa: 4 test guard (tái hiện bằng cách hoàn nguyên guard). Task 15: registry cho 180 route ghi; 110 route `residual-real-write` vẫn không có guard ngoài production (baseline chấp nhận, removeBy DEC-08). Tách DB phát triển riêng: BLOCKED (DEC-08). |
+| MM-G11 dữ liệu riêng phía client | PASS (test); PENDING (thiết bị thật) | Task 16: logout xóa Nuxt data, nháp form, mã hội thoại AI; đổi người dùng trên cùng thiết bị hoặc tab xóa dữ liệu; đỏ trước sửa: 3 file test. Thiết bị thật, back/forward, hai tab, service worker cũ: PENDING (P07-2). |
+| MM-G03 R-019 | PASS (ma trận actor, file migration); PENDING (áp cloud) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Chưa áp; chưa chạy fixture trên DB đích; chưa rút thời hạn token. R-019 chưa đóng. |
+| MM-G18 file và signed URL | PASS (test); BLOCKED (khôi phục Storage đầu cuối) | Task 18: một nguồn `SIGNED_URL_TTL`; test quét 7 file đỏ trước sửa; ma trận quyền tải file 7 test, không có lỗi. Khôi phục Storage đầu cuối cần DB riêng: BLOCKED (DEC-08). |
+| MM-G24 cache nhiều instance | PASS (đặc tả); PENDING (sửa cache, PR 05/07) | Task 19: 4 test đặc tả giới hạn trễ, không có lỗi P0 (thu hồi gán tòa có hiệu lực ngay). Cache vẫn trong bộ nhớ từng instance; sửa bằng tín hiệu chia sẻ thuộc PR 05/07. |
+
+### Giới hạn trễ cache giữa instance (Task 19)
+
+| Dữ liệu | Giới hạn trễ | Bằng chứng |
+|---|---|---|
+| Dashboard | 20 giây | test: B trả số cũ ở 19 999 ms, số mới ở 20 001 ms |
+| Báo cáo vận hành đang mở | 15 giây | giá trị trong source (`server/services/operations-report/cache.ts:5`, 15 giây); test: PENDING |
+| Báo cáo đã chốt | 300 giây | test: cũ ở 299 999 ms, mới ở 300 001 ms |
+| Danh mục | 300 giây | giá trị trong source; PENDING test (Task 19 không có test riêng) |
+| Tài khoản (xóa, khóa, đổi role) | 15 giây | test: instance ấm cho qua ở 14 999 ms, 404 ở 15 001 ms; instance lạnh 404 ngay |
+| Gán tòa của manager | 0 giây | test: request kế tiếp truyền `[]` xuống repository |
+
+Đề xuất cho PR 05: dùng tín hiệu phiên bản dữ liệu chia sẻ (ví dụ phiên bản dữ liệu lưu trong DB), để báo cáo đã chốt và Dashboard không phụ thuộc TTL theo instance.
+
+### Mục chấp nhận rủi ro chờ chủ dự án quyết định
+
+- **Tài khoản bị xóa, khóa hoặc đổi role vẫn qua được tối đa 15 giây trên instance ấm.** Trạng thái: PENDING owner decision. Lựa chọn: (a) chấp nhận giới hạn 15 giây như đã ghi; (b) kiểm tra lại tài khoản ở mọi mutation; (c) tín hiệu thu hồi chia sẻ giữa instance. Chưa có quyết định, không đổi code.
+
+### Số route ghi ngoài production (Task 15)
+
+180 route ghi: `qa-guard` 45, `blocked-outside-production` 1, `own-account` 16, `worker-secret` 8, `residual-real-write` 110 (`RESIDUAL_ROUTE_BASELINE = 110`, test ratchet chính xác).
+
+Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignments/` 3, `billing/` 20, `building-expenses/` 5, `building-other-incomes/` 3, `buildings/[id]/qa-clone` 1, `contract-documents/` 4, `contracts/` 33, `identity/` 1, `meter-readings/` 3, `operations-report/` 2, `profit-sharing/` 4, `reserve-funds/` 3, `shared-expenses/` 4, `tenant-accounts/` 1, `tenant-support-requests/` 1, `tenants/` 14, `users/` 3. Tất cả `removeBy` DEC-08.
+
+### Mức bằng chứng
+
+| Mức | Kết quả | Ghi chú |
+|---|---|---|
+| V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
+| V2 unit test | PASS | scripts backup, write-policy, signed-url, private-client-state |
+| V3 service/integration | PASS | actor matrix, file access matrix, multi-instance cache |
+| V4 cloud | PENDING | Catalog grant của R-019 chưa chụp; migration chưa áp |
+| V5 trình duyệt | PENDING | A→B trên trình duyệt thật (P07-2) |
+| V6 phân quyền/phạm vi | PASS | Ma trận actor và ma trận file có test |
+| V7 thiết bị thật | PENDING | P07-2: thiết bị thật, back/forward, hai tab, service worker cũ |
+| V8 rollout production | PENDING | Chưa merge; backup/drill thật và migration R-019 chưa chạy |
+
+### Điều kiện trước rollout
+
+- `NUXT_NONPROD_DB_REF` là điều kiện bắt buộc cho dev và E2E: thiếu biến này guard từ chối ghi của route `qa-guard` ngoài production (`[NONPROD_DB_UNKNOWN]`). Hiện local và E2E đang trỏ vào DB production (DB riêng: BLOCKED, DEC-08), nên giá trị đúng hôm nay là project ref của production. Guard chỉ xác nhận DB đích, không ngăn ghi vào production, và 110 route `residual-real-write` không qua guard này.
+- Khi áp migration thủ công cho PR 05/07, BỎ QUA `20261220150000_r019_revoke_client_grants.sql` cho đến khi W5b-4 được duyệt.
+- Migration R-019 (`20261220150000_r019_revoke_client_grants.sql`) chỉ là file, CHƯA ÁP. Áp, chạy fixture và chụp snapshot đang PENDING chủ dự án theo V2 W5b-4, gồm quyết định về dòng revoke EXECUTE toàn cục khỏi PUBLIC đang để dạng comment.
+- Manifest backup v2 và digest: chạy backup và drill thật là PENDING sau merge.
+
+### Checklist cho chủ dự án
+
+- [ ] Sau merge: GitHub Actions, workflow backup, `Run workflow` (`workflow_dispatch`), rồi chạy drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`.
+- [ ] Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production.
+- [ ] Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng.
+- [ ] Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
+- [ ] Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
+- [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại.
+- [ ] Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05).

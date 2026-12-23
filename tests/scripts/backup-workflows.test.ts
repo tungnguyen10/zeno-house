@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
+import { BACKUP_BUCKETS } from '../../scripts/backup/buckets.mjs'
 
 // The repository is public: these properties keep secrets and unencrypted data out of reach.
 function assertHardened(y: string) {
@@ -88,6 +89,55 @@ describe('backup workflow', () => {
 
   it('backs up all five storage buckets', () => {
     for (const b of bucketNames()) expect(y).toContain(b)
+  })
+
+  it('backs up every bucket the migrations create', () => {
+    const dir = 'supabase/migrations'
+    const ids = new Set<string>()
+    for (const f of readdirSync(dir).filter(n => n.endsWith('.sql'))) {
+      const text = readFileSync(`${dir}/${f}`, 'utf8')
+      for (const m of text.matchAll(/insert\s+into\s+storage\.buckets\s*\([^)]*\)\s*values\s*\(\s*'([^']+)'/gi)) ids.add(m[1])
+    }
+    expect(ids.size).toBeGreaterThan(0)
+    const manifestSql = readFileSync('scripts/backup/manifest.sql', 'utf8')
+    const objectsSql = readFileSync('scripts/backup/objects.sql', 'utf8')
+    for (const id of ids) {
+      expect(BACKUP_BUCKETS, id).toContain(id)
+      expect(y, id).toContain(id)
+      expect(manifestSql, id).toContain(`'${id}'`)
+      expect(objectsSql, id).toContain(`'${id}'`)
+    }
+  })
+
+  it('counts production objects again after the copy', () => {
+    const cmd = 'psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/objects.sql > "$WORK/objects-after-copy.json" "$SUPABASE_DB_URL"'
+    const at = y.indexOf(cmd)
+    expect(at).toBeGreaterThan(-1)
+    expect(y.indexOf('rclone copy "supa:')).toBeLessThan(at)
+    expect(at).toBeLessThan(y.indexOf('finalize-manifest.mjs expected'))
+    expect(y).toMatch(/rm -rf[^\n]*objects-after-copy\.json/)
+  })
+
+  it('uploads before failing on an incomplete backup', () => {
+    const encrypt = y.indexOf('name: Compress and encrypt')
+    const upload = y.indexOf('name: Upload to Backblaze B2')
+    const fail = y.indexOf('name: Fail if the backup is incomplete')
+    expect(fail).toBeGreaterThan(-1)
+    expect(y.indexOf('finalize-manifest.mjs expected')).toBeLessThan(encrypt)
+    expect(encrypt).toBeLessThan(upload)
+    expect(upload).toBeLessThan(fail)
+    expect(fail).toBeLessThan(y.indexOf('name: Remove working files'))
+    expect(y).toContain('incomplete.txt')
+  })
+
+  it('reads the manifest before and after the dump', () => {
+    const before = y.indexOf('> "$WORK/manifest.before.json"')
+    const dump = y.indexOf('supabase db dump')
+    const after = y.indexOf('> "$WORK/manifest.json"')
+    expect(before).toBeGreaterThan(-1)
+    expect(before).toBeLessThan(dump)
+    expect(dump).toBeLessThan(after)
+    expect(y).toMatch(/rm -rf[^\n]*manifest\.before\.json/)
   })
 
   it('keeps the manifest out of the log', () => {

@@ -1,8 +1,9 @@
 import type { H3Event } from 'h3'
 import { db } from '../../utils/db'
+import { SIGNED_URL_TTL } from '../../utils/signed-url-policy'
 
 const TENANT_DOCUMENT_BUCKET = 'tenant-documents'
-export const TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS = 5 * 60
+export const TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS = SIGNED_URL_TTL.tenantDocument
 
 export interface TenantDocumentObject {
   id: string
@@ -56,7 +57,7 @@ export const TenantDocumentRepository = {
   },
 
   async createSignedUrl(event: H3Event, path: string): Promise<string> {
-    const { data, error } = await storage(event).createSignedUrl(path, TENANT_DOCUMENT_SIGNED_URL_TTL_SECONDS)
+    const { data, error } = await storage(event).createSignedUrl(path, SIGNED_URL_TTL.tenantDocument)
     if (error) throwDbError(error, 'tenantPortal.documents.createSignedUrl')
     if (!data?.signedUrl) throwInternal(new Error('Storage did not return a signed URL'), 'tenantPortal.documents.createSignedUrl')
     return data.signedUrl

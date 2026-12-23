@@ -1,7 +1,7 @@
 import { POST_LOGIN_REDIRECT_STORAGE_KEY, resolvePostLoginRedirect, safePortalRedirect } from '~/utils/auth-redirect'
 import type { AuthRegistrationInput } from '~/utils/validators/access-requests'
 import { requiresTenantOnboarding } from '~/utils/tenant-onboarding'
-import { isPortalDataKey } from '~/utils/tenant-portal/session'
+import { clearPrivateClientState } from '~/utils/auth/private-client-state'
 import { releasePortalPushDevice } from '~/composables/tenant-portal/usePortalPushSubscription'
 
 function rememberPostLoginRedirect(redirect: unknown) {
@@ -89,7 +89,8 @@ export function useAuth() {
     await releasePortalPushDevice()
     const { error } = await supabase.auth.signOut()
     if (error) throw error
-    clearNuxtData(isPortalDataKey)
+    clearPrivateClientState()
+    clearNuxtData()
     await navigateTo('/login')
   }
 

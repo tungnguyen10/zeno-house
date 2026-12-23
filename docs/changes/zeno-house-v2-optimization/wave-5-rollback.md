@@ -13,6 +13,7 @@ Reviewed rollback blocks for the Wave 5 migrations and the two Wave 5b migration
 
 Use only after an owner decision, one block per approval, newest first:
 
+0. R-019 client grants (`20261220150000`, not applied yet; see section 9)
 1. `20261213090000` list search (`search_match_ids`)
 2. R-016 policies (`20261213080000`)
 3. Profit-sharing RPCs (`20261212100000`)
@@ -137,3 +138,74 @@ commit;
 ## 8. Dry-run checks (controller)
 
 After each block with `commit;` replaced by `rollback;`, run from section 7 the opposite expectations: every Wave 5 object still exists, `audit_events_entity_type_check` still contains the profit-sharing clause, `has_table_privilege('authenticated', 'public.audit_events', 'select') = false`, and row counts are unchanged. If a QA allocation exists, the schema block must stop with `R018_TABLES_NOT_EMPTY`; record that the guard works.
+
+## 9. R-019 client grants (`20261220150000`)
+
+Status: file only, not applied (W5b-4 awaits the owner's approval). Revoking grants destroys no data, but it does lose the previous grant set, so the rollback input is captured first.
+
+Before applying:
+
+1. Run `supabase/verification/r019_client_grants_snapshot.sql` (read-only) and store its full output outside the repository, for example as `r019-grants-before.csv`. Do not commit it.
+2. Run `supabase/tests/r019-client-grants.sql` with the migration body in a rolled-back transaction on a suitable database. Then run its negative control (the same file without the body): the first and only error must be `CHECK 2 FAILED`. CHECK 2 runs first, and CHECK 1 and CHECK 3 collect their failures and raise once at the end, so an earlier check cannot hide CHECK 2.
+
+What the rollback restores: the captured `anon`, `authenticated` and `PUBLIC` rows that the migration changed, that is:
+
+- table, sequence and function grants on objects in `public` owned by `postgres`, and
+- default ACLs of role `postgres` for schema `public` (`object = 'public'`) on tables, sequences and functions,
+
+each with `with grant option` when `is_grantable` was true. It does not touch anything else.
+
+Review manually, do not generate: global default-ACL rows (`object = '(all schemas)'`), default ACLs of other roles (for example `supabase_admin`, which `postgres` cannot change), default ACLs on types or schemas, and grants on objects owned by another role (for example extension functions). The migration did not change these; they are listed by the second query below only so they can be compared with the "after" snapshot.
+
+Kept on purpose: the migration's extra `EXECUTE` grants to `service_role` on every public function stay in place after rollback. They are harmless (`service_role` already bypasses RLS and owns full table rights) and SECURITY INVOKER chains such as `search_match_ids` → `search_fold` need them.
+
+Load the stored snapshot into a temporary table and generate the statements; review the generated text before running it:
+
+```sql
+begin;
+set local lock_timeout = '5s';
+create temporary table r019_before (
+  object_kind text, object text, grantee text, privilege_type text, is_grantable boolean, owner text
+) on commit drop;
+-- \copy r019_before from 'r019-grants-before.csv' with (format csv, header true)
+
+-- 1. Statements to run.
+select case
+  when object_kind in ('table', 'sequence', 'function') then
+    format('grant %s on %s %s to %s%s;', privilege_type, object_kind, object, grantee,
+      case when is_grantable then ' with grant option' else '' end)
+  else
+    format('alter default privileges for role postgres in schema public grant %s on %s to %s%s;',
+      privilege_type, split_part(split_part(object_kind, ': ', 2), ' ', 1), grantee,
+      case when is_grantable then ' with grant option' else '' end)
+end as statement
+from r019_before
+where grantee in ('anon', 'authenticated', 'public')
+  and owner = 'postgres'
+  and (
+    object_kind in ('table', 'sequence', 'function')
+    or (object_kind in ('default acl: tables created by postgres', 'default acl: sequences created by postgres',
+                        'default acl: functions created by postgres')
+        and object = 'public')
+  )
+order by object_kind, object, grantee, privilege_type;
+
+-- 2. Rows to review manually (not generated).
+select * from r019_before
+where grantee in ('anon', 'authenticated', 'public')
+  and not (
+    owner = 'postgres'
+    and (
+      object_kind in ('table', 'sequence', 'function')
+      or (object_kind in ('default acl: tables created by postgres', 'default acl: sequences created by postgres',
+                          'default acl: functions created by postgres')
+          and object = 'public')
+    )
+  )
+order by object_kind, object, grantee, privilege_type;
+rollback;
+```
+
+Run the generated statements in one `begin; set local lock_timeout = '5s'; … commit;` block. If the owner also applied the commented-out global statement (`alter default privileges for role postgres revoke execute on functions from public;`), undo it in the same block with `alter default privileges for role postgres grant execute on functions to public;`.
+
+Post-rollback check: run the snapshot again. For the rows the generator covers, the `anon`, `authenticated` and `public` rows must match the stored "before" output row for row; the manual-review rows must be unchanged; `service_role` keeps its extra `EXECUTE` rows. Still open after R-019, outside this migration: shorter token lifetime and session revocation on user delete (W5b-4).

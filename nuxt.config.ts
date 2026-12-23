@@ -38,6 +38,7 @@ export default defineNuxtConfig({
   // Runtime config — NUXT_* env vars are auto-mapped
   runtimeConfig: {
     deploymentEnv: process.env.NUXT_DEPLOYMENT_ENV || process.env.VERCEL_ENV || "", // NUXT_DEPLOYMENT_ENV (fallback VERCEL_ENV); only "production" may issue invoices/send tenant content to any building
+    nonprodDbRef: process.env.NUXT_NONPROD_DB_REF || "", // NUXT_NONPROD_DB_REF; Supabase project ref (20 chars from the URL) that nonproduction writes may target
     nonprodWriteBuildingIds: process.env.NUXT_NONPROD_WRITE_BUILDING_IDS || "", // NUXT_NONPROD_WRITE_BUILDING_IDS; comma-separated QA building UUIDs writable outside production
     qaOutboundRecipientEmails: "", // NUXT_QA_OUTBOUND_RECIPIENT_EMAILS; exact QA test emails, no wildcard/domain grants
     qaOutboundTenantIds: "", // NUXT_QA_OUTBOUND_TENANT_IDS; exact fictional QA tenant UUIDs allowed Web Push

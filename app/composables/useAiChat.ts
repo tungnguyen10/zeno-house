@@ -2,6 +2,7 @@ import type { AiActionPlanDto, AiConversationTranscript, AiStreamEvent } from '~
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
 import { formatCurrencyNumber } from '~/utils/format/currency'
 import { usePwaWorkGuard } from '~/composables/usePwaWorkGuard'
+import { AI_CONVERSATION_STORAGE_KEY } from '~/utils/auth/private-client-state'
 
 type ChatRole = 'user' | 'assistant'
 
@@ -17,7 +18,7 @@ interface ToolCallSummary {
   durationMs?: number
 }
 
-const STORAGE_KEY = 'zeno-ai-conversation-id'
+const STORAGE_KEY = AI_CONVERSATION_STORAGE_KEY
 
 export function parseAiSseFrames(buffer: string): { events: AiStreamEvent[]; remainder: string } {
   const normalized = buffer.replace(/\r\n/g, '\n')

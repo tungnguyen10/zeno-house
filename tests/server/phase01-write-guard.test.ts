@@ -70,7 +70,7 @@ const forbidden = { statusCode: 403, data: { error: { code: 'FORBIDDEN' } } }
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubGlobal('can', (user: AuthUser, capability: string) => hasCapability(user.app_metadata.role, capability))
-  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: ALLOWLISTED, public: { invoiceEmailEnabled: true } }))
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodWriteBuildingIds: ALLOWLISTED, nonprodDbRef: 'abcdefghij0123456789', public: { invoiceEmailEnabled: true, supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
   repos.assignments.findBuildingIdsByUser.mockResolvedValue([REAL, QA, ALLOWLISTED])
   repos.qa.isQaBuilding.mockImplementation(async (_, id) => id === QA || id === OUTSIDE_SCOPE)
   repos.building.findByIdentifier.mockImplementation(async (_, id) => ({ id: id === 'real-code' ? REAL : id, isHidden: false, isQa: true }))
@@ -131,6 +131,15 @@ describe('Phase 01 guard on real service entry points', () => {
     expect(repos.qa.isQaBuilding).not.toHaveBeenCalled()
     expect(repos.buildingService.upsert).not.toHaveBeenCalled()
     expect(repos.audit.append).not.toHaveBeenCalled()
+  })
+
+  it('tells the caller to set NUXT_NONPROD_DB_REF when the target DB is unconfirmed', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodDbRef: '', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
+    await expect(RoomService.update(event(), manager, 'room-id', {} as never)).rejects.toMatchObject({
+      statusCode: 403,
+      data: { error: { code: 'NONPROD_WRITE_BLOCKED', message: expect.stringContaining('NUXT_NONPROD_DB_REF') } },
+    })
+    expect(repos.room.update).not.toHaveBeenCalled()
   })
 
   it('requires both role capability and scope before checking QA', async () => {
