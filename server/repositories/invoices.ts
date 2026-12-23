@@ -2,6 +2,7 @@ import { db as serverSupabaseClient } from '../utils/db'
 import type { H3Event } from 'h3'
 import type { InvoiceListItem, InvoiceListQuery } from '~/utils/validators/invoices'
 import type { InvoiceStatus } from '~/utils/constants/billing'
+import { overdueInvoiceFilter } from '~/utils/billing/overdue'
 import { isUuid } from '~/utils/format/slug'
 
 type InvoiceListRow = Record<string, unknown>
@@ -42,7 +43,7 @@ function invoiceStatusFilter(statuses: InvoiceStatus[], today: string): string |
     parts.push(`status.in.(${storedStatuses.join(',')})`)
   }
   if (statuses.includes('overdue')) {
-    parts.push(`and(status.eq.issued,overdue_date.lt.${today},balance_amount.gt.0)`)
+    parts.push(overdueInvoiceFilter(today))
   }
   return parts.join(',')
 }

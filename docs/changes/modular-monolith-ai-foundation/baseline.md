@@ -422,17 +422,17 @@ cập nhật tại task gốc.
 | MM-G11 | ⊃ P07-2 (R-011) | V2 P07-2 | Một phần: A→B→A và thu hồi roommate có bằng chứng Playwright 19/12/2026; thiết bị thật còn mở; PR 02 thêm xóa dữ liệu riêng khi logout và đổi người dùng, có test |
 | MM-G12 | mới (DEC-07) | Chủ sản phẩm | Mở |
 | MM-G13 | R-015 | V2 Phase 00 | Mở |
-| MM-G14 | liên quan P09-4 | PR 03, PR 05 | Một phần: budget có test (PR 03); so trên DB thật BLOCKED |
+| MM-G14 | liên quan P09-4 | PR 03, PR 05 | Một phần: budget có test (PR 03; PR 05 giữ `dashboard.summary` 4, `buildings.summary` 4 và 6 khi bật Finance, `invoices.listOverdue` 3); so trên DB thật BLOCKED |
 | MM-G15 | R-013 | Đã đóng (S6, P10-3 restore drill 18/12/2026) | Đóng |
 | MM-G16 | mới | Bundle `offsite-backup` | Một phần: manifest v2 và digest có test (PR 02); backup và drill thật PENDING sau merge |
 | MM-G17 | mới | PR 08 | Một phần: phương pháp (PR 03, §10); số PR 08 |
 | MM-G18 | liên quan P10-3 | V2 P10-3; phần Storage và quyền tải file là mới | Một phần: ma trận tải file và `SIGNED_URL_TTL` có test (PR 02); khôi phục Storage đầu cuối BLOCKED (DEC-08) |
 | MM-G19 | R-021 | V2 W5b-4; đóng bằng test parity ở PR 04 | Mở |
-| MM-G20 | mới | PR 05 | Đặc tả D1–D4 (PR 03); sửa PR 05 |
+| MM-G20 | mới | PR 05 | Một phần: D1–D4 đã lật thành test thường (PR 05); vòng lặp tòa × hóa đơn đã bỏ, đếm quá hạn là một lượt O(n) riêng (không gộp vào một vòng). D2 chỉ đúng qua `dashboard_source_snapshot_v2` (cờ, migration chưa áp, PENDING). Payload thật BLOCKED (DEC-08) |
 | MM-G21 | R-022 | V2 W5b-4 | Mở |
 | MM-G22 | liên quan R-009, P06-1 | PR 07; phần AI là mới | Mở; ba cách lấy phạm vi khác nhau (§2.2, §2.3) |
 | MM-G23 | mới | PR 07 | Mở; `server/repositories/ai/buildings.ts:43` |
-| MM-G24 | liên quan P08-1 | PR 05/07; phần đa instance là mới | Một phần: giới hạn trễ đã đo bằng test hai instance (PR 02); cache vẫn trong bộ nhớ (`server/services/dashboard/index.ts:22`), sửa ở PR 05/07 |
+| MM-G24 | liên quan P08-1 | PR 05/07; phần đa instance là mới | Một phần: giới hạn trễ đã đo bằng test hai instance (PR 02); cache vẫn trong bộ nhớ (`server/services/dashboard/index.ts:22`); PR 05 hoãn tín hiệu phiên bản dữ liệu chia sẻ, xem [verification PR 05](./verification.md), còn lại cho PR 07 hoặc quyết định của chủ dự án |
 
 ## 8. Gán tạm
 
@@ -491,6 +491,7 @@ Không có số nào dưới đây là số production.
 
 - Round-trip giống nhau ở BI, S, M, L (không có N+1; `tests/server/performance/budgets.ts`, ratchet chỉ giảm). Đếm theo đường mã trên fake Supabase không lọc, nên không phản ánh khối lượng dữ liệu thật. Budget là số đo hiện tại, không phải mục tiêu.
 - `[mm03-snapshot-bytes] S=561419 M=2787131 L=8340553`: kích thước JSON snapshot Dashboard từ dữ liệu mock, không phải egress. Đầu vào cho MM-G20 và MM-G17.
+- `[mm05-snapshot-bytes] v1 S=285524 M=1417151 L=4240603 v2 S=382859 M=1806491 L=5662153`: kích thước JSON snapshot Dashboard chiếu từ fixture S/M/L cho năm hiện tại 2026 (v1 là kỳ và hóa đơn của năm; v2 thêm nợ năm trước mang sang, `invoice_charges: []`). Chỉ phản ánh các dòng thêm của v2, KHÔNG phải bằng chứng payload: dòng fixture đã có dạng 7 khóa nên số này không thể hiện phần v2 tiết kiệm khi bỏ `to_jsonb(i)` và đối tượng `billing_periods` lồng. Payload thật BLOCKED (DEC-08). Khác với dòng `[mm03-snapshot-bytes]` ở trên (kích thước hóa đơn khác), không so trực tiếp.
 - Lệnh cần chạy khi có môi trường tách biệt (đặt `NUXT_API_PERF_SAMPLE_RATE=1`, `MEASURE_COOKIE`, `MEASURE_DENY_HOSTS`):
   `npm run perf:measure -- run --base-url <url> --routes routes.json --i-confirm-isolated-environment` (thêm `--allow-host <host>` nếu host khác localhost), sau đó `npm run perf:measure -- summarize --log perf.log` để lấy p50/p95/p99, 5xx, 429 và cold start. Hướng dẫn và mẫu `routes.json`: `docs/development/testing.md`.
 - Trình duyệt: `npx playwright test --project=qa mm03-perf-timing` (PENDING owner), xuất `mm03-perf.json`.

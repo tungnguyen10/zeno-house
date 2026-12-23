@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { isOverdueInvoice } from '~/utils/billing/overdue'
 import { propertyFixture } from '../../__fixtures__/property/buildings'
 import {
   BI_02_TARGET,
@@ -87,8 +88,9 @@ describe('BI finance fixture', () => {
     }
   })
 
-  it('toInvoiceBrowseRows({ status: overdue, today }) returns 3 rows', () => {
-    const rows = toInvoiceBrowseRows({ status: 'overdue', today: BI_AS_OF })
+  it('the shared overdue rule over toInvoiceBrowseRows() returns 3 rows', () => {
+    const rows = toInvoiceBrowseRows().filter(r =>
+      isOverdueInvoice({ status: r.status, balance: r.balance_amount, overdueDate: r.overdue_date }, BI_AS_OF))
     expect(rows).toHaveLength(3)
     expect(rows.every(r => r.status === 'issued')).toBe(true)
   })

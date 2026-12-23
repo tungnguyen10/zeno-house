@@ -845,3 +845,273 @@ Nhánh: `feat/mm-03-fixtures-telemetry` từ `develop`, sau PR 01 (và PR 04 vì
   - Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template.
 - [x] **Step 4:** Cập nhật V2 P09-4 và R-014 như phần Files. Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-03): record PR 03 evidence and blocked baseline numbers`.
 - [ ] **Step 5:** Push và mở PR vào `develop` khi chủ dự án giao.
+
+---
+
+## PR 05 · MM-04A/06 — overdue drill-down theo kỳ hóa đơn, đếm một lượt, `finance` trong summary
+
+Nhánh: `feat/mm-05-overdue-finance` từ `develop`, sau PR 03 và PR 04. Thiết kế:
+[design §13.5](./design.md#135-pr-05--mm-04a06-overdue-drill-down-đếm-một-lượt-và-finance-trong-summary).
+Nghiệm thu: BI-02, BI-06 (brief §5.3) ở mức service/component; trình duyệt PENDING.
+
+### Global Constraints (bổ sung cho PR 05)
+
+- Migration `dashboard_source_snapshot_v2` chỉ là file; không áp, không `db push`, không sinh lại
+  `database.types.ts`. Code gọi nó chỉ khi `NUXT_DASHBOARD_SNAPSHOT_V2=true`; hàm vắng mặt thì quay về v1.
+- `finance` chỉ có khi `NUXT_BUILDING_FINANCE_SUMMARY=true` và `can(user, 'billing.read')`. Hai cờ là server
+  runtime config, mặc định tắt, đọc mỗi request.
+- Tiền là số nguyên VND an toàn (`Number.isSafeInteger`); giá trị khác làm Finance trả cảnh báo, không làm tròn.
+  Log không có số tiền, id tòa hay id hóa đơn.
+- Một quy tắc quá hạn (`app/utils/billing/overdue.ts`); không viết lại điều kiện quá hạn ở nơi khác.
+- `QUERY_BUDGET` hiện có không tăng. Khóa mới `buildings.summary.finance` = 6 phải có lý do trong comment.
+- `it.fails` D1–D4 chỉ được bỏ `.fails` trong task sửa đúng lỗi đó; `toInvoiceBrowseRows` không còn tự lọc.
+- UI chỉ: đích liên kết, nhãn kỳ, "Tất cả năm" ở bộ lọc hóa đơn, nhãn tỷ lệ thu. Theo
+  `.agents/skills/zeno-house/references/ui-polish-workflow.md` (mức "existing UI, focused"); không bố cục mới
+  (PR 06, DEC-11).
+- `npm run check:boundaries` không thêm mục baseline; file mới phải có owner.
+
+### Review Focus
+
+1. **D4 qua truy vấn thật:** bộ lọc PostgREST của danh sách và `isOverdueInvoice` cho cùng tập dòng trên fixture BI, gồm `partial`. Task 29.
+2. **Nợ tháng 12 tại 10/01/2027:** v1 giả lập làm mất (test legacy ghi rõ), v2 giả lập giữ đủ 5.000.000 ₫ Bình Thạnh; migration thu hồi `EXECUTE`. Task 30, 31.
+3. **Liên kết BI-02:** mục Vĩnh Tân mở danh sách mọi năm của tòa, ra đúng phòng 101 kỳ 10/2026, 3.200.000 ₫; URL toàn bộ ra đúng 3 dòng, 9.500.000 ₫. Task 32.
+4. **Finance:** đối soát `closing = opening + billed − collected` trên từng tòa BI; `void`/phát hành lại; thu lúc 00:30 giờ Việt Nam ngày 01/12 thuộc tháng 12; `overdue ≤ closing`. Task 33.
+5. **Bốn trạng thái và quyền:** không quyền → không có khóa; lỗi → cảnh báo, occupancy vẫn có; rỗng → `null`; 404 cho tòa ngoài phạm vi trước mọi truy vấn Finance. Task 34.
+
+### Task 29: Một quy tắc quá hạn, sửa D4 qua repository thật
+
+**Files:**
+- Create: `app/utils/billing/overdue.ts`, `tests/server/performance/postgrest-eval.ts`
+- Modify: `server/repositories/invoices.ts` (`invoiceStatusFilter`), `server/services/billing/invoice-query.ts`
+  (`deriveInvoiceListStatus`), `app/utils/tenant-portal/invoice-statement.ts` (`isOverdueTenantInvoice` gọi quy tắc chung),
+  `tests/__fixtures__/property/finance.ts` (`toInvoiceBrowseRows` bỏ tham số lọc), `tests/server/property/finance-fixture.test.ts`,
+  `tests/server/performance/query-budget.test.ts`
+- Test: `tests/utils/billing-overdue.test.ts`, `tests/server/dashboard/bi-fixture.test.ts` (D4)
+
+**Interfaces:**
+- `overdue.ts`: `PAYABLE_INVOICE_STATUSES: readonly ['issued', 'partial', 'overdue']`;
+  `isOverdueInvoice(input: { status: string, balance: number, overdueDate: string | null }, today: string): boolean`;
+  `overdueInvoiceFilter(today: string): string` trả `and(status.in.(issued,partial,overdue),overdue_date.lt.<today>,balance_amount.gt.0)`,
+  dựng từ `PAYABLE_INVOICE_STATUSES`; `today` phải khớp `/^\d{4}-\d{2}-\d{2}$/`, sai thì ném `RangeError`.
+- `postgrest-eval.ts` (chỉ test): `applyPostgrestOps(rows: Record<string, unknown>[], ops: FakeChainOp[]): Record<string, unknown>[]`,
+  hỗ trợ `eq`, `neq`, `in`, `lt`, `lte`, `gt`, `gte`, `is`, `range`, cột lồng dạng `a.b.c` (bảng nhúng), và `or` với các nhánh
+  `col.op.value`, `col.in.(a,b)`, `and(...)`; nhiều lời gọi `or` nối bằng AND như PostgREST. Toán tử lạ ném lỗi, không bỏ qua.
+- `toInvoiceBrowseRows(): BiBrowseRow[]` không còn `filter`.
+
+- [x] **Step 1: Viết test thất bại.**
+  - `billing-overdue.test.ts`: `partial` có số dư và quá hạn → `true`; `issued` ngày quá hạn bằng `today` → `false`;
+    `paid`, `void`, `draft` → `false`; số dư 0 → `false`; `overdueDate` null → `false`; `overdueInvoiceFilter('2026-12-19')` đúng chuỗi trên;
+    `overdueInvoiceFilter('19/12/2026')` ném `RangeError`.
+  - `postgrest-eval` tự kiểm: `or('status.in.(issued,partial)')` + `eq('building_id', x)` lọc đúng; toán tử `ilike` trong `or` ném lỗi.
+  - D4 trong `bi-fixture.test.ts`: bỏ `.fails`; thay `toInvoiceBrowseRows({ status })` bằng `InvoiceQueryService.list(event, owner, { status: ['overdue'], building_id: vinhTan.id, page: 1, page_size: 50 })`
+    với `createFakeSupabase` có `invoice_browse_rows: ops => applyPostgrestOps(toInvoiceBrowseRows(), ops)` và giờ hệ thống
+    `2027-01-10T03:00:00.000Z`; giữ các assertion: Dashboard `count` 2, danh sách chứa `bi-inv-vinh-tan-102-202612`, `count` bằng số dòng.
+  - `invoice-query` test mới `derives overdue for a part-paid invoice`: `partial`, số dư 3.000.000, quá hạn hôm qua → `'overdue'`.
+- [x] **Step 2:** Chạy `npx vitest run tests/utils/billing-overdue.test.ts tests/server/dashboard/bi-fixture.test.ts`. Kết quả mong đợi: FAIL (module chưa có; D4 ra `expected 2 to be 1`).
+- [x] **Step 3:** Cài đặt. `invoiceStatusFilter` dùng `overdueInvoiceFilter(today)`; `deriveInvoiceListStatus` và
+  `isOverdueTenantInvoice` gọi `isOverdueInvoice` (portal giữ nhánh `status === 'overdue'` lưu sẵn, test portal cũ phải PASS
+  nguyên trạng). Sửa `finance-fixture.test.ts` (3 dòng = lọc `isOverdueInvoice` trên `toInvoiceBrowseRows()`) và
+  `query-budget.test.ts` (trang BI = cùng phép lọc).
+- [x] **Step 4:** Chạy `npx vitest run tests/utils tests/server/billing tests/server/dashboard tests/server/property tests/server/performance tests/components/invoices`.
+  Kết quả mong đợi: PASS; `invoices.listOverdue` vẫn 3 round-trip; D1–D3 vẫn là `it.fails`.
+- [x] **Step 5:** Commit với message `fix(billing): one overdue rule for list, badge, portal and dashboard (D4)`.
+
+### Task 30: Dashboard theo ngày Việt Nam, đếm quá hạn một lượt (D1, D3, MM-G20)
+
+**Files:**
+- Modify: `server/repositories/dashboard/index.ts`, `server/services/dashboard/index.ts` (`dashboardCacheKey`), `app/types/dashboard.ts`
+  (`PendingOperation.periodCount?: number`), `tests/__fixtures__/property/finance.ts` (`toDashboardSnapshot` giả lập RPC),
+  `tests/server/dashboard/cache.test.ts`
+- Test: `tests/server/dashboard/bi-fixture.test.ts`, `tests/server/dashboard/overdue-aggregation.test.ts`
+
+**Interfaces:**
+- `toDashboardSnapshot(options?: { buildings?, extraInvoices?, currentYear?: number, rpc?: 'v1' | 'v2' })`: mặc định
+  `currentYear: 2026`, `rpc: 'v1'`. `v1` giữ đúng điều kiện SQL v1: chỉ kỳ có `period_year = currentYear` và hóa đơn của các kỳ đó.
+  `v2` theo design §13.5 (thêm kỳ và hóa đơn còn nợ của năm trước, `invoice_charges: []` cho hóa đơn ngoài năm).
+- Repository: `businessClock(now = new Date())` (export) trả `{ today, year, month, expiringSoon, expiringUrgent }` theo
+  `vietnamDateISO`; cộng ngày bằng `Date.UTC` trên chuỗi ngày. Hàm thuần `aggregateOverdueByBuilding(invoices, periodById, today)`
+  (export) trả `Map<buildingId, { count, amount, oldestPeriod, periodCount }>` trong một lượt riêng (không có vòng tòa × hóa đơn), dùng `isOverdueInvoice`.
+- Mục `overdue_invoices`: `period = oldestPeriod`, `periodCount`, `count`, `amount`. Quá hạn không còn phụ thuộc cửa sổ năm.
+- `dashboardCacheKey` dùng `vietnamDateISO(now)`.
+
+- [x] **Step 1: Viết test thất bại.**
+  - Sửa D2 để gọi `toDashboardSnapshot({ currentYear: 2027 })` (giả lập v1); vẫn `it.fails`.
+  - Bỏ `.fails` của D1 và D3.
+  - `overdue-aggregation.test.ts`: `aggregateOverdueByBuilding` với tòa có quá hạn ở kỳ 2026-10 và 2026-11 → `oldestPeriod '2026-10'`,
+    `periodCount 2`; hóa đơn `void` và `paid` không đếm; 10.000 hóa đơn trên 50 tòa: hàm duyệt mỗi hóa đơn đúng một lần
+    (đếm qua `periodById.get` spy bằng số hóa đơn).
+  - `businessClock(new Date('2026-12-31T17:30:00Z'))` → `today '2027-01-01'`, `year 2027`, `month 1`, `expiringUrgent '2027-01-08'`.
+  - `legacy snapshot drops previous-year debt`: tại `2027-01-10`, `rpc: 'v1'` → không có mục quá hạn Bình Thạnh (giới hạn đã biết, chỉ v2 sửa).
+  - `cache.test.ts`: khóa ở `2026-12-19T18:00:00Z` chứa ngày `2026-12-20`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/dashboard`. Kết quả mong đợi: D1 FAIL `expected '2026-12' to be '2026-10'`, D3 FAIL `expected 1 to be 2`, test mới FAIL.
+- [x] **Step 3:** Cài đặt: một lượt cho mỗi mối quan tâm (biểu đồ/doanh thu, quá hạn); xóa vòng `buildings × invoices`; nhánh phạm vi rỗng dùng `businessClock`.
+  Test số chuẩn của PR 03 (142.700.000, 124.500.000, 18.200.000, 9.500.000) không được đổi.
+- [x] **Step 4:** Chạy `npx vitest run tests/server/dashboard tests/server/performance tests/server/security/multi-instance-cache.test.ts`.
+  Kết quả mong đợi: PASS; D2 vẫn `it.fails`; `dashboard.summary` vẫn 4.
+- [x] **Step 5:** Commit với message `fix(dashboard): Vietnam business day and one-pass overdue by oldest period (D1, D3, MM-G20)`.
+
+### Task 31: `dashboard_source_snapshot_v2` sau cờ, sửa D2
+
+**Files:**
+- Create: `supabase/migrations/20261221090000_dashboard_source_snapshot_v2.sql`, `supabase/tests/mm05-dashboard-snapshot-v2.sql`,
+  `server/services/dashboard/flags.ts`
+- Modify: `server/repositories/dashboard/index.ts`, `nuxt.config.ts` (`runtimeConfig.dashboardSnapshotV2`, comment `NUXT_DASHBOARD_SNAPSHOT_V2`),
+  `tests/server/performance/query-budget.test.ts`
+- Test: `tests/config/dashboard-snapshot-v2-migration.test.ts`, `tests/server/dashboard/bi-fixture.test.ts`, `tests/server/dashboard/snapshot-version.test.ts`
+
+**Interfaces:**
+- `dashboardSnapshotV2Enabled(): boolean` → `useRuntimeConfig().dashboardSnapshotV2 === true`.
+- `nuxt.config.ts`: `dashboardSnapshotV2: process.env.NUXT_DASHBOARD_SNAPSHOT_V2 === "true"` (không đặt trong `public`).
+- Repository: cờ bật → `rpc('dashboard_source_snapshot_v2', sameArgs)`; lỗi có `code` `PGRST202` hoặc `42883` → `console.warn('[dashboard] SNAPSHOT_V2_MISSING')`
+  một lần mỗi instance rồi gọi v1; lỗi khác → `throwInternal` như cũ.
+- Migration: theo design §13.5; bắt đầu bằng `begin; set local lock_timeout = '5s';`, kết thúc bằng `commit;`; `create or replace function public.dashboard_source_snapshot_v2(uuid[], integer, integer, date, date, date)`;
+  `revoke all ... from public, anon, authenticated; grant execute ... to service_role;`. Không đổi v1.
+- SQL test theo mẫu `supabase/tests/r4-list-search-match-ids.sql`: dữ liệu giả, tạo trong transaction, kết thúc `rollback`;
+  CHECK 1 hóa đơn còn nợ năm trước có mặt; CHECK 2 hóa đơn đã trả năm trước vắng mặt; CHECK 3 `void` năm trước vắng mặt;
+  CHECK 4 tòa ngoài `p_building_ids` vắng mặt; CHECK 5 khóa dòng hóa đơn đúng tập 7 khóa. Ghi chú negative control: bỏ nhánh `union` thì FAIL ở CHECK 1.
+
+- [x] **Step 1: Viết test thất bại.**
+  - `dashboard-snapshot-v2-migration.test.ts` (tĩnh, đọc file): có `security invoker`, `set search_path = ''`, `revoke all on function public.dashboard_source_snapshot_v2`,
+    `grant execute ... to service_role`, không có `to_jsonb(i)`, không chứa `dashboard_source_snapshot(` không hậu tố trong lệnh `create`; có điều kiện `balance_amount > 0`.
+    Test tĩnh R-019 hiện có (`tests/server/security/r019-grants-migration.test.ts`) phải PASS với file mới.
+  - D2: bỏ `.fails`, bật cờ, rpc trả `toDashboardSnapshot({ currentYear: 2027, rpc: 'v2' })`; mong đợi `amount` 5.000.000, `count` 2, `period '2026-11'`, `periodCount 2`.
+  - D4 chuyển sang cùng snapshot v2 với cờ bật (dữ liệu tháng 1/2027 nhất quán với SQL); assertion giữ nguyên.
+  - `snapshot-version.test.ts`: cờ tắt → gọi `dashboard_source_snapshot`; cờ bật → `_v2`; v2 trả `{ code: 'PGRST202' }` → gọi v1, cảnh báo một lần qua hai request; lỗi `XX000` → 500.
+  - `query-budget.test.ts`: chạy `dashboard.summary` với cờ tắt và bật; cả hai `<= 4` và bằng nhau ở BI, S, M, L.
+  - Ghi kích thước: `[mm05-snapshot-bytes] v1 S=… M=… L=… v2 S=… M=… L=…` (chỉ số byte).
+- [x] **Step 2:** Chạy `npx vitest run tests/config/dashboard-snapshot-v2-migration.test.ts tests/server/dashboard`. Kết quả mong đợi: FAIL.
+- [x] **Step 3:** Viết migration, SQL test, cờ, nhánh repository. Không chạy SQL ở đâu cả.
+- [x] **Step 4:** Chạy lại Step 2, rồi `npx vitest run tests/server/performance tests/server/security`. Kết quả mong đợi: PASS; ghi dòng `[mm05-snapshot-bytes]` cho Task 35.
+- [x] **Step 5:** Commit với message `feat(dashboard): flagged snapshot v2 keeps prior-year debt, migration file only (D2)`.
+
+### Task 32: Liên kết drill-down và "Tất cả năm" ở danh sách hóa đơn (BI-02, UI)
+
+**Files:**
+- Modify: `app/utils/routes/operational.ts` (`pendingOperationPath`), `app/utils/constants/dashboard-operations.ts` (`pendingOperationPeriodLabel`),
+  `app/components/dashboard/DashboardPendingList.vue`, `app/components/dashboard/DashboardOperationsPopover.vue`,
+  `app/components/dashboard/DashboardCollectionDonut.vue` (nhãn), `app/composables/invoices/useInvoiceList.ts`,
+  `app/components/invoices/InvoiceFilterBar.vue`, `app/pages/dashboard/invoices/index.vue`
+- Test: `tests/utils/operational-routes.test.ts`, `tests/components/DashboardPendingList.test.ts`, `tests/components/DashboardOperationsPopover.test.ts`,
+  `tests/components/DashboardCollectionDonut.test.ts`, `tests/components/invoices/invoice-filter-all-years.test.ts`, `tests/server/dashboard/bi-02-drilldown.test.ts`
+
+**Interfaces:**
+- `PendingOperationLike` thêm `type?: PendingOperation['type']`. `overdue_invoices` → `/dashboard/invoices?building_id=<id>&status=overdue&period_year=all`
+  (`building_id` là id, khớp giá trị của ô chọn tòa). Loại khác giữ `billingWorkspacePath`.
+- `pendingOperationPeriodLabel(item)`: `overdue_invoices` có `periodCount > 1` → `Từ 10/2026`; còn lại `formatPeriodDisplay(period)`.
+- `useInvoiceList`: `allYears` ref; `period_year=all` trong URL → `allYears = true`, API không gửi `period_year`, `period_month`; `buildQuery` ghi lại `period_year=all`;
+  `hasActiveFilters` tính `allYears`; `resetFilters` tắt nó.
+- `InvoiceFilterBar`: v-model `allYears`; ô Năm có lựa chọn đầu "Tất cả năm"; khi chọn, ô Tháng và công tắc "Tất cả tháng trong năm" bị vô hiệu; `activeFilterCount` đếm một bộ lọc.
+- Donut: tiêu đề "Tỷ lệ thu hóa đơn tháng này".
+
+- [x] **Step 1: Đọc theo UI polish workflow** (`docs/architecture/frontend.md`, `docs/ui-patterns/design-system.md`, SKILL.md của `frontend-design` và Hallmark). Hướng: giữ nguyên bố cục, chỉ đổi đích và nhãn; trạng thái bị ảnh hưởng: mặc định, focus-visible, disabled của ô Tháng, rỗng của danh sách khi lọc mọi năm, 360 px.
+- [x] **Step 2: Viết test thất bại.**
+  - `operational-routes`: mục quá hạn → URL trên; `missing_readings` giữ `/dashboard/billing/toa-a/2026-06`.
+  - `DashboardPendingList`/`Popover`: `href` của mục quá hạn trỏ danh sách hóa đơn; nhãn "Từ 10/2026" khi `periodCount 2`, "10/2026" khi 1.
+  - `invoice-filter-all-years`: mount trang với `?status=overdue&period_year=all` → request `/api/invoices` không có `period_year`/`period_month`; ô Tháng `disabled`; đặt lại bộ lọc → năm hiện tại.
+  - `bi-02-drilldown.test.ts` (service, fake Supabase + `applyPostgrestOps`, giờ `BI_AS_OF_INSTANT`): lấy URL của từng mục quá hạn Dashboard, parse bằng `invoiceListQuerySchema`,
+    gọi `InvoiceQueryService.list`; mục Vĩnh Tân ra đúng 1 dòng phòng 101, `period_year 2026`, `period_month 10`, `balance_amount 3_200_000`;
+    URL `/dashboard/invoices?status=overdue&period_year=all` (không tòa) ra đúng 3 dòng, tổng `balance_amount` 9.500.000.
+  - Donut: tiêu đề mới.
+- [x] **Step 3:** Chạy `npx vitest run tests/utils/operational-routes.test.ts tests/components tests/server/dashboard/bi-02-drilldown.test.ts`. Kết quả mong đợi: FAIL ở các test mới.
+- [x] **Step 4:** Cài đặt bằng primitive hiện có (`UiSelect`, `UiToggle`); không thêm token hay primitive. Rà Hallmark: nhãn trung thực ("Tất cả năm", "Từ 10/2026"), không màu là tín hiệu duy nhất.
+- [x] **Step 5:** Chạy lại Step 3 rồi `npm run typecheck`. Kết quả mong đợi: PASS. Kiểm tra trên trình duyệt 360/1440 px: PENDING (không có phiên), ghi cho Task 35.
+- [x] **Step 6:** Commit với message `fix(dashboard): overdue alerts open the all-years overdue invoice list (BI-02, D1)`.
+
+### Task 33: Quy tắc Finance thuần và fixture
+
+**Files:**
+- Create: `app/types/finance.ts`, `server/domains/finance/rules.ts`
+- Modify: `tests/__fixtures__/property/finance.ts` (`BI_FINANCE_EXPECTED`, `toReceivableInputs`)
+- Test: `tests/server/finance/rules.test.ts`
+
+**Interfaces:**
+- `app/types/finance.ts`: `BuildingFinance = { openingBalanceVnd, netBilledVnd, netCollectedVnd, closingBalanceVnd, overdueVnd, overdueCount }` (number);
+  `ReceivableInvoice = { id, status, periodYear, periodMonth, totalVnd, balanceVnd, overdueDate: string | null }`;
+  `ReceivablePayment = { invoiceId, amountVnd, paidAt: string, deleted: boolean }`.
+- `rules.ts`: `toSafeVnd(value: unknown): number` (chuỗi số nguyên hoặc số nguyên an toàn; khác → `RangeError`);
+  `vietnamDateOfInstant(iso: string): string`;
+  `computeBuildingFinance(input: { period: { year, month }, today: string, invoices: ReceivableInvoice[], payments: ReceivablePayment[] }): { finance: BuildingFinance | null, reconciles: boolean }`
+  theo design §13.5; `finance: null` khi không có hóa đơn hay khoản thu nào trong phạm vi.
+- Fixture: `BI_FINANCE_EXPECTED` tại `2026-12-19`, kỳ `2026-12`: Vĩnh Tân `{ 3_200_000, 21_500_000, 18_500_000, 6_200_000, 3_200_000, 1 }`,
+  Thảo Điền `{ 3_500_000, 3_500_000, 0, 7_000_000, 3_500_000, 1 }`, Bình Thạnh `{ 2_800_000, 2_200_000, 0, 5_000_000, 2_800_000, 1 }`
+  (thứ tự trường như `BuildingFinance`). `toReceivableInputs(buildingKey)` chuyển hóa đơn và khoản thu của fixture.
+
+- [x] **Step 1: Viết test thất bại** `rules.test.ts`:
+  - `matches BI_FINANCE_EXPECTED for each building`; tổng `closingBalanceVnd` ba tòa là 18.200.000 (= `BI_CANONICAL.outstandingVnd`).
+  - `reconciles opening + billed − collected to closing` cho mỗi tòa.
+  - `BI-06 at 2027-01-10`: Bình Thạnh kỳ `2027-01` → opening 5.000.000, billed 0, collected 0, closing 5.000.000, overdue 5.000.000, count 2.
+  - `excludes void and counts the reissue once`: Thảo Điền `netBilledVnd` 3.500.000, không phải 7.300.000.
+  - `buckets payments by Vietnam date`: khoản thu `2026-11-30T17:30:00Z` (00:30 01/12 giờ Việt Nam) vào `netCollectedVnd` của tháng 12; `2026-11-30T16:30:00Z` thì không.
+  - `ignores deleted payments`; `counts deposit-funded payments as collected` (D-12).
+  - `overdue is a subset of closing`: với mọi tòa và mọi ngày từ `2026-12-01` đến `2027-01-31`, `overdueVnd <= closingBalanceVnd`.
+  - `flags a mismatch without fixing it`: một hóa đơn có `balanceVnd` lệch 1 → `reconciles: false`, số trả về giữ nguyên.
+  - `returns null when nothing is in scope`; `returns zeros, not null, when billed and fully collected in the period`.
+  - `toSafeVnd`: `'1000'` → 1000; `1.5`, `2 ** 53`, `'abc'`, `null` → `RangeError`.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/finance/rules.test.ts`. Kết quả mong đợi: FAIL (module chưa có).
+- [x] **Step 3:** Cài đặt. Chỉ hàm thuần, không import Nuxt hay repository.
+- [x] **Step 4:** Chạy lại Step 2 và `npm run check:boundaries`. Kết quả mong đợi: PASS, không mục baseline mới.
+- [x] **Step 5:** Commit với message `feat(finance): pure building receivable rules with BI fixture reconciliation`.
+
+### Task 34: Repository, facade Finance và `finance` trong summary
+
+**Files:**
+- Create: `server/repositories/finance/building-receivables.ts`, `app/utils/mappers/finance.ts`, `server/domains/finance/index.ts`, `server/domains/finance/flags.ts`
+- Modify: `scripts/module-boundaries/modules.mjs` (`finance.owns` thêm `server/repositories/finance/**`), `server/domains/property/index.ts`,
+  `app/types/property.ts`, `nuxt.config.ts` (`runtimeConfig.buildingFinanceSummary`), `tests/server/performance/budgets.ts`, `tests/server/performance/query-budget.test.ts`
+- Test: `tests/server/finance/building-receivables.test.ts`, `tests/server/property/summary.test.ts`
+
+**Interfaces:**
+- Repository `BuildingReceivablesRepository`:
+  - `listInvoices(event, { buildingId, period })`: `invoice_browse_rows`, `select('id,status,total_amount,balance_amount,overdue_date,period_year,period_month')`,
+    `eq('building_id')`, `in('status', ['issued','partial','paid','overdue'])`, `or('period_year.lt.Y,and(period_year.eq.Y,period_month.lte.M)')`,
+    `or('balance_amount.gt.0,and(period_year.eq.Y,period_month.eq.M)')`.
+  - `listPaymentsSince(event, { buildingId, fromInstant })`: `invoice_payments`, `select('invoice_id,amount,paid_at,deleted_at,invoices!inner(status,billing_periods!inner(building_id,period_year,period_month))')`,
+    `eq('invoices.billing_periods.building_id')`, `is('deleted_at', null)`, `neq('invoices.status', 'void')`, `gte('paid_at', fromInstant)`;
+    `fromInstant` = 00:00 ngày đầu kỳ giờ Việt Nam theo UTC (`2026-11-30T17:00:00.000Z` cho kỳ 12/2026).
+  - Lỗi → `throwDbError(error, 'finance.receivables.*')`. Dòng đi qua `mapReceivableInvoiceRow`/`mapReceivablePaymentRow` (dùng `toSafeVnd`).
+- Facade: `getBuildingFinance(event, user, { buildingId }): Promise<{ finance?: BuildingFinance | null, warnings: PropertyDataWarning[] }>`;
+  cờ tắt hoặc `!can(user, 'billing.read')` → `{ warnings: [] }` không truy vấn; lỗi (DB hoặc `RangeError`) → `{ warnings: [{ code: 'FINANCE_UNAVAILABLE' }] }`
+  và `console.warn('[finance] FINANCE_UNAVAILABLE', { reason: 'db' | 'amount' })`; `reconciles: false` → thêm `FINANCE_RECONCILIATION_MISMATCH`.
+- `PropertyDataWarning` thành union: `{ code: 'UNKNOWN_ROOM_STATUS', count, statuses } | { code: 'FINANCE_UNAVAILABLE' } | { code: 'FINANCE_RECONCILIATION_MISMATCH' }`;
+  `BuildingSummary.finance?: BuildingFinance | null`. `getBuildingSummary` chỉ thêm khóa `finance` khi facade trả khóa đó.
+- `QUERY_BUDGET['buildings.summary.finance'] = 6` với comment: "+2 = hóa đơn trong phạm vi + khoản thu từ đầu kỳ; cờ tắt vẫn 4".
+
+- [x] **Step 1: Viết test thất bại.**
+  - `building-receivables.test.ts` (fake Supabase + `applyPostgrestOps`, dữ liệu fixture BI dạng dòng DB): trả đúng hóa đơn Vĩnh Tân trong phạm vi (101 kỳ 10, 102 kỳ 12, 103 kỳ 12), không có hóa đơn kỳ tương lai;
+    khoản thu từ `2026-11-30T17:00:00.000Z`; `amount: '1.5'` → `RangeError` từ mapper.
+  - `summary.test.ts` (thêm, cờ bật trừ khi ghi khác):
+    - `owner sees the canonical Vĩnh Tân finance` = `BI_FINANCE_EXPECTED.vinhTan`.
+    - `omits finance entirely without billing.read`: `CAPS.owner.delete('billing.read')`; `'finance' in data === false`; repository Finance không được gọi.
+    - `omits finance when the flag is off` và không gọi repository Finance.
+    - `manager assigned elsewhere gets 404 before any finance query`.
+    - `keeps occupancy and warns when finance fails`: repository ném lỗi → `occupancy` có, không có khóa `finance`, `dataWarnings` có `FINANCE_UNAVAILABLE`; log không chứa id tòa hay số tiền.
+    - `returns finance null for a building with nothing in scope`.
+  - `query-budget.test.ts`: `buildings.summary` cờ tắt `<= 4`; cờ bật `<= QUERY_BUDGET['buildings.summary.finance']`, bằng nhau ở BI, S, M, L.
+- [x] **Step 2:** Chạy `npx vitest run tests/server/finance tests/server/property tests/server/performance`. Kết quả mong đợi: FAIL ở các test mới.
+- [x] **Step 3:** Cài đặt. `nuxt.config.ts`: `buildingFinanceSummary: process.env.NUXT_BUILDING_FINANCE_SUMMARY === "true"` (server-only).
+- Hiệu chỉnh (fix round 1, design §13.5 thắng): truy vấn hóa đơn chỉ trả kỳ trước còn nợ, nên khoản thu trong kỳ trên hóa đơn kỳ trước đã trả đủ được tính qua kỳ của chính khoản thu (`invoices.billing_periods`), vào cả `netCollectedVnd` và `openingBalanceVnd`.
+- [x] **Step 4:** Chạy lại Step 2, rồi `npm run check:boundaries` và `npm run check:patterns`. Kết quả mong đợi: PASS, baseline không thêm mục.
+- [x] **Step 5:** Commit với message `feat(property): flagged finance block in building summary behind billing.read`.
+
+### Task 35: Đóng PR 05
+
+**Files:**
+- Modify:
+  - `docs/changes/modular-monolith-ai-foundation/verification.md` (mục PR 05)
+  - `docs/changes/modular-monolith-ai-foundation/baseline.md` (bảng §7: MM-G20, MM-G14; §10 thêm dòng `[mm05-snapshot-bytes]`)
+  - `docs/features/**` của Dashboard và danh sách hóa đơn, nếu có mô tả liên kết quá hạn hoặc bộ lọc năm
+  - `docs/changes/zeno-house-v2-optimization/implementation-plan.md`: không có task V2 trùng; chỉ thêm một câu vào W5b-4 rằng migration
+    `20261221090000` cũng chưa áp và đi sau R-019 khi áp thủ công.
+
+- [x] **Step 1:** Chạy `npm run check:boundaries`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run knowledge:check`. Tất cả phải PASS; `npm test` không còn `it.fails` D1–D4.
+- [x] **Step 2:** `verification.md`, mục PR 05: SHA, lệnh đã chạy, kết quả từng mục (quy tắc quá hạn, D1–D4 đã lật kèm thông báo FAIL trước sửa,
+  v2 và test legacy, BI-02 service, Finance và đối soát, budget: `dashboard.summary` 4, `buildings.summary` 4/6, `invoices.listOverdue` 3),
+  dòng `[mm05-snapshot-bytes]`, mức bằng chứng (V1–V3, V6 PASS; V4, V5 PENDING; payload thật BLOCKED), quyết định hoãn tín hiệu phiên bản dữ liệu (MM-G24) kèm lý do.
+  Checklist cho chủ dự án:
+  - Duyệt và áp `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019), chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước.
+  - Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; không thấy `[dashboard] SNAPSHOT_V2_MISSING` trong log.
+  - Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2.
+  - Quyết định: `billing.read` có đủ cho Finance không; TTL báo cáo đã chốt.
+  - Sau khi chọn: bật `NUXT_BUILDING_FINANCE_SUMMARY=true`, gọi `/api/buildings/<qa>/summary` và so `closingBalanceVnd` với "Còn thu" của Dashboard.
+- [x] **Step 3:** Chạy lại `npm run knowledge:check`. Commit với message `docs(mm-05): record PR 05 evidence and pending rollout`.
+- [ ] **Step 4:** Push và mở PR vào `develop` khi chủ dự án giao.

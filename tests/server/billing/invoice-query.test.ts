@@ -256,4 +256,12 @@ describe('InvoiceQueryService', () => {
     expect(result.meta).toEqual({ page: 1, page_size: 100, total: 600, total_pages: 6 })
     expect(durationMs).toBeLessThan(1000)
   })
+
+  it('derives overdue for a part-paid invoice', async () => {
+    const { deriveInvoiceListStatus } = await import('../../../server/services/billing/invoice-query')
+    expect(deriveInvoiceListStatus(
+      { status: 'partial', balance_amount: 3_000_000, overdue_date: '2026-12-20' },
+      '2026-12-21',
+    )).toBe('overdue')
+  })
 })

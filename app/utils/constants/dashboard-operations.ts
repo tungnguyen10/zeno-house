@@ -1,4 +1,5 @@
 import type { PendingOperation } from '~/types/dashboard'
+import { formatPeriodDisplay, parsePeriodString } from '~/utils/format/period'
 
 export const PENDING_OPERATION_LABEL: Record<PendingOperation['type'], string> = {
   missing_readings: 'Chưa chốt số',
@@ -18,4 +19,15 @@ export function pendingOperationLabel(type: PendingOperation['type']): string {
 
 export function pendingOperationSeverityDotClass(severity: PendingOperation['severity']): string {
   return PENDING_OPERATION_SEVERITY_DOT_CLASS[severity]
+}
+
+/** Overdue debt over several periods is labelled from its oldest period, e.g. "Từ 10/2026". */
+export function pendingOperationPeriodLabel(
+  item: Pick<PendingOperation, 'type' | 'period' | 'periodCount'>,
+): string {
+  if (item.type === 'overdue_invoices' && (item.periodCount ?? 1) > 1) {
+    const parsed = parsePeriodString(item.period)
+    if (parsed) return `Từ ${String(parsed.month).padStart(2, '0')}/${parsed.year}`
+  }
+  return formatPeriodDisplay(item.period) ?? ''
 }

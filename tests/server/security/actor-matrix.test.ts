@@ -48,6 +48,7 @@ async function status(promise: Promise<unknown>): Promise<number | 'ok'> {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubGlobal('can', realCan)
+  vi.stubGlobal('useRuntimeConfig', () => ({ buildingFinanceSummary: false, public: {} }))
   resetAssignments()
   mocks.assignment.findBuildingIdsByUser.mockImplementation(
     async (_event: unknown, userId: string) => assignments.get(userId) ?? [],

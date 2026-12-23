@@ -1,4 +1,5 @@
 import type { TenantInvoiceListItem } from '~/types/tenant-portal'
+import { isOverdueInvoice } from '~/utils/billing/overdue'
 
 export interface TenantInvoiceYearGroup {
   year: number
@@ -15,7 +16,8 @@ export function isPayableTenantInvoice(invoice: TenantInvoiceListItem): boolean 
 /** Part-paid debt can be overdue too; the issued grace snapshot remains authoritative. */
 export function isOverdueTenantInvoice(invoice: TenantInvoiceListItem, today: string): boolean {
   return isPayableTenantInvoice(invoice)
-    && (invoice.status === 'overdue' || Boolean(invoice.overdueDate && invoice.overdueDate < today))
+    && (invoice.status === 'overdue'
+      || isOverdueInvoice({ status: invoice.status, balance: invoice.balanceAmount, overdueDate: invoice.overdueDate }, today))
 }
 
 export function compareTenantInvoicePriority(

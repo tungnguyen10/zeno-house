@@ -1,5 +1,6 @@
-import { vi, describe, it, expect, beforeEach } from 'vitest'
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { propertyFixture } from '../../__fixtures__/property/buildings'
+import { BI_AS_OF_INSTANT, BI_FINANCE_EXPECTED, toReceivableInputs } from '../../__fixtures__/property/finance'
 
 const buildingRepoMocks = vi.hoisted(() => ({ findByIdentifier: vi.fn() }))
 const roomRepoMocks = vi.hoisted(() => ({ listByBuilding: vi.fn() }))
@@ -7,10 +8,12 @@ const assignmentRepoMocks = vi.hoisted(() => ({
   findBuildingIdsByUser: vi.fn(),
   findByUserAndBuilding: vi.fn(),
 }))
+const financeRepoMocks = vi.hoisted(() => ({ listInvoices: vi.fn(), listPaymentsSince: vi.fn() }))
 const requireAuthMock = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../server/repositories/buildings', () => ({ BuildingRepository: buildingRepoMocks }))
 vi.mock('../../../server/repositories/rooms', () => ({ RoomRepository: roomRepoMocks }))
+vi.mock('../../../server/repositories/finance/building-receivables', () => ({ BuildingReceivablesRepository: financeRepoMocks }))
 vi.mock('../../../server/repositories/assignments', () => ({ AssignmentRepository: assignmentRepoMocks }))
 vi.mock('../../../server/utils/auth', () => ({ requireAuth: requireAuthMock }))
 
@@ -19,8 +22,8 @@ vi.stubGlobal('defineEventHandler', (fn: (event: unknown) => unknown) => fn)
 vi.stubGlobal('getRouterParam', (event: { context: { params?: Record<string, string> } }, key: string) => event.context.params?.[key])
 
 const CAPS: Record<string, Set<string>> = {
-  owner: new Set(['buildings.read', 'rooms.read']),
-  manager: new Set(['buildings.read', 'rooms.read']),
+  owner: new Set(['buildings.read', 'rooms.read', 'billing.read']),
+  manager: new Set(['buildings.read', 'rooms.read', 'billing.read']),
   tenant: new Set(),
 }
 vi.stubGlobal('can', (user: { app_metadata?: { role?: string } }, capability: string) => {
@@ -48,7 +51,7 @@ function building(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   event = makeEvent()
-  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production', public: { propertySummaryV2: false } }))
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production', public: { propertySummaryV2: false }, buildingFinanceSummary: false }))
   buildingRepoMocks.findByIdentifier.mockResolvedValue(building())
   roomRepoMocks.listByBuilding.mockResolvedValue(propertyFixture.vinhTan.rooms)
   assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-vinh-tan'])
@@ -164,5 +167,102 @@ describe('GET /api/buildings/[id]/summary', () => {
     const { default: handler } = await import('../../../server/api/buildings/[id]/summary.get')
     const res = await handler({ context: { params: { id: 'vinh-tan' } } } as never) as { data: { occupancy: { occupied: number, total: number } } }
     expect(res.data.occupancy).toMatchObject({ occupied: 14, total: 16 })
+  })
+})
+
+function setFinanceFlag(on: boolean) {
+  vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'production', public: { propertySummaryV2: false }, buildingFinanceSummary: on }))
+}
+
+describe('getBuildingSummary finance (flag NUXT_BUILDING_FINANCE_SUMMARY)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(BI_AS_OF_INSTANT))
+    setFinanceFlag(true)
+    const inputs = toReceivableInputs('vinhTan')
+    financeRepoMocks.listInvoices.mockResolvedValue(inputs.invoices)
+    financeRepoMocks.listPaymentsSince.mockResolvedValue(inputs.payments)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function summary(role = 'owner') {
+    const user = asRole(role)
+    const { getBuildingSummary } = await loadFacade()
+    return getBuildingSummary(event, user, { buildingIdentifier: 'vinh-tan' })
+  }
+
+  it('owner sees the canonical Vĩnh Tân finance', async () => {
+    const result = await summary()
+    expect(result.finance).toEqual(BI_FINANCE_EXPECTED.vinhTan)
+    expect(result.dataWarnings).toEqual([])
+    expect(financeRepoMocks.listPaymentsSince).toHaveBeenCalledWith(event, { buildingId: 'building-vinh-tan', fromInstant: '2026-11-30T17:00:00.000Z' })
+  })
+
+  it('omits finance entirely without billing.read', async () => {
+    CAPS.owner!.delete('billing.read')
+    try {
+      const result = await summary()
+      expect('finance' in result).toBe(false)
+      expect(financeRepoMocks.listInvoices).not.toHaveBeenCalled()
+      expect(financeRepoMocks.listPaymentsSince).not.toHaveBeenCalled()
+    }
+    finally {
+      CAPS.owner!.add('billing.read')
+    }
+  })
+
+  it('omits finance when the flag is off', async () => {
+    setFinanceFlag(false)
+    const result = await summary()
+    expect('finance' in result).toBe(false)
+    expect(financeRepoMocks.listInvoices).not.toHaveBeenCalled()
+    expect(financeRepoMocks.listPaymentsSince).not.toHaveBeenCalled()
+  })
+
+  it('manager assigned elsewhere gets 404 before any finance query', async () => {
+    assignmentRepoMocks.findBuildingIdsByUser.mockResolvedValue(['building-other'])
+    await expect(summary('manager')).rejects.toMatchObject({ statusCode: 404 })
+    expect(financeRepoMocks.listInvoices).not.toHaveBeenCalled()
+  })
+
+  it('keeps occupancy and warns when finance fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    financeRepoMocks.listInvoices.mockRejectedValue(new Error('db down for building-vinh-tan 3200000'))
+    const result = await summary()
+    expect(result.occupancy).toMatchObject({ occupied: 14, total: 16 })
+    expect('finance' in result).toBe(false)
+    expect(result.dataWarnings).toContainEqual({ code: 'FINANCE_UNAVAILABLE' })
+    const logged = JSON.stringify(warn.mock.calls)
+    expect(logged).not.toContain('building-vinh-tan')
+    expect(logged).not.toMatch(/\d{4,}/)
+    warn.mockRestore()
+  })
+
+  it('warns FINANCE_UNAVAILABLE on a non-integer amount', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    financeRepoMocks.listInvoices.mockRejectedValue(new RangeError('Not a safe integer VND amount: 1.5'))
+    const result = await summary()
+    expect(result.dataWarnings).toContainEqual({ code: 'FINANCE_UNAVAILABLE' })
+    expect(warn).toHaveBeenCalledWith('[finance] FINANCE_UNAVAILABLE', { reason: 'amount' })
+    warn.mockRestore()
+  })
+
+  it('returns finance null for a building with nothing in scope', async () => {
+    financeRepoMocks.listInvoices.mockResolvedValue([])
+    financeRepoMocks.listPaymentsSince.mockResolvedValue([])
+    const result = await summary()
+    expect(result.finance).toBeNull()
+    expect('finance' in result).toBe(true)
+  })
+
+  it('reports a reconciliation mismatch without correcting figures', async () => {
+    const inputs = toReceivableInputs('vinhTan')
+    financeRepoMocks.listInvoices.mockResolvedValue(inputs.invoices.map(i => i.id.endsWith('102-202612') ? { ...i, balanceVnd: i.balanceVnd + 1 } : i))
+    const result = await summary()
+    expect(result.dataWarnings).toContainEqual({ code: 'FINANCE_RECONCILIATION_MISMATCH' })
+    expect(result.finance).toBeTruthy()
   })
 })

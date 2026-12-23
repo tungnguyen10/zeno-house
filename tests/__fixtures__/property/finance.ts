@@ -1,3 +1,4 @@
+import type { ReceivableInvoice, ReceivablePayment } from '~/types/finance'
 import type { BillingPeriodStatus, InvoiceStatus } from '~/utils/constants/billing'
 import { propertyFixture } from './buildings'
 
@@ -192,11 +193,32 @@ export const BI_02_TARGET = {
   balanceVnd: 3_200_000,
 } as const
 
-export function toDashboardSnapshot(options: { buildings?: BiBuildingKey[], extraInvoices?: BiInvoice[] } = {}) {
+/**
+ * Simulates `dashboard_source_snapshot`. `v1` keeps the SQL v1 condition (current-year periods and their invoices
+ * only); `v2` (design §13.5) adds earlier-year periods that still carry payable debt, with `invoice_charges: []`
+ * for invoices outside the year.
+ */
+export function toDashboardSnapshot(options: {
+  buildings?: BiBuildingKey[]
+  extraInvoices?: BiInvoice[]
+  currentYear?: number
+  rpc?: 'v1' | 'v2'
+} = {}) {
   const keys = options.buildings ?? BUILDING_KEYS
+  const currentYear = options.currentYear ?? 2026
+  const version = options.rpc ?? 'v1'
   const buildingIds = new Set(keys.map(k => propertyFixture[k].id))
   const rooms = keys.flatMap(k => propertyFixture[k].rooms.map(r => ({ id: r.id, status: r.status as string, building_id: r.building_id })))
-  const scopedInvoices = [...invoices.filter(i => buildingIds.has(i.building_id)), ...(options.extraInvoices ?? [])]
+  const scoped = [...invoices.filter(i => buildingIds.has(i.building_id)), ...(options.extraInvoices ?? [])]
+  const scopedPeriods = periods.filter(p => buildingIds.has(p.building_id))
+  const yearPeriodIds = new Set(scopedPeriods.filter(p => p.period_year === currentYear).map(p => p.id))
+  const periodYear = new Map(scopedPeriods.map(p => [p.id, p.period_year]))
+  const isDebt = (i: BiInvoice) => ['issued', 'partial', 'overdue'].includes(i.status) && i.balance_amount > 0
+  const inYear = (i: BiInvoice) => yearPeriodIds.has(i.billing_period_id)
+  const carried = (i: BiInvoice) => version === 'v2' && !inYear(i) && (periodYear.get(i.billing_period_id) ?? currentYear) < currentYear && isDebt(i)
+  const scopedInvoices = scoped.filter(i => inYear(i) || carried(i))
+  const carriedPeriodIds = new Set(scopedInvoices.filter(carried).map(i => i.billing_period_id))
+  const snapshotPeriods = scopedPeriods.filter(p => yearPeriodIds.has(p.id) || carriedPeriodIds.has(p.id))
   const occupied = rooms.filter(r => r.status === 'occupied').length
   return {
     buildings: keys.map(k => ({ id: propertyFixture[k].id, slug: BUILDING_META[k].slug, name: propertyFixture[k].name })),
@@ -205,7 +227,7 @@ export function toDashboardSnapshot(options: { buildings?: BiBuildingKey[], extr
     active_contract_count: occupied,
     expiring_contract_count: 0,
     urgent_contract_count: 0,
-    periods: periods.filter(p => buildingIds.has(p.building_id)).map(p => ({ ...p, status: p.status as string })),
+    periods: snapshotPeriods.map(p => ({ ...p, status: p.status as string })),
     invoices: scopedInvoices.map(i => ({
       billing_period_id: i.billing_period_id,
       total_amount: i.total_amount,
@@ -213,7 +235,7 @@ export function toDashboardSnapshot(options: { buildings?: BiBuildingKey[], extr
       balance_amount: i.balance_amount,
       status: i.status as string,
       overdue_date: i.overdue_date as string | null,
-      invoice_charges: i.invoice_charges.map(c => ({ ...c })),
+      invoice_charges: inYear(i) ? i.invoice_charges.map(c => ({ ...c })) : [],
     })),
   }
 }
@@ -282,11 +304,42 @@ export function toBrowseRow(invoice: BiInvoice): BiBrowseRow {
   }
 }
 
-/** `status: 'overdue'` mirrors the repository filter: issued, overdue_date < today, balance > 0. */
-export function toInvoiceBrowseRows(filter: { status?: 'overdue', today?: string } = {}): BiBrowseRow[] {
-  const today = filter.today ?? BI_AS_OF
-  return invoices
-    .filter(i => filter.status !== 'overdue'
-      || (i.status === 'issued' && i.overdue_date < today && i.balance_amount > 0))
-    .map(toBrowseRow)
+/** All invoices as browse-view rows; filtering belongs to the repository query under test. */
+export function toInvoiceBrowseRows(): BiBrowseRow[] {
+  return invoices.map(toBrowseRow)
+}
+
+/** Expected `BuildingFinance` per building at BI_AS_OF, period 2026-12 (design §13.5). */
+export const BI_FINANCE_EXPECTED: Record<BiBuildingKey, {
+  openingBalanceVnd: number
+  netBilledVnd: number
+  netCollectedVnd: number
+  closingBalanceVnd: number
+  overdueVnd: number
+  overdueCount: number
+}> = {
+  vinhTan: { openingBalanceVnd: 3_200_000, netBilledVnd: 21_500_000, netCollectedVnd: 18_500_000, closingBalanceVnd: 6_200_000, overdueVnd: 3_200_000, overdueCount: 1 },
+  thaoDien: { openingBalanceVnd: 3_500_000, netBilledVnd: 3_500_000, netCollectedVnd: 0, closingBalanceVnd: 7_000_000, overdueVnd: 3_500_000, overdueCount: 1 },
+  binhThanh: { openingBalanceVnd: 2_800_000, netBilledVnd: 2_200_000, netCollectedVnd: 0, closingBalanceVnd: 5_000_000, overdueVnd: 2_800_000, overdueCount: 1 },
+}
+
+/** Fixture invoices and payments of one building, mapped to the Finance rule input shapes. */
+export function toReceivableInputs(key: BiBuildingKey): { invoices: ReceivableInvoice[], payments: ReceivablePayment[] } {
+  const buildingId = propertyFixture[key].id
+  const own = invoices.filter(i => i.building_id === buildingId)
+  const ids = new Set(own.map(i => i.id))
+  return {
+    invoices: own.map(i => ({
+      id: i.id,
+      status: i.status,
+      periodYear: i.period_year,
+      periodMonth: i.period_month,
+      totalVnd: i.total_amount,
+      balanceVnd: i.balance_amount,
+      overdueDate: i.overdue_date,
+    })),
+    payments: payments
+      .filter(p => ids.has(p.invoice_id))
+      .map(p => ({ invoiceId: p.invoice_id, amountVnd: p.amount, paidAt: p.paid_at, deleted: false })),
+  }
 }

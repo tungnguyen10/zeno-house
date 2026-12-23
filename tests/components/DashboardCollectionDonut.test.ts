@@ -43,7 +43,7 @@ function mountDonut(props: DonutProps) {
 describe('DashboardCollectionDonut', () => {
   it('renders empty state placeholder dataset when invoiceTotal is 0', () => {
     const wrapper = mountDonut({ collectionRate: 0, paidAmount: 0, invoiceTotal: 0, outstandingAmount: 0 })
-    expect(wrapper.text()).toContain('Tỷ lệ thu tháng này')
+    expect(wrapper.text()).toContain('Tỷ lệ thu hóa đơn tháng này')
     const chart = wrapper.find('[data-test="doughnut"]')
     expect(chart.attributes('data-paid')).toBe('1')
     expect(chart.attributes('data-in-grace')).toBeUndefined()

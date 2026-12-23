@@ -4,6 +4,7 @@ import type { AuthUser } from '~/types/auth'
 import { buildScaleFixture } from '../../__fixtures__/property/scale'
 import { biFinanceFixture, toDashboardSnapshot, toInvoiceBrowseRows, BI_AS_OF_INSTANT, type BiInvoice } from '../../__fixtures__/property/finance'
 import { createFakeSupabase, type FakeSupabase, type FakeSupabaseConfig } from './fake-supabase'
+import { isOverdueInvoice } from '~/utils/billing/overdue'
 import { QUERY_BUDGET } from './budgets'
 
 const holder = vi.hoisted(() => ({ fake: null as unknown }))
@@ -27,7 +28,9 @@ interface Dataset {
 
 function dataset(size: SizeKey): Dataset {
   if (size === 'BI') {
-    const browse = toInvoiceBrowseRows({ status: 'overdue' })
+    const today = BI_AS_OF_INSTANT.slice(0, 10)
+    const browse = toInvoiceBrowseRows().filter(r =>
+      isOverdueInvoice({ status: r.status, balance: r.balance_amount, overdueDate: r.overdue_date }, today))
     return { snapshot: toDashboardSnapshot(), browseRows: browse, invoiceTotal: browse.length }
   }
   const scale = buildScaleFixture(size)
@@ -60,7 +63,7 @@ function install(data: Dataset): FakeSupabase {
       rooms: data.snapshot.rooms.slice(0, 50),
       invoice_browse_rows: data.browseRows,
     },
-    rpc: { dashboard_source_snapshot: data.snapshot },
+    rpc: { dashboard_source_snapshot: data.snapshot, dashboard_source_snapshot_v2: data.snapshot },
     counts: { rooms: data.snapshot.rooms.length, invoice_browse_rows: data.invoiceTotal, buildings: buildings.length },
   }
   const fake = createFakeSupabase(config)
@@ -82,9 +85,33 @@ async function counts(run: (event: ReturnType<typeof newEvent>, buildingId: stri
   return result
 }
 
+function setSnapshotV2(on: boolean) {
+  vi.stubGlobal('useRuntimeConfig', () => ({ dashboardSnapshotV2: on, public: { propertySummaryV2: false } }))
+}
+
+type ScaleSnapshot = ReturnType<typeof buildScaleFixture>['snapshot']
+
+/**
+ * Projects the scale snapshot (every period) onto what each RPC returns for `currentYear`: v1 keeps the year's
+ * periods and invoices; v2 also carries earlier periods with payable debt, with `invoice_charges: []`.
+ */
+function projectSnapshot(snapshot: ScaleSnapshot, version: 'v1' | 'v2', currentYear: number): ScaleSnapshot {
+  const yearIds = new Set(snapshot.periods.filter(p => p.period_year === currentYear).map(p => p.id))
+  const earlierIds = new Set(snapshot.periods.filter(p => p.period_year < currentYear).map(p => p.id))
+  const carried = (i: ScaleSnapshot['invoices'][number]) => version === 'v2' && earlierIds.has(i.billing_period_id)
+    && ['issued', 'partial', 'overdue'].includes(i.status) && Number(i.balance_amount) > 0
+  const invoices = snapshot.invoices.filter(i => yearIds.has(i.billing_period_id) || carried(i))
+  const carriedIds = new Set(invoices.filter(carried).map(i => i.billing_period_id))
+  return {
+    ...snapshot,
+    periods: snapshot.periods.filter(p => yearIds.has(p.id) || carriedIds.has(p.id)),
+    invoices: invoices.map(i => yearIds.has(i.billing_period_id) ? i : { ...i, invoice_charges: [] }),
+  }
+}
+
 beforeEach(async () => {
-  // Flag off, as in production by default.
-  vi.stubGlobal('useRuntimeConfig', () => ({ public: { propertySummaryV2: false } }))
+  // Flags off, as in production by default.
+  setSnapshotV2(false)
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(BI_AS_OF_INSTANT))
   const { clearDashboardSummaryCache } = await import('../../../server/services/dashboard')
@@ -92,14 +119,34 @@ beforeEach(async () => {
 })
 
 describe('query budgets', () => {
-  it('dashboard summary uses the same number of round-trips at every size', async () => {
+  it.each([false, true])('dashboard summary uses the same number of round-trips at every size (snapshot v2 %s)', async (v2) => {
+    setSnapshotV2(v2)
     const { DashboardService, clearDashboardSummaryCache } = await import('../../../server/services/dashboard')
+    const rpcNames = new Set<string>()
     const measured = await counts(async (event) => {
       clearDashboardSummaryCache()
-      return DashboardService.getSummary(event, owner, { data_scope: 'real' } as never)
+      const result = await DashboardService.getSummary(event, owner, { data_scope: 'real' } as never)
+      for (const call of (holder.fake as FakeSupabase).calls) if (call.kind === 'rpc') rpcNames.add(call.name)
+      return result
     })
-    expect(measured.L).toBe(measured.BI)
-    expect(measured.L).toBeLessThanOrEqual(QUERY_BUDGET['dashboard.summary'])
+    expect([...rpcNames]).toEqual([v2 ? 'dashboard_source_snapshot_v2' : 'dashboard_source_snapshot'])
+    for (const size of SIZES) {
+      expect(measured[size], size).toBe(measured.BI)
+      expect(measured[size], size).toBeLessThanOrEqual(QUERY_BUDGET['dashboard.summary'])
+    }
+  })
+
+  it('dashboard summary costs the same round-trips with snapshot v2 on and off', async () => {
+    const { DashboardService, clearDashboardSummaryCache } = await import('../../../server/services/dashboard')
+    const run = async (event: ReturnType<typeof newEvent>) => {
+      clearDashboardSummaryCache()
+      return DashboardService.getSummary(event, owner, { data_scope: 'real' } as never)
+    }
+    setSnapshotV2(false)
+    const off = await counts(run)
+    setSnapshotV2(true)
+    const on = await counts(run)
+    expect(on).toEqual(off)
   })
 
   it('building detail uses the same number of round-trips at every size', async () => {
@@ -110,6 +157,25 @@ describe('query budgets', () => {
     for (const [key, measured] of [['buildings.get', get], ['buildings.summary', summary], ['rooms.listByBuilding', rooms]] as const) {
       expect(measured.L, key).toBe(measured.BI)
       expect(measured.L, key).toBeLessThanOrEqual(QUERY_BUDGET[key])
+    }
+  })
+
+  it('building summary with the finance flag costs the finance budget at every size and 4 with it off', async () => {
+    const property = await import('../../../server/domains/property')
+    const run = (event: ReturnType<typeof newEvent>, id: string) => property.getBuildingSummary(event, owner, { buildingIdentifier: id })
+    const off = await counts(run)
+    for (const size of SIZES) expect(off[size], size).toBeLessThanOrEqual(QUERY_BUDGET['buildings.summary'])
+    vi.stubGlobal('useRuntimeConfig', () => ({ buildingFinanceSummary: true, public: { propertySummaryV2: false } }))
+    const biData = dataset('BI')
+    install(biData)
+    const loaded = await run(newEvent(), biData.snapshot.buildings[0]!.id) as { dataWarnings: unknown[], finance?: unknown }
+    expect('finance' in loaded).toBe(true)
+    expect(loaded.dataWarnings).not.toContainEqual({ code: 'FINANCE_UNAVAILABLE' })
+    const on = await counts(run)
+    for (const size of SIZES) {
+      expect(on[size], size).toBe(on.BI)
+      expect(on[size], size).toBeLessThanOrEqual(QUERY_BUDGET['buildings.summary.finance'])
+      expect(on[size], size).toBe(off[size]! + 2)
     }
   })
 
@@ -142,5 +208,20 @@ describe('query budgets', () => {
     expect(m).toBeLessThan(l)
     // eslint-disable-next-line no-console -- recorded for MM-G20 and MM-G17 (byte counts only)
     console.info(`[mm03-snapshot-bytes] S=${s} M=${m} L=${l}`)
+  })
+
+  it('records v1 and v2 snapshot sizes for MM-G20 (Task 35)', () => {
+    const year = Number(BI_AS_OF_INSTANT.slice(0, 4))
+    const sizes = (['S', 'M', 'L'] as const).map((size) => {
+      const snapshot = buildScaleFixture(size).snapshot
+      return {
+        v1: Buffer.byteLength(JSON.stringify(projectSnapshot(snapshot, 'v1', year))),
+        v2: Buffer.byteLength(JSON.stringify(projectSnapshot(snapshot, 'v2', year))),
+      }
+    })
+    for (const { v1, v2 } of sizes) expect(v2).toBeGreaterThanOrEqual(v1)
+    const [s, m, l] = sizes
+    // eslint-disable-next-line no-console -- recorded for MM-G20 (byte counts only)
+    console.info(`[mm05-snapshot-bytes] v1 S=${s!.v1} M=${m!.v1} L=${l!.v1} v2 S=${s!.v2} M=${m!.v2} L=${l!.v2}`)
   })
 })

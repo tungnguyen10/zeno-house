@@ -576,3 +576,117 @@ trên). Số nhà cung cấp chỉ ghi trong PR 08.
 - PENDING: chạy spec Playwright đo trình duyệt trên tòa QA (`npm run e2e -- mm03-perf-timing`); đặt
   `NUXT_API_PERF_SAMPLE_RATE` trên môi trường tách biệt khi có; xác nhận `matchedRoute.path` có mặt trên
   runtime Vercel qua một dòng log mẫu.
+
+## 13.5 PR 05 — MM-04A/06: overdue drill-down, đếm một lượt và finance trong summary
+
+### Phạm vi
+
+| Gap / mục | Việc PR 05 làm trong repo | Còn lại (trạng thái) | Liên kết |
+|---|---|---|---|
+| Lỗi brief §4, D1 | Mục quá hạn mang kỳ cũ nhất còn quá hạn và số kỳ; liên kết mở danh sách hóa đơn lọc `overdue` của tòa, mọi kỳ, thay cho trang kỳ hiện tại | Mục tổng "3 hóa đơn quá hạn" trên Dashboard: PR 06 (BLOCKED, DEC-11) | BI-02 |
+| D2 (nợ tháng 12 sang tháng 1) | Quá hạn tính ngoài cửa sổ năm của biểu đồ; file migration `dashboard_source_snapshot_v2` trả thêm hóa đơn còn nợ của kỳ trước năm, sau cờ | Áp migration và bật cờ: PENDING | BI-06 |
+| D3 (múi giờ) | Dashboard dùng ngày Asia/Ho_Chi_Minh cho `today`, kỳ hiện tại, hạn hợp đồng và khóa cache | — | BI-06 |
+| D4 (`partial`) | Một quy tắc quá hạn dùng chung cho Dashboard, danh sách, badge; D4 chạy qua repository thật | — | BI-02 |
+| MM-G20 | Đếm quá hạn một lượt O(hóa đơn); v2 chỉ trả cột cần dùng; ghi kích thước snapshot | Payload trên DB thật: BLOCKED (DEC-08) | MM-G17 |
+| `finance` (brief §5.2) | Quy tắc thuần, repository hai truy vấn, facade Finance; summary có `finance` khi có quyền và cờ bật | Hiển thị: PR 06 (BLOCKED); số thật trên tòa QA: PENDING | — |
+| MM-G24 | Không sửa; ghi quyết định hoãn | Tín hiệu phiên bản dữ liệu chia sẻ: hoãn | §13.2 Task 19 |
+
+### Ngoài phạm vi
+
+- Bố cục mới, thẻ tổng quá hạn, hiển thị `finance` ở Building Detail: PR 06 (DEC-11). PR 05 chỉ sửa đích liên
+  kết, nhãn kỳ, lựa chọn "Tất cả năm" ở danh sách hóa đơn và một nhãn tỷ lệ thu.
+- Áp migration, bật cờ trên Vercel, sinh lại `database.types.ts`.
+- Gom tổng tiền xuống SQL (pre-aggregate): quy tắc tiền phải giữ một nơi trong TS; xem lại sau khi có số thật.
+- Tín hiệu phiên bản dữ liệu chia sẻ giữa instance và TTL báo cáo đã chốt (300 giây): cần một round-trip DB mỗi
+  request hoặc migration mới, không rẻ. Hoãn sang đợt MM-04C, quyết định TTL vẫn chờ chủ dự án.
+- Capability `finance.read` mới.
+
+### Phát hiện khi lập plan
+
+1. `dashboard_source_snapshot` (`supabase/sql-editor/phase-3-final-dashboard-billing-rpcs.sql`) lọc
+   `period_year = p_current_year`. Trên DB thật, tháng 1 không có hóa đơn tháng 12, nên D2 mất cả số lượng lẫn
+   số tiền. Fixture mock trả mọi kỳ nên test PR 03 chỉ thấy mất số tiền. Sửa TS không đủ.
+2. RPC trả `to_jsonb(i)` đủ cột hóa đơn, gồm `invoice_profile_snapshot` (JSON). TS chỉ dùng 6 cột và
+   `charge_type`, `amount` của khoản phí.
+3. Danh sách hóa đơn luôn gửi `period_year` (mặc định năm nay). Không có cách xem nợ mọi năm, nên drill-down
+   từ Dashboard không thể khớp số đếm khi nợ thuộc năm trước.
+4. Portal (`app/utils/tenant-portal/invoice-statement.ts`) đã coi `partial` quá hạn là quá hạn; danh sách nội
+   bộ và badge thì không. Ba nơi, ba quy tắc.
+5. Mọi role nội bộ đều có `billing.read`. Không có capability tài chính riêng; `operations-report.read` cũng có ở
+   manager.
+6. Theo D-12 (V2), `paidAmount` của Dashboard là Σ `invoices.paid_amount`, gồm cấn trừ cọc và tiền có sẵn.
+
+### Quy tắc và hợp đồng
+
+**Quá hạn (một nguồn).** `app/utils/billing/overdue.ts`: `PAYABLE_INVOICE_STATUSES = ['issued', 'partial', 'overdue']`;
+`isOverdueInvoice({ status, balance, overdueDate }, today)` đúng khi trạng thái thuộc danh sách trên,
+`balance > 0` và `overdueDate < today` (chuỗi `YYYY-MM-DD` giờ Việt Nam). Repository danh sách dựng bộ lọc
+PostgREST từ cùng hằng số; `deriveInvoiceListStatus`, Dashboard, portal và Finance gọi cùng hàm. Hóa đơn
+`partial` quá hạn hiển thị badge "Quá hạn" ở danh sách nội bộ, như portal.
+
+**Đối soát Finance.** Đối soát chỉ cảnh báo với hóa đơn đã trả trước ngày 1 của kỳ và với các khoản điều chỉnh.
+
+**Ngày nghiệp vụ.** Mọi `today`, kỳ hiện tại, ngày hết hạn hợp đồng (+7, +30 ngày) và ngày trong khóa cache
+Dashboard lấy từ `vietnamDateISO()` (`server/utils/date.ts`) và cộng ngày trên chuỗi ngày, không qua
+`toISOString`. Ranh giới kỳ của khoản thu: `paid_at` đổi sang ngày Việt Nam trước khi so.
+
+**Dashboard.** Một lượt duyệt cho mỗi mối quan tâm (biểu đồ/doanh thu, quá hạn), không có vòng tòa × hóa đơn: biểu đồ và doanh thu giữ phạm vi năm (brief §5.2); quá hạn theo tòa
+tính cho mọi hóa đơn snapshot trả về. Mục `overdue_invoices` có `period` = kỳ cũ nhất còn quá hạn,
+`periodCount` = số kỳ khác nhau, `count`, `amount`. Nhãn kỳ: một kỳ thì "10/2026"; nhiều kỳ thì "Từ 10/2026".
+Liên kết: `/dashboard/invoices?building_id=<id>&status=overdue&period_year=all`. Hai loại việc còn lại giữ
+liên kết trang kỳ. Nhãn donut đổi thành "Tỷ lệ thu hóa đơn tháng này"; tỷ lệ trên tổng phải thu (khi PR 06
+thêm) phải có nhãn "Tỷ lệ thu trên tổng phải thu".
+
+**`dashboard_source_snapshot_v2` (chỉ file).** Cùng tham số và dạng JSON với v1. `periods` = kỳ năm hiện tại
+∪ kỳ có hóa đơn còn nợ (`status in ('issued','partial','overdue')`, `balance_amount > 0`). `invoices` = hóa đơn
+của kỳ năm hiện tại ∪ hóa đơn còn nợ của kỳ trước; mỗi dòng chỉ có `billing_period_id`, `total_amount`,
+`paid_amount`, `balance_amount`, `status`, `overdue_date` và `invoice_charges` (`charge_type`, `amount`); hóa
+đơn ngoài năm có `invoice_charges = []`. `security invoker`, `search_path = ''`, thu hồi `EXECUTE` khỏi
+`public`, `anon`, `authenticated`, cấp cho `service_role` (test tĩnh R-019). Code gọi v2 khi
+`NUXT_DASHBOARD_SNAPSHOT_V2=true` (server, mặc định tắt). Nếu v2 trả lỗi "không tìm thấy hàm" (`PGRST202`
+hoặc `42883`), repository gọi lại v1 trong cùng request và cảnh báo một lần mỗi instance.
+
+**Finance trong summary.**
+- Hợp đồng: `finance?: BuildingFinance | null` với sáu trường của brief §5.2, đều là số nguyên VND an toàn.
+- Phạm vi: tòa, kỳ `P` = tháng hiện tại giờ Việt Nam; hóa đơn không `void`, không `draft`, kỳ ≤ `P`. Hóa đơn
+  `void` bị loại nên hóa đơn phát hành lại chỉ được đếm một lần.
+- `closingBalanceVnd` = Σ `balance_amount` của hóa đơn kỳ ≤ `P`. Đây cũng là số "Còn thu" của Dashboard.
+- `netBilledVnd` = Σ `total_amount` của hóa đơn kỳ `P`.
+- `netCollectedVnd` = Σ khoản thu hóa đơn chưa xóa (`deleted_at is null`), mọi `funding_source` (D-12), có ngày
+  Việt Nam ≥ ngày đầu kỳ `P`, trên hóa đơn kỳ ≤ `P`. Cọc chưa phân bổ (`contract_payments`) không bao giờ vào.
+- `openingBalanceVnd` = Σ `balance_amount` của hóa đơn kỳ < `P` + khoản thu trong kỳ `P` trên các hóa đơn đó.
+- Đối soát: `closing` phải bằng `opening + netBilled − netCollected`. Lệch thì vẫn trả số và thêm cảnh báo
+  `FINANCE_RECONCILIATION_MISMATCH`, không tự sửa. `overdueVnd`, `overdueCount` theo quy tắc quá hạn, là tập
+  con của `closing` (`overdueVnd ≤ closingBalanceVnd`), không cộng thêm vào đâu.
+- Bốn trạng thái: không quyền hoặc cờ tắt → không có khóa `finance`; lỗi tải → không có khóa `finance` và cảnh
+  báo `FINANCE_UNAVAILABLE`; không có hóa đơn hay khoản thu nào trong phạm vi → `finance: null`; có dữ liệu
+  → đối tượng, kể cả khi mọi số bằng 0. Lỗi Finance không làm hỏng occupancy.
+- Quyền: `can(user, 'billing.read')`, kiểm sau khi `BuildingService.get` đã kiểm phạm vi tòa (404 cho tòa
+  ngoài phạm vi). Cờ `NUXT_BUILDING_FINANCE_SUMMARY` (server, mặc định tắt).
+- Module: quy tắc ở `server/domains/finance/rules.ts`, facade `server/domains/finance/index.ts`
+  (`getBuildingFinance`), repository `server/repositories/finance/building-receivables.ts` (thêm
+  `server/repositories/finance/**` vào `owns` của `finance`). Property gọi facade Finance.
+- Query budget: `buildings.summary` giữ 4 khi cờ tắt hoặc không có quyền; thêm khóa
+  `buildings.summary.finance` = 6 (hai truy vấn: hóa đơn trong phạm vi qua `invoice_browse_rows`, khoản thu từ
+  đầu kỳ). Số dòng tỷ lệ với số phòng, không với lịch sử. `dashboard.summary` 4 và `invoices.listOverdue` 3
+  không đổi.
+
+### Quyết định của người lập plan (chờ chủ dự án xác nhận)
+
+- Quyền tài chính dùng `billing.read`. Nếu manager không được xem tổng tài chính, cần capability mới (đổi
+  `app/utils/constants/permissions.ts` và test ma trận actor); chi phí nhỏ, nhưng là quyết định sản phẩm.
+- D2 sửa bằng RPC v2 mới, không sửa v1 và không thêm truy vấn ở Dashboard. Đến khi áp migration và bật cờ, Dashboard
+  thật vẫn mất nợ năm trước vào tháng 1; test `legacy snapshot` ghi rõ giới hạn này.
+- D1, D3, D4 và liên kết mới không qua cờ: là sửa lỗi; quay lui bằng revert.
+- `closing` lấy từ số dư lưu trong DB, `opening` tính độc lập để phép đối soát có ý nghĩa.
+- `finance: null` nghĩa là "không phát sinh trong phạm vi", kể cả tòa chỉ có hóa đơn cũ đã trả đủ.
+- Thẻ tổng "N hóa đơn quá hạn" (một thao tác tới đúng 3 dòng của BI-02) cần chỗ trên bố cục mới: PR 06. PR 05
+  chứng minh URL đích trả đúng 3 dòng, tổng 9.500.000 ₫, bằng test service.
+
+### BLOCKED và PENDING
+
+- BLOCKED (DEC-11): thẻ tổng quá hạn và hiển thị `finance`. BLOCKED (DEC-08): kích thước payload và thời gian
+  của v1/v2 trên DB thật.
+- PENDING: áp `dashboard_source_snapshot_v2` và chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong
+  transaction rollback; bật `NUXT_DASHBOARD_SNAPSHOT_V2` rồi `NUXT_BUILDING_FINANCE_SUMMARY`; BI-02 và BI-06
+  trên trình duyệt với tòa QA; quyết định TTL báo cáo đã chốt.
