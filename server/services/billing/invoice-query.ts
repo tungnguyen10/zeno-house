@@ -9,7 +9,7 @@ import type { InvoiceStatus } from '~/utils/constants/billing'
 import { BuildingRepository } from '../../repositories/buildings'
 import { CrossPeriodInvoiceRepository } from '../../repositories/invoices'
 import { getVisibleBuildingIds } from '../../utils/scope'
-import { listMatchIds } from '../search/list-match'
+import { listMatchIds } from '../../utils/list-match'
 
 function todayInHoChiMinh(): string {
   return new Intl.DateTimeFormat('en-CA', {

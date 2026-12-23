@@ -75,8 +75,8 @@ hỏi trợ lý và nhận cùng kết quả tại cùng thời điểm; bấm k
 
 | Cách | Mô tả | Đánh đổi | Kết quả |
 |---|---|---|---|
-| 1. Facade trước, kiểm tra bằng script tự viết | Thêm `server/modules/<tên>/index.ts` làm cổng công khai, ban đầu gọi service cũ. Chuyển caller dần. `scripts/check-module-boundaries.mjs` theo kiểu `check-error-patterns.mjs`, có baseline vi phạm cũ | Diff nhỏ, rollback dễ, không cần dependency. Có giai đoạn tồn tại hai lớp; script cần tự viết phần phân giải import và phát hiện vòng | **Chủ dự án chọn 20/12/2026** |
-| 2. Di chuyển file vào module ngay | Chuyển `services/repositories` vào `server/modules/<tên>/{service,repository}` | Cấu trúc sạch ngay nhưng diff lớn trên 531 file server, sửa hàng trăm import, xung đột nhánh V2, trái brief §3 "giữ API cũ" | Loại |
+| 1. Facade trước, kiểm tra bằng script tự viết | Thêm `server/domains/<tên>/index.ts` làm cổng công khai, ban đầu gọi service cũ. Chuyển caller dần. `scripts/check-module-boundaries.mjs` theo kiểu `check-error-patterns.mjs`, có baseline vi phạm cũ | Diff nhỏ, rollback dễ, không cần dependency. Có giai đoạn tồn tại hai lớp; script cần tự viết phần phân giải import và phát hiện vòng | **Chủ dự án chọn 20/12/2026** |
+| 2. Di chuyển file vào module ngay | Chuyển `services/repositories` vào `server/domains/<tên>/{service,repository}` | Cấu trúc sạch ngay nhưng diff lớn trên 531 file server, sửa hàng trăm import, xung đột nhánh V2, trái brief §3 "giữ API cũ" | Loại |
 | 3. Facade + `dependency-cruiser`/`eslint-plugin-boundaries` | Như cách 1 nhưng dùng công cụ có sẵn | Đồ thị đầy đủ, ít code; phải cài devDependency (cần duyệt), cấu hình baseline khó | Để dự phòng nếu script phình to |
 
 ## 5. Cấu trúc module và quy ước
@@ -96,9 +96,9 @@ Mỗi module khai báo **các đường dẫn cũ nó sở hữu** trong một f
 ```js
 export const modules = {
   property: {
-    entry: 'server/modules/property/index.ts',
+    entry: 'server/domains/property/index.ts',
     owns: [
-      'server/modules/property/**',
+      'server/domains/property/**',
       'server/services/buildings/**', 'server/services/rooms/**',
       'server/repositories/buildings/**', 'server/repositories/rooms/**',
     ],
@@ -116,7 +116,7 @@ mục "chưa phân giải" và checker báo là `UNOWNED`.
 Một file thuộc module A chỉ được import:
 
 1. File cũng thuộc module A.
-2. Điểm vào công khai `server/modules/<B>/index.ts` của module B. Không import sâu vào bên trong B.
+2. Điểm vào công khai `server/domains/<B>/index.ts` của module B. Không import sâu vào bên trong B.
 3. `shared`.
 
 `server/api/**` là adapter HTTP: được import điểm vào công khai của mọi module và các service của
@@ -131,7 +131,7 @@ Không gọi HTTP giữa các module trong cùng tiến trình.
 - Input validate bằng Zod ở `app/utils/validators/**`; output là DTO trong `app/types/**`.
 - Lúc đầu, use case chỉ chuyển tiếp sang service cũ (Wrap). Logic chỉ được chuyển vào module khi có
   characterization test giữ hành vi.
-- Quy tắc tính toán thuần (như occupancy) đặt ở `server/modules/<tên>/rules.ts`, theo mẫu
+- Quy tắc tính toán thuần (như occupancy) đặt ở `server/domains/<tên>/rules.ts`, theo mẫu
   `server/services/billing/rules.ts`, để test không cần mock DB.
 
 ## 6. Kiểm tra ranh giới (MM-01)
@@ -158,6 +158,9 @@ Specifier không phân giải được thì báo `UNRESOLVED`, không bỏ qua. 
 - **Chế độ kiểm tra** (mặc định, cho CI): fail nếu có cạnh vi phạm không nằm trong baseline, có file
   `UNOWNED` hoặc `UNRESOLVED` mới, có vòng phụ thuộc mới ở cấp module, **hoặc có mục baseline không
   còn xảy ra**. Mục cuối là cơ chế ratchet: sửa xong vi phạm thì phải xoá dòng baseline.
+  Giới hạn hiện tại: mục `cycle` duy nhất trong baseline gồm cả 11 module, nên hôm nay kiểm tra chu trình
+  không phát hiện chu trình mới giữa các module đã có; chỉ deep import, `UNOWNED` và `UNRESOLVED` thực sự bị chặn.
+  Mỗi dòng lỗi kèm gợi ý sửa (khai báo `owns`/`apiRoots`, import điểm vào công khai, xoá dòng stale, trường thiếu).
 - **Chế độ báo cáo** (`--report`): in ma trận module × module, số cạnh hợp lệ/vi phạm/chưa phân giải
   và danh sách chu trình. MM-00 dùng chính đầu ra này cho biểu đồ phụ thuộc, nên chỉ số "Phụ thuộc"
   trong brief §11 có một mẫu số duy nhất.
@@ -167,7 +170,9 @@ Specifier không phân giải được thì báo `UNRESOLVED`, không bỏ qua. 
 `scripts/module-boundaries/baseline.json`. Mỗi mục gồm `from`, `to`, `kind`
 (`deep-import`|`cycle`|`unowned`), `owner`, `reason`, `removeBy` (mã PR/MM hoặc ngày). Mục không đủ
 trường thì checker fail. Baseline ban đầu sinh ra một lần từ chế độ báo cáo ở commit kiểm kê; sau đó chỉ
-được sửa tay để xoá dòng, hoặc thêm dòng kèm lý do được duyệt trong PR.
+được sửa tay để xoá dòng, hoặc thêm dòng kèm lý do được duyệt trong PR. `--write-baseline` gộp theo khoá
+(`kind|from|to`): mục đã có giữ `owner`, `reason`, `removeBy`; chỉ khoá mới nhận giá trị `TBD`; khoá không
+còn xảy ra bị bỏ.
 
 ### 6.4. Cờ chuyển caller
 
@@ -179,7 +184,7 @@ mới hay Building Detail summary, theo §7.4.
 
 ### 7.1. Điểm vào
 
-`server/modules/property/index.ts`:
+`server/domains/property/index.ts`:
 
 | Use case | Ban đầu | Caller chuyển trong PR 04 |
 |---|---|---|
@@ -193,7 +198,7 @@ và được ghi vào baseline với `removeBy: MM-04A-write`.
 
 ### 7.2. Quy tắc occupancy
 
-`server/modules/property/rules.ts` export `computeOccupancy(rooms)` và `sumOccupancy(list)`:
+`server/domains/property/rules.ts` export `computeOccupancy(rooms)` và `sumOccupancy(list)`:
 
 - `total` = mọi phòng hợp lệ của tòa (gồm bảo trì); `occupied`, `available`, `maintenance` theo
   `room.status`; trạng thái khác vào `other` và trả cờ cảnh báo dữ liệu.
@@ -242,7 +247,8 @@ Kiểu đặt ở `app/types/property.ts` (`Occupancy`, `BuildingSummary`), mapp
 ### 7.4. UI tối thiểu trong PR 04
 
 - Building Detail gọi `GET /api/buildings/[id]/summary` qua composable và truyền
-  `occupancy` vào `BuildingDetailHero`. Khi `null` thì hiện "—" kèm nhãn "Chưa có dữ liệu", không hiện `0`.
+  `occupancy` vào `BuildingDetailHero`. Khi `null` (chỉ xảy ra khi tòa chưa có phòng) thì hiện "—" kèm nhãn "Chưa có phòng", không hiện `0`.
+  Khi tải summary lỗi thì hiện "— Không tải được", không bao giờ hiện `0`.
 - Không đổi bố cục, màu, sidebar. Đây vẫn là thay đổi hiển thị nên tuân theo
   `.agents/skills/zeno-house/references/ui-polish-workflow.md` cho các trạng thái bị ảnh hưởng.
 - Cờ runtime `propertySummaryV2` (mặc định bật ở dev, tắt ở prod cho đến khi V8): khi tắt,
@@ -258,7 +264,11 @@ Kiểu đặt ở `app/types/property.ts` (`Occupancy`, `BuildingSummary`), mapp
   Detail trên số liệu thực của tòa đó, không đòi đúng 14/16. Phần trợ lý của BI-01 nghiệm thu ở PR 07.
 - BI-03, BI-04, BI-05 ở phạm vi Property.
 - Unit test cho `rules.ts`; service test cho scope (admin, owner, manager một tòa/nhiều tòa/không được
-  gán, tenant bị từ chối); `check:boundaries` xanh và baseline Property giảm.
+  gán, tenant bị từ chối); `check:boundaries` xanh.
+- Baseline: PR 04 thêm facade; baseline Property chỉ giảm nhờ chuyển helper `list-match` sang
+  `server/utils/list-match.ts` (shared). Các cạnh Property còn lại đổi `removeBy` sang mốc của module đích
+  (`MM-04B` cho tenancy/leasing/documents, `MM-04C` cho utilities/billing/finance, `MM-04D` cho
+  operations/notifications, còn lại `MM-09`), giữ `owner: "property"`.
 - R-021 đóng khi parity Dashboard ↔ Detail có test.
 
 ## 8. MM-00: kiểm kê chỉ đọc (PR 01)
@@ -321,7 +331,8 @@ PR 02 và PR 03 có thể song song sau PR 01. Mức bằng chứng V1–V8 theo
 - 20/12/2026, quyết định của người viết sau vòng đọc thử, chờ chủ dự án xác nhận: `dashboard` thuộc
   `operations`; phòng `archived` không tính vào occupancy; lệch `room.status` so với hợp đồng thì chỉ cảnh
   báo trong PR 04, còn nguồn chuẩn mới tách thành PR có migration; fixture BI là dữ liệu giả trong test.
-- Kế thừa DEC-01–DEC-11 của brief; DEC-05 (vị trí thư mục, owner) chốt ở `server/modules/<tên>/`, owner
+- 20/12/2026: đổi thư mục facade từ `server/modules/<tên>/` sang `server/domains/<tên>/`, vì Nitro 2.13 tự nạp mọi file trong `server/modules/` như Nitro module lúc build (`scanModules` trong nitropack). Brief §3 vẫn ghi `server/modules`; quyết định này thay thế ví dụ đó.
+- Kế thừa DEC-01–DEC-11 của brief; DEC-05 (vị trí thư mục, owner) chốt ở `server/domains/<tên>/`, owner
   cụ thể xác nhận sau MM-00.
 
 ## 12. Để lại cho người triển khai

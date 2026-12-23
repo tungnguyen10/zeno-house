@@ -1,8 +1,7 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
-import { BuildingVisibilityRepository } from '../../repositories/buildings/visibility'
-import { SearchRepository, type ListMatchType } from '../../repositories/search'
-import { getAssignedBuildingIds, getVisibleBuildingIds } from '../../utils/scope'
+import { ListMatchRepository, type ListMatchType } from '../repositories/list-match'
+import { getAssignedBuildingIds, getVisibleBuildingIds, listUnscopedBuildingIds } from './scope'
 
 export const LIST_MATCH_CAP = 400
 
@@ -26,19 +25,16 @@ export async function listMatchIds(
   let buildingIds: string[]
   if (opts.includeHidden) {
     const assigned = await getAssignedBuildingIds(event, user)
-    buildingIds = assigned ?? [
-      ...await BuildingVisibilityRepository.findVisibleIds(event),
-      ...await BuildingVisibilityRepository.findHiddenIds(event),
-    ]
+    buildingIds = assigned ?? await listUnscopedBuildingIds(event, { includeHidden: true })
   }
   else {
     const visible = await getVisibleBuildingIds(event, user)
-    buildingIds = visible ?? await BuildingVisibilityRepository.findVisibleIds(event)
+    buildingIds = visible ?? await listUnscopedBuildingIds(event)
   }
   // Tenants are not building-owned: a user without buildings can still see tenants they created.
   if (buildingIds.length === 0) return type === 'tenant' ? null : []
 
-  const ids = await SearchRepository.matchIds(event, {
+  const ids = await ListMatchRepository.matchIds(event, {
     type,
     term,
     buildingIds,

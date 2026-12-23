@@ -26,7 +26,7 @@ import { db } from '../../utils/db'
 import { throwValidationError } from '../../utils/errors'
 import { TenantAccountLinkRepository } from '../../repositories/tenant-portal/account-links'
 import { AuditOperationService } from '../audit-operations'
-import { listMatchIds } from '../search/list-match'
+import { listMatchIds } from '../../utils/list-match'
 
 const TENANT_ID_IMAGE_BUCKET = 'tenant-id-images'
 const MAX_TENANT_ID_IMAGE_BYTES = 5 * 1024 * 1024

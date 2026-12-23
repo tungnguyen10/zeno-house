@@ -100,6 +100,19 @@ describe('resolveImport', () => {
     expect(resolveImport('server/a/z.ts', './b.ts', exact)).toEqual({ type: 'file', path: 'server/a/b.ts' })
   })
 
+  it('maps a .js or .mjs specifier to the .ts file when the literal file does not exist', () => {
+    const ts = { root: '/repo', exists: (p: string) => p === 'server/a/b.ts' || p === 'server/a/real.mjs' }
+    expect(resolveImport('server/a/z.ts', './b.js', ts)).toEqual({ type: 'file', path: 'server/a/b.ts' })
+    expect(resolveImport('server/a/z.ts', './b.mjs', ts)).toEqual({ type: 'file', path: 'server/a/b.ts' })
+    expect(resolveImport('server/a/z.ts', './real.mjs', ts)).toEqual({ type: 'file', path: 'server/a/real.mjs' })
+    expect(resolveImport('server/a/z.ts', './none.js', ts)).toEqual({ type: 'unresolved' })
+  })
+
+  it('resolves ~~/shared targets', () => {
+    const sh = { root: '/repo', exists: (p: string) => p === 'shared/utils/money.ts' }
+    expect(resolveImport('server/x.ts', '~~/shared/utils/money', sh)).toEqual({ type: 'file', path: 'shared/utils/money.ts' })
+  })
+
   it('classifies virtual and external modules', () => {
     expect(resolveImport('server/x.ts', '#imports', opts)).toEqual({ type: 'virtual', name: '#imports' })
     expect(resolveImport('server/x.ts', '#supabase/server', opts)).toEqual({ type: 'virtual', name: '#supabase/server' })

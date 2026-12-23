@@ -23,7 +23,7 @@ import { AuditOperationRepository } from '../../repositories/audit-operations'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 import { ContractAmendmentRepository } from '../../repositories/contract-amendments'
 import { ContractAmendmentService } from '../contract-amendments'
-import { listMatchIds } from '../search/list-match'
+import { listMatchIds } from '../../utils/list-match'
 
 interface ContractDeleteConflictDetails {
   reason?: 'ACTIVE_CONTRACT'

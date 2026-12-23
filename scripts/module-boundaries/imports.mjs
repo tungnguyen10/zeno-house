@@ -145,5 +145,8 @@ export function resolveImport(fromFile, specifier, opts) {
     const candidate = normalized + ext
     if (opts.exists(candidate)) return { type: 'file', path: candidate }
   }
+  // ESM-style specifiers name the emitted file (`./x.js`); the source on disk is `./x.ts`.
+  const esm = normalized.match(/^(.*)\.(?:js|mjs)$/)
+  if (esm && opts.exists(`${esm[1]}.ts`)) return { type: 'file', path: `${esm[1]}.ts` }
   return { type: 'unresolved' }
 }

@@ -4,6 +4,8 @@ import {
   collectViolations,
   compareBaseline,
   buildBaseline,
+  mergeBaseline,
+  formatFindings,
   renderReport
 } from '../../scripts/module-boundaries/baseline.mjs'
 
@@ -117,12 +119,79 @@ describe('buildBaseline', () => {
   })
 })
 
+describe('mergeBaseline', () => {
+  it('keeps owner, reason and removeBy of existing keys, seeds only new keys and drops gone keys', () => {
+    const existing = [
+      entry('deep-import', 'server/a.ts', 'server/b.ts', { owner: 'property', reason: 'kept', removeBy: 'MM-04B' }),
+      entry('unowned', 'server/gone.ts', '', { owner: 'ai', reason: 'old', removeBy: 'MM-05A' })
+    ]
+    const r = result({ edges: [deep('server/a.ts', 'server/b.ts', 7)], unowned: ['server/new.ts'] })
+    expect(mergeBaseline(r, existing, 'abc1234')).toEqual([
+      { from: 'server/a.ts', to: 'server/b.ts', kind: 'deep-import', owner: 'property', reason: 'kept', removeBy: 'MM-04B' },
+      { from: 'server/new.ts', to: '', kind: 'unowned', owner: 'TBD', reason: 'pre-existing at abc1234', removeBy: 'MM-09' }
+    ])
+  })
+
+  it('equals buildBaseline when there is no existing baseline', () => {
+    const r = result({ unowned: ['server/a.ts'] })
+    expect(mergeBaseline(r, [], 'abc1234')).toEqual(buildBaseline(r, 'abc1234'))
+  })
+})
+
+describe('formatFindings', () => {
+  const lines = (over: Record<string, unknown>) =>
+    formatFindings({ newViolations: [], stale: [], invalid: [], ...over })
+
+  it('tells how to fix a new unowned file', () => {
+    const [line] = lines({ newViolations: [{ kind: 'unowned', from: 'server/x.ts', to: '' }] })
+    expect(line).toContain('NEW server/x.ts')
+    expect(line).toContain('add the file to `owns`/`apiRoots` in scripts/module-boundaries/modules.mjs')
+  })
+
+  it('points a new deep import at the target module public entry', () => {
+    const [line] = lines({
+      newViolations: [{ kind: 'deep-import', from: 'server/services/rooms/a.ts', to: 'server/services/contracts/index.ts', line: 3, toModule: 'leasing' }]
+    })
+    expect(line).toContain('NEW server/services/rooms/a.ts:3 → server/services/contracts/index.ts (deep-import)')
+    expect(line).toContain('import the target module\'s public entry server/domains/leasing/index.ts instead')
+  })
+
+  it('falls back to a generic public-entry hint when the target module is unknown', () => {
+    const [line] = lines({ newViolations: [{ kind: 'deep-import', from: 'server/a.ts', to: 'server/b.ts' }] })
+    expect(line).toContain('server/domains/<module>/index.ts')
+  })
+
+  it('tells how to clear a stale entry', () => {
+    const [line] = lines({ stale: [{ kind: 'deep-import', from: 'server/a.ts', to: 'server/b.ts' }] })
+    expect(line).toContain('STALE server/a.ts → server/b.ts (deep-import)')
+    expect(line).toContain('remove this entry from scripts/module-boundaries/baseline.json')
+  })
+
+  it('names the missing fields of an invalid entry', () => {
+    const [missing, tbd] = lines({
+      invalid: [
+        { kind: 'unowned', from: 'server/a.ts', to: '', owner: 'x', reason: ' ', removeBy: '' },
+        { kind: 'unowned', from: 'server/b.ts', to: '', owner: 'TBD', reason: 'r', removeBy: 'MM-09' }
+      ]
+    })
+    expect(missing).toContain('INVALID server/a.ts')
+    expect(missing).toContain('missing reason, removeBy')
+    expect(tbd).toContain('owner is TBD')
+  })
+
+  it('ends with a summary line when anything failed', () => {
+    const out = lines({ stale: [{ kind: 'unowned', from: 'server/a.ts', to: '' }] })
+    expect(out.at(-1)).toBe('Module boundaries: 0 new, 1 stale, 0 invalid')
+    expect(lines({})).toEqual([])
+  })
+})
+
 describe('renderReport', () => {
   it('prints matrix, totals and cycles', () => {
     const r = analyze(
       [
-        { path: 'server/services/buildings/a.ts', source: "import '../../modules/property/index'\n" },
-        { path: 'server/modules/property/index.ts', source: '' }
+        { path: 'server/services/buildings/a.ts', source: "import '../../domains/property/index'\n" },
+        { path: 'server/domains/property/index.ts', source: '' }
       ],
       { root: '.' }
     )

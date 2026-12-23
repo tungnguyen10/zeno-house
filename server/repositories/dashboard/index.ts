@@ -85,6 +85,9 @@ function buildFullTrend(buckets: Map<string, TrendBucket>, currentYear: number, 
   return out
 }
 
+/** Raw room rows kept beside the legacy counters so the service can apply the Property rule per request. */
+export type DashboardRoomRow = { building_id: string, status: string }
+
 const SEVERITY_WEIGHT: Record<PendingOperation['severity'], number> = {
   danger: 3,
   warning: 2,
@@ -95,7 +98,7 @@ export const DashboardRepository = {
   async getSummary(
     event: H3Event,
     buildingIds?: string[] | null,
-  ): Promise<{ summary: DashboardSummary; generatedAt: string }> {
+  ): Promise<{ summary: DashboardSummary; rooms: DashboardRoomRow[]; generatedAt: string }> {
     const client = db(event)
     const scopedBuildingIds = buildingIds ?? null
 
@@ -121,6 +124,7 @@ export const DashboardRepository = {
           revenueBreakdown: { totalIssued: 0, totalPaid: 0, categories: [] },
           pendingOperations: [],
         },
+        rooms: [],
         generatedAt: new Date().toISOString(),
       }
     }
@@ -359,6 +363,8 @@ export const DashboardRepository = {
       pendingOperations,
     }
 
-    return { summary, generatedAt: new Date().toISOString() }
+    const rooms: DashboardRoomRow[] = allRooms.map(room => ({ building_id: room.building_id, status: room.status }))
+
+    return { summary, rooms, generatedAt: new Date().toISOString() }
   },
 }

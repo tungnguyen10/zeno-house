@@ -14,7 +14,7 @@ import { assertBuildingScope, canDeleteMasterData, getVisibleBuildingIds } from 
 import { assertPhase01WriteAllowed } from '../../utils/phase01-write-guard'
 import { NONPROD_WRITE_BLOCKED } from '../../utils/tenant-facing-write-guard'
 import { AuditService, sanitizeAuditPayload } from '../audit'
-import { listMatchIds } from '../search/list-match'
+import { listMatchIds } from '../../utils/list-match'
 import { AUDIT_ACTIONS } from '~/utils/constants/audit'
 
 export interface RoomBulkResult {

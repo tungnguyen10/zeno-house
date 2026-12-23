@@ -59,7 +59,7 @@ Lệnh: `npm run check:boundaries -- --report`. Đầu ra nguyên văn:
 | Chu trình cấp module | 1 (một nhóm liên thông mạnh gồm cả 11 module) |
 | Mục baseline | 179: 178 `deep-import`, 1 `cycle`, 0 `unowned`, 0 `unresolved`; mọi mục `owner: "TBD"`, `removeBy: "MM-09"` |
 
-Giới hạn: chưa module nào có `server/modules/<tên>/index.ts`, nên cột "public" đều là 0. Auto-import của
+Giới hạn: chưa module nào có `server/domains/<tên>/index.ts`, nên cột "public" đều là 0. Auto-import của
 Nitro/Nuxt chỉ trỏ vào `shared` nên không tạo cạnh liên module. Browser code chỉ gọi Supabase cho auth
 (`app/middleware/auth.global.ts`, `app/composables/auth/useAuth.ts`), không gọi bảng nghiệp vụ.
 
@@ -349,8 +349,8 @@ Phạm vi: các thành phần trong ba use case ở §2. "Wrap" là đặt sau �
 | 21 | `server/api/buildings/[id]/rooms/[room].get.ts` | Building Detail | Keep | |
 | 22 | Endpoint readiness, contract-profile, building-services | Building Detail | Keep | |
 | 23 | `assertBuildingScope`, `getVisibleBuildingIds` | Building Detail | Keep | shared |
-| 24 | `server/modules/property/index.ts` | Building Detail, Dashboard | New | |
-| 25 | `server/modules/property/rules.ts` (`computeOccupancy`, `sumOccupancy`) | Building Detail, Dashboard | New | |
+| 24 | `server/domains/property/index.ts` | Building Detail, Dashboard | New | |
+| 25 | `server/domains/property/rules.ts` (`computeOccupancy`, `sumOccupancy`) | Building Detail, Dashboard | New | |
 | 26 | Use case `getBuildingSummary` | Building Detail | New | |
 | 27 | `GET /api/buildings/[id]/summary` | Building Detail | New | |
 | 28 | Composable summary | Building Detail | New | |
@@ -441,6 +441,7 @@ Theo Task 4 (`modules.mjs`), các file sau được gán tạm và cần chủ d
 - `server/repositories/bulk-actions.ts` → property: một RPC ghi `rooms`, `tenants`, `contracts`.
 - `server/services/inventory.ts`, `server/repositories/inventory.ts` → property: vật dụng bàn giao hợp đồng thuộc leasing.
 - `server/services/search/**`, `server/repositories/search.ts`, `server/api/search/**` → operations.
+  Bộ lọc `q` dùng chung (`listMatchIds`) đã chuyển ở PR 04 sang `server/utils/list-match.ts` và `server/repositories/list-match.ts` → shared.
 - `server/api/audit/**`, `server/api/internal/audit/**` → identity-access (audit là shared).
 - `server/services/access-requests.ts`, repository, `server/api/access-requests/**`, `server/api/auth/**` → identity-access.
 - `server/services/tenant-portal/{password,onboarding}.ts`, `server/api/tenant/password.post.ts` → identity-access.
@@ -463,7 +464,7 @@ Bảng gán tạm ở §3.7: `building_invoice_email_settings`, `building_invoic
 |---|---|---|
 | 1 | Trạng thái đã áp trên cloud của function, trigger, grant, RLS và cron trong §3–§4, gồm bản `bulk_master_data_action`/`contract_checkout_*` đang chạy (migration hay `sql-editor`) và sự tồn tại của `dashboard_source_snapshot`. `PENDING`: chưa có truy vấn catalog chỉ đọc được duyệt | Chủ dự án duyệt truy vấn; DB maintainer chạy |
 | 2 | Số phòng `occupied` không có hợp đồng `active`, và số hợp đồng `active` trong phòng `available`/`archived`, trên dữ liệu thật | Chủ dự án duyệt truy vấn đếm chỉ đọc; Domain maintainer |
-| 3 | Chu trình trong baseline là một nhóm liên thông mạnh gồm cả 11 module, nên kiểm tra chu trình còn thô cho đến khi nhóm này co lại: thêm hay gỡ một cạnh bên trong nhóm không đổi mục baseline | Người triển khai MM-01 |
+| 3 | Chu trình trong baseline là một nhóm liên thông mạnh gồm cả 11 module, nên kiểm tra chu trình còn thô cho đến khi nhóm này co lại: thêm hay gỡ một cạnh bên trong nhóm không đổi mục baseline. Giới hạn: mục cycle duy nhất phủ cả 11 module, nên hôm nay checker không phát hiện chu trình mới giữa các module đã có; chỉ deep import, unowned và unresolved thực sự bị chặn | Người triển khai MM-01 |
 | 4 | Cả 179 mục baseline có `owner: "TBD"` | Chủ dự án và owner module sau DEC-05 |
 | 5 | Thân `issue_period_invoices_legacy`, `issue_and_pay_legacy`, `reissue_invoice_with_audit_legacy` (đổi tên ở `20260806155944`) chưa phân giải được bản định nghĩa cụ thể, nên writer `billing_periods`/`invoice_payments` qua hai function này chưa xác định dòng | Billing maintainer |
 | 6 | Tool `calculate_billing_draft` (chế độ read) chạy `applyDue`, ghi `contracts`. Trợ lý chỉ đọc ở PR 07 có được gọi đường này không | AI/Billing maintainer, trước PR 07 |

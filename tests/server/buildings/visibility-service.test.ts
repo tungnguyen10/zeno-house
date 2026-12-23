@@ -20,7 +20,7 @@ vi.mock('../../../server/repositories/bulk-actions', () => ({ BulkActionReposito
 vi.mock('../../../server/repositories/assignments', () => ({ AssignmentRepository: {} }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: auditMocks }))
 vi.mock('../../../server/utils/scope', () => scopeMocks)
-vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: matchMock }))
+vi.mock('../../../server/utils/list-match', () => ({ listMatchIds: matchMock }))
 
 function user(role: 'admin' | 'owner'): AuthUser {
   return { id: `${role}-1`, app_metadata: { role } } as AuthUser
