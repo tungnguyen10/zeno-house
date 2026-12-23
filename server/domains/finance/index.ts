@@ -5,14 +5,11 @@ import type { PropertyDataWarning } from '~/types/property'
 import { BuildingReceivablesRepository } from '../../repositories/finance/building-receivables'
 import { vietnamDateISO } from '../../utils/date'
 import { buildingFinanceSummaryEnabled } from './flags'
+import { periodStartInstant } from './period'
 import { computeBuildingFinance } from './rules'
 
 export { buildingFinanceSummaryEnabled } from './flags'
-
-/** 00:00 on the first day of the period, Vietnam time (UTC+7), as a UTC instant. */
-function periodStartInstant(year: number, month: number): string {
-  return new Date(Date.UTC(year, month - 1, 1) - 7 * 60 * 60 * 1000).toISOString()
-}
+export { getReceivablesOverview } from './overview'
 
 /**
  * Design §13.5 states: flag off or no billing.read -> no `finance` key; error -> no key plus a warning;
