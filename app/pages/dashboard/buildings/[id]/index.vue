@@ -2,6 +2,7 @@
 
 import { buildingSettingsPath, buildingSetupPath } from '~/utils/routes/operational'
 import { contractCreatePath, contractsListPath, roomsListPath } from '~/utils/routes/context'
+import { formatTimeAndDateVi } from '~/utils/format/time'
 import { getApiErrorCode, getApiErrorDetails, type ApiErrorLike } from '~/utils/api-error'
 import type { ApiSuccess } from '~/types/api'
 import type { BuildingContractProfile, BuildingReadiness } from '~/types/building-contract-profile'
@@ -15,14 +16,28 @@ const { building, isLoading, error, refresh: refreshBuilding } = useBuildingDeta
 
 // Shared occupancy (property rule) behind the propertySummaryV2 flag; off keeps the legacy cell.
 const propertySummaryV2 = useRuntimeConfig().public.propertySummaryV2 === true
+// Approved layout (design §13.6); it needs the shared occupancy too. Off keeps the current screen.
+const intelligenceUi = useRuntimeConfig().public.buildingIntelligenceUi === true
 const {
   summary: buildingSummary,
   occupancyState,
   refresh: refreshSummary,
-} = useBuildingSummary(id, propertySummaryV2)
+} = useBuildingSummary(id, propertySummaryV2 || intelligenceUi, intelligenceUi)
+// The floor map comes with the summary, so it always matches the figures above it.
+const rooms = computed(() => buildingSummary.value?.rooms ?? [])
+const roomsState = computed(() => (occupancyState.value === 'legacy' ? 'loading' : occupancyState.value))
+const {
+  overview: receivables,
+  state: receivablesState,
+  refresh: refreshReceivables,
+} = useReceivables(`/api/buildings/${encodeURIComponent(id)}/receivables`, intelligenceUi && authStore.can('billing.read'))
+const asOfLabel = computed(() => {
+  const asOf = intelligenceUi ? formatTimeAndDateVi(buildingSummary.value?.asOf) : ''
+  return asOf ? `Số liệu lúc ${asOf}` : undefined
+})
 
 async function refresh() {
-  await Promise.all([refreshBuilding(), refreshSummary()])
+  await Promise.all([refreshBuilding(), refreshSummary(), refreshReceivables()])
 }
 const {
   services: buildingServices,
@@ -159,6 +174,7 @@ const waterLabel = computed(() => {
         :title="building.name"
         :back-to="'/dashboard/buildings'"
         back-label="Tòa nhà"
+        :description="asOfLabel"
       >
         <div ref="titleSentinel" aria-hidden="true" />
         <template #actions>
@@ -209,6 +225,7 @@ const waterLabel = computed(() => {
           :occupancy="buildingSummary?.occupancy ?? null"
           :occupancy-state="occupancyState"
           :active-services="activeServicesCount"
+          :hide-metrics="intelligenceUi"
           @retry="refreshSummary"
         />
       </div>
@@ -221,6 +238,22 @@ const waterLabel = computed(() => {
         :create-contract-path="contractCreatePath({ buildingId: building.id })"
         :can-add-rooms="building.totalRooms === 0 && authStore.can('rooms.create')"
         :add-rooms-path="`/dashboard/buildings/${building.slug}/rooms/batch`"
+      />
+
+      <BuildingIntelligence
+        v-if="intelligenceUi"
+        class="mt-4"
+        :building="building"
+        :occupancy="buildingSummary?.occupancy ?? null"
+        :occupancy-state="occupancyState"
+        :rooms="rooms"
+        :rooms-state="roomsState"
+        :overview="receivables"
+        :receivables-state="receivablesState"
+        :can-add-rooms="authStore.can('rooms.create')"
+        @retry-occupancy="refreshSummary"
+        @retry-rooms="refreshSummary"
+        @retry-receivables="refreshReceivables"
       />
 
       <!-- Section: Overview -->

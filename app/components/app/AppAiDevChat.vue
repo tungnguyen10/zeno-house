@@ -366,7 +366,7 @@ function onFabClick() {
           <div class="flex items-center justify-between border-b border-ui-border px-4 py-3">
             <div class="flex items-center gap-2">
               <span class="size-2 rounded-full bg-ui-accent" aria-hidden="true" />
-              <span class="text-sm font-semibold text-ui-primary">AI Billing Assistant</span>
+              <span class="text-sm font-semibold text-ui-primary">Trợ lý</span>
             </div>
             <div class="flex items-center gap-1">
               <button
@@ -431,7 +431,7 @@ function onFabClick() {
           >
             <div v-if="messages.length === 0" class="py-4">
               <p class="text-center text-xs text-ui-muted">
-                Chào bạn! Tôi có thể giúp vận hành kỳ billing. Bắt đầu với:
+                Hỏi về phòng, công nợ và kỳ thu tiền. Bắt đầu với:
               </p>
               <p
                 v-if="suggestionsLoading && screenSuggestions.length === 0"
@@ -514,12 +514,12 @@ function onFabClick() {
                 >
                   {{ answerMeta(answers.get(index)!) }}
                 </p>
-                <ul v-if="answers.get(index)!.links.length > 0" class="space-y-0.5" aria-label="Liên kết liên quan">
+                <ul v-if="answers.get(index)!.links.length > 0" class="flex flex-wrap gap-1.5" aria-label="Liên kết liên quan">
                   <li v-for="link in answers.get(index)!.links" :key="link.href">
                     <NuxtLink
                       :to="link.href"
                       data-testid="ai-answer-link"
-                      class="inline-flex items-center gap-1 rounded text-xs text-ui-primary underline decoration-ui-border underline-offset-2 transition-colors hover:decoration-ui-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+                      class="inline-flex items-center gap-1 rounded-md border border-ui-border-strong bg-ui-surface px-2.5 py-1.5 text-xs font-medium text-ui-primary transition-colors hover:bg-ui-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
                       @click="onClose"
                     >
                       {{ link.label }}

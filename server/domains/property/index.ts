@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import type { AuthUser } from '~/types/auth'
+import type { ReceivablesOverview } from '~/types/finance'
 import type {
   BuildingRef,
   BuildingRefMatch,
@@ -15,7 +16,7 @@ import { RoomRepository } from '../../repositories/rooms'
 import { BuildingRefRepository, type BuildingRefRange } from '../../repositories/buildings/refs'
 import { vietnamDateISO } from '../../utils/date'
 import { getReportingScope, getVisibleBuildingIds } from '../../utils/scope'
-import { getBuildingFinance } from '../finance'
+import { getBuildingFinance, getReceivablesOverview } from '../finance'
 import { computeOccupancy } from './rules'
 
 export { computeOccupancy, sumOccupancy } from './rules'
@@ -29,7 +30,8 @@ export const getRoom = RoomService.get
 export async function getBuildingSummary(
   event: H3Event,
   user: AuthUser,
-  input: { buildingIdentifier: string },
+  /** `includeRooms`: also return the rooms, for the floor map of the building screen. */
+  input: { buildingIdentifier: string, includeRooms?: boolean },
 ): Promise<BuildingSummary> {
   // Building lookup first: checks buildings.read and scope, so out-of-scope callers get 404.
   const building = await BuildingService.get(event, user, input.buildingIdentifier)
@@ -48,7 +50,19 @@ export async function getBuildingSummary(
     occupancy: computed?.occupancy ?? null,
     dataWarnings: [...(computed?.warnings ?? []), ...financeWarnings],
     ...(finance !== undefined ? { finance } : {}),
+    ...(input.includeRooms ? { rooms } : {}),
   }
+}
+
+/** Receivables of one building with every overdue invoice, so the room map can mark the rooms. */
+export async function getBuildingReceivables(
+  event: H3Event,
+  user: AuthUser,
+  input: { buildingIdentifier: string },
+): Promise<ReceivablesOverview | null> {
+  // Building lookup first: checks buildings.read and scope, so out-of-scope callers get 404.
+  const building = await BuildingService.get(event, user, input.buildingIdentifier)
+  return getReceivablesOverview(event, user, { buildingIds: [building.id], allOverdue: true })
 }
 
 /** Name resolution reads the whole scope in pages of this size (MM-G23: never cut at 100). */

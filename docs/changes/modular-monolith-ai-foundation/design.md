@@ -48,7 +48,7 @@ hỏi trợ lý và nhận cùng kết quả tại cùng thời điểm; bấm k
 
 - Chuyển Tenancy, Leasing, Documents, Utilities, Billing, Finance, Operations, Notifications (MM-04B–D).
 - AI preview/xác nhận lệnh ghi (MM-05B), OCR CCCD, thử tải (MM-07), rollout (MM-08).
-- Áp bố cục visual mới theo prototype (PR 06): chờ DEC-11.
+- Áp bố cục visual mới theo prototype (PR 06): DEC-11 đã duyệt 23/12/2026, xem §13.6.
 
 **Phản mục tiêu** (kỹ thuật chạy được nhưng vẫn là thất bại)
 
@@ -204,7 +204,7 @@ và được ghi vào baseline với `removeBy: MM-04A-write`.
   `room.status`; trạng thái khác vào `other` và trả cờ cảnh báo dữ liệu.
 - `rate = occupied / total`, hoặc `null` khi `total = 0`. Nhiều tòa: cộng tử số và mẫu số trước khi chia.
 - Không đếm roommate thành phòng. Không sửa dữ liệu lệch khi đọc.
-- Đây là quy ước pilot theo mockup; mẫu số cuối cùng chờ DEC-11.
+- Đây là quy ước pilot theo mockup; mẫu số cuối cùng đã duyệt 23/12/2026 (DEC-11, §13.6).
 
 - Phòng `archived` (xoá mềm, `server/services/rooms/index.ts`) **bị loại khỏi tập phòng hợp lệ**, không
   vào `total` lẫn `other`. `RoomRepository` đã loại sẵn; RPC `dashboard_source_snapshot` thì trả cả phòng
@@ -315,7 +315,7 @@ nó trong CI).
 | 03 | MM-03 | Fixture BI (§5.3 brief), đo Dashboard/Detail/công nợ; dùng harness Playwright có sẵn cho phần trình duyệt | 01 |
 | 04 | MM-01/04A | §6 + §7 | 01, câu hỏi §7.2 |
 | 05 | MM-04A/06 | Overdue drill-down theo kỳ của hóa đơn, gom đếm một lượt (MM-G20), `finance` trong summary | 04, 03 |
-| 06 | MM-04A UX | Bố cục đã duyệt | DEC-11 |
+| 06 | MM-04A UX | Bố cục đã duyệt 23/12/2026 (§13.6) | DEC-11 đã duyệt |
 | 07 | MM-05A | Câu hỏi xác định qua facade, quota theo lần gọi (MM-G07), fallback | 04, 05 |
 | 08 | MM-07/08 | Báo cáo tải pilot, chi phí, quyết định mở rộng | DEC-08 |
 | sau | MM-04B–D, MM-05B, MM-09 | Thiết kế riêng từng đợt | kết quả pilot |
@@ -690,6 +690,34 @@ hoặc `42883`), repository gọi lại v1 trong cùng request và cảnh báo m
 - PENDING: áp `dashboard_source_snapshot_v2` và chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong
   transaction rollback; bật `NUXT_DASHBOARD_SNAPSHOT_V2` rồi `NUXT_BUILDING_FINANCE_SUMMARY`; BI-02 và BI-06
   trên trình duyệt với tòa QA; quyết định TTL báo cáo đã chốt.
+
+## 13.6 PR 06 — MM-04A UX: bố cục Dashboard, trang tòa nhà và trợ lý
+
+Chủ dự án duyệt DEC-11 ngày 23/12/2026, gồm ba điểm:
+
+1. **Bố cục** theo mẫu: Dashboard đưa "Còn phải thu" và "Hóa đơn cần thu" lên đầu; trang tòa nhà có sơ đồ phòng theo tầng.
+2. **Mẫu số lấp đầy** gồm phòng bảo trì, không gồm phòng lưu trữ (42/48 = 87,5%), giữ nguyên quy tắc §7.
+3. **Nợ chuyển kỳ**: "Nợ từ kỳ trước + Phát sinh tháng 12 − Đã thu trong tháng 12 = Còn phải thu"; "quá hạn" luôn là một phần của "còn phải thu".
+
+### Dữ liệu
+
+- `GET /api/dashboard/receivables?data_scope=` và `GET /api/buildings/[id]/receivables` trả cùng kiểu `ReceivablesOverview`: số theo từng tòa (dùng lại `computeBuildingFinance`), tổng là phép cộng các tòa, và danh sách hóa đơn còn nợ. Tách khỏi summary để lỗi tài chính không làm mất phần còn lại của trang.
+- Quyền: Dashboard cần `dashboard.read` và `billing.read`, phạm vi theo `getReportingScope`. Trang tòa cần `buildings.read` và `billing.read`; ngoài phạm vi trả 404.
+- Cờ `buildingFinanceSummary` tắt thì trả `data: null` và không truy vấn; UI ẩn khối tài chính.
+- Truy vấn nhiều tòa đọc theo trang 1.000 dòng, sắp theo `id`, và chia `building_id` thành lô 100. Số lượt truy vấn vì thế tăng theo số trang, không theo số tòa.
+- Mỗi tòa trả tối đa 5 hóa đơn mỗi nhóm (quá hạn, chưa quá hạn), đến hạn sớm nhất trước; trang tòa nhà nhận đủ hóa đơn quá hạn để đánh dấu phòng. Không trả tên, số điện thoại hay mã người thuê.
+- Tính toán lỗi hoặc DB lỗi thì trả lỗi, không trả số 0.
+- Sơ đồ tầng lấy phòng từ `GET /api/buildings/[id]/summary?include=rooms`, theo quyền và phạm vi như các ô số liệu. Không dùng danh sách phòng chung vì danh sách đó lọc bỏ tòa đang ẩn.
+
+### Giao diện
+
+- Cờ công khai mới `buildingIntelligenceUi` (`NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI`), mặc định tắt; tắt thì giữ đúng bố cục cũ. Bật sau `propertySummaryV2` và `buildingFinanceSummary`.
+- Nhãn "Chưa quá hạn" thay cho "Chưa đến hạn" của mẫu: hóa đơn đã qua ngày đến hạn nhưng còn trong thời gian gia hạn vẫn nằm ở nhóm này.
+- Bộ lọc tòa áp cho công nợ, lấp đầy, hóa đơn, bảng theo tòa, việc cần xử lý và doanh thu. Hợp đồng chỉ có số toàn phạm vi nên ghi rõ "toàn phạm vi" khi đang lọc.
+- Khối hợp đồng, doanh thu năm và việc cần xử lý khác (thiếu chỉ số, chưa phát hành) vẫn còn. Mục quá hạn trong danh sách đó chỉ ẩn khi khối "Hóa đơn cần thu" đang hiện dữ liệu.
+- Trang tòa nhà giữ dịch vụ, vận hành, thiết lập và vùng nguy hiểm.
+- Trạng thái: đang tải; lỗi "—" kèm "Thử lại"; chưa có phòng; hết nợ 0 ₫; không có quyền thì không có khối tài chính.
+- Trợ lý đổi tiêu đề thành "Trợ lý", liên kết thành nút. Vẫn chỉ bật ở dev như trước. Không ghi "chỉ đọc" như mẫu vì trợ lý hiện còn luồng xác nhận thao tác ghi.
 
 ## 13.7 PR 07 — MM-05A: câu hỏi xác định qua facade, quota theo lần gọi, fallback và liên kết đúng
 

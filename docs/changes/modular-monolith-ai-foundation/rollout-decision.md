@@ -31,6 +31,7 @@ quay lui gồm cả một lần build và deploy (thường vài phút; ghi th�
 | 2 | `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=true` | bước 1 theo dõi xong | `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=false` |
 | 3 | `NUXT_DASHBOARD_SNAPSHOT_V2=true` | áp migration `20261221090000` (sau hoặc độc lập với R-019) | `NUXT_DASHBOARD_SNAPSHOT_V2=false` (quay về RPC v1) |
 | 4 | `NUXT_BUILDING_FINANCE_SUMMARY=true` | bước 3; quyết định `billing.read` hay `finance.read` | `NUXT_BUILDING_FINANCE_SUMMARY=false` |
+| 4b | `NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI=true` | bước 2 và 4 (bước 4 tắt thì bố cục mới không có khối công nợ) | `NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI=false` (về bố cục cũ) |
 | 5 | `NUXT_AI_CHAT_ENABLED=true` **và** `NUXT_AI_READ_PILOT=true`, với `NUXT_AI_MODEL_ENABLED=false` (chỉ câu xác định) | `NUXT_AI_CHAT_ENABLED` mặc định tắt ở production và mọi đường pilot đều kiểm cờ này, nên `NUXT_AI_READ_PILOT=true` một mình không có tác dụng; áp migration `20261222090000` sau R-019; lên lịch hàm dọn | `NUXT_AI_CHAT_ENABLED=false` (có thể kèm `NUXT_AI_READ_PILOT=false`); **không** dùng `NUXT_AI_READ_PILOT=false` một mình |
 | 6 | `NUXT_AI_MODEL_ENABLED=true` | bước 5 theo dõi xong; quyết định opt-in trả phí | `NUXT_AI_MODEL_ENABLED=false` |
 | Toàn bộ | — | — | `NUXT_AI_CHAT_ENABLED=false` tắt toàn bộ trợ lý (cũng là công tắc quay lui của điều kiện bước 5) |
@@ -62,10 +63,11 @@ gọi model trả phí, hoặc dự toán vượt 95% hạn mức.
 | 2 `NUXT_PUBLIC_PROPERTY_SUMMARY_V2` | PASS (PR 04) | N/A | PENDING (checklist trình duyệt, V7 parity tòa QA) | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
 | 3 `NUXT_DASHBOARD_SNAPSHOT_V2` | PASS (PR 05) | PENDING (migration và fixture SQL chưa chạy) | PENDING (BI-02, BI-06) | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
 | 4 `NUXT_BUILDING_FINANCE_SUMMARY` | PASS (PR 05) | PENDING (repository Finance chưa kiểm trên DB thật) | PENDING | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
+| 4b `NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI` | PASS (PR 06) | PENDING (truy vấn nhiều tòa chưa chạy trên DB thật) | PENDING (mới xem bằng dữ liệu mẫu) | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
 | 5 `NUXT_AI_READ_PILOT` | PASS (PR 07) | PENDING (migration quota, fixture SQL, lịch dọn) | PENDING (BI-01, BI-05, BI-08) | `BLOCKED (DEC-08)` (đường LLM thật) và `PENDING (DEC-09)` | không ghi nhận | PENDING | **NO-GO** |
 | 6 `NUXT_AI_MODEL_ENABLED` | PASS (PR 07) | PENDING | PENDING | `BLOCKED (DEC-08)`, `PENDING (DEC-09)` | không ghi nhận | PENDING | **NO-GO** |
 
-Điều kiện chung còn mở: R-019 chưa áp (PENDING chủ dự án); chưa có DB riêng (DEC-08); PR 06 (bố cục trợ lý mới) BLOCKED (DEC-11).
+Điều kiện chung còn mở: R-019 chưa áp (PENDING chủ dự án); chưa có DB riêng (DEC-08); DEC-11 đã duyệt 23/12/2026, PR 06 xong code (§13.6).
 
 ## (c) Quay lui (brief §11)
 
@@ -184,6 +186,7 @@ Các mục này có trong tài liệu nhưng không phải dòng `- [ ]` của m
 - [ ] **X-5** Duyệt cách chạm guard của runner tải: `PERF_PRODUCTION_DB_REF` và `PERF_LOAD_DB_REF` khác nhau, cộng `NUXT_NONPROD_DB_REF` khớp; nếu runner có `SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_URL` thì ref trong URL phải là `PERF_LOAD_DB_REF`; chỉ GET; Node thuần, không k6; giá chưa biết là `UNPRICED`. **Guard là xác nhận của người chạy, không phải phát hiện:** nó chỉ so các giá trị người chạy đặt trong môi trường của runner và không thấy app đích thật sự dùng DB nào. App đích phải tự được khởi động với DB tách biệt. Danh sách quyết định của người lập plan ở design §13.8. ([nguồn](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout))
 - [ ] **X-6** Công tắc tắt bước 5 là `NUXT_AI_CHAT_ENABLED=false`; `NUXT_AI_CHAT_ENABLED` và `NUXT_AI_READ_PILOT` lên cùng một deploy; không tắt `NUXT_AI_READ_PILOT` khi chat còn bật. Quyết định có sửa đường LLM cũ trong `server/services/ai/chat.ts` (không xét `NUXT_AI_MODEL_ENABLED`, không qua quota theo lần gọi của PR 07, route chỉ `requireAuth`) để nó tôn trọng công tắc model hoặc từ chối ở production khi pilot tắt (việc ngoài PR 08). ([nguồn](#a-thứ-tự-bật-cờ-và-công-tắc-tắt))
 - [ ] **X-7** Mọi lần đổi cờ trên Vercel cần redeploy; ghi thời gian một lần redeploy bản hiện tại để biết thời gian quay lui thật. ([nguồn](#a-thứ-tự-bật-cờ-và-công-tắc-tắt))
+- [ ] **X-8:** thêm `NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI=false` vào `.env.example` (agent không được đọc file `.env*`), rồi xem Dashboard và trang tòa nhà với cờ bật trên tòa QA, so số công nợ với danh sách hóa đơn (PR 06).
 
 ### Kiểm đủ checklist
 
@@ -193,7 +196,7 @@ Các mục này có trong tài liệu nhưng không phải dòng `- [ ]` của m
 | Dòng gạch đầu dòng trong "Câu hỏi cho chủ dự án" (PR 03: 2, PR 05: 2, PR 07: 3, PR 08: 2) | 9 |
 | **Tổng nguồn** | 50 |
 | Dòng gom `C-…` và `Q-…` trong file này còn mở | 50 |
-| Dòng bổ sung `X-…` (không thuộc số đếm nguồn) | 7 |
+| Dòng bổ sung `X-…` (không thuộc số đếm nguồn) | 8 |
 
 Lệnh kiểm (chạy ở thư mục bundle):
 
@@ -209,4 +212,4 @@ mọi dòng `- [ ]` của `verification.md` đều nằm trong các mục nguồ
 về chính file này; vẫn gom để giữ quy tắc một dòng nguồn một dòng gom.
 
 Kết quả chạy ngày 23/12/2026 (sau khi C-04b-2 và C-04b-3 được sửa và đánh dấu xong), theo thứ tự ba lệnh trên: `41`, `9`, `50`;
-`grep -c '^- \[ \]' verification.md` ra `41`; `grep -c '^- \[ \] \*\*X-' rollout-decision.md` ra `7`.
+`grep -c '^- \[ \]' verification.md` ra `41`; `grep -c '^- \[ \] \*\*X-' rollout-decision.md` ra `8` (gồm X-8 của PR 06).

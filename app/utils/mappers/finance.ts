@@ -1,4 +1,9 @@
-import type { ReceivableInvoice, ReceivablePayment } from '~/types/finance'
+import type {
+  ReceivableInvoice,
+  ReceivablePayment,
+  ScopedReceivableInvoice,
+  ScopedReceivablePayment,
+} from '~/types/finance'
 
 const INTEGER_STRING = /^-?\d+$/
 
@@ -51,4 +56,35 @@ export function mapReceivablePaymentRow(row: ReceivablePaymentRow): ReceivablePa
     invoicePeriodMonth: row.invoices?.billing_periods?.period_month,
     invoiceStatus: row.invoices?.status,
   }
+}
+
+export interface ScopedReceivableInvoiceRow extends ReceivableInvoiceRow {
+  invoice_code: string | null
+  building_id: string
+  building_slug: string | null
+  building_name: string | null
+  room_id: string | null
+  room_number: string | null
+  due_date: string | null
+}
+
+export interface ScopedReceivablePaymentRow extends ReceivablePaymentRow {
+  invoices: { status: string, billing_periods: { building_id: string, period_year: number, period_month: number } }
+}
+
+export function mapScopedReceivableInvoiceRow(row: ScopedReceivableInvoiceRow): ScopedReceivableInvoice {
+  return {
+    ...mapReceivableInvoiceRow(row),
+    invoiceCode: row.invoice_code,
+    buildingId: row.building_id,
+    buildingSlug: row.building_slug ?? row.building_id,
+    buildingName: row.building_name ?? '',
+    roomId: row.room_id,
+    roomNumber: row.room_number,
+    dueDate: row.due_date,
+  }
+}
+
+export function mapScopedReceivablePaymentRow(row: ScopedReceivablePaymentRow): ScopedReceivablePayment {
+  return { ...mapReceivablePaymentRow(row), buildingId: row.invoices.billing_periods.building_id }
 }

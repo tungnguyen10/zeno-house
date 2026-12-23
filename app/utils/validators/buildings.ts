@@ -155,3 +155,7 @@ export const buildingRefPageSchema = z.object({
 })
 
 export type BuildingRefPageInput = z.infer<typeof buildingRefPageSchema>
+
+export const buildingSummaryQuerySchema = z.object({
+  include: z.enum(['rooms']).optional(),
+})
