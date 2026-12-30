@@ -36,7 +36,9 @@ function membersOf(text: string, name: string): string[] {
   return [...text.matchAll(new RegExp(`\\b${name}\\s*\\.\\s*(\\w+)`, 'g'))].map(match => match[1]!)
 }
 
-describe('R-019 precondition: no client-role data access', () => {
+// Each test synchronously reads and scans the whole source tree: well under 1 s alone, but over the 5 s default
+// when the full suite saturates CPU and disk.
+describe('R-019 precondition: no client-role data access', { timeout: 30_000 }, () => {
   it('browser code only uses Supabase auth', () => {
     const offenders: string[] = []
     for (const { file, text } of sources('app')) {
