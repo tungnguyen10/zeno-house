@@ -12,7 +12,7 @@ và [brief §11](./brief.md) "Quy tắc phát hành", "Quay lui". Go/no-go là q
 
 ## Kết luận hiện tại: NO-GO cho mọi bước có cờ production
 
-Không bước nào có đủ bằng chứng: migration chưa áp, kiểm tra trình duyệt và trên tòa QA chưa chạy, số tải và chi phí
+Không bước nào có đủ bằng chứng: mới áp migration `20261221090000` (30/12/2026), kiểm tra trên tòa QA mới xong một phần, số tải và chi phí
 `BLOCKED (DEC-08)` hoặc `PENDING (DEC-09)`, chưa có phê duyệt release riêng. Mọi cờ giữ **tắt** ở production.
 Mức bằng chứng V1–V8 của từng PR: xem [verification](./verification.md).
 
@@ -122,22 +122,22 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 
 - [ ] **Q-03-1** Định nghĩa "tổng phải thu" cho cửa sổ fixture (10–12/2026): hiện lấy tổng phát hành không tính `void` (142.700.000), tỷ lệ thu 87,2%. Xác nhận hay đổi. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án))
 - [ ] **Q-03-2** Có cho đặt `NUXT_API_PERF_SAMPLE_RATE` nhỏ (ví dụ 0,05) trên production để có p95 thật không? Log tăng theo tỷ lệ; mặc định vẫn 0. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án))
-- [ ] **C-03-1** Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
+- [x] **C-03-1** (đạt 30/12/2026) Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
 - [ ] **C-03-2** Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng (Dashboard, Building Detail, danh sách công nợ), ghi vào [baseline §10](./baseline.md). ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1)) Ghi chú PR 08: chỉ chạy khi chính app đích dùng DB tách biệt; `perf:measure` không có guard DB.
 - [ ] **C-03-3** Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
 - [ ] **C-03-4** Trả lời hai câu hỏi ở trên. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-1))
 
 #### Bước 2 — `NUXT_PUBLIC_PROPERTY_SUMMARY_V2`
 
-- [ ] **C-04-1** 360, 768, 1440 px: ô "Đang ở" hiện `{occupied}/{total}`, không xuống dòng, tràn hay cuộn ngang; cao bằng ô "Phòng" và "Dịch vụ". ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
+- [x] **C-04-1** (đạt 30/12/2026) 360, 768, 1440 px: ô "Đang ở" hiện `{occupied}/{total}`, không xuống dòng, tràn hay cuộn ngang; cao bằng ô "Phòng" và "Dịch vụ". ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-2** Giới hạn mạng: skeleton hiện, không nhảy bố cục khi có số. Bấm làm mới: số cũ giữ nguyên, không quay về skeleton. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-3** Tòa có phòng archived: ô "Phòng" bằng `total` của ô "Đang ở" (ví dụ 16 và 14/16), không còn lệch số khi cờ bật. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
-- [ ] **C-04-4** Chặn `/api/buildings/*/summary` trong DevTools: hiện "— Không tải được", không hiện `0`. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
+- [x] **C-04-4** (đạt 30/12/2026) Chặn `/api/buildings/*/summary` trong DevTools: hiện "— Không tải được", không hiện `0`. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-5** Tòa chưa có phòng hiện "— Chưa có phòng"; liên kết "Thêm phòng" vẫn dùng được. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-6** Bàn phím: thứ tự Tab không đổi; VoiceOver đọc "Đang ở, 14/16 phòng" hoặc lý do, không đọc dấu gạch; khi đang tải đọc "Đang tải". ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-7** Dark mode: giá trị, nhãn mờ và skeleton đủ tương phản. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
-- [ ] **C-04-8** So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
-- [ ] **C-04-9** Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
+- [x] **C-04-8** (đạt 30/12/2026) So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
+- [x] **C-04-9** (đạt 30/12/2026) Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04-10** Ghi kết quả vào mục này và cập nhật R-021 khi bật cờ production. ([nguồn](./verification.md#checklist-trình-duyệt-cho-chủ-dự-án-đặt-nuxt_public_property_summary_v2true-mở-dashboardbuildingstòa-qa))
 - [ ] **C-04b-1** Xác nhận trên trình duyệt ô "Phòng" và "Đang ở" khớp `total` trên tòa có phòng archived (sửa I2 của review cuối). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
 - [x] **C-04b-2** Khối lượng cảnh báo: `console.warn('[property] UNKNOWN_ROOM_STATUS')` ở Dashboard chỉ ghi một lần cho mỗi bản cache (20 giây), không lặp lại khi trúng cache (sửa 23/12/2026, có test). ([nguồn](./verification.md#trước-khi-bật-cờ-propertysummaryv2))
@@ -147,8 +147,8 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 
 #### Bước 3 — migration snapshot v2 và `NUXT_DASHBOARD_SNAPSHOT_V2`
 
-- [ ] **Q-05-2** Thứ tự áp migration `20261221090000` và R-019 (`20261220150000`): hai migration độc lập; đề xuất áp sau R-019. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-1))
-- [ ] **C-05-1** Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
+- [x] **Q-05-2** (30/12/2026: áp trước R-019) Thứ tự áp migration `20261221090000` và R-019 (`20261220150000`): hai migration độc lập; đề xuất áp sau R-019. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-1))
+- [x] **C-05-1** (Đã áp 30/12/2026, trước R-019) Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-2** Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-3** Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-4** Trình duyệt 360 và 1440 px: danh sách hóa đơn với "Tất cả năm", nhãn "Từ MM/YYYY", focus bàn phím; cổng khách thuê hiện "quá hạn" cho hóa đơn trả một phần. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))

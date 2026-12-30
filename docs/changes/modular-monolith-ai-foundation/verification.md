@@ -115,15 +115,15 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 
 ### Checklist trình duyệt cho chủ dự án (đặt `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=true`, mở `/dashboard/buildings/<tòa QA>`)
 
-- [ ] 360, 768, 1440 px: ô "Đang ở" hiện `{occupied}/{total}`, không xuống dòng, tràn hay cuộn ngang; cao bằng ô "Phòng" và "Dịch vụ".
+- [x] 360, 768, 1440 px: ô "Đang ở" hiện `{occupied}/{total}`, không xuống dòng, tràn hay cuộn ngang; cao bằng ô "Phòng" và "Dịch vụ". (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Giới hạn mạng: skeleton hiện, không nhảy bố cục khi có số. Bấm làm mới: số cũ giữ nguyên, không quay về skeleton.
 - [ ] Tòa có phòng archived: ô "Phòng" bằng `total` của ô "Đang ở" (ví dụ 16 và 14/16), không còn lệch số khi cờ bật.
-- [ ] Chặn `/api/buildings/*/summary` trong DevTools: hiện "— Không tải được", không hiện `0`.
+- [x] Chặn `/api/buildings/*/summary` trong DevTools: hiện "— Không tải được", không hiện `0`. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Tòa chưa có phòng hiện "— Chưa có phòng"; liên kết "Thêm phòng" vẫn dùng được.
 - [ ] Bàn phím: thứ tự Tab không đổi; VoiceOver đọc "Đang ở, 14/16 phòng" hoặc lý do, không đọc dấu gạch; khi đang tải đọc "Đang tải".
 - [ ] Dark mode: giá trị, nhãn mờ và skeleton đủ tương phản.
-- [ ] So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt.
-- [ ] Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`.
+- [x] So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
+- [x] Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Ghi kết quả vào mục này và cập nhật R-021 khi bật cờ production.
 
 ### Trước khi bật cờ `propertySummaryV2`
@@ -270,7 +270,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ### Checklist cho chủ dự án
 
-- [ ] Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`.
+- [x] Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng (Dashboard, Building Detail, danh sách công nợ), ghi vào [baseline §10](./baseline.md).
 - [ ] Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template.
 - [ ] Trả lời hai câu hỏi ở trên.
@@ -299,9 +299,9 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 |---|---|---|
 | Quy tắc quá hạn một nơi (D4, `291bad38`) | PASS (test) | Danh sách, huy hiệu, bộ lọc, cổng khách thuê và Dashboard dùng `isOverdueInvoice`. |
 | D1, D3, MM-G20 (`e699b303`) | PASS (test) | Ngày kinh doanh theo giờ Việt Nam; kỳ cũ nhất và `periodCount` cho từng tòa. Đếm quá hạn là một lượt O(n) RIÊNG, không gộp vào vòng xu hướng/doanh thu (để hàm thuần dễ test); vòng tòa × hóa đơn đã bỏ (test 10.000 hóa đơn × 50 tòa = 10.000 lần tra kỳ). |
-| D2 (`356e1d74`) | PASS (test, đường v2); PENDING (DB thật) | Bản v2 sau cờ giữ nợ năm trước (5.000.000, `count` 2, kỳ `2026-11`). RPC v1 trên DB thật VẪN bỏ nợ năm trước cho đến khi áp migration `20261221090000` VÀ bật `NUXT_DASHBOARD_SNAPSHOT_V2`: PENDING chủ dự án. |
+| D2 (`356e1d74`) | PASS (test, đường v2); PENDING (DB thật) | Bản v2 sau cờ giữ nợ năm trước (5.000.000, `count` 2, kỳ `2026-11`). RPC v1 trên DB thật VẪN bỏ nợ năm trước cho đến khi bật `NUXT_DASHBOARD_SNAPSHOT_V2` (migration `20261221090000` đã áp 30/12/2026): PENDING chủ dự án. |
 | D1–D4 đã lật | PASS | Cả bốn là test thường. Thông báo FAIL trước sửa (PR 03): D1 `expected '2026-12' to be '2026-10'`; D2 `expected 0 to be 5000000`; D3 `expected 1 to be 2`; D4 `expected 2 to be 1`. Test ở Task 30–32 có chạy đỏ cho phần UI/v2 (Task 31: 13 test đỏ; Task 32: 12 test đỏ); phần D1/D3 ở Task 30 không chụp được lần chạy đỏ riêng (Deviation trong báo cáo Task 30). |
-| Migration `20261221090000_dashboard_source_snapshot_v2.sql` | PENDING (chỉ là file) | Chưa áp, chưa chạy SQL, chưa tạo lại `database.types.ts`. Fixture `supabase/tests/mm05-dashboard-snapshot-v2.sql` (rollback-only) chưa từng chạy: PENDING. Truy vấn hóa đơn mang sang quét mọi kỳ năm trước (`period_year < năm hiện tại`, trạng thái `issued/partial/overdue`, `balance_amount > 0`): cần kiểm kế hoạch truy vấn và chỉ mục khi áp. Có test tĩnh cho file (revoke/grant, `service_role`, R-019). Fallback: lỗi `PGRST202`/`42883` quay về v1 và ghi `[dashboard] SNAPSHOT_V2_MISSING` một lần mỗi instance. |
+| Migration `20261221090000_dashboard_source_snapshot_v2.sql` | ĐÃ ÁP lên production 30/12/2026; cờ vẫn tắt | Fixture `supabase/tests/mm05-dashboard-snapshot-v2.sql` đạt CHECK 1–5 (rollback). Chưa tạo lại `database.types.ts`. Truy vấn hóa đơn mang sang quét mọi kỳ năm trước (`period_year < năm hiện tại`, trạng thái `issued/partial/overdue`, `balance_amount > 0`): đã kiểm, 0,2 ms, dùng chỉ mục. Có test tĩnh cho file (revoke/grant, `service_role`, R-019). Fallback: lỗi `PGRST202`/`42883` quay về v1 và ghi `[dashboard] SNAPSHOT_V2_MISSING` một lần mỗi instance. |
 | BI-02 service (Task 32) | PASS (test) | Mỗi mục quá hạn của Dashboard mở đúng các dòng nó đếm: Vĩnh Tân 1 dòng (phòng 101, 10/2026, 3.200.000); URL tất cả năm không phạm vi 3 dòng, 9.500.000. |
 | Thay đổi người dùng thấy | PASS (test); PENDING (trình duyệt) | (1) Cổng khách thuê: hóa đơn trả một phần đã quá hạn nay hiện "quá hạn". (2) Danh sách nội bộ: huy hiệu và bộ lọc quá hạn gồm cả `partial`. (3) Cảnh báo quá hạn mở danh sách mọi kỳ: "Từ MM/YYYY", "Tất cả năm"; bộ lọc Tháng và nút chuyển năm bị khóa khi chọn tất cả năm. Kiểm tra 360 và 1440 px cùng focus: PENDING (chưa chạy trình duyệt). |
 | Finance (Tasks 33–34) | PASS (test); PENDING (bật cờ) | Sau `billing.read` và `NUXT_BUILDING_FINANCE_SUMMARY` (tắt mặc định); bốn trạng thái (có `finance`; không có khóa khi thiếu quyền/cờ tắt; `null` khi không có gì trong phạm vi; `FINANCE_UNAVAILABLE` khi lỗi, vẫn trả occupancy). Khoản thu tháng này trên hóa đơn kỳ trước đã trả đủ được tính (sửa ở fix round 1, `45a4529e`) và test repository xác nhận mỗi dòng khoản thu mang kỳ và trạng thái hóa đơn. Đối soát chỉ kiểm tính nhất quán của kỳ hiện tại, không đối chiếu với Dashboard trên DB thật. |
@@ -321,7 +321,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
 | V2 unit test | PASS | quy tắc quá hạn, quy tắc Finance, mapper |
 | V3 service/integration | PASS | D1–D4, BI-02, summary, budget (mock) |
-| V4 cloud | PENDING | migration v2 và fixture SQL chưa áp/chạy |
+| V4 cloud | Một phần | 30/12/2026: migration v2 đã áp, fixture đạt; cờ chưa bật trên production |
 | V5 trình duyệt | PENDING | 360/1440 px, focus, BI-02 trên tòa QA |
 | V6 phân quyền/phạm vi | PASS | `billing.read` và phạm vi tòa có test (tenant không có `billing.read`; quản lý tòa khác nhận 404 trước truy vấn Finance) |
 | V7 thiết bị thật | PENDING | không có |
@@ -335,7 +335,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ### Checklist cho chủ dự án
 
-- [ ] Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang.
+- [x] Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang.
 - [ ] Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`.
 - [ ] Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2.
 - [ ] Trình duyệt 360 và 1440 px: danh sách hóa đơn với "Tất cả năm", nhãn "Từ MM/YYYY", focus bàn phím; cổng khách thuê hiện "quá hạn" cho hóa đơn trả một phần.
@@ -563,3 +563,55 @@ Sau review PR #68 (23/12/2026) đã sửa ba lỗi: tòa đang ẩn mở bằng 
 - Chạy cục bộ tại `bb982a8d`: `npm test` 770 file / 6019 test đạt; `typecheck`, `check:boundaries`, `check:patterns`,
   `knowledge:check`, `build` đạt; `lint` 0 lỗi, 6 cảnh báo có từ trước.
 - Chưa làm: kiểm dashboard Supabase (C-05-5), E2E, xem giao diện đã đăng nhập, mọi mục rollout.
+
+## QA trình duyệt trên tòa QA (30/12/2026)
+
+App local cổng 3100 trên `develop` tại `ff05bb52`, DB dùng chung với production, tài khoản E2E admin, Chromium. Chỉ đọc:
+mọi request `/api` khác GET/HEAD/OPTIONS bị chặn sau đăng nhập và không có request nào bị chặn. Ba bộ cờ: tắt hết;
+`PROPERTY_SUMMARY_V2`; `PROPERTY_SUMMARY_V2` + `BUILDING_FINANCE_SUMMARY` + `BUILDING_INTELLIGENCE_UI`.
+
+| Mục | Kết quả |
+|---|---|
+| 360, 768, 1440 px, sáng và tối, Dashboard và trang tòa | PASS: không cuộn ngang ở cả ba bộ cờ; ba ô hero cao 62–63 px |
+| So số | PASS: Dashboard, `/summary` và số phòng đếm lại đều là 22 đang thuê, 2 trống, tổng 24 |
+| Cờ tắt | PASS: ô "Đang ở" hiện `0` như cũ, không có request `/summary` |
+| Tải và lỗi của hero (cờ v2) | PASS: không nhảy bố cục, lỗi hiện "— Không tải được", "Thử lại" bằng bàn phím giữ focus |
+| Bố cục PR 06 | Hai lỗi, đã sửa trong working tree và chạy lại PASS: (1) "Thử lại" làm focus rơi về `body`, nay giữ ở khối chứa nút, có test; (2) dải số liệu cao từ 68 lên 86 px khi tải xong, nay 86 px cả hai trạng thái |
+| Lỗi API công nợ | PASS: từng khối báo lỗi riêng ở Dashboard và trang tòa |
+| `mm03-perf-timing` | PASS, chạy trên dev server nên không thay cho số production: Dashboard lần đầu 1.175 ms, tải lại 756 ms; trang tòa 1.184 ms và 951 ms |
+
+Chưa kiểm được:
+
+- BI-02: lúc chạy lượt này tòa QA chưa có hóa đơn (Finance có tiền đã kiểm sau, xem cuối mục).
+- Chênh lệch do phòng `archived` và trạng thái chưa có phòng: tòa QA không có dữ liệu này.
+- Phiên manager, VoiceOver, nút làm mới giữ số cũ, đo tương phản, BI trên trợ lý.
+
+Ghi nhận, chưa sửa: dải "Sẵn sàng lập hợp đồng" tải sau nên đẩy nội dung bên dưới xuống khoảng 100 px; cảnh báo hydration
+của nút đổi giao diện khi người dùng chọn giao diện khác mặc định (có cả khi mọi cờ tắt).
+
+Rà file migration `20261221090000` (chỉ đọc, chưa chạy SQL): cùng tham số và khóa JSON với v1, chỉ thêm hóa đơn còn nợ của
+năm trước; biểu đồ và số tháng hiện tại không đổi vì code lọc theo năm. Không thấy lỗi logic.
+
+Chạy thử trên DB production trong transaction rollback (30/12/2026, chủ dự án duyệt), trước khi áp:
+
+- Migration và `supabase/tests/mm05-dashboard-snapshot-v2.sql`: CHECK 1–5 đạt.
+- Đối chứng (a) không có migration: lỗi `42883` như mong đợi. Đối chứng (b) bỏ nhánh `carried_invoices`: CHECK 1 FAILED như mong đợi.
+- Sau khi chạy: hàm v2 không tồn tại, vẫn 626 hóa đơn, không còn tòa `mm05-`.
+- Truy vấn riêng phần hóa đơn mang sang (`EXPLAIN ANALYZE`): 0,2 ms, dùng `idx_invoices_browse_status_overdue_issued`, 19 dòng.
+- Dữ liệu thật ngày 30/12/2026: 19 hóa đơn năm 2026 còn nợ, 35.006.000 ₫, ở 2 tòa. Từ 01/01/2027 v1 không trả các hóa đơn này.
+
+Áp thật lên production cùng ngày (chủ dự án duyệt):
+
+- Chỉ áp file `20261221090000`, rồi ghi lịch sử bằng `supabase migration repair --status applied`. Không dùng `db push`:
+  remote còn thiếu `20261206090000`, `20261208090000`, `20261220150000` và `20261222090000`.
+- Quyền: chỉ `service_role` (và chủ sở hữu) gọi được; `anon`, `authenticated` không. Vẫn 626 hóa đơn sau khi áp.
+- App local bật rồi tắt `NUXT_DASHBOARD_SNAPSHOT_V2`: `/api/dashboard/summary` và `/receivables` giống hệt nhau (trừ thời điểm
+  tạo) với phạm vi `qa` và `real`; không có `SNAPSHOT_V2_MISSING`. Khác biệt chỉ có từ 01/01/2027, nên BI-06 vẫn PENDING.
+
+Hóa đơn giả trên tòa QA (chủ dự án duyệt; `NUXT_NONPROD_DB_REF` chỉ đặt cho tiến trình QA, C-02-2 vẫn mở):
+
+- Kỳ 12/2026, kèm 6 chỉ số điện nước giả: P01 1.765.000 ₫ hạn 30/12; P02 1.790.000 ₫ hạn 30/12, đã thu 500.000 ₫;
+  P03 1.790.000 ₫ hạn 10/01/2027. Khách dùng email giả, không có thông báo khách thuê nào.
+- Finance PASS: phát sinh 5.345.000, đã thu 500.000, còn phải thu 4.845.000 ₫; `/summary`, `/receivables` và Dashboard khớp
+  nhau. Dashboard và trang tòa ở 360, 1440 px không cuộn ngang.
+- BI-02 PENDING: hóa đơn hạn 30/12 chỉ quá hạn từ 31/12.
