@@ -12,7 +12,7 @@ và [brief §11](./brief.md) "Quy tắc phát hành", "Quay lui". Go/no-go là q
 
 ## Kết luận hiện tại: NO-GO cho mọi bước có cờ production
 
-Không bước nào có đủ bằng chứng: migration chưa áp, kiểm tra trình duyệt và trên tòa QA chưa chạy, số tải và chi phí
+Không bước nào có đủ bằng chứng: mới áp migration `20261221090000` (30/12/2026), kiểm tra trên tòa QA mới xong một phần, số tải và chi phí
 `BLOCKED (DEC-08)` hoặc `PENDING (DEC-09)`, chưa có phê duyệt release riêng. Mọi cờ giữ **tắt** ở production.
 Mức bằng chứng V1–V8 của từng PR: xem [verification](./verification.md).
 
@@ -147,8 +147,8 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 
 #### Bước 3 — migration snapshot v2 và `NUXT_DASHBOARD_SNAPSHOT_V2`
 
-- [ ] **Q-05-2** Thứ tự áp migration `20261221090000` và R-019 (`20261220150000`): hai migration độc lập; đề xuất áp sau R-019. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-1))
-- [ ] **C-05-1** Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
+- [x] **Q-05-2** (30/12/2026: áp trước R-019) Thứ tự áp migration `20261221090000` và R-019 (`20261220150000`): hai migration độc lập; đề xuất áp sau R-019. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-1))
+- [x] **C-05-1** (Đã áp 30/12/2026, trước R-019) Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-2** Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-3** Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-4** Trình duyệt 360 và 1440 px: danh sách hóa đơn với "Tất cả năm", nhãn "Từ MM/YYYY", focus bàn phím; cổng khách thuê hiện "quá hạn" cho hóa đơn trả một phần. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
