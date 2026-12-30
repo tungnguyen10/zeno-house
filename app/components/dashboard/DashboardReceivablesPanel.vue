@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ReceivableTotals } from '~/utils/billing/receivables'
+import { parkFocus } from '~/utils/dom/park-focus'
 import { formatCurrency } from '~/utils/format/currency'
 import { formatRateVi } from '~/utils/format/percent'
 
@@ -14,13 +15,24 @@ const props = defineProps<{
 
 const emit = defineEmits<{ retry: [] }>()
 
+function retry(event: Event) {
+  parkFocus(event)
+  emit('retry')
+}
+
 const notOverdueVnd = computed(() => (props.totals ? props.totals.closingBalanceVnd - props.totals.overdueVnd : 0))
 const overdueShare = computed(() =>
   props.totals && props.totals.closingBalanceVnd > 0 ? (props.totals.overdueVnd / props.totals.closingBalanceVnd) * 100 : 0)
 </script>
 
 <template>
-  <UiSurfacePanel as="section" data-dashboard-card="receivables" aria-labelledby="dashboard-receivables-title">
+  <UiSurfacePanel
+    as="section"
+    tabindex="-1"
+    data-dashboard-card="receivables"
+    aria-labelledby="dashboard-receivables-title"
+    class="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+  >
     <h2 id="dashboard-receivables-title" class="text-sm font-semibold text-ui-primary">Còn phải thu</h2>
 
     <div v-if="state === 'loading'" class="mt-3 grid gap-6 sm:grid-cols-2" aria-busy="true">
@@ -32,7 +44,7 @@ const overdueShare = computed(() =>
       <p class="text-2xl font-semibold text-ui-muted" aria-hidden="true">—</p>
       <div class="mt-2 flex flex-wrap items-center gap-3">
         <p class="text-sm text-ui-muted" role="status">Không tải được công nợ.</p>
-        <UiButton variant="secondary" size="sm" @click="emit('retry')">Thử lại</UiButton>
+        <UiButton variant="secondary" size="sm" @click="retry">Thử lại</UiButton>
       </div>
     </div>
 

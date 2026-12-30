@@ -66,6 +66,23 @@ function mountView(props: Record<string, unknown> = {}) {
 }
 const flat = (text: string) => text.replace(/[\s\u00A0]+/g, ' ')
 
+describe('DashboardReceivablesPanel', () => {
+  it('keeps keyboard focus in the panel after "Thử lại"', async () => {
+    const wrapper = mount(DashboardReceivablesPanel, {
+      attachTo: document.body,
+      props: { state: 'error', totals: null, period: '2026-12', collectionRate: null },
+      global: { stubs: { UiSurfacePanel: pass('section'), UiSkeleton: pass('i') } },
+    })
+    const button = wrapper.get('button')
+    button.element.focus()
+    await button.trigger('click')
+    await wrapper.setProps({ state: 'loading' })
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    expect(document.activeElement).toBe(wrapper.get('section').element)
+    wrapper.unmount()
+  })
+})
+
 describe('DashboardIntelligence', () => {
   it('shows the approved figures with the carry-over wording', () => {
     const wrapper = mountView()

@@ -28,8 +28,9 @@ function overview() {
   }
 }
 
-function mountView(props: Record<string, unknown> = {}) {
+function mountView(props: Record<string, unknown> = {}, attachTo?: HTMLElement) {
   return mount(BuildingIntelligence, {
+    attachTo,
     props: {
       building: { id: building.id, slug: 'vinh-tan' },
       occupancy: { total: 16, occupied: 14, available: 1, maintenance: 1, other: 0, rate: 0.875 },
@@ -81,6 +82,22 @@ describe('BuildingIntelligence', () => {
     expect(wrapper.emitted('retryOccupancy')).toHaveLength(1)
     expect(wrapper.emitted('retryRooms')).toHaveLength(1)
     expect(wrapper.emitted('retryReceivables')).toHaveLength(2)
+  })
+
+  it('keeps keyboard focus in the block after "Thử lại", when the button is replaced by a skeleton', async () => {
+    const wrapper = mountView({ occupancyState: 'error', occupancy: null, roomsState: 'error', rooms: [], receivablesState: 'error', overview: null }, document.body)
+    const blocks = wrapper.findAll('button').map((button) => {
+      button.element.focus()
+      button.element.click()
+      return document.activeElement
+    })
+    expect(blocks.map(el => el?.getAttribute('data-metric') ?? el?.getAttribute('aria-labelledby')))
+      .toEqual(['occupancy', 'receivable', 'building-floors-title', 'building-work-title'])
+    blocks.forEach(el => (el as HTMLElement).focus())
+    await wrapper.setProps({ occupancyState: 'loading', roomsState: 'loading', receivablesState: 'loading' } as never)
+    expect(wrapper.findAll('button')).toHaveLength(0)
+    expect(document.activeElement).toBe(blocks.at(-1))
+    wrapper.unmount()
   })
 
   it('has no finance block without permission', () => {

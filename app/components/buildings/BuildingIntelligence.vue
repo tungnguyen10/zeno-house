@@ -4,6 +4,7 @@ import type { Occupancy } from '~/types/property'
 import type { Room, RoomStatus } from '~/types/rooms'
 import type { ReceivablesState } from '~/composables/useReceivables'
 import { receivableTotals } from '~/utils/billing/receivables'
+import { parkFocus } from '~/utils/dom/park-focus'
 import { formatCurrency } from '~/utils/format/currency'
 import { formatRateVi } from '~/utils/format/percent'
 import { invoicesListPath, roomsListPath } from '~/utils/routes/context'
@@ -40,6 +41,11 @@ function roomNames(status: RoomStatus): string {
 }
 
 interface Cell { key: string, label: string, value: string, hint: string, danger?: boolean, loading: boolean, retry?: () => void }
+
+function retryFrom(event: Event, retry: () => void) {
+  parkFocus(event)
+  retry()
+}
 
 const cells = computed<Cell[]>(() => {
   const o = props.occupancyState === 'ready' ? props.occupancy : null
@@ -94,15 +100,18 @@ const cells = computed<Cell[]>(() => {
         v-for="(cell, index) in cells"
         :key="cell.key"
         :data-metric="cell.key"
-        class="min-w-0 bg-ui-surface px-4 py-3"
+        tabindex="-1"
+        class="min-w-0 bg-ui-surface px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ui-accent/40"
         :class="[
           index === 0 && 'max-sm:col-span-2',
           cells.length === 5 && (index < 3 ? 'sm:col-span-2 xl:col-span-1' : 'sm:col-span-3 xl:col-span-1'),
         ]"
       >
         <dt class="text-xs text-ui-muted">{{ cell.label }}</dt>
-        <dd v-if="cell.loading" class="mt-1.5" aria-busy="true">
-          <UiSkeleton class="h-5 w-20" aria-hidden="true" />
+        <!-- Same height as the figure and its hint, so nothing below moves when the numbers arrive. -->
+        <dd v-if="cell.loading" class="flex flex-col" aria-busy="true">
+          <UiSkeleton class="my-1 h-4 w-20 sm:my-1.5" aria-hidden="true" />
+          <UiSkeleton class="my-0.5 h-3 w-24 max-w-full" aria-hidden="true" />
           <span class="sr-only">Đang tải</span>
         </dd>
         <dd v-else>
@@ -116,7 +125,7 @@ const cells = computed<Cell[]>(() => {
               v-if="cell.retry"
               type="button"
               class="rounded-sm text-ui-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
-              @click="cell.retry"
+              @click="retryFrom($event, cell.retry)"
             >Thử lại</button>
           </span>
         </dd>
@@ -124,7 +133,12 @@ const cells = computed<Cell[]>(() => {
     </dl>
 
     <div class="grid items-start gap-4" :class="receivablesState !== 'off' && 'xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'">
-      <UiSurfacePanel as="section" aria-labelledby="building-floors-title">
+      <UiSurfacePanel
+        as="section"
+        tabindex="-1"
+        aria-labelledby="building-floors-title"
+        class="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+      >
         <header class="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="building-floors-title" class="text-sm font-semibold text-ui-primary">Phòng theo tầng</h2>
           <NuxtLink
@@ -135,7 +149,7 @@ const cells = computed<Cell[]>(() => {
         <UiSkeleton v-if="roomsState === 'loading'" class="h-56 rounded-lg" aria-busy="true" />
         <div v-else-if="roomsState === 'error'" class="flex flex-wrap items-center gap-3">
           <p class="text-sm text-ui-muted" role="status">Không tải được danh sách phòng.</p>
-          <UiButton variant="secondary" size="sm" @click="emit('retryRooms')">Thử lại</UiButton>
+          <UiButton variant="secondary" size="sm" @click="retryFrom($event, () => emit('retryRooms'))">Thử lại</UiButton>
         </div>
         <UiEmptyState v-else-if="!rooms.length" size="sm" title="Chưa có phòng" description="Thêm phòng để thấy sơ đồ theo tầng.">
           <template v-if="canAddRooms" #action>
@@ -149,12 +163,17 @@ const cells = computed<Cell[]>(() => {
       </UiSurfacePanel>
 
       <div v-if="receivablesState !== 'off'" class="space-y-4">
-        <UiSurfacePanel as="section" aria-labelledby="building-work-title">
+        <UiSurfacePanel
+        as="section"
+        tabindex="-1"
+        aria-labelledby="building-work-title"
+        class="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent/40"
+      >
           <h2 id="building-work-title" class="text-sm font-semibold text-ui-primary">Việc cần xử lý</h2>
           <UiSkeleton v-if="receivablesState === 'loading'" class="mt-3 h-24 rounded-lg" aria-busy="true" />
           <div v-else-if="!totals" class="mt-2 flex flex-wrap items-center gap-3">
             <p class="text-sm text-ui-muted" role="status">Không tải được công nợ.</p>
-            <UiButton variant="secondary" size="sm" @click="emit('retryReceivables')">Thử lại</UiButton>
+            <UiButton variant="secondary" size="sm" @click="retryFrom($event, () => emit('retryReceivables'))">Thử lại</UiButton>
           </div>
           <p v-else-if="!visibleItems.length" class="mt-2 text-sm text-ui-muted">Không còn hóa đơn nào phải thu.</p>
           <template v-else>

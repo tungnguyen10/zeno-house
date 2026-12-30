@@ -115,15 +115,15 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 
 ### Checklist trình duyệt cho chủ dự án (đặt `NUXT_PUBLIC_PROPERTY_SUMMARY_V2=true`, mở `/dashboard/buildings/<tòa QA>`)
 
-- [ ] 360, 768, 1440 px: ô "Đang ở" hiện `{occupied}/{total}`, không xuống dòng, tràn hay cuộn ngang; cao bằng ô "Phòng" và "Dịch vụ".
+- [x] 360, 768, 1440 px: ô "Đang ở" hiện `{occupied}/{total}`, không xuống dòng, tràn hay cuộn ngang; cao bằng ô "Phòng" và "Dịch vụ". (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Giới hạn mạng: skeleton hiện, không nhảy bố cục khi có số. Bấm làm mới: số cũ giữ nguyên, không quay về skeleton.
 - [ ] Tòa có phòng archived: ô "Phòng" bằng `total` của ô "Đang ở" (ví dụ 16 và 14/16), không còn lệch số khi cờ bật.
-- [ ] Chặn `/api/buildings/*/summary` trong DevTools: hiện "— Không tải được", không hiện `0`.
+- [x] Chặn `/api/buildings/*/summary` trong DevTools: hiện "— Không tải được", không hiện `0`. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Tòa chưa có phòng hiện "— Chưa có phòng"; liên kết "Thêm phòng" vẫn dùng được.
 - [ ] Bàn phím: thứ tự Tab không đổi; VoiceOver đọc "Đang ở, 14/16 phòng" hoặc lý do, không đọc dấu gạch; khi đang tải đọc "Đang tải".
 - [ ] Dark mode: giá trị, nhãn mờ và skeleton đủ tương phản.
-- [ ] So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt.
-- [ ] Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`.
+- [x] So số với dòng của tòa trên Dashboard (cờ bật): `total` phải khớp, đã loại phòng archived. Ghi chênh lệch so với cờ tắt. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
+- [x] Cờ tắt: ô hiện `0` như trước, Network không có request `/summary`. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Ghi kết quả vào mục này và cập nhật R-021 khi bật cờ production.
 
 ### Trước khi bật cờ `propertySummaryV2`
@@ -270,7 +270,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 ### Checklist cho chủ dự án
 
-- [ ] Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`.
+- [x] Chạy `npx playwright test --project=qa mm03-perf-timing` trên máy có phiên E2E, đính kèm `mm03-perf.json`. (Đạt 30/12/2026, xem [QA tòa QA](#qa-trình-duyệt-trên-tòa-qa-30122026))
 - [ ] Khi có môi trường tách biệt: đặt `NUXT_API_PERF_SAMPLE_RATE=1`, chạy `npm run perf:measure -- run --base-url … --routes … --i-confirm-isolated-environment` cho ba luồng (Dashboard, Building Detail, danh sách công nợ), ghi vào [baseline §10](./baseline.md).
 - [ ] Xác nhận một dòng log mẫu trên runtime Vercel có `route` dạng template.
 - [ ] Trả lời hai câu hỏi ở trên.
@@ -563,3 +563,31 @@ Sau review PR #68 (23/12/2026) đã sửa ba lỗi: tòa đang ẩn mở bằng 
 - Chạy cục bộ tại `bb982a8d`: `npm test` 770 file / 6019 test đạt; `typecheck`, `check:boundaries`, `check:patterns`,
   `knowledge:check`, `build` đạt; `lint` 0 lỗi, 6 cảnh báo có từ trước.
 - Chưa làm: kiểm dashboard Supabase (C-05-5), E2E, xem giao diện đã đăng nhập, mọi mục rollout.
+
+## QA trình duyệt trên tòa QA (30/12/2026)
+
+App local cổng 3100 trên `develop` tại `ff05bb52`, DB dùng chung với production, tài khoản E2E admin, Chromium. Chỉ đọc:
+mọi request `/api` khác GET/HEAD/OPTIONS bị chặn sau đăng nhập và không có request nào bị chặn. Ba bộ cờ: tắt hết;
+`PROPERTY_SUMMARY_V2`; `PROPERTY_SUMMARY_V2` + `BUILDING_FINANCE_SUMMARY` + `BUILDING_INTELLIGENCE_UI`.
+
+| Mục | Kết quả |
+|---|---|
+| 360, 768, 1440 px, sáng và tối, Dashboard và trang tòa | PASS: không cuộn ngang ở cả ba bộ cờ; ba ô hero cao 62–63 px |
+| So số | PASS: Dashboard, `/summary` và số phòng đếm lại đều là 22 đang thuê, 2 trống, tổng 24 |
+| Cờ tắt | PASS: ô "Đang ở" hiện `0` như cũ, không có request `/summary` |
+| Tải và lỗi của hero (cờ v2) | PASS: không nhảy bố cục, lỗi hiện "— Không tải được", "Thử lại" bằng bàn phím giữ focus |
+| Bố cục PR 06 | Hai lỗi, đã sửa trong working tree và chạy lại PASS: (1) "Thử lại" làm focus rơi về `body`, nay giữ ở khối chứa nút, có test; (2) dải số liệu cao từ 68 lên 86 px khi tải xong, nay 86 px cả hai trạng thái |
+| Lỗi API công nợ | PASS: từng khối báo lỗi riêng ở Dashboard và trang tòa |
+| `mm03-perf-timing` | PASS, chạy trên dev server nên không thay cho số production: Dashboard lần đầu 1.175 ms, tải lại 756 ms; trang tòa 1.184 ms và 951 ms |
+
+Chưa kiểm được:
+
+- Finance với số tiền thật và BI-02: tòa QA không có hóa đơn phải thu nào (mọi số là 0 ₫).
+- Chênh lệch do phòng `archived` và trạng thái chưa có phòng: tòa QA không có dữ liệu này.
+- Phiên manager, VoiceOver, nút làm mới giữ số cũ, đo tương phản, BI trên trợ lý.
+
+Ghi nhận, chưa sửa: dải "Sẵn sàng lập hợp đồng" tải sau nên đẩy nội dung bên dưới xuống khoảng 100 px; cảnh báo hydration
+của nút đổi giao diện khi người dùng chọn giao diện khác mặc định (có cả khi mọi cờ tắt).
+
+Rà file migration `20261221090000` (chỉ đọc, chưa chạy SQL): cùng tham số và khóa JSON với v1, chỉ thêm hóa đơn còn nợ của
+năm trước; biểu đồ và số tháng hiện tại không đổi vì code lọc theo năm. Không thấy lỗi logic. Fixture rollback vẫn phải chạy trước khi áp.
