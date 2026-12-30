@@ -590,4 +590,15 @@ Ghi nhận, chưa sửa: dải "Sẵn sàng lập hợp đồng" tải sau nên 
 của nút đổi giao diện khi người dùng chọn giao diện khác mặc định (có cả khi mọi cờ tắt).
 
 Rà file migration `20261221090000` (chỉ đọc, chưa chạy SQL): cùng tham số và khóa JSON với v1, chỉ thêm hóa đơn còn nợ của
-năm trước; biểu đồ và số tháng hiện tại không đổi vì code lọc theo năm. Không thấy lỗi logic. Fixture rollback vẫn phải chạy trước khi áp.
+năm trước; biểu đồ và số tháng hiện tại không đổi vì code lọc theo năm. Không thấy lỗi logic.
+
+Chạy thử trên DB production trong transaction rollback (30/12/2026, chủ dự án duyệt), **migration chưa áp**:
+
+- Migration và `supabase/tests/mm05-dashboard-snapshot-v2.sql`: CHECK 1–5 đạt.
+- Đối chứng (a) không có migration: lỗi `42883` như mong đợi. Đối chứng (b) bỏ nhánh `carried_invoices`: CHECK 1 FAILED như mong đợi.
+- Sau khi chạy: hàm v2 không tồn tại, vẫn 626 hóa đơn, không còn tòa `mm05-`.
+- Truy vấn riêng phần hóa đơn mang sang (`EXPLAIN ANALYZE`): 0,2 ms, dùng `idx_invoices_browse_status_overdue_issued`, 19 dòng.
+- Dữ liệu thật ngày 30/12/2026: 19 hóa đơn năm 2026 còn nợ, 35.006.000 ₫, ở 2 tòa. Từ 01/01/2027 v1 không trả các hóa đơn này.
+
+Tạo hóa đơn giả trên tòa QA chưa xong: route phát hành trả `NONPROD_WRITE_BLOCKED` vì thiếu `NUXT_NONPROD_DB_REF` (C-02-2).
+Đã lưu 6 chỉ số điện nước giả tháng 12/2026 cho phòng P01–P03 của tòa QA. Finance có tiền và BI-02 vẫn PENDING.
