@@ -159,7 +159,7 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | MM-G16 manifest backup | PASS (test); PENDING (chạy thật) | Task 12: thêm bucket `expense-receipts`, phát hiện thiếu bảng và chép thiếu file; đỏ trước sửa: 9 test fail + 2 file lỗi import. Task 13: digest nội dung, `changedKeys`, verdict PASS/FAIL/CHANGED; đỏ trước sửa: 16 test. Chưa chạy `workflow_dispatch` backup và drill trên cloud. |
 | MM-G04 ghi từ môi trường thử | PASS (guard, registry); BLOCKED (DB riêng) | Task 14: từ chối ghi thử khi không rõ DB đích (`NUXT_NONPROD_DB_REF`); đỏ trước sửa: 4 test guard (tái hiện bằng cách hoàn nguyên guard). Task 15: registry cho 180 route ghi; 110 route `residual-real-write` vẫn không có guard ngoài production (baseline chấp nhận, removeBy DEC-08). Tách DB phát triển riêng: BLOCKED (DEC-08). |
 | MM-G11 dữ liệu riêng phía client | PASS (test); PENDING (thiết bị thật) | Task 16: logout xóa Nuxt data, nháp form, mã hội thoại AI; đổi người dùng trên cùng thiết bị hoặc tab xóa dữ liệu; đỏ trước sửa: 3 file test. Thiết bị thật, back/forward, hai tab, service worker cũ: PENDING (P07-2). |
-| MM-G03 R-019 | PASS (ma trận actor, file migration); PENDING (áp cloud) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Chưa áp; chưa chạy fixture trên DB đích; chưa rút thời hạn token. R-019 chưa đóng. |
+| MM-G03 R-019 | PASS (ma trận actor, migration đã áp); PENDING (thời hạn token) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Đã áp 31/12/2026 (xem [R-019 đã áp](#r-019-đã-áp-31122026)); chưa rút thời hạn token. R-019 chưa đóng. |
 | MM-G18 file và signed URL | PASS (test); BLOCKED (khôi phục Storage đầu cuối) | Task 18: một nguồn `SIGNED_URL_TTL`; test quét 7 file đỏ trước sửa; ma trận quyền tải file 7 test, không có lỗi. Khôi phục Storage đầu cuối cần DB riêng: BLOCKED (DEC-08). |
 | MM-G24 cache nhiều instance | PASS (đặc tả); PENDING (sửa cache, PR 05/07) | Task 19: 4 test đặc tả giới hạn trễ, không có lỗi P0 (thu hồi gán tòa có hiệu lực ngay). Cache vẫn trong bộ nhớ từng instance; sửa bằng tín hiệu chia sẻ thuộc PR 05/07. |
 
@@ -171,14 +171,14 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | Báo cáo vận hành đang mở | 15 giây | giá trị trong source (`server/services/operations-report/cache.ts:5`, 15 giây); test: PENDING |
 | Báo cáo đã chốt | 300 giây | test: cũ ở 299 999 ms, mới ở 300 001 ms |
 | Danh mục | 300 giây | giá trị trong source; PENDING test (Task 19 không có test riêng) |
-| Tài khoản (xóa, khóa, đổi role) | 15 giây | test: instance ấm cho qua ở 14 999 ms, 404 ở 15 001 ms; instance lạnh 404 ngay |
+| Tài khoản (xóa, khóa, đổi role) | Đọc: 15 giây; ghi: 0 giây (từ 31/12/2026) | test: đọc trên instance ấm cho qua ở 14 999 ms, 404 ở 15 001 ms; instance lạnh 404 ngay; mọi POST/PUT/PATCH/DELETE kiểm lại tài khoản |
 | Gán tòa của manager | 0 giây | test: request kế tiếp truyền `[]` xuống repository |
 
 Đề xuất cho PR 05: dùng tín hiệu phiên bản dữ liệu chia sẻ (ví dụ phiên bản dữ liệu lưu trong DB), để báo cáo đã chốt và Dashboard không phụ thuộc TTL theo instance.
 
 ### Mục chấp nhận rủi ro chờ chủ dự án quyết định
 
-- **Tài khoản bị xóa, khóa hoặc đổi role vẫn qua được tối đa 15 giây trên instance ấm.** Trạng thái: PENDING owner decision. Lựa chọn: (a) chấp nhận giới hạn 15 giây như đã ghi; (b) kiểm tra lại tài khoản ở mọi mutation; (c) tín hiệu thu hồi chia sẻ giữa instance. Chưa có quyết định, không đổi code.
+- **Tài khoản bị xóa, khóa hoặc đổi role vẫn đọc được tối đa 15 giây trên instance ấm.** Cập nhật 31/12/2026: đã làm (b), xem [Thu hồi phiên khi xóa người dùng](#thu-hồi-phiên-khi-xóa-người-dùng-31122026); phần đọc 15 giây vẫn PENDING owner decision. Ghi chép ban đầu: Lựa chọn: (a) chấp nhận giới hạn 15 giây như đã ghi; (b) kiểm tra lại tài khoản ở mọi mutation; (c) tín hiệu thu hồi chia sẻ giữa instance. Chưa có quyết định, không đổi code.
 
 ### Số route ghi ngoài production (Task 15)
 
@@ -193,7 +193,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
 | V2 unit test | PASS | scripts backup, write-policy, signed-url, private-client-state |
 | V3 service/integration | PASS | actor matrix, file access matrix, multi-instance cache |
-| V4 cloud | PENDING | Catalog grant của R-019 chưa chụp; migration chưa áp |
+| V4 cloud | Một phần | 31/12/2026: đã chụp grant, chạy thử và áp R-019; chưa rút thời hạn token |
 | V5 trình duyệt | PENDING | A→B trên trình duyệt thật (P07-2) |
 | V6 phân quyền/phạm vi | PASS | Ma trận actor và ma trận file có test |
 | V7 thiết bị thật | PENDING | P07-2: thiết bị thật, back/forward, hai tab, service worker cũ |
@@ -203,7 +203,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 - `NUXT_NONPROD_DB_REF` là điều kiện bắt buộc cho dev và E2E: thiếu biến này guard từ chối ghi của route `qa-guard` ngoài production (`[NONPROD_DB_UNKNOWN]`). Hiện local và E2E đang trỏ vào DB production (DB riêng: BLOCKED, DEC-08), nên giá trị đúng hôm nay là project ref của production. Guard chỉ xác nhận DB đích, không ngăn ghi vào production, và 110 route `residual-real-write` không qua guard này.
 - Khi áp migration thủ công cho PR 05/07, BỎ QUA `20261220150000_r019_revoke_client_grants.sql` cho đến khi W5b-4 được duyệt.
-- Migration R-019 (`20261220150000_r019_revoke_client_grants.sql`) chỉ là file, CHƯA ÁP. Áp, chạy fixture và chụp snapshot đang PENDING chủ dự án theo V2 W5b-4, gồm quyết định về dòng revoke EXECUTE toàn cục khỏi PUBLIC đang để dạng comment.
+- Migration R-019 (`20261220150000_r019_revoke_client_grants.sql`) đã áp 31/12/2026. Dòng revoke EXECUTE toàn cục khỏi PUBLIC vẫn để dạng comment, không áp.
 - Manifest backup v2 và digest: chạy backup và drill thật là PENDING sau merge.
 
 ### Checklist cho chủ dự án
@@ -211,7 +211,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - [ ] Sau merge: GitHub Actions, workflow backup, `Run workflow` (`workflow_dispatch`), rồi chạy drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`.
 - [ ] Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production.
 - [ ] Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng.
-- [ ] Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
+- [x] (31/12/2026) Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
 - [ ] Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
 - [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại.
 - [ ] Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05).
@@ -299,9 +299,9 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 |---|---|---|
 | Quy tắc quá hạn một nơi (D4, `291bad38`) | PASS (test) | Danh sách, huy hiệu, bộ lọc, cổng khách thuê và Dashboard dùng `isOverdueInvoice`. |
 | D1, D3, MM-G20 (`e699b303`) | PASS (test) | Ngày kinh doanh theo giờ Việt Nam; kỳ cũ nhất và `periodCount` cho từng tòa. Đếm quá hạn là một lượt O(n) RIÊNG, không gộp vào vòng xu hướng/doanh thu (để hàm thuần dễ test); vòng tòa × hóa đơn đã bỏ (test 10.000 hóa đơn × 50 tòa = 10.000 lần tra kỳ). |
-| D2 (`356e1d74`) | PASS (test, đường v2); PENDING (DB thật) | Bản v2 sau cờ giữ nợ năm trước (5.000.000, `count` 2, kỳ `2026-11`). RPC v1 trên DB thật VẪN bỏ nợ năm trước cho đến khi bật `NUXT_DASHBOARD_SNAPSHOT_V2` (migration `20261221090000` đã áp 30/12/2026): PENDING chủ dự án. |
+| D2 (`356e1d74`) | PASS (test, đường v2); PENDING (DB thật) | Bản v2 sau cờ giữ nợ năm trước (5.000.000, `count` 2, kỳ `2026-11`). RPC v1 trên DB thật VẪN bỏ nợ năm trước, nhưng production dùng v2 từ 31/12/2026 (v1.1.4); kiểm sau 01/01/2027 còn PENDING. |
 | D1–D4 đã lật | PASS | Cả bốn là test thường. Thông báo FAIL trước sửa (PR 03): D1 `expected '2026-12' to be '2026-10'`; D2 `expected 0 to be 5000000`; D3 `expected 1 to be 2`; D4 `expected 2 to be 1`. Test ở Task 30–32 có chạy đỏ cho phần UI/v2 (Task 31: 13 test đỏ; Task 32: 12 test đỏ); phần D1/D3 ở Task 30 không chụp được lần chạy đỏ riêng (Deviation trong báo cáo Task 30). |
-| Migration `20261221090000_dashboard_source_snapshot_v2.sql` | ĐÃ ÁP lên production 30/12/2026; cờ vẫn tắt | Fixture `supabase/tests/mm05-dashboard-snapshot-v2.sql` đạt CHECK 1–5 (rollback). Chưa tạo lại `database.types.ts`. Truy vấn hóa đơn mang sang quét mọi kỳ năm trước (`period_year < năm hiện tại`, trạng thái `issued/partial/overdue`, `balance_amount > 0`): đã kiểm, 0,2 ms, dùng chỉ mục. Có test tĩnh cho file (revoke/grant, `service_role`, R-019). Fallback: lỗi `PGRST202`/`42883` quay về v1 và ghi `[dashboard] SNAPSHOT_V2_MISSING` một lần mỗi instance. |
+| Migration `20261221090000_dashboard_source_snapshot_v2.sql` | ĐÃ ÁP lên production 30/12/2026; cờ bật 31/12/2026 | Fixture `supabase/tests/mm05-dashboard-snapshot-v2.sql` đạt CHECK 1–5 (rollback). Chưa tạo lại `database.types.ts`. Truy vấn hóa đơn mang sang quét mọi kỳ năm trước (`period_year < năm hiện tại`, trạng thái `issued/partial/overdue`, `balance_amount > 0`): đã kiểm, 0,2 ms, dùng chỉ mục. Có test tĩnh cho file (revoke/grant, `service_role`, R-019). Fallback: lỗi `PGRST202`/`42883` quay về v1 và ghi `[dashboard] SNAPSHOT_V2_MISSING` một lần mỗi instance. |
 | BI-02 service (Task 32) | PASS (test) | Mỗi mục quá hạn của Dashboard mở đúng các dòng nó đếm: Vĩnh Tân 1 dòng (phòng 101, 10/2026, 3.200.000); URL tất cả năm không phạm vi 3 dòng, 9.500.000. |
 | Thay đổi người dùng thấy | PASS (test); PENDING (trình duyệt) | (1) Cổng khách thuê: hóa đơn trả một phần đã quá hạn nay hiện "quá hạn". (2) Danh sách nội bộ: huy hiệu và bộ lọc quá hạn gồm cả `partial`. (3) Cảnh báo quá hạn mở danh sách mọi kỳ: "Từ MM/YYYY", "Tất cả năm"; bộ lọc Tháng và nút chuyển năm bị khóa khi chọn tất cả năm. Kiểm tra 360 và 1440 px cùng focus: PENDING (chưa chạy trình duyệt). |
 | Finance (Tasks 33–34) | PASS (test); PENDING (bật cờ) | Sau `billing.read` và `NUXT_BUILDING_FINANCE_SUMMARY` (tắt mặc định); bốn trạng thái (có `finance`; không có khóa khi thiếu quyền/cờ tắt; `null` khi không có gì trong phạm vi; `FINANCE_UNAVAILABLE` khi lỗi, vẫn trả occupancy). Khoản thu tháng này trên hóa đơn kỳ trước đã trả đủ được tính (sửa ở fix round 1, `45a4529e`) và test repository xác nhận mỗi dòng khoản thu mang kỳ và trạng thái hóa đơn. Đối soát chỉ kiểm tính nhất quán của kỳ hiện tại, không đối chiếu với Dashboard trên DB thật. |
@@ -321,7 +321,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
 | V2 unit test | PASS | quy tắc quá hạn, quy tắc Finance, mapper |
 | V3 service/integration | PASS | D1–D4, BI-02, summary, budget (mock) |
-| V4 cloud | Một phần | 30/12/2026: migration v2 đã áp, fixture đạt; cờ chưa bật trên production |
+| V4 cloud | Một phần | 30/12/2026: migration v2 đã áp, fixture đạt; 31/12/2026: cờ bật trên production (v1.1.4) |
 | V5 trình duyệt | PENDING | 360/1440 px, focus, BI-02 trên tòa QA |
 | V6 phân quyền/phạm vi | PASS | `billing.read` và phạm vi tòa có test (tenant không có `billing.read`; quản lý tòa khác nhận 404 trước truy vấn Finance) |
 | V7 thiết bị thật | PENDING | không có |
@@ -336,7 +336,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 ### Checklist cho chủ dự án
 
 - [x] Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang.
-- [ ] Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`.
+- [x] (31/12/2026) Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`.
 - [ ] Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2.
 - [ ] Trình duyệt 360 và 1440 px: danh sách hóa đơn với "Tất cả năm", nhãn "Từ MM/YYYY", focus bàn phím; cổng khách thuê hiện "quá hạn" cho hóa đơn trả một phần.
 - [ ] Xác nhận không có tích hợp Supabase GitHub tự động áp `supabase/migrations` khi merge (CI của repo không có); quan trọng cho R-019 và các file migration v2.
@@ -614,4 +614,64 @@ Hóa đơn giả trên tòa QA (chủ dự án duyệt; `NUXT_NONPROD_DB_REF` ch
   P03 1.790.000 ₫ hạn 10/01/2027. Khách dùng email giả, không có thông báo khách thuê nào.
 - Finance PASS: phát sinh 5.345.000, đã thu 500.000, còn phải thu 4.845.000 ₫; `/summary`, `/receivables` và Dashboard khớp
   nhau. Dashboard và trang tòa ở 360, 1440 px không cuộn ngang.
-- BI-02 PENDING: hóa đơn hạn 30/12 chỉ quá hạn từ 31/12.
+- BI-02 (31/12/2026, app local, cờ v2 bật): link quá hạn trên Dashboard mở danh sách mọi năm với đúng P01 và P02, tổng 3.055.000 ₫;
+  không cuộn ngang ở 360 và 1440 px. Chưa bấm link quá hạn ở trang từng tòa.
+
+## Phát hành v1.1.4 (31/12/2026)
+
+Chủ dự án duyệt đặt cờ và merge PR #72 dù chưa đo tải (DEC-08). `main` tại `f0eb1a77`, Vercel deploy thành công.
+
+- Bật trên production: `NUXT_DASHBOARD_SNAPSHOT_V2=true`. Các cờ khác của chương trình không đổi; R-019 và quota AI chưa áp.
+- Tích hợp Supabase tự áp migration: không thấy dấu hiệu. `20261206090000` ở trên `main` từ 01/12/2026 mà remote chưa có.
+- Kiểm trên production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất (API trả 401 sau đó), Dashboard,
+  danh sách hóa đơn quá hạn và danh sách tòa đều đạt; không có lỗi trang.
+- Số liệu: tòa QA còn nợ 4.845.000 ₫, quá hạn 3.055.000 ₫. Dữ liệu thật còn nợ 0 ₫, khớp DB: 19 hóa đơn (35.006.000 ₫) nêu ở trên
+  đã được ghi thu ngày 30/12/2026, trước khi deploy.
+- Log runtime ngay sau deploy (26 dòng): không có 5xx, `SNAPSHOT_V2_MISSING` hay `[runtime-identity]`; một dòng `slow`,
+  `/api/dashboard/summary` 925 ms.
+- PENDING: BI-06 từ 01/01/2027 (P01 và P02 của tòa QA phải còn trong cảnh báo quá hạn); cổng khách thuê; xuất DOCX.
+
+## R-019 chạy thử (31/12/2026)
+
+Trên DB production trong transaction rollback, chủ dự án duyệt. Migration được áp sau đó, xem [mục dưới](#r-019-đã-áp-31122026).
+
+- Lần đầu lộ lỗi mà fixture cũ không bắt được: `grant execute on all functions ... to service_role` mở lại 5 hàm các migration trước
+  đã khóa (`clone_building_for_qa`, `tenant_push_dispatch_tick`, `guard_phase01_room_status`, `lock_phase01_contract_rooms`,
+  `guard_phase01_room_delete`).
+- Đã sửa: migration cấp rõ đúng những hàm `service_role` đang gọi được, trước khi thu quyền PUBLIC. Fixture thêm CHECK 5 so tập hàm
+  trước và sau.
+- Chạy lại: CHECK 1–5 đạt. Đối chứng: không có migration thì CHECK 2 FAILED; bỏ khối CHECK 2 thì CHECK 1 FAILED; dùng bản migration
+  cũ thì CHECK 5 FAILED với đúng 5 hàm trên.
+- Sau khi áp (đo ở lần đầu): bảng `authenticated` đọc được từ 24 xuống 0, `anon` từ 23 xuống 0; hàm `authenticated` gọi được từ 16 xuống 4,
+  đều thuộc extension `unaccent` (owner `supabase_admin`, migration không đổi được).
+- Không có role nào khác được cấp riêng quyền gọi hàm cho Auth hay Storage; không có bảng nào trong `supabase_realtime`.
+- 1.220 dòng grant giống hệt trước và sau khi chạy.
+
+## R-019 đã áp (31/12/2026)
+
+Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việt Nam), ghi lịch sử bằng `migration repair`, không dùng `db push`.
+
+- Trước khi áp: chụp 1.220 dòng grant, lưu ngoài repo cùng file quay lui 442 lệnh. Chạy thử migration rồi file quay lui trong một
+  transaction rollback: khôi phục đủ, không thiếu không thừa.
+- Sau khi áp: còn 778 dòng; chỉ `authenticated` (225), `anon` (207) và PUBLIC (10) mất quyền, `service_role` không mất dòng nào,
+  không có quyền mới. `anon` và `authenticated` không còn quyền trên bảng nào; hàm chỉ còn 4 hàm extension `unaccent`.
+- Production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất, Dashboard, tòa nhà, phòng, khách thuê, hợp đồng,
+  hóa đơn, vận hành tháng đều tải được. Log không có `42501`; 4 lượt cron sau khi áp đều thành công.
+- PENDING: rút thời hạn token (C-02-5), kiểm cổng khách thuê trên production.
+
+## Thu hồi phiên khi xóa người dùng (31/12/2026)
+
+- Supabase Auth đã tự xóa phiên ở cả hai cách xóa: xóa hẳn cascade sang `auth.sessions` và `auth.refresh_tokens` (đã xem khóa ngoại trên DB
+  production); soft delete gọi `models.Logout` trong cùng transaction (đọc mã nguồn `supabase/auth`, chưa thử trên production).
+  Không cần thêm lệnh thu hồi phiên.
+- Phần còn hở là access token đã cấp, còn hạn tới khi hết giờ. App chặn bằng cách kiểm tài khoản, nhưng nhớ kết quả 15 giây cho mọi request.
+- Đã sửa: mọi request ghi kiểm lại tài khoản trên mọi instance; instance xử lý việc xóa quên tài khoản đó ngay. Áp dụng cho cả tài khoản
+  nội bộ và người thuê, vì cùng đi qua `UserRepository.remove` và `02.namespace`.
+- Chi phí: thêm một lần đọc Supabase Auth cho mỗi request ghi khi trước đó đã có kết quả nhớ.
+- Còn lại: instance khác vẫn cho **đọc** tối đa 15 giây; token cũ còn dùng được trực tiếp với Storage theo policy của chính người dùng
+  (ảnh đại diện của họ) tới khi hết hạn. Cần rút thời hạn token (C-02-5).
+- Thử trực tiếp (31/12/2026, app local với DB production, chủ dự án duyệt): tạo quản lý giả chỉ gán tòa QA, đăng nhập, đọc và ghi được,
+  rồi admin xóa (xóa hẳn). Trong vòng 3 giây, phiên cũ nhận 404 cho cả đọc và ghi; Supabase Auth trả 403 cho token cũ và 400 khi làm mới phiên.
+  Đọc thẳng `/rest/v1/buildings` bằng token quản lý bị từ chối `42501` cả trước và sau khi xóa (R-019). Không còn tài khoản hay dòng gán tòa nào sót.
+- Chưa thử trực tiếp: soft delete và nhiều instance (có unit test).
+- Ghi nhận: tab đang mở của người bị xóa vẫn ở `/dashboard`, không tự về trang đăng nhập; API không trả dữ liệu.
