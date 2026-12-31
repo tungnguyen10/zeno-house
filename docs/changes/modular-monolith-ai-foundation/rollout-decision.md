@@ -70,7 +70,7 @@ gọi model trả phí, hoặc dự toán vượt 95% hạn mức.
 | 5 `NUXT_AI_READ_PILOT` | PASS (PR 07) | PENDING (migration quota, fixture SQL, lịch dọn) | PENDING (BI-01, BI-05, BI-08) | `BLOCKED (DEC-08)` (đường LLM thật) và `PENDING (DEC-09)` | không ghi nhận | PENDING | **NO-GO** |
 | 6 `NUXT_AI_MODEL_ENABLED` | PASS (PR 07) | PENDING | PENDING | `BLOCKED (DEC-08)`, `PENDING (DEC-09)` | không ghi nhận | PENDING | **NO-GO** |
 
-Điều kiện chung còn mở: R-019 chưa áp (PENDING chủ dự án); chưa có DB riêng (DEC-08); DEC-11 đã duyệt 23/12/2026, PR 06 xong code (§13.6).
+Điều kiện chung còn mở: chưa có DB riêng (DEC-08); DEC-11 đã duyệt 23/12/2026, PR 06 xong code (§13.6).
 
 ## (c) Quay lui (brief §11)
 
@@ -110,7 +110,7 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 - [ ] **C-02-1** Sau merge: GitHub Actions, workflow backup, `Run workflow` (`workflow_dispatch`), rồi chạy drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-2** Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [x] **C-02-3** (31/12/2026: không có cảnh báo) Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
-- [ ] **C-02-4** Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
+- [x] **C-02-4** (đã áp 31/12/2026, không áp dòng revoke toàn cục) Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-5** Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token). ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-6** Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-7** Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05). ([nguồn](./verification.md#checklist-cho-chủ-dự-án))

@@ -13,7 +13,7 @@ Reviewed rollback blocks for the Wave 5 migrations and the two Wave 5b migration
 
 Use only after an owner decision, one block per approval, newest first:
 
-0. R-019 client grants (`20261220150000`, not applied yet; see section 9)
+0. R-019 client grants (`20261220150000`, applied 2026-12-31; see section 9)
 1. `20261213090000` list search (`search_match_ids`)
 2. R-016 policies (`20261213080000`)
 3. Profit-sharing RPCs (`20261212100000`)
@@ -141,7 +141,7 @@ After each block with `commit;` replaced by `rollback;`, run from section 7 the 
 
 ## 9. R-019 client grants (`20261220150000`)
 
-Status: file only, not applied (W5b-4 awaits the owner's approval). Revoking grants destroys no data, but it does lose the previous grant set, so the rollback input is captured first.
+Status: applied to production on 2026-12-31 with the owner's approval. The owner keeps the grant snapshot and a tested rollback script outside the repository. Revoking grants destroys no data, but it does lose the previous grant set, so the rollback input is captured first.
 
 Before applying:
 
