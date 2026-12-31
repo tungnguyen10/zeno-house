@@ -208,7 +208,7 @@ describe('ReserveFundService', () => {
   })
 
   it('blocks creating a reserve rate for a real building in preview', async () => {
-    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview' }))
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodDbRef: 'abcdefghij0123456789', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
     findBuildingById.mockResolvedValue({ id: realBuildingId })
     isQaBuilding.mockResolvedValue(false)
     listRatesByBuilding.mockResolvedValue([])
@@ -229,7 +229,7 @@ describe('ReserveFundService', () => {
   })
 
   it('blocks ending a reserve rate for a real building in preview', async () => {
-    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview' }))
+    vi.stubGlobal('useRuntimeConfig', () => ({ deploymentEnv: 'preview', nonprodDbRef: 'abcdefghij0123456789', public: { supabase: { url: 'https://abcdefghij0123456789.supabase.co' } } }))
     findBuildingById.mockResolvedValue({ id: realBuildingId })
     findRateById.mockResolvedValue(rate({ buildingId: realBuildingId }))
     isQaBuilding.mockResolvedValue(false)

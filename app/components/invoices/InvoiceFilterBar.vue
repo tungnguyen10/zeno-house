@@ -10,6 +10,7 @@ const props = defineProps<{
   periodYear: number
   periodMonth?: number
   allMonths: boolean
+  allYears?: boolean
   statuses: InvoiceStatus[]
   tenantSearch: string
   hasActiveFilters?: boolean
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   'update:periodYear': [value: number]
   'update:periodMonth': [value: number | undefined]
   'update:allMonths': [value: boolean]
+  'update:allYears': [value: boolean]
   'update:statuses': [value: InvoiceStatus[]]
   'update:tenantSearch': [value: string]
   'reset': []
@@ -29,6 +31,12 @@ const now = new Date()
 const { yearOptions, monthOptions } = usePeriodOptions({
   selectedYear: computed(() => props.periodYear),
 })
+const ALL_YEARS_VALUE = 'all'
+const yearSelectOptions = computed(() => [
+  { value: ALL_YEARS_VALUE, label: 'Tất cả năm' },
+  ...yearOptions.value,
+])
+const yearSelectValue = computed(() => props.allYears ? ALL_YEARS_VALUE : props.periodYear)
 const buildingOptions = computed(() => [
   { value: '', label: 'Tất cả tòa nhà' },
   ...props.buildings.map(building => ({ value: building.id, label: buildingOptionLabel(building) })),
@@ -45,9 +53,12 @@ const statusOptions: Array<{ value: InvoiceStatus; label: string }> = [
 const activeFilterCount = computed(() => {
   let n = 0
   if (props.buildingId) n++
-  if (props.allMonths) n++
-  if (props.periodYear !== now.getFullYear()) n++
-  if (!props.allMonths && props.periodMonth !== now.getMonth() + 1) n++
+  if (props.allYears) n++
+  else {
+    if (props.allMonths) n++
+    if (props.periodYear !== now.getFullYear()) n++
+    if (!props.allMonths && props.periodMonth !== now.getMonth() + 1) n++
+  }
   const defaultStatuses = new Set<InvoiceStatus>(['issued', 'partial', 'paid', 'overdue'])
   const isDefault = props.statuses.length === defaultStatuses.size && props.statuses.every(s => defaultStatuses.has(s))
   if (!isDefault) n++
@@ -56,6 +67,15 @@ const activeFilterCount = computed(() => {
 
 function onBuildingChange(value: string | number | null) {
   emit('update:buildingId', value == null ? '' : String(value))
+}
+
+function onYearChange(value: string | number | null) {
+  if (value === ALL_YEARS_VALUE) {
+    emit('update:allYears', true)
+    return
+  }
+  if (props.allYears) emit('update:allYears', false)
+  emit('update:periodYear', Number(value))
 }
 
 function updateAllMonths(value: boolean) {
@@ -95,11 +115,11 @@ function updateAllMonths(value: boolean) {
           <label class="flex flex-col gap-1.5 text-xs text-ui-muted">
             <span>Năm</span>
             <UiSelect
-              :model-value="periodYear"
-              :options="yearOptions"
+              :model-value="yearSelectValue"
+              :options="yearSelectOptions"
               density="compact"
               aria-label="Lọc theo năm"
-              @update:model-value="emit('update:periodYear', Number($event))"
+              @update:model-value="onYearChange"
             />
           </label>
 
@@ -108,7 +128,7 @@ function updateAllMonths(value: boolean) {
             <UiSelect
               :model-value="periodMonth ?? null"
               :options="monthOptions"
-              :disabled="allMonths"
+              :disabled="allYears || allMonths"
               placeholder="Tất cả tháng"
               density="compact"
               aria-label="Lọc theo tháng"
@@ -119,6 +139,7 @@ function updateAllMonths(value: boolean) {
 
         <UiToggle
           :model-value="allMonths"
+          :disabled="allYears"
           label="Tất cả tháng trong năm"
           size="sm"
           @update:model-value="updateAllMonths"

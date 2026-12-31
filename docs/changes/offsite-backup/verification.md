@@ -30,3 +30,5 @@ tags: [security, database, deployment, verification]
 
 Kết luận: RPO 24 giờ (lịch 02:00 giờ VN), RTO đo được 1 phút cho bước khôi phục tự động, dưới
 mục tiêu 4 giờ. R-013 đóng ngày 18/12/2026.
+
+- manifest v2, chưa chạy thật: PENDING `workflow_dispatch` backup rồi drill sau merge.

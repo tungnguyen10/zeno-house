@@ -9,6 +9,7 @@ import type { ContractOccupantAddInput } from '~/utils/validators/contract-occup
 import type { InventoryItemInput } from '~/utils/validators/inventory'
 import type { VehicleRow } from '~/components/contracts/ContractVehiclesEditor.vue'
 import type { ContractServiceRow } from '~/components/contracts/ContractServicesEditor.vue'
+import { offersDocxExport, shouldIssueDocxAfterCreate } from '~/utils/contracts/docx-export'
 import { resolveRoomQuery } from '~/utils/contracts/resolve-room-query'
 import { blockForField, type ContractCreateBlock } from '~/utils/contracts/contract-create-blocks'
 import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from '~/utils/api-error'
@@ -430,7 +431,7 @@ async function create(exportDocx: boolean) {
   replayConflict.value = null
   const payload = buildPayload()
   const sourceBuilding = buildingId.value
-  const canExport = exportDocx && docReadiness.value?.ready
+  const canExport = shouldIssueDocxAfterCreate(exportDocx, docReadiness.value)
   const blocks = Object.entries(openBlocks.value).filter(([, v]) => v).map(([k]) => k)
   const result = await submitCreate(payload as never)
   if (accountId.value !== author) return
@@ -837,7 +838,7 @@ watch([form, occupants, vehicles, services, inventory, touched, restoredServices
           <UiButton variant="secondary" :disabled="isLoading" @click="navigateTo('/dashboard/contracts')">Huỷ</UiButton>
           <UiButton variant="secondary" :loading="isLoading" @click="create(false)">Tạo hợp đồng</UiButton>
           <UiButton
-            v-if="authStore.can('contract-documents.issue') && docReadiness?.ready !== false"
+            v-if="authStore.can('contract-documents.issue') && offersDocxExport(docReadiness)"
             variant="primary"
             :loading="isLoading"
             data-test="create-and-export"

@@ -29,7 +29,7 @@ function mountList(items: PendingOperation[]) {
         UiEmptyState: emptyStub,
         NuxtLink: defineComponent({
           props: ['to'],
-          setup(_, { slots }) { return () => h('a', {}, slots.default?.()) },
+          setup(props, { slots }) { return () => h('a', { href: props.to }, slots.default?.()) },
         }),
       },
     },
@@ -76,5 +76,17 @@ describe('DashboardPendingList', () => {
   it('uses severity-colored dot for info', () => {
     const wrapper = mountList([buildItem({ severity: 'info', amount: undefined })])
     expect(wrapper.html()).toContain('bg-cyan')
+  })
+
+  it('links overdue items to the all-years overdue invoice list', () => {
+    const wrapper = mountList([buildItem({ period: '2026-10', periodCount: 2 })])
+    expect(wrapper.get('a').attributes('href')).toBe('/dashboard/invoices?building_id=b1&status=overdue&period_year=all')
+  })
+
+  it('labels the oldest period with "Từ" only when several periods are overdue', () => {
+    expect(mountList([buildItem({ period: '2026-10', periodCount: 2 })]).text()).toContain('Từ 10/2026')
+    const single = mountList([buildItem({ period: '2026-10', periodCount: 1 })]).text()
+    expect(single).toContain('10/2026')
+    expect(single).not.toContain('Từ 10/2026')
   })
 })

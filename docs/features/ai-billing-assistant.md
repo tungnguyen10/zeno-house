@@ -14,6 +14,7 @@ AI Billing Assistant giúp owner và manager vận hành kỳ billing bằng h�
 - Bạn phải đăng nhập và có quyền với building cần thao tác. Trợ lý không thể xem hoặc dò building ngoài scope của bạn.
 - AI chat và từng nhóm thao tác có thể đang được tắt trong quá trình rollout. Nếu nút chat không xuất hiện hoặc nhận thông báo trợ lý tạm dừng, hãy liên hệ admin vận hành.
 - Hai model mặc định đều dùng dung lượng miễn phí. Khi quota hoặc endpoint miễn phí hết dung lượng, trợ lý báo rõ và yêu cầu thử lại sau; hệ thống không tự chuyển sang model trả phí.
+- Khi pilot đọc bật (`NUXT_AI_READ_PILOT=true`, mặc định tắt ở mọi môi trường), câu hỏi quen thuộc được trả lời xác định trước khi gọi model; xem [Pilot đọc](#pilot-đọc-câu-trả-lời-xác-định-trước-model).
 - Dữ liệu billing như giá điện nước, hợp đồng đang hoạt động và chỉ số trước đó nên được cấu hình đầy đủ trước khi phát hành.
 
 ## Cách Dùng Chat Và Action Card
@@ -84,7 +85,7 @@ Ví dụ:
 
 > Tính và giải thích billing draft kỳ tháng 7/2026 cho Zeno House Quận 7.
 
-Trợ lý trả về tổng tiền và các blocker/warning do billing engine tính trên server. Đây là thao tác chỉ đọc: AI không tự tính lại tiền và không ghi draft.
+Trợ lý trả về tổng tiền và các blocker/warning do billing engine tính trên server; AI không tự tính lại tiền và không phát hành hóa đơn. Từ PR 07, `calculate_billing_draft` là tool `plan`, không còn trong bộ tool đọc của pilot: bước tính có thể áp điều khoản hợp đồng đến hạn (ghi `contracts`). Bản nháp chỉ đọc là việc của MM-05B.
 
 Nếu draft bị chặn, hãy xử lý chỉ số, biểu giá hoặc dữ liệu hợp đồng trước khi phát hành.
 
@@ -135,6 +136,44 @@ Reissue luôn tính lại draft mới nhất và không tạo replacement nếu 
 > Tạo điều chỉnh -50.000 đồng cho hóa đơn INV-2026-07-0002, lý do giảm tiền nước tính nhầm.
 
 Action card hiển thị tổng trước/sau, số dư và trạng thái. Adjustment chỉ thêm charge điều chỉnh; không tự undo, xóa, chuyển hay hoàn tiền payment. Nếu khoản thu sai, hãy dùng luồng undo payment của billing workspace trước, sau đó xử lý void/reissue khi phù hợp.
+
+## Pilot Đọc: Câu Trả Lời Xác Định Trước Model
+
+Cờ `NUXT_AI_READ_PILOT` (server runtime, đọc mỗi request, mặc định tắt) bật đường đọc của PR 07:
+
+- **Bộ định tuyến xác định** trả lời các câu về công suất phòng, nợ quá hạn, thu tiền, việc chờ xử lý, hợp đồng sắp hết hạn, danh sách tòa và điều hướng, bằng dữ liệu từ facade Property và Operations (số liệu tổng hợp lấy từ Dashboard), không qua model. Mỗi câu trả lời nêu phạm vi và thời điểm số liệu, kèm liên kết chỉ tới màn hình mà người dùng có quyền mở.
+- "Tháng này" là tháng hiện tại như trên donut của Dashboard; các trường `year*` là lũy kế từ đầu năm.
+- Tòa chỉ được nhận diện khi tên hoặc slug nằm trong phạm vi của bạn, hoặc khi có từ đánh dấu cùng tên. Câu không nêu tòa trả lời cho toàn phạm vi và mở đầu bằng "Toàn bộ N tòa trong phạm vi của bạn (…)". Tên trùng hoặc mơ hồ ⇒ trợ lý hỏi lại.
+- Câu không hiểu hoặc cần diễn giải đi tiếp sang model. Câu xin ghi dữ liệu bị từ chối. Hỏi về tòa ngoài phạm vi nhận cùng câu trả lời như tòa không tồn tại: "Không tìm thấy tòa trong phạm vi của bạn.", không lộ dữ liệu của tòa đó.
+- Màn hình hiện tại (`screen`) được gửi cùng câu hỏi để gợi ý đúng ngữ cảnh (`GET /api/ai/suggestions`); `screen` không hợp lệ ⇒ 422.
+
+### Cờ mới
+
+| Cờ | Mặc định | Tác dụng |
+|---|---|---|
+| `NUXT_AI_READ_PILOT` | tắt | Bật đường đọc xác định và model trong pilot |
+| `NUXT_AI_MODEL_ENABLED` | tắt ở production, bật ở môi trường khác | Công tắc dừng: `false` ⇒ không gọi provider, câu xác định vẫn trả lời |
+| `NUXT_AI_GLOBAL_MINUTE_LIMIT` | 15 | Số lần gọi provider mỗi phút, toàn hệ thống |
+| `NUXT_AI_USER_DAILY_PROVIDER_LIMIT` | 10 | Số lần gọi provider mỗi người mỗi ngày |
+
+Cờ AI cũ giữ nguyên giá trị mặc định.
+
+### Quota theo lần gọi provider
+
+- Mỗi request gửi ra provider (kể cả retry và từng bước tool) giữ chỗ quota trước khi gửi, qua hàm SQL `reserve_ai_provider_call` trong migration `20261222090000_ai_provider_call_quota.sql` (chưa áp; xem [verification](../changes/modular-monolith-ai-foundation/verification.md)). Số đếm toàn hệ thống tính theo đồng hồ DB.
+- Circuit breaker tính theo từng provider, tham số `p_cooldown_seconds` mặc định 60. Một timeout chỉ tính là lỗi provider khi không có tool nào đang chạy; lỗi quota hay lỗi DB của chính hệ thống không tính. Mỗi lượt hỏi ghi tối đa một lần thành công, ngay khi provider trả lời được lần đầu, để circuit đang nửa mở đóng lại trước bước tool tiếp theo.
+- Hàm SQL vắng mặt ⇒ đường model đóng (log `[ai] PROVIDER_CALL_QUOTA_MISSING`); câu xác định vẫn chạy.
+- Chỉ model miễn phí đã xác nhận được dùng trong pilot; model trả phí hoặc chưa xác nhận bị chặn, không tự chuyển sang.
+
+### Dự phòng khi model không dùng được
+
+Hết quota, model tắt hoặc provider lỗi ⇒ trợ lý trả câu dự phòng ngắn, nói rõ không trả lời được bằng model và gợi ý hỏi theo mẫu quen thuộc hoặc mở màn hình liên quan. Câu xác định, Dashboard, phòng và báo cáo không bị ảnh hưởng.
+
+### Giới hạn đã biết
+
+- "Thu tiền cô Lan" được hỏi lại thay vì hiểu ngay; "Gửi mail cho tôi email của khách phòng 101" và "Thu 3 triệu tiền phòng 101" đi sang đường model.
+- Lỗi đọc DB trong bộ định tuyến trả lỗi HTTP: tin nhắn người dùng đã lưu nhưng không có phản hồi.
+- Đóng tab không dừng lượt model đang chạy; câu trả lời có nguồn không được khôi phục sau `resume()`.
 
 ## Khi Có Cảnh Báo Hoặc Lỗi
 

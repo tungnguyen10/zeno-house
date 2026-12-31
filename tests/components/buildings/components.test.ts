@@ -188,12 +188,17 @@ describe('BuildingListToolbar', () => {
 describe('BuildingDetailHero', () => {
   it('renders quick stats for rooms, occupied, services', () => {
     const wrapper = mount(BuildingDetailHero, {
-      props: { building: buildBuilding(), occupiedRooms: 9, activeServices: 4 },
+      props: {
+        building: buildBuilding(),
+        occupancyState: 'ready',
+        occupancy: { total: 12, occupied: 9, available: 3, maintenance: 0, other: 0, rate: 0.75 },
+        activeServices: 4,
+      },
       global: { stubs },
     })
 
     expect(wrapper.text()).toContain('12')
-    expect(wrapper.text()).toContain('9')
+    expect(wrapper.text()).toContain('9/12')
     expect(wrapper.text()).toContain('4')
     expect(wrapper.text()).not.toContain('Toa A')
     expect(wrapper.text()).toContain('123 Đường ABC')
@@ -202,7 +207,7 @@ describe('BuildingDetailHero', () => {
 
   it('shows "Thêm phòng" link when totalRooms is zero', () => {
     const wrapper = mount(BuildingDetailHero, {
-      props: { building: buildBuilding({ totalRooms: 0 }), occupiedRooms: 0, activeServices: 0 },
+      props: { building: buildBuilding({ totalRooms: 0 }), activeServices: 0 },
       global: { stubs },
     })
     expect(wrapper.text()).toContain('Thêm phòng')

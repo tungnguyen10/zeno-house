@@ -79,6 +79,16 @@ export async function getVisibleBuildingIds(
   return visible
 }
 
+/** Explicit ids of every building (visible, plus hidden when asked), for RPCs that read null as "nothing". */
+export async function listUnscopedBuildingIds(
+  event: H3Event,
+  opts: { includeHidden?: boolean } = {},
+): Promise<string[]> {
+  const visible = await BuildingVisibilityRepository.findVisibleIds(event)
+  if (!opts.includeHidden) return visible
+  return [...visible, ...await BuildingVisibilityRepository.findHiddenIds(event)]
+}
+
 async function getQaBuildingIds(event: H3Event): Promise<string[]> {
   if (event.context.__qaBuildingIds !== undefined) return event.context.__qaBuildingIds
   const ids = await BuildingVisibilityRepository.findQaIds(event)

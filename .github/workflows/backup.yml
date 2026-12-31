@@ -54,6 +54,13 @@ jobs:
         id: naming
         run: node scripts/backup/naming.mjs >> "$GITHUB_OUTPUT"
 
+      - name: Read production manifest before the dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p "$WORK"
+          psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/manifest.sql > "$WORK/manifest.before.json" "$SUPABASE_DB_URL"
+
       - name: Dump database
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -80,11 +87,16 @@ jobs:
           RCLONE_CONFIG_SUPA_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
           RCLONE_CONFIG_SUPA_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
         run: |
-          for bucket in contract-documents user-avatars building-invoice-assets tenant-documents tenant-id-images; do
+          for bucket in building-invoice-assets contract-documents expense-receipts tenant-documents tenant-id-images user-avatars; do
             mkdir -p "$WORK/storage/$bucket"
             rclone copy "supa:$bucket" "$WORK/storage/$bucket" --quiet
             echo "copied $bucket"
           done
+
+      - name: Count production objects after the copy
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never -f scripts/backup/objects.sql > "$WORK/objects-after-copy.json" "$SUPABASE_DB_URL"
 
       - name: Build the expected manifest
         run: node scripts/backup/finalize-manifest.mjs expected "$WORK"
@@ -96,7 +108,7 @@ jobs:
           mkdir -p "$WORK/out"
           tar -C "$WORK" -cf - db storage manifest.json | zstd -q -T0 -10 | age -R ops/backup/age-recipient.txt -o "$WORK/out/$NAME"
           (cd "$WORK/out" && sha256sum "$NAME" > "$NAME.sha256")
-          rm -rf "$WORK/db" "$WORK/storage" "$WORK/manifest.json"
+          rm -rf "$WORK/db" "$WORK/storage" "$WORK/manifest.json" "$WORK/manifest.before.json" "$WORK/objects-after-copy.json"
           echo "archive $NAME $(du -h "$WORK/out/$NAME" | cut -f1)"
 
       - name: Upload to Backblaze B2
@@ -113,6 +125,14 @@ jobs:
             rclone copyto "$WORK/out/$NAME.sha256" "b2:$B2_BUCKET/$prefix/$NAME.sha256" --quiet
             echo "uploaded $prefix/$NAME"
           done
+
+      # Runs after the upload so a flagged gap raises the alert without losing that night's archive.
+      - name: Fail if the backup is incomplete
+        run: |
+          if [ -s "$WORK/incomplete.txt" ]; then
+            echo "::error::Backup uploaded but incomplete (table missing from dump or bucket copied short); see the step log above."
+            exit 1
+          fi
 
       - name: Remove working files
         if: always()

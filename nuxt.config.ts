@@ -37,7 +37,11 @@ export default defineNuxtConfig({
 
   // Runtime config — NUXT_* env vars are auto-mapped
   runtimeConfig: {
+    dashboardSnapshotV2: process.env.NUXT_DASHBOARD_SNAPSHOT_V2 === "true", // NUXT_DASHBOARD_SNAPSHOT_V2; server-only, off by default. Call dashboard_source_snapshot_v2 (keeps prior-year debt, D2) once its migration is applied; falls back to v1 if missing
+    buildingFinanceSummary: process.env.NUXT_BUILDING_FINANCE_SUMMARY === "true", // NUXT_BUILDING_FINANCE_SUMMARY; server-only, off by default. Adds `finance` to the building summary for billing.read
+    apiPerfSampleRate: process.env.NUXT_API_PERF_SAMPLE_RATE ?? "0", // NUXT_API_PERF_SAMPLE_RATE; 0..1 share of fast 2xx/4xx API requests logged as kind=sample (default 0 = off); server-only
     deploymentEnv: process.env.NUXT_DEPLOYMENT_ENV || process.env.VERCEL_ENV || "", // NUXT_DEPLOYMENT_ENV (fallback VERCEL_ENV); only "production" may issue invoices/send tenant content to any building
+    nonprodDbRef: process.env.NUXT_NONPROD_DB_REF || "", // NUXT_NONPROD_DB_REF; Supabase project ref (20 chars from the URL) that nonproduction writes may target
     nonprodWriteBuildingIds: process.env.NUXT_NONPROD_WRITE_BUILDING_IDS || "", // NUXT_NONPROD_WRITE_BUILDING_IDS; comma-separated QA building UUIDs writable outside production
     qaOutboundRecipientEmails: "", // NUXT_QA_OUTBOUND_RECIPIENT_EMAILS; exact QA test emails, no wildcard/domain grants
     qaOutboundTenantIds: "", // NUXT_QA_OUTBOUND_TENANT_IDS; exact fictional QA tenant UUIDs allowed Web Push
@@ -89,6 +93,10 @@ export default defineNuxtConfig({
     aiRetentionCleanupEnabled: process.env.NUXT_AI_RETENTION_CLEANUP_ENABLED !== "false", // NUXT_AI_RETENTION_CLEANUP_ENABLED
     aiRetentionCleanupBatchSize: process.env.NUXT_AI_RETENTION_CLEANUP_BATCH_SIZE ? parseInt(process.env.NUXT_AI_RETENTION_CLEANUP_BATCH_SIZE) : 500, // NUXT_AI_RETENTION_CLEANUP_BATCH_SIZE
     aiRetentionCleanupSecret: process.env.NUXT_AI_RETENTION_CLEANUP_SECRET || "", // NUXT_AI_RETENTION_CLEANUP_SECRET
+    aiReadPilot: process.env.NUXT_AI_READ_PILOT === "true", // NUXT_AI_READ_PILOT; deterministic read path + free-model LLM, off in every environment by default
+    aiModelEnabled: process.env.NODE_ENV !== "production", // NUXT_AI_MODEL_ENABLED; kill switch for provider calls in the read pilot, off in production unless set
+    aiGlobalMinuteLimit: process.env.NUXT_AI_GLOBAL_MINUTE_LIMIT ? parseInt(process.env.NUXT_AI_GLOBAL_MINUTE_LIMIT) : 15, // NUXT_AI_GLOBAL_MINUTE_LIMIT; provider calls per minute
+    aiUserDailyProviderLimit: process.env.NUXT_AI_USER_DAILY_PROVIDER_LIMIT ? parseInt(process.env.NUXT_AI_USER_DAILY_PROVIDER_LIMIT) : 10, // NUXT_AI_USER_DAILY_PROVIDER_LIMIT; provider calls per user per day
     aiTenantVisionEnabled: process.env.NUXT_AI_TENANT_VISION_ENABLED === "true", // NUXT_AI_TENANT_VISION_ENABLED; off until privacy, benchmark and security gates pass
     aiTenantAnthropicApiKey: process.env.NUXT_AI_TENANT_ANTHROPIC_API_KEY || "", // NUXT_AI_TENANT_ANTHROPIC_API_KEY
     aiTenantAnthropicWorkspaceId: process.env.NUXT_AI_TENANT_ANTHROPIC_WORKSPACE_ID || "", // NUXT_AI_TENANT_ANTHROPIC_WORKSPACE_ID; only for keys not scoped to a workspace
@@ -113,6 +121,11 @@ export default defineNuxtConfig({
       // Feature flag: one-click auto-issue ("Đã thu") on draft rows. Public so
       // the client can gate the row action; default off until staging-verified.
       billingAutoIssueEnabled: process.env.NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED === "true", // NUXT_PUBLIC_BILLING_AUTO_ISSUE_ENABLED
+      // Feature flag: Dashboard and Building Detail read occupancy from the Property facade. Default off.
+      propertySummaryV2: process.env.NUXT_PUBLIC_PROPERTY_SUMMARY_V2 === "true", // NUXT_PUBLIC_PROPERTY_SUMMARY_V2
+      // Feature flag: approved Dashboard and Building Detail layout (receivables first, rooms by floor). Default off;
+      // turn on after propertySummaryV2 and buildingFinanceSummary.
+      buildingIntelligenceUi: process.env.NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI === "true", // NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI
       invoiceEmailEnabled: process.env.NUXT_PUBLIC_INVOICE_EMAIL_ENABLED === "true", // NUXT_PUBLIC_INVOICE_EMAIL_ENABLED
       vapidPublicKey: process.env.NUXT_PUBLIC_VAPID_PUBLIC_KEY || "", // NUXT_PUBLIC_VAPID_PUBLIC_KEY; empty → device push shows "not configured", inbox still works
     },

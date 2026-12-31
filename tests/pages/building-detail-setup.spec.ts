@@ -38,6 +38,10 @@ describe('building detail setup and cleanup', () => {
     expect(page).not.toContain('label="Mô tả"')
   })
 
+  it('retries only the occupancy summary from the hero', () => {
+    expect(page).toContain('@retry="refreshSummary"')
+  })
+
   it('hero no longer repeats the building name', () => {
     expect(read('app/components/buildings/BuildingDetailHero.vue')).not.toContain('{{ building.name }}')
   })

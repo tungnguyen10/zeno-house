@@ -34,6 +34,7 @@ describe('AI tool policy', () => {
   it('keeps the registry limited to explicit planning tools', () => {
     expect(AI_TOOL_POLICIES.filter(policy => policy.mode === 'plan').map(policy => policy.name))
       .toEqual([
+        'calculate_billing_draft',
         'plan_open_billing_period', 'preview_meter_import', 'plan_meter_reading_update',
         'plan_utility_usage_override', 'plan_invoice_issue', 'plan_record_invoice_payments', 'plan_void_invoice',
         'plan_reissue_invoice', 'plan_paid_invoice_adjustment',

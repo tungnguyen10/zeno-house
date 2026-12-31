@@ -110,8 +110,14 @@ export function tenantsListPath(filters: { buildingId?: string | null } = {}): s
   return withQuery('/dashboard/tenants', { building_id: filters.buildingId })
 }
 
-export function invoicesListPath(filters: RouteContext & { status?: readonly string[] } = {}): string {
-  return withQuery('/dashboard/invoices', { ...contextQuery({ ...filters, dataScope: null }), status: filters.status })
+/** `allYears` writes `period_year=all` (every year, as the overdue drill-down opens it) and drops the period. */
+export function invoicesListPath(filters: RouteContext & { status?: readonly string[], allYears?: boolean } = {}): string {
+  const context = filters.allYears ? { ...filters, periodYear: null, periodMonth: null } : filters
+  return withQuery('/dashboard/invoices', {
+    ...contextQuery({ ...context, dataScope: null }),
+    ...(filters.allYears ? { period_year: 'all' } : {}),
+    status: filters.status,
+  })
 }
 
 export function billingPeriodsPath(filters: { buildingId?: string | null, periodYear?: number | null, status?: string | null } = {}): string {

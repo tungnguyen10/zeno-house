@@ -10,7 +10,7 @@ vi.mock('../../../server/repositories/tenants', () => ({ TenantRepository: repo 
 vi.mock('../../../server/utils/scope', () => ({ getVisibleBuildingIds: vi.fn(async () => ['a']), getAssignedBuildingIds: vi.fn(async () => ['a']), canDeleteMasterData: vi.fn(async () => true) }))
 vi.mock('../../../server/utils/db', () => ({ db: storage }))
 const matchIds = vi.hoisted(() => vi.fn(async () => null as string[] | null))
-vi.mock('../../../server/services/search/list-match', () => ({ listMatchIds: matchIds }))
+vi.mock('../../../server/utils/list-match', () => ({ listMatchIds: matchIds }))
 vi.mock('../../../server/services/audit', () => ({ AuditService: audit }))
 const event = { context: {} } as never
 const actor = { id: 'owner', app_metadata: { role: 'owner' } } as never

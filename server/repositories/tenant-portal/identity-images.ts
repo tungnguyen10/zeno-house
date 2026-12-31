@@ -1,9 +1,9 @@
 import type { H3Event } from 'h3'
 import type { TenantIdentityImageSide } from '~/utils/validators/tenant-portal'
 import { db } from '../../utils/db'
+import { SIGNED_URL_TTL } from '../../utils/signed-url-policy'
 
 const IDENTITY_BUCKET = 'tenant-id-images'
-const SIGNED_URL_TTL_SECONDS = 5 * 60
 const PATHS_SELECT = 'id_card_front_path, id_card_back_path'
 
 export interface TenantIdentityImagePaths {
@@ -74,7 +74,7 @@ export const TenantIdentityImageRepository = {
   },
 
   async createSignedUrl(event: H3Event, path: string): Promise<string> {
-    const { data, error } = await storage(event).createSignedUrl(path, SIGNED_URL_TTL_SECONDS)
+    const { data, error } = await storage(event).createSignedUrl(path, SIGNED_URL_TTL.identityImage)
     if (error) throwDbError(error, 'tenantPortal.identityImages.createSignedUrl')
     return data.signedUrl
   },

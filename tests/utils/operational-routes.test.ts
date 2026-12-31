@@ -54,4 +54,22 @@ describe('operational route helpers', () => {
     }
     expect(pendingOperationPath(item)).toBe('/dashboard/billing/b1/2026-12')
   })
+
+  it('overdue items open the all-years overdue invoice list of the building id', () => {
+    const item = {
+      type: 'overdue_invoices' as const,
+      building: { id: 'b1', slug: 'toa-a', name: 'Toa A' },
+      period: '2026-10',
+    }
+    expect(pendingOperationPath(item)).toBe('/dashboard/invoices?building_id=b1&status=overdue&period_year=all')
+  })
+
+  it('other operation types keep the billing workspace link', () => {
+    const item = {
+      type: 'missing_readings' as const,
+      building: { id: 'b1', slug: 'toa-a', name: 'Toa A' },
+      period: '2026-06',
+    }
+    expect(pendingOperationPath(item)).toBe('/dashboard/billing/toa-a/2026-06')
+  })
 })

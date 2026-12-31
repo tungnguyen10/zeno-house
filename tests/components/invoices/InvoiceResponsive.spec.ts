@@ -200,6 +200,14 @@ describe('InvoiceListTable responsive layout', () => {
     expect(mobile.text()).toContain('hạn')
   })
 
+  it('empty state suggests changing the month only outside all-years mode', () => {
+    const normal = mount(InvoiceListTable, { props: { rows: [] }, global: { stubs } })
+    expect(normal.text()).toContain('Đổi tháng')
+    const allYears = mount(InvoiceListTable, { props: { rows: [], allYears: true }, global: { stubs } })
+    expect(allYears.text()).toContain('Đổi tòa nhà hoặc mở rộng trạng thái')
+    expect(allYears.text()).not.toContain('Đổi tháng')
+  })
+
   it('emits open from the mobile invoice card', async () => {
     const row = invoice()
     const wrapper = mount(InvoiceListTable, {

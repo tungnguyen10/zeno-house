@@ -1,3 +1,4 @@
+import type { PendingOperation } from '~/types/dashboard'
 import { slugifyName } from '~/utils/format/slug'
 
 export interface BuildingRouteSubject {
@@ -88,11 +89,16 @@ export function billingWorkspaceInvoicePath(
 }
 
 export interface PendingOperationLike {
+  type?: PendingOperation['type']
   building: BuildingRouteSubject
   period: string
 }
 
 export function pendingOperationPath(item: PendingOperationLike): string {
+  if (item.type === 'overdue_invoices') {
+    // Overdue debt can span several periods and years: open every year of the building, not one period.
+    return `/dashboard/invoices?building_id=${encodeURIComponent(item.building.id)}&status=overdue&period_year=all`
+  }
   const [yearStr, monthStr] = item.period.split('-')
   const year = Number(yearStr)
   const month = Number(monthStr)

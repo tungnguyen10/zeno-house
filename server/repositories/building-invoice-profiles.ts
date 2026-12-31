@@ -4,9 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '~/types/database.types'
 import type { BuildingInvoiceProfileRow } from '~/utils/mappers/building-invoice-profile'
 import { db as serverSupabaseClient } from '../utils/db'
+import { SIGNED_URL_TTL } from '../utils/signed-url-policy'
 
 const ASSET_BUCKET = 'building-invoice-assets'
-const SIGNED_URL_TTL_SECONDS = 60 * 10
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -283,7 +283,7 @@ export const BuildingInvoiceProfileRepository = {
   async signAsset(event: H3Event, path: string): Promise<string | null> {
     const { data, error } = await client(event).storage
       .from(ASSET_BUCKET)
-      .createSignedUrl(path, SIGNED_URL_TTL_SECONDS)
+      .createSignedUrl(path, SIGNED_URL_TTL.invoiceAsset)
     if (error?.message === 'Object not found') return null
     if (error) throwDbError(error, 'buildingInvoiceProfile.signAsset')
     return data.signedUrl

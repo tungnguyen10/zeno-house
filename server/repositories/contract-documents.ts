@@ -1,10 +1,10 @@
 import type { H3Event } from 'h3'
 import { db } from '../utils/db'
+import { SIGNED_URL_TTL } from '../utils/signed-url-policy'
 import type { ContractDocumentRow } from '~/utils/mappers/contract-documents'
 
 const BUCKET = 'contract-documents'
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-const SIGNED_URL_TTL_SECONDS = 60
 
 const client = (event: H3Event) => db(event)
 
@@ -117,8 +117,8 @@ export const ContractDocumentRepository = {
   },
 
   async signedUrl(event: H3Event, path: string): Promise<{ url: string; expiresIn: number }> {
-    const { data, error } = await client(event).storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SECONDS)
+    const { data, error } = await client(event).storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL.contractDocument)
     if (error) throwDbError(error, 'contractDocuments.signedUrl')
-    return { url: data.signedUrl, expiresIn: SIGNED_URL_TTL_SECONDS }
+    return { url: data.signedUrl, expiresIn: SIGNED_URL_TTL.contractDocument }
   },
 }

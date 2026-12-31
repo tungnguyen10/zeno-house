@@ -5,6 +5,8 @@ import { useRouteListQuerySync, readQueryEnumArray, readQueryString } from '~/co
 import { getApiErrorCode, getApiErrorMessage } from '~/utils/api-error'
 import { LIST_PAGE_SIZE } from '~/utils/constants/pagination'
 
+/** URL token for "every year"; the API simply omits the period filters. */
+const ALL_YEARS = 'all'
 const LIST_STATUSES: InvoiceStatus[] = ['issued', 'partial', 'paid', 'overdue', 'void']
 const DEFAULT_STATUSES: InvoiceStatus[] = ['issued', 'partial', 'paid', 'overdue']
 
@@ -36,9 +38,12 @@ export function useInvoiceList() {
   const today = currentDateInHoChiMinh()
 
   const buildingId = ref(readQueryString(route.query.building_id))
+  const allYears = ref(route.query.period_year === ALL_YEARS)
   const periodYear = ref(readNumber(route.query.period_year) ?? today.year)
-  const periodMonth = ref<number | undefined>(readNumber(route.query.period_month) ?? today.month)
-  const allMonths = ref(route.query.period_month === undefined ? false : periodMonth.value === undefined)
+  const periodMonth = ref<number | undefined>(
+    allYears.value ? today.month : readNumber(route.query.period_month) ?? today.month,
+  )
+  const allMonths = ref(allYears.value || route.query.period_month === undefined ? false : periodMonth.value === undefined)
   const initStatus = readQueryEnumArray(route.query.status, LIST_STATUSES)
   const status = ref<InvoiceStatus[]>(initStatus.length > 0 ? initStatus : [...DEFAULT_STATUSES])
   const tenantSearchInput = ref(readQueryString(route.query.tenant_search))
@@ -48,8 +53,8 @@ export function useInvoiceList() {
 
   const apiQuery = computed(() => ({
     building_id: buildingId.value || undefined,
-    period_year: periodYear.value,
-    period_month: allMonths.value ? undefined : periodMonth.value,
+    period_year: allYears.value ? undefined : periodYear.value,
+    period_month: allYears.value || allMonths.value ? undefined : periodMonth.value,
     status: status.value.length > 0 ? status.value : undefined,
     tenant_search: tenantSearch.value || undefined,
     page: page.value,
@@ -58,13 +63,14 @@ export function useInvoiceList() {
 
   const { replaceRoute } = useRouteListQuerySync({
     page,
-    resetPageOn: [buildingId, periodYear, periodMonth, allMonths, status, tenantSearchInput],
+    resetPageOn: [buildingId, allYears, periodYear, periodMonth, allMonths, status, tenantSearchInput],
     syncOn: [page],
     parseRoute(query) {
       buildingId.value = readQueryString(query.building_id)
+      allYears.value = query.period_year === ALL_YEARS
       periodYear.value = readNumber(query.period_year) ?? today.year
-      periodMonth.value = readNumber(query.period_month)
-      allMonths.value = query.period_month === undefined ? false : periodMonth.value === undefined
+      periodMonth.value = allYears.value ? undefined : readNumber(query.period_month)
+      allMonths.value = allYears.value || query.period_month === undefined ? false : periodMonth.value === undefined
       if (!allMonths.value && periodMonth.value === undefined) periodMonth.value = today.month
       const parsedStatus = readQueryEnumArray(query.status, LIST_STATUSES)
       status.value = parsedStatus.length > 0 ? parsedStatus : [...DEFAULT_STATUSES]
@@ -74,10 +80,12 @@ export function useInvoiceList() {
     buildQuery() {
       const next: Record<string, string | string[] | undefined> = {}
       next.building_id = buildingId.value || undefined
-      next.period_year = periodYear.value && (periodYear.value !== today.year || allMonths.value)
-        ? String(periodYear.value)
-        : undefined
-      next.period_month = !allMonths.value && periodMonth.value && (
+      next.period_year = allYears.value
+        ? ALL_YEARS
+        : periodYear.value && (periodYear.value !== today.year || allMonths.value)
+          ? String(periodYear.value)
+          : undefined
+      next.period_month = !allYears.value && !allMonths.value && periodMonth.value && (
         periodYear.value !== today.year || periodMonth.value !== today.month
       )
         ? String(periodMonth.value)
@@ -120,6 +128,7 @@ export function useInvoiceList() {
 
   const hasActiveFilters = computed(() =>
     Boolean(buildingId.value)
+    || allYears.value
     || periodYear.value !== today.year
     || periodMonth.value !== today.month
     || allMonths.value
@@ -129,6 +138,7 @@ export function useInvoiceList() {
 
   function resetFilters() {
     buildingId.value = ''
+    allYears.value = false
     periodYear.value = today.year
     periodMonth.value = today.month
     allMonths.value = false
@@ -140,6 +150,7 @@ export function useInvoiceList() {
 
   return {
     buildingId,
+    allYears,
     periodYear,
     periodMonth,
     allMonths,

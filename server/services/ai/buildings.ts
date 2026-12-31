@@ -1,23 +1,20 @@
 import type { H3Event } from 'h3'
 import type { AiBuildingResolution, AiBuildingSummary } from '~/types/ai'
 import type { AuthUser } from '~/types/auth'
-import { AiBuildingRepository } from '../../repositories/ai/buildings'
-import { can } from '../../utils/permissions'
-import { getVisibleBuildingIds } from '../../utils/scope'
+import { listBuildingRefMatches, resolveBuildingRef } from '../../domains/property'
+
+/** Planners keep the browse scope (`visible`, QA included) they always had (MM-G06). */
+const PLANNER_SCOPE = 'visible' as const
+/** Planners only need "exactly one building" or a short clarification list. */
+const PLANNER_LIST_SIZE = 50
 
 export const AiBuildingService = {
   async list(event: H3Event, user: AuthUser): Promise<AiBuildingSummary[]> {
-    if (!can(user, 'buildings.read')) throwForbidden('Không có quyền xem danh sách tòa nhà')
-    const buildingIds = await getVisibleBuildingIds(event, user)
-    return AiBuildingRepository.listScoped(event, buildingIds)
+    const page = await listBuildingRefMatches(event, user, { scope: PLANNER_SCOPE, page: 1, pageSize: PLANNER_LIST_SIZE })
+    return page.items
   },
 
-  async resolve(event: H3Event, user: AuthUser, reference: string): Promise<AiBuildingResolution> {
-    if (!can(user, 'buildings.read')) throwForbidden('Không có quyền xem tòa nhà')
-    const buildingIds = await getVisibleBuildingIds(event, user)
-    const matches = await AiBuildingRepository.resolveScoped(event, reference, buildingIds)
-    if (matches.length === 0) return { status: 'not_found' }
-    if (matches.length > 1) return { status: 'ambiguous', candidates: matches }
-    return { status: 'resolved', building: matches[0]! }
+  resolve(event: H3Event, user: AuthUser, reference: string): Promise<AiBuildingResolution> {
+    return resolveBuildingRef(event, user, { reference, scope: PLANNER_SCOPE })
   },
 }

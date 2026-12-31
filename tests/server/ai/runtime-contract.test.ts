@@ -31,7 +31,7 @@ describe('AI runtime safety contracts', () => {
 
   it('never sends a client-generated idempotency key from the chat composable', () => {
     const source = read('app/composables/useAiChat.ts')
-    expect(source).toContain('JSON.stringify({ id: conversationId.value ?? undefined, message: content })')
+    expect(source).toContain('JSON.stringify({ id: conversationId.value ?? undefined, message: content, context: aiContextFromRoute(route) })')
     expect(source).not.toContain('idempotency_key')
   })
 })

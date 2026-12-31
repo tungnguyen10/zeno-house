@@ -39,7 +39,7 @@ vi.mock('../../server/repositories/assignments', () => ({
 }))
 vi.mock('../../server/repositories/bulk-actions', () => ({ BulkActionRepository: bulkRepoMocks }))
 const matchMock = vi.hoisted(() => vi.fn(async () => null as string[] | null))
-vi.mock('../../server/services/search/list-match', () => ({ listMatchIds: matchMock }))
+vi.mock('../../server/utils/list-match', () => ({ listMatchIds: matchMock }))
 
 const requireAuthMock = vi.hoisted(() => vi.fn())
 

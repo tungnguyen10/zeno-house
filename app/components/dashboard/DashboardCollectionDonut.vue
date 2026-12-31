@@ -118,7 +118,7 @@ const chartOptions = computed<ChartOptions<'doughnut'>>(() => ({
   <div class="flex h-full flex-col">
     <header class="mb-4">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 class="text-sm font-semibold text-ui-primary">Tỷ lệ thu tháng này</h2>
+        <h2 class="text-sm font-semibold text-ui-primary">Tỷ lệ thu hóa đơn tháng này</h2>
         <span v-if="periodLabel" class="whitespace-nowrap text-xs text-ui-muted tabular-nums">{{ periodLabel }}</span>
       </div>
       <p v-if="deltaLabel" data-collection-delta class="mt-0.5 text-xs tabular-nums" :class="deltaTextClass">

@@ -48,7 +48,8 @@ function previewConfig(allowlisted = '') {
   vi.stubGlobal('useRuntimeConfig', () => ({
     deploymentEnv: 'preview',
     nonprodWriteBuildingIds: allowlisted,
-    public: { invoiceEmailEnabled: true },
+    nonprodDbRef: 'abcdefghij0123456789',
+    public: { invoiceEmailEnabled: true, supabase: { url: 'https://abcdefghij0123456789.supabase.co' } },
   }))
 }
 

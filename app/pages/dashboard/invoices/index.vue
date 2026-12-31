@@ -25,6 +25,7 @@ onBeforeUnmount(() => {
 
 const {
   buildingId,
+  allYears,
   periodYear,
   periodMonth,
   allMonths,
@@ -136,6 +137,7 @@ async function sendSelectedInvoices() {
         v-model:period-year="periodYear"
         v-model:period-month="periodMonth"
         v-model:all-months="allMonths"
+        v-model:all-years="allYears"
         v-model:statuses="status"
         v-model:tenant-search="tenantSearchInput"
         :buildings="buildings"
@@ -182,6 +184,7 @@ async function sendSelectedInvoices() {
 
         <InvoiceListTable
           :rows="invoices"
+          :all-years="allYears"
           :loading="isLoading && invoices.length === 0"
           :selected-ids="selectedIds"
           @open="openInvoice"

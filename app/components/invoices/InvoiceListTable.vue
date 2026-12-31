@@ -3,10 +3,11 @@ import type { UiTableColumn } from '~/components/ui/UiTable.vue'
 import type { InvoiceListItem } from '~/utils/validators/invoices'
 import { formatCurrency } from '~/utils/format/currency'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   rows: InvoiceListItem[]
   loading?: boolean
   selectedIds?: Set<string>
+  allYears?: boolean
 }>(), {
   selectedIds: () => new Set<string>(),
 })
@@ -27,6 +28,11 @@ const columns: UiTableColumn<InvoiceListItem>[] = [
   { key: 'due_date', label: 'Hạn', width: 'w-28', hideOnMobile: true },
   { key: 'status', label: 'Trạng thái', width: 'w-32' },
 ]
+
+// In all-years mode the month filter is locked, so do not suggest changing it.
+const emptyDescription = computed(() => props.allYears
+  ? 'Đổi tòa nhà hoặc mở rộng trạng thái'
+  : 'Đổi tháng, tòa nhà hoặc mở rộng trạng thái')
 
 function periodLabel(row: InvoiceListItem): string {
   return `${String(row.period_month).padStart(2, '0')}/${row.period_year}`
@@ -50,7 +56,7 @@ function dueLabel(row: InvoiceListItem): string {
       <UiEmptyState
         v-else-if="rows.length === 0"
         title="Không có hoá đơn"
-        description="Đổi tháng / building / mở rộng status"
+        :description="emptyDescription"
       />
       <div v-else class="divide-y divide-ui-border overflow-hidden rounded-xl border border-ui-border bg-ui-surface">
       <div
@@ -112,7 +118,7 @@ function dueLabel(row: InvoiceListItem): string {
       :loading="loading"
       :loading-rows="10"
       empty-title="Không có hoá đơn"
-      empty-description="Đổi tháng / building / mở rộng status"
+      empty-:description="emptyDescription"
       row-clickable
       @row-click="emit('open', $event)"
     >
