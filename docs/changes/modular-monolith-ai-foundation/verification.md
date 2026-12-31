@@ -159,7 +159,7 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | MM-G16 manifest backup | PASS (test); PENDING (chạy thật) | Task 12: thêm bucket `expense-receipts`, phát hiện thiếu bảng và chép thiếu file; đỏ trước sửa: 9 test fail + 2 file lỗi import. Task 13: digest nội dung, `changedKeys`, verdict PASS/FAIL/CHANGED; đỏ trước sửa: 16 test. Chưa chạy `workflow_dispatch` backup và drill trên cloud. |
 | MM-G04 ghi từ môi trường thử | PASS (guard, registry); BLOCKED (DB riêng) | Task 14: từ chối ghi thử khi không rõ DB đích (`NUXT_NONPROD_DB_REF`); đỏ trước sửa: 4 test guard (tái hiện bằng cách hoàn nguyên guard). Task 15: registry cho 180 route ghi; 110 route `residual-real-write` vẫn không có guard ngoài production (baseline chấp nhận, removeBy DEC-08). Tách DB phát triển riêng: BLOCKED (DEC-08). |
 | MM-G11 dữ liệu riêng phía client | PASS (test); PENDING (thiết bị thật) | Task 16: logout xóa Nuxt data, nháp form, mã hội thoại AI; đổi người dùng trên cùng thiết bị hoặc tab xóa dữ liệu; đỏ trước sửa: 3 file test. Thiết bị thật, back/forward, hai tab, service worker cũ: PENDING (P07-2). |
-| MM-G03 R-019 | PASS (ma trận actor, file migration); PENDING (áp cloud) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Chưa áp; fixture đạt trên DB production trong transaction rollback 31/12/2026 (xem [R-019 chạy thử](#r-019-chạy-thử-31122026)); chưa rút thời hạn token. R-019 chưa đóng. |
+| MM-G03 R-019 | PASS (ma trận actor, migration đã áp); PENDING (thời hạn token) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Đã áp 31/12/2026 (xem [R-019 đã áp](#r-019-đã-áp-31122026)); chưa rút thời hạn token. R-019 chưa đóng. |
 | MM-G18 file và signed URL | PASS (test); BLOCKED (khôi phục Storage đầu cuối) | Task 18: một nguồn `SIGNED_URL_TTL`; test quét 7 file đỏ trước sửa; ma trận quyền tải file 7 test, không có lỗi. Khôi phục Storage đầu cuối cần DB riêng: BLOCKED (DEC-08). |
 | MM-G24 cache nhiều instance | PASS (đặc tả); PENDING (sửa cache, PR 05/07) | Task 19: 4 test đặc tả giới hạn trễ, không có lỗi P0 (thu hồi gán tòa có hiệu lực ngay). Cache vẫn trong bộ nhớ từng instance; sửa bằng tín hiệu chia sẻ thuộc PR 05/07. |
 
@@ -193,7 +193,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
 | V2 unit test | PASS | scripts backup, write-policy, signed-url, private-client-state |
 | V3 service/integration | PASS | actor matrix, file access matrix, multi-instance cache |
-| V4 cloud | Một phần | 31/12/2026: đã chụp grant và chạy thử R-019 (rollback); migration chưa áp |
+| V4 cloud | Một phần | 31/12/2026: đã chụp grant, chạy thử và áp R-019; chưa rút thời hạn token |
 | V5 trình duyệt | PENDING | A→B trên trình duyệt thật (P07-2) |
 | V6 phân quyền/phạm vi | PASS | Ma trận actor và ma trận file có test |
 | V7 thiết bị thật | PENDING | P07-2: thiết bị thật, back/forward, hai tab, service worker cũ |
@@ -203,7 +203,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 - `NUXT_NONPROD_DB_REF` là điều kiện bắt buộc cho dev và E2E: thiếu biến này guard từ chối ghi của route `qa-guard` ngoài production (`[NONPROD_DB_UNKNOWN]`). Hiện local và E2E đang trỏ vào DB production (DB riêng: BLOCKED, DEC-08), nên giá trị đúng hôm nay là project ref của production. Guard chỉ xác nhận DB đích, không ngăn ghi vào production, và 110 route `residual-real-write` không qua guard này.
 - Khi áp migration thủ công cho PR 05/07, BỎ QUA `20261220150000_r019_revoke_client_grants.sql` cho đến khi W5b-4 được duyệt.
-- Migration R-019 (`20261220150000_r019_revoke_client_grants.sql`) chỉ là file, CHƯA ÁP. Áp, chạy fixture và chụp snapshot đang PENDING chủ dự án theo V2 W5b-4, gồm quyết định về dòng revoke EXECUTE toàn cục khỏi PUBLIC đang để dạng comment.
+- Migration R-019 (`20261220150000_r019_revoke_client_grants.sql`) đã áp 31/12/2026. Dòng revoke EXECUTE toàn cục khỏi PUBLIC vẫn để dạng comment, không áp.
 - Manifest backup v2 và digest: chạy backup và drill thật là PENDING sau merge.
 
 ### Checklist cho chủ dự án
@@ -211,7 +211,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - [ ] Sau merge: GitHub Actions, workflow backup, `Run workflow` (`workflow_dispatch`), rồi chạy drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`.
 - [ ] Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production.
 - [ ] Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng.
-- [ ] Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
+- [x] (31/12/2026) Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
 - [ ] Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
 - [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại.
 - [ ] Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05).
@@ -633,7 +633,7 @@ Chủ dự án duyệt đặt cờ và merge PR #72 dù chưa đo tải (DEC-08)
 
 ## R-019 chạy thử (31/12/2026)
 
-Trên DB production trong transaction rollback, chủ dự án duyệt. **Migration chưa áp.**
+Trên DB production trong transaction rollback, chủ dự án duyệt. Migration được áp sau đó, xem [mục dưới](#r-019-đã-áp-31122026).
 
 - Lần đầu lộ lỗi mà fixture cũ không bắt được: `grant execute on all functions ... to service_role` mở lại 5 hàm các migration trước
   đã khóa (`clone_building_for_qa`, `tenant_push_dispatch_tick`, `guard_phase01_room_status`, `lock_phase01_contract_rooms`,
@@ -646,4 +646,15 @@ Trên DB production trong transaction rollback, chủ dự án duyệt. **Migrat
   đều thuộc extension `unaccent` (owner `supabase_admin`, migration không đổi được).
 - Không có role nào khác được cấp riêng quyền gọi hàm cho Auth hay Storage; không có bảng nào trong `supabase_realtime`.
 - 1.220 dòng grant giống hệt trước và sau khi chạy.
-- PENDING: chụp lại grant ngay trước khi áp và lưu ngoài repo, áp thật, rút thời hạn token.
+
+## R-019 đã áp (31/12/2026)
+
+Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việt Nam), ghi lịch sử bằng `migration repair`, không dùng `db push`.
+
+- Trước khi áp: chụp 1.220 dòng grant, lưu ngoài repo cùng file quay lui 442 lệnh. Chạy thử migration rồi file quay lui trong một
+  transaction rollback: khôi phục đủ, không thiếu không thừa.
+- Sau khi áp: còn 778 dòng; chỉ `authenticated` (225), `anon` (207) và PUBLIC (10) mất quyền, `service_role` không mất dòng nào,
+  không có quyền mới. `anon` và `authenticated` không còn quyền trên bảng nào; hàm chỉ còn 4 hàm extension `unaccent`.
+- Production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất, Dashboard, tòa nhà, phòng, khách thuê, hợp đồng,
+  hóa đơn, vận hành tháng đều tải được. Log không có `42501`; 4 lượt cron sau khi áp đều thành công.
+- PENDING: rút thời hạn token (C-02-5), thu hồi phiên khi xóa người dùng, kiểm cổng khách thuê trên production.
