@@ -146,7 +146,9 @@ Status: file only, not applied (W5b-4 awaits the owner's approval). Revoking gra
 Before applying:
 
 1. Run `supabase/verification/r019_client_grants_snapshot.sql` (read-only) and store its full output outside the repository, for example as `r019-grants-before.csv`. Do not commit it.
-2. Run `supabase/tests/r019-client-grants.sql` with the migration body in a rolled-back transaction on a suitable database. Then run its negative control (the same file without the body): the first and only error must be `CHECK 2 FAILED`. CHECK 2 runs first, and CHECK 1 and CHECK 3 collect their failures and raise once at the end, so an earlier check cannot hide CHECK 2.
+2. Run `supabase/tests/r019-client-grants.sql` with the migration body in a rolled-back transaction on a suitable database. Then run its negative control (the same file without the body): the first and only error must be `CHECK 2 FAILED`. CHECK 2 runs first, and CHECK 1 and CHECK 3 collect their failures and raise once at the end, so an earlier check cannot hide CHECK 2. CHECK 5 fails if the migration adds or removes any function `service_role` can execute.
+
+Dry run (2026-12-31, production, `BEGIN … ROLLBACK`, owner approved): CHECK 1–5 passed, the controls failed as expected, and the 1,220 snapshot rows were identical before and after. Capture the snapshot again right before applying.
 
 What the rollback restores: the captured `anon`, `authenticated` and `PUBLIC` rows that the migration changed, that is:
 
@@ -157,7 +159,7 @@ each with `with grant option` when `is_grantable` was true. It does not touch an
 
 Review manually, do not generate: global default-ACL rows (`object = '(all schemas)'`), default ACLs of other roles (for example `supabase_admin`, which `postgres` cannot change), default ACLs on types or schemas, and grants on objects owned by another role (for example extension functions). The migration did not change these; they are listed by the second query below only so they can be compared with the "after" snapshot.
 
-Kept on purpose: the migration's extra `EXECUTE` grants to `service_role` on every public function stay in place after rollback. They are harmless (`service_role` already bypasses RLS and owns full table rights) and SECURITY INVOKER chains such as `search_match_ids` → `search_fold` need them.
+Kept on purpose: the explicit `EXECUTE` grants to `service_role` stay in place after rollback. They cover only functions `service_role` could already execute (some only through `PUBLIC`), and SECURITY INVOKER chains such as `search_match_ids` → `search_fold` need them.
 
 Load the stored snapshot into a temporary table and generate the statements; review the generated text before running it:
 

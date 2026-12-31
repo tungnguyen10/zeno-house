@@ -5,7 +5,8 @@
 -- `service_role` (standard on Supabase) for `set local role`.
 --
 -- Order: CHECK 2 runs first and raises on its own. CHECK 1 and CHECK 3 then collect every failure into one
--- list and raise once, after both have run, so a single run reports all remaining client grants.
+-- list and raise once, after both have run, so a single run reports all remaining client grants. CHECK 5
+-- compares the functions service_role can execute with the set captured before the migration body.
 --
 -- Negative control: run this file WITHOUT the migration body. The first and only error must be
 -- `CHECK 2 FAILED` (Supabase's default grants let `authenticated` select public.buildings; RLS then only
@@ -14,6 +15,13 @@
 begin;
 set local statement_timeout = '30s';
 set local lock_timeout = '5s';
+
+-- Input for CHECK 5; keep it above the migration body.
+select set_config('r019.service_functions_before', (
+  select coalesce(string_agg(p.oid::regprocedure::text, ', ' order by p.oid::regprocedure::text), '')
+  from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and has_function_privilege('service_role', p.oid, 'execute')
+), true);
 
 -- >>> migration body goes here (omit for the negative control) <<<
 
@@ -121,5 +129,23 @@ begin
   raise notice 'CHECK 4 ok';
 end $$;
 reset role;
+
+-- CHECK 5: the migration neither removes nor adds EXECUTE for service_role.
+do $$
+declare
+  before_set text := current_setting('r019.service_functions_before');
+  after_set text;
+begin
+  select coalesce(string_agg(p.oid::regprocedure::text, ', ' order by p.oid::regprocedure::text), '')
+    into after_set
+  from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and has_function_privilege('service_role', p.oid, 'execute');
+  if after_set is distinct from before_set then
+    raise exception 'CHECK 5 FAILED: service_role functions changed. Gained: %. Lost: %.',
+      (select string_agg(f, ', ') from (select unnest(string_to_array(after_set, ', ')) except select unnest(string_to_array(before_set, ', '))) g(f)),
+      (select string_agg(f, ', ') from (select unnest(string_to_array(before_set, ', ')) except select unnest(string_to_array(after_set, ', '))) l(f));
+  end if;
+  raise notice 'CHECK 5 ok';
+end $$;
 
 rollback;
