@@ -698,8 +698,10 @@ Chủ dự án duyệt. App production v1.1.5, chỉ tòa QA, tài khoản E2E a
 - Đã xóa khách, người ở và tài khoản giả; audit log còn các dòng tương ứng.
 - Chưa kiểm: tải ảnh giấy tờ và tệp, gửi yêu cầu hỗ trợ, thông báo đẩy.
 - Log API từ 30/12 13:28 tới 31/12 13:26 (không có log cũ hơn): không thấy công cụ ngoài đọc bảng trực tiếp; `rclone` đọc Storage là job backup của repo.
-- Ghi nhận: RPC `billing_audit_search_page` luôn lỗi vì `service_role` không đọc được `auth.users` (có từ trước R-019). App tự dùng truy vấn
-  dự phòng nên màn hình vẫn chạy.
+- Lỗi có sẵn, từ trước R-019: RPC `billing_audit_search_page` luôn bị từ chối vì `service_role` không đọc được `auth.users`. App dùng truy vấn
+  dự phòng: danh sách vẫn tải, nhưng tìm theo tên khách, mã hóa đơn, số phòng hay người thao tác không ra kết quả, trái với yêu cầu
+  "Full-text search" của `billing-api`. Bản sửa: migration `20261231150000_billing_audit_search_page_definer.sql`, fixture
+  `supabase/tests/billing-audit-search-page.sql`. PENDING: chưa chạy fixture trên cloud, chưa áp.
 
 ## Thời hạn token 900 giây (31/12/2026)
 

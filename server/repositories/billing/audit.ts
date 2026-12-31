@@ -8,9 +8,9 @@ import { mapBillingAuditEvent } from '~/utils/mappers/billing'
 
 function isBillingAuditSearchRpcUnavailable(_error: PostgrestError): boolean {
   // Always fall back to the inline query when the RPC call fails for any reason.
-  // The function is a pure SELECT equivalent to the fallback; the inline path handles
-  // any environment where the RPC is absent, has a mismatched signature, has wrong
-  // grants, or raises a runtime error.
+  // This keeps the drawer readable where the RPC is absent, has a mismatched signature or
+  // wrong grants. The fallback is weaker: it cannot match a tenant name, invoice code, room
+  // number or actor, so the warning it logs is a defect to fix, not normal operation.
   return true
 }
 
