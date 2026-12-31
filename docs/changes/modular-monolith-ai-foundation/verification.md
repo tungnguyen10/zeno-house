@@ -670,4 +670,8 @@ Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việ
 - Chi phí: thêm một lần đọc Supabase Auth cho mỗi request ghi khi trước đó đã có kết quả nhớ.
 - Còn lại: instance khác vẫn cho **đọc** tối đa 15 giây; token cũ còn dùng được trực tiếp với Storage theo policy của chính người dùng
   (ảnh đại diện của họ) tới khi hết hạn. Cần rút thời hạn token (C-02-5).
-- PENDING: thử trực tiếp bằng một tài khoản test bị xóa khi đang đăng nhập.
+- Thử trực tiếp (31/12/2026, app local với DB production, chủ dự án duyệt): tạo quản lý giả chỉ gán tòa QA, đăng nhập, đọc và ghi được,
+  rồi admin xóa (xóa hẳn). Trong vòng 3 giây, phiên cũ nhận 404 cho cả đọc và ghi; Supabase Auth trả 403 cho token cũ và 400 khi làm mới phiên.
+  Đọc thẳng `/rest/v1/buildings` bằng token quản lý bị từ chối `42501` cả trước và sau khi xóa (R-019). Không còn tài khoản hay dòng gán tòa nào sót.
+- Chưa thử trực tiếp: soft delete và nhiều instance (có unit test).
+- Ghi nhận: tab đang mở của người bị xóa vẫn ở `/dashboard`, không tự về trang đăng nhập; API không trả dữ liệu.
