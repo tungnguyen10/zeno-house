@@ -13,7 +13,7 @@ generated:
 # tenant-account-security Specification
 
 ## Purpose
-Define orphan tenant Auth/link drift detection and reconciliation, historical actor reference deletion safety, building-scoped direct database access, and revoked-session rejection for tenant accounts.
+Define orphan tenant Auth/link drift detection and reconciliation, historical actor reference deletion safety, denial of direct database access for browser roles, and revoked-session rejection for tenant accounts.
 
 ## Requirements
 
@@ -39,19 +39,19 @@ Historical actor foreign keys SHALL use nullable `ON DELETE SET NULL` semantics 
 - **WHEN** an Auth identity referenced by historical audit rows is deleted
 - **THEN** the history remains and its actor foreign key becomes null
 
-### Requirement: Manager direct database access is building-scoped
-RLS policies for tenants, contracts, contract occupants, and invoices SHALL require a manager assignment to the row's building. Browser roles SHALL receive only the table privileges required by tenant self-access and the supported direct-read safety model.
+### Requirement: Browser roles have no direct business table access
+The `anon` and `authenticated` roles SHALL hold no table privilege in the `public` schema. Internal users and tenants SHALL read and write business data only through the server API, which enforces role, building and tenant scope. RLS policies MAY remain as defense in depth but SHALL NOT be relied on to grant access.
 
-#### Scenario: Assigned manager reads tenant data
-- **WHEN** a manager directly reads a tenant, contract, occupant, or invoice in an assigned building
-- **THEN** the matching row is visible
+#### Scenario: Manager reads a table directly
+- **WHEN** a manager reads a business table such as `buildings` or `invoices` through the Data API, for an assigned or unassigned building
+- **THEN** the database denies the request with a permission error
 
-#### Scenario: Manager reads another building
-- **WHEN** a manager directly reads tenant data for an unassigned building
-- **THEN** no matching row is visible
+#### Scenario: Tenant reads a table directly
+- **WHEN** a tenant with an active portal account reads `tenants`, `invoices`, `contracts` or `rooms` through the Data API
+- **THEN** the database denies the request with a permission error
 
-#### Scenario: Manager attempts direct invoice mutation
-- **WHEN** a manager attempts to insert or update an invoice through the Data API
+#### Scenario: Browser role attempts a direct mutation
+- **WHEN** a manager or tenant attempts to insert, update or delete a business row through the Data API
 - **THEN** the database denies the mutation
 
 ### Requirement: Stale tenant JWT cannot resolve portal data
