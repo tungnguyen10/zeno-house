@@ -698,8 +698,11 @@ Chủ dự án duyệt. App production v1.1.5, chỉ tòa QA, tài khoản E2E a
 - Đã xóa khách, người ở và tài khoản giả; audit log còn các dòng tương ứng.
 - Chưa kiểm: tải ảnh giấy tờ và tệp, gửi yêu cầu hỗ trợ, thông báo đẩy.
 - Log API từ 30/12 13:28 tới 31/12 13:26 (không có log cũ hơn): không thấy công cụ ngoài đọc bảng trực tiếp; `rclone` đọc Storage là job backup của repo.
-- Ghi nhận: RPC `billing_audit_search_page` luôn lỗi vì `service_role` không đọc được `auth.users` (có từ trước R-019). App tự dùng truy vấn
-  dự phòng nên màn hình vẫn chạy.
+- Lỗi có sẵn, từ trước R-019: RPC `billing_audit_search_page` luôn bị từ chối vì `service_role` không đọc được `auth.users`. App dùng truy vấn
+  dự phòng: danh sách vẫn tải, nhưng tìm theo tên khách, mã hóa đơn, số phòng hay người thao tác không ra kết quả, trái với yêu cầu
+  "Full-text search" của `billing-api`. Bản sửa: migration `20261231150000_billing_audit_search_page_definer.sql`, fixture
+  `supabase/tests/billing-audit-search-page.sql`. Đã áp 31/12/2026, xem
+  [mục dưới](#sửa-tìm-kiếm-nhật-ký-hóa-đơn-31122026).
 
 ## Thời hạn token 900 giây (31/12/2026)
 
@@ -711,3 +714,15 @@ Chủ dự án đổi trong Supabase Dashboard, Authentication → Sessions → 
 - Token cấp trước khi đổi vẫn sống tới hạn cũ, tối đa 1 giờ.
 - `supabase/config.toml` đổi theo cho khớp cloud.
 - R-019 đã đóng; phần rủi ro còn lại ghi trong risk register.
+
+## Sửa tìm kiếm nhật ký hóa đơn (31/12/2026)
+
+Chủ dự án duyệt. Áp riêng file `20261231150000`, ghi lịch sử bằng `migration repair`, không dùng `db push`.
+
+- Chạy thử trong transaction rollback: không có migration thì lỗi `permission denied for table users`; có migration thì CHECK 1–4 đạt.
+  Không sót dữ liệu; `billing_audit_events` vẫn 1.199 dòng.
+- Quyền gọi hàm không đổi: chỉ `service_role`. Không cấp quyền nào trên schema `auth`.
+- Production v1.1.5, kỳ 12/2026 của tòa QA: trước khi áp, tìm theo mã hóa đơn, tên khách, số phòng, email và tên người thao tác đều ra 0 dòng;
+  sau khi áp đều ra dòng mẫu. Từ khóa không khớp ra 0 dòng. Phân trang 5 dòng một lần: đủ 15 dòng, không trùng, đúng thứ tự.
+- Khác trước: không còn tìm trong dữ liệu trước/sau thay đổi và mã ID (chỉ truy vấn dự phòng có tìm).
+- Kiểm qua API của app; chưa bấm ô tìm kiếm trên giao diện.
