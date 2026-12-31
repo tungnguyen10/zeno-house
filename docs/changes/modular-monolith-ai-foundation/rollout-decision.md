@@ -10,10 +10,13 @@ tags: [architecture, rollout, release, verification, blocked]
 Mẫu theo [design §13.8](./design.md#138-pr-08--mm-0708-công-cụ-tải-có-chặn-mô-hình-chi-phí-và-mẫu-quyết-định-rollout)
 và [brief §11](./brief.md) "Quy tắc phát hành", "Quay lui". Go/no-go là quyết định của chủ dự án sau khi có bằng chứng.
 
-## Kết luận hiện tại: NO-GO cho mọi bước có cờ production
+## Kết luận hiện tại: bước 3 đã bật (v1.1.4, 31/12/2026); NO-GO cho các bước còn lại
 
-Không bước nào có đủ bằng chứng: mới áp migration `20261221090000` (30/12/2026), kiểm tra trên tòa QA mới xong một phần, số tải và chi phí
-`BLOCKED (DEC-08)` hoặc `PENDING (DEC-09)`, chưa có phê duyệt release riêng. Mọi cờ giữ **tắt** ở production.
+Bước 3 (`NUXT_DASHBOARD_SNAPSHOT_V2`) lên trước bước 1 và 2, chủ dự án duyệt riêng dù chưa đo tải, để cảnh báo quá hạn không
+mất nợ năm 2026 từ 01/01/2027. Bằng chứng: [Phát hành v1.1.4](./verification.md#phát-hành-v114-31122026).
+
+Các bước còn lại chưa đủ bằng chứng: kiểm tra trên tòa QA mới xong một phần, số tải và chi phí
+`BLOCKED (DEC-08)` hoặc `PENDING (DEC-09)`, chưa có phê duyệt release riêng. Các cờ còn lại giữ **tắt** ở production.
 Mức bằng chứng V1–V8 của từng PR: xem [verification](./verification.md).
 
 ## (a) Thứ tự bật cờ và công tắc tắt
@@ -61,7 +64,7 @@ gọi model trả phí, hoặc dự toán vượt 95% hạn mức.
 |---|---|---|---|---|---|---|---|
 | 1 `NUXT_API_PERF_SAMPLE_RATE` | PASS (PR 03) | N/A | PENDING | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
 | 2 `NUXT_PUBLIC_PROPERTY_SUMMARY_V2` | PASS (PR 04) | N/A | PENDING (checklist trình duyệt, V7 parity tòa QA) | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
-| 3 `NUXT_DASHBOARD_SNAPSHOT_V2` | PASS (PR 05) | PENDING (migration và fixture SQL chưa chạy) | PENDING (BI-02, BI-06) | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
+| 3 `NUXT_DASHBOARD_SNAPSHOT_V2` | PASS (PR 05) | PASS (30/12/2026) | BI-02 PASS trên Dashboard; BI-06 PENDING | `BLOCKED (DEC-08)`, chủ dự án chấp nhận | không ghi nhận | Duyệt 31/12/2026 | **GO, đã bật 31/12/2026** |
 | 4 `NUXT_BUILDING_FINANCE_SUMMARY` | PASS (PR 05) | PENDING (repository Finance chưa kiểm trên DB thật) | PENDING | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
 | 4b `NUXT_PUBLIC_BUILDING_INTELLIGENCE_UI` | PASS (PR 06) | PENDING (truy vấn nhiều tòa chưa chạy trên DB thật) | PENDING (mới xem bằng dữ liệu mẫu) | `BLOCKED (DEC-08)` | không ghi nhận | PENDING | **NO-GO** |
 | 5 `NUXT_AI_READ_PILOT` | PASS (PR 07) | PENDING (migration quota, fixture SQL, lịch dọn) | PENDING (BI-01, BI-05, BI-08) | `BLOCKED (DEC-08)` (đường LLM thật) và `PENDING (DEC-09)` | không ghi nhận | PENDING | **NO-GO** |
@@ -106,7 +109,7 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 
 - [ ] **C-02-1** Sau merge: GitHub Actions, workflow backup, `Run workflow` (`workflow_dispatch`), rồi chạy drill. Mong đợi: drill PASS hoặc CHANGED, không có `table missing` hay `bucket copied short`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-2** Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
-- [ ] **C-02-3** Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
+- [x] **C-02-3** (31/12/2026: không có cảnh báo) Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-4** Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-5** Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token). ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
 - [ ] **C-02-6** Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại. ([nguồn](./verification.md#checklist-cho-chủ-dự-án))
@@ -149,8 +152,8 @@ câu hỏi thứ n (nguồn là gạch đầu dòng, ở đây có ô để ghi 
 
 - [x] **Q-05-2** (30/12/2026: áp trước R-019) Thứ tự áp migration `20261221090000` và R-019 (`20261220150000`): hai migration độc lập; đề xuất áp sau R-019. ([nguồn](./verification.md#câu-hỏi-cho-chủ-dự-án-1))
 - [x] **C-05-1** (Đã áp 30/12/2026, trước R-019) Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
-- [ ] **C-05-2** Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
-- [ ] **C-05-3** Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
+- [x] **C-05-2** (31/12/2026) Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
+- [ ] **C-05-3** (BI-02 đạt trên Dashboard 31/12/2026; còn BI-06) Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 - [ ] **C-05-4** Trình duyệt 360 và 1440 px: danh sách hóa đơn với "Tất cả năm", nhãn "Từ MM/YYYY", focus bàn phím; cổng khách thuê hiện "quá hạn" cho hóa đơn trả một phần. ([nguồn](./verification.md#checklist-cho-chủ-dự-án-2))
 
 #### Bước 4 — `NUXT_BUILDING_FINANCE_SUMMARY`
