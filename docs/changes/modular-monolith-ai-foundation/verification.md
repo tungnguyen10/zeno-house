@@ -657,7 +657,7 @@ Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việ
   không có quyền mới. `anon` và `authenticated` không còn quyền trên bảng nào; hàm chỉ còn 4 hàm extension `unaccent`.
 - Production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất, Dashboard, tòa nhà, phòng, khách thuê, hợp đồng,
   hóa đơn, vận hành tháng đều tải được. Log không có `42501`; 4 lượt cron sau khi áp đều thành công.
-- PENDING: rút thời hạn token (C-02-5), kiểm cổng khách thuê trên production.
+- PENDING: rút thời hạn token (C-02-5). Cổng khách thuê đã kiểm trên production, xem [mục dưới](#kiểm-ghi-và-cổng-khách-thuê-trên-production-31122026).
 
 ## Thu hồi phiên khi xóa người dùng (31/12/2026)
 
@@ -683,4 +683,20 @@ Chủ dự án duyệt. PR #77, `main` tại `a4f2b7d4`, Vercel deploy thành c�
 - Kiểm trên production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất và 9 trang chính đạt; không có lỗi trang hay
   lỗi API; số Dashboard không đổi so với v1.1.4.
 - Log runtime ngay sau deploy (33 dòng): không có 5xx, `42501`, `SNAPSHOT_V2_MISSING` hay `[runtime-identity]`; 4 dòng cảnh báo, đều HTTP 200.
-- PENDING trên production: thao tác ghi, cổng khách thuê, xóa người dùng (mới thử trên app local với DB production).
+- PENDING trên production: xóa quản lý (mới thử trên app local với DB production). Thao tác ghi, cổng khách thuê và thu hồi tài khoản khách thuê: xem mục dưới.
+
+## Kiểm ghi và cổng khách thuê trên production (31/12/2026)
+
+Chủ dự án duyệt. App production v1.1.5, chỉ tòa QA, tài khoản E2E admin và một khách thuê giả.
+
+- Ghi: sửa mô tả phòng P04 qua API, đọc lại đúng, trả về như cũ; không trường nào khác thay đổi.
+- Khách thuê giả: tạo khách, thêm làm người ở ghép (không tính tiền) vào một hợp đồng QA, cấp tài khoản. Trước khi đổi mật khẩu lần đầu,
+  API cổng trả 403. Sau khi đổi: 8 trang cổng tải được, không có lỗi trang hay lỗi API; xem được hóa đơn của hợp đồng mình, sửa được hồ sơ mình.
+- Chặn: hóa đơn của phòng khác và tòa khác trả 404; 5 API nội bộ trả 404; đọc thẳng `tenants`, `invoices`, `contracts`, `rooms` trả 403 (R-019);
+  mở `/dashboard` bị đưa về `/portal`.
+- Thu hồi tài khoản: xóa hẳn; phiên cũ nhận 404 ngay sau đó.
+- Đã xóa khách, người ở và tài khoản giả; audit log còn các dòng tương ứng.
+- Chưa kiểm: tải ảnh giấy tờ và tệp, gửi yêu cầu hỗ trợ, thông báo đẩy.
+- Log API từ 30/12 13:28 tới 31/12 13:26 (không có log cũ hơn): không thấy công cụ ngoài đọc bảng trực tiếp; `rclone` đọc Storage là job backup của repo.
+- Ghi nhận: RPC `billing_audit_search_page` luôn lỗi vì `service_role` không đọc được `auth.users` (có từ trước R-019). App tự dùng truy vấn
+  dự phòng nên màn hình vẫn chạy.
