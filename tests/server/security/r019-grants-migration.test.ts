@@ -29,8 +29,9 @@ export function unrevokedPublicFunctions(sql: string): string[] {
   }))
 }
 
+/** Splits on `;`, keeping a dollar-quoted `do` block as one statement. */
 function statements(sql: string): string[] {
-  return withoutComments(sql).split(';').map(statement => statement.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  return (withoutComments(sql).match(/(?:\$\$[\s\S]*?\$\$|[^;])+/g) ?? []).map(statement => statement.replace(/\s+/g, ' ').trim()).filter(Boolean)
 }
 
 describe('R-019 client grant revocation migration', () => {
@@ -48,7 +49,6 @@ describe('R-019 client grant revocation migration', () => {
       'revoke all on all tables in schema public from anon, authenticated',
       'revoke all on all sequences in schema public from anon, authenticated',
       'revoke execute on all functions in schema public from public, anon, authenticated',
-      'grant execute on all functions in schema public to service_role',
       'alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated',
       'alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated',
       'alter default privileges for role postgres in schema public revoke all on functions from public, anon, authenticated',
@@ -64,10 +64,27 @@ describe('R-019 client grant revocation migration', () => {
     for (const forbidden of [/\bdrop\b/, /\bdelete\b/, /\bupdate\b/, /\binsert\b/, /\btruncate\b/, /\balter table\b/, /\bcreate\b/, /security definer/]) {
       expect(code).not.toMatch(forbidden)
     }
-    // Every statement besides the transaction frame is a revoke, the service_role grant or a default-privilege revoke.
-    for (const statement of body.slice(2, -1)) {
-      expect(statement, statement).toMatch(/^(revoke |grant execute on all functions in schema public to service_role$|alter default privileges for role postgres in schema public revoke )/)
+    // Every statement besides the transaction frame and the service_role block is a revoke or a default-privilege revoke.
+    for (const statement of body.slice(3, -1)) {
+      expect(statement, statement).toMatch(/^(revoke |alter default privileges for role postgres in schema public revoke )/)
     }
+  })
+
+  it('keeps only the EXECUTE service_role already has, before PUBLIC loses it', () => {
+    // A blanket grant would reopen functions earlier migrations closed, such as the unsanitized clone_building_for_qa.
+    expect(withoutComments(raw)).not.toMatch(/grant[^;]*on all functions/)
+    expect(body[2]).toMatch(/^do \$\$/)
+    expect(body[2]).toContain('has_function_privilege(\'service_role\', p.oid, \'execute\')')
+    expect(body[2]).toContain('grant execute on function %s to service_role')
+    expect(body.slice(2, -1).filter(statement => /\bgrant\b/.test(statement))).toHaveLength(1)
+  })
+
+  it('compares the service_role function set before and after in CHECK 5', () => {
+    const code = withoutComments(fixture)
+    expect(code).toContain('check 5 failed')
+    // The set must be captured before the place where the migration body is pasted.
+    expect(fixture.indexOf('set_config(\'r019.service_functions_before\'')).toBeGreaterThan(-1)
+    expect(fixture.indexOf('set_config(\'r019.service_functions_before\'')).toBeLessThan(fixture.indexOf('migration body goes here'))
   })
 
   it('documents why, the preconditions, that it must not be applied yet, and how to roll back', () => {
@@ -100,7 +117,7 @@ describe('R-019 client grant revocation migration', () => {
     expect(withoutComments(raw)).not.toMatch(/alter default privileges for role postgres revoke/)
   })
 
-  it('ships a rollback-only fixture with CHECK 1-4 and a negative control', () => {
+  it('ships a rollback-only fixture with CHECK 1-5 and a negative control', () => {
     expect(fixture.trimEnd().endsWith('rollback;')).toBe(true)
     expect(withoutComments(fixture)).not.toMatch(/\bcommit\b/)
     expect(fixture).toContain('negative control')
@@ -108,7 +125,7 @@ describe('R-019 client grant revocation migration', () => {
     expect(fixture).toContain('set local role service_role')
     expect(fixture).toContain('insufficient_privilege')
     expect(fixture).toContain('public.buildings')
-    for (const check of [1, 2, 3, 4]) expect(fixture).toContain(`check ${check} failed`)
+    for (const check of [1, 2, 3, 4, 5]) expect(fixture).toContain(`check ${check} failed`)
   })
 
   it('runs CHECK 2 first so the negative control fails on CHECK 2', () => {

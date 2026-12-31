@@ -436,8 +436,8 @@ nhập lại thì giữ nháp. Mọi khóa storage trong `app/**` phải đượ
 hạn sau khi thu hồi quyền: đây là khoảng trễ đề xuất, chờ Security xác nhận (DEC-10).
 
 **Migration R-019 (MM-G03), chỉ viết file.** Thu hồi mọi quyền trên bảng, view và sequence trong `public` khỏi
-`anon` và `authenticated`; thu hồi `EXECUTE` trên hàm `public` khỏi `public`, `anon`, `authenticated`, rồi cấp lại
-cho `service_role`; đổi default privileges tương ứng. Điều kiện tiên quyết có test: trình duyệt không gọi
+`anon` và `authenticated`; thu hồi `EXECUTE` trên hàm `public` khỏi `public`, `anon`, `authenticated`, sau khi cấp rõ
+cho `service_role` đúng những hàm role này đang gọi được (không cấp hàng loạt, để không mở lại hàm đã khóa); đổi default privileges tương ứng. Điều kiện tiên quyết có test: trình duyệt không gọi
 Supabase ngoài `auth.*`, server chỉ dùng service role. Không đụng `storage.objects` (owner là
 `supabase_storage_admin`, trình duyệt không dùng Storage trực tiếp). Trước khi áp phải chạy truy vấn chụp grant
 chỉ đọc và lưu riêng để quay lui. Áp, đặt thời hạn access token ngắn hơn và thu hồi phiên khi xóa người dùng
