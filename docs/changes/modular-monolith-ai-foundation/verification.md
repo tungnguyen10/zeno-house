@@ -159,7 +159,7 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | MM-G16 manifest backup | PASS (test); PENDING (chạy thật) | Task 12: thêm bucket `expense-receipts`, phát hiện thiếu bảng và chép thiếu file; đỏ trước sửa: 9 test fail + 2 file lỗi import. Task 13: digest nội dung, `changedKeys`, verdict PASS/FAIL/CHANGED; đỏ trước sửa: 16 test. Chưa chạy `workflow_dispatch` backup và drill trên cloud. |
 | MM-G04 ghi từ môi trường thử | PASS (guard, registry); BLOCKED (DB riêng) | Task 14: từ chối ghi thử khi không rõ DB đích (`NUXT_NONPROD_DB_REF`); đỏ trước sửa: 4 test guard (tái hiện bằng cách hoàn nguyên guard). Task 15: registry cho 180 route ghi; 110 route `residual-real-write` vẫn không có guard ngoài production (baseline chấp nhận, removeBy DEC-08). Tách DB phát triển riêng: BLOCKED (DEC-08). |
 | MM-G11 dữ liệu riêng phía client | PASS (test); PENDING (thiết bị thật) | Task 16: logout xóa Nuxt data, nháp form, mã hội thoại AI; đổi người dùng trên cùng thiết bị hoặc tab xóa dữ liệu; đỏ trước sửa: 3 file test. Thiết bị thật, back/forward, hai tab, service worker cũ: PENDING (P07-2). |
-| MM-G03 R-019 | PASS (ma trận actor, migration đã áp); PENDING (thời hạn token) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Đã áp 31/12/2026 (xem [R-019 đã áp](#r-019-đã-áp-31122026)); chưa rút thời hạn token. R-019 chưa đóng. |
+| MM-G03 R-019 | PASS (ma trận actor, migration đã áp, thời hạn token 900 giây) | Task 17: ma trận actor, 9 test, đặc tả hành vi hiện tại, không có lỗi phân quyền. Task 20: file migration `20261220150000_r019_revoke_client_grants.sql` (file-only), fixture, snapshot; test đỏ trước khi có file migration (ENOENT); vòng sửa review thêm test future function. Đã áp 31/12/2026 (xem [R-019 đã áp](#r-019-đã-áp-31122026)); chưa rút thời hạn token. R-019 chưa đóng. |
 | MM-G18 file và signed URL | PASS (test); BLOCKED (khôi phục Storage đầu cuối) | Task 18: một nguồn `SIGNED_URL_TTL`; test quét 7 file đỏ trước sửa; ma trận quyền tải file 7 test, không có lỗi. Khôi phục Storage đầu cuối cần DB riêng: BLOCKED (DEC-08). |
 | MM-G24 cache nhiều instance | PASS (đặc tả); PENDING (sửa cache, PR 05/07) | Task 19: 4 test đặc tả giới hạn trễ, không có lỗi P0 (thu hồi gán tòa có hiệu lực ngay). Cache vẫn trong bộ nhớ từng instance; sửa bằng tín hiệu chia sẻ thuộc PR 05/07. |
 
@@ -193,7 +193,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 | V1 static/lint/typecheck/knowledge/architecture | PASS | Các lệnh trên exit 0 |
 | V2 unit test | PASS | scripts backup, write-policy, signed-url, private-client-state |
 | V3 service/integration | PASS | actor matrix, file access matrix, multi-instance cache |
-| V4 cloud | Một phần | 31/12/2026: đã chụp grant, chạy thử và áp R-019; chưa rút thời hạn token |
+| V4 cloud | Một phần | 31/12/2026: đã chụp grant, chạy thử và áp R-019; đã rút thời hạn token còn 900 giây |
 | V5 trình duyệt | PENDING | A→B trên trình duyệt thật (P07-2) |
 | V6 phân quyền/phạm vi | PASS | Ma trận actor và ma trận file có test |
 | V7 thiết bị thật | PENDING | P07-2: thiết bị thật, back/forward, hai tab, service worker cũ |
@@ -212,7 +212,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 - [ ] Đặt `NUXT_NONPROD_DB_REF=<project ref của production>` trên máy dev và máy chạy E2E (hiện chưa có DB thử riêng, DEC-08). Guard chỉ xác nhận DB đích, không ngăn ghi vào production.
 - [ ] Mở log production sau deploy: tìm `[runtime-identity]`; không có cảnh báo nghĩa là `VERCEL=1` đúng.
 - [x] (31/12/2026) Duyệt migration R-019, chạy `supabase/verification/r019_client_grants_snapshot.sql` để chụp trạng thái trước, chạy fixture `supabase/tests/r019-client-grants.sql` (dán nội dung migration vào vị trí đánh dấu), rồi áp theo W5b-4; quyết định dòng revoke toàn cục khỏi PUBLIC.
-- [ ] Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
+- [x] (31/12/2026: 900 giây) Supabase Dashboard, Authentication, rút thời hạn JWT expiry (access token).
 - [ ] Trên thiết bị thật: đăng nhập A, tạo nháp, logout, đăng nhập B: không còn nháp và dữ liệu cũ của A; thử thêm back/forward và hai tab. Hai hành vi chủ ý: logout ở tab B cũng xóa nháp đang mở ở tab A của cùng người dùng; đổi người dùng chỉ xóa `useState` (ví dụ tiêu đề header `app-header-title`) khi trang được mount lại.
 - [ ] Quyết định TTL của báo cáo đã chốt (300 giây hiện tại) và mục chấp nhận rủi ro 15 giây ở trên (PR 05).
 
@@ -657,7 +657,7 @@ Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việ
   không có quyền mới. `anon` và `authenticated` không còn quyền trên bảng nào; hàm chỉ còn 4 hàm extension `unaccent`.
 - Production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất, Dashboard, tòa nhà, phòng, khách thuê, hợp đồng,
   hóa đơn, vận hành tháng đều tải được. Log không có `42501`; 4 lượt cron sau khi áp đều thành công.
-- PENDING: rút thời hạn token (C-02-5). Cổng khách thuê đã kiểm trên production, xem [mục dưới](#kiểm-ghi-và-cổng-khách-thuê-trên-production-31122026).
+- Đã rút thời hạn token (C-02-5), xem [mục dưới](#thời-hạn-token-900-giây-31122026). Cổng khách thuê đã kiểm trên production, xem [mục dưới](#kiểm-ghi-và-cổng-khách-thuê-trên-production-31122026).
 
 ## Thu hồi phiên khi xóa người dùng (31/12/2026)
 
@@ -669,7 +669,7 @@ Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việ
   nội bộ và người thuê, vì cùng đi qua `UserRepository.remove` và `02.namespace`.
 - Chi phí: thêm một lần đọc Supabase Auth cho mỗi request ghi khi trước đó đã có kết quả nhớ.
 - Còn lại: instance khác vẫn cho **đọc** tối đa 15 giây; token cũ còn dùng được trực tiếp với Storage theo policy của chính người dùng
-  (ảnh đại diện của họ) tới khi hết hạn. Cần rút thời hạn token (C-02-5).
+  (ảnh đại diện của họ) tới khi hết hạn. Thời hạn token nay là 900 giây (C-02-5).
 - Thử trực tiếp (31/12/2026, app local với DB production, chủ dự án duyệt): tạo quản lý giả chỉ gán tòa QA, đăng nhập, đọc và ghi được,
   rồi admin xóa (xóa hẳn). Trong vòng 3 giây, phiên cũ nhận 404 cho cả đọc và ghi; Supabase Auth trả 403 cho token cũ và 400 khi làm mới phiên.
   Đọc thẳng `/rest/v1/buildings` bằng token quản lý bị từ chối `42501` cả trước và sau khi xóa (R-019). Không còn tài khoản hay dòng gán tòa nào sót.
@@ -700,3 +700,14 @@ Chủ dự án duyệt. App production v1.1.5, chỉ tòa QA, tài khoản E2E a
 - Log API từ 30/12 13:28 tới 31/12 13:26 (không có log cũ hơn): không thấy công cụ ngoài đọc bảng trực tiếp; `rclone` đọc Storage là job backup của repo.
 - Ghi nhận: RPC `billing_audit_search_page` luôn lỗi vì `service_role` không đọc được `auth.users` (có từ trước R-019). App tự dùng truy vấn
   dự phòng nên màn hình vẫn chạy.
+
+## Thời hạn token 900 giây (31/12/2026)
+
+Chủ dự án đổi trong Supabase Dashboard, Authentication → Sessions → Access Tokens, từ 3600 xuống 900 giây.
+
+- Kiểm trên production bằng tài khoản E2E admin, chỉ đọc: token đăng nhập có `exp - iat` = 900. Đẩy đồng hồ trình duyệt thêm 14 phút 15 giây:
+  app tự làm mới, token mới cũng 900 giây, API trả 200 và không bị đưa về trang đăng nhập.
+- Chưa kiểm: phiên mở liên tục quá 15 phút theo giờ thật.
+- Token cấp trước khi đổi vẫn sống tới hạn cũ, tối đa 1 giờ.
+- `supabase/config.toml` đổi theo cho khớp cloud.
+- R-019 đã đóng; phần rủi ro còn lại ghi trong risk register.
