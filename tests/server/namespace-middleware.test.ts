@@ -118,6 +118,35 @@ describe('API namespace classification', () => {
     finally { vi.useRealTimers() }
   })
 
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('re-reads the account on every %s, so a deleted user cannot write from a warm instance', async (method) => {
+    userRepo.getAuthAccount.mockClear()
+    const request = (verb: string) => ({ path: '/api/rooms', method: verb, context: { user: { id: 'deleted-owner', app_metadata: { role: 'owner' } } } })
+    userRepo.getAuthAccount.mockResolvedValueOnce({ role: 'owner', deletedAt: null, bannedUntil: null, tenantOnboardingStage: null })
+    await namespaceMiddleware(request('GET'))
+
+    userRepo.getAuthAccount.mockResolvedValueOnce(null)
+    await expect(Promise.resolve(namespaceMiddleware(request(method)))).rejects.toMatchObject({ statusCode: 404 })
+    // The rejection also ends the remembered read access.
+    userRepo.getAuthAccount.mockResolvedValueOnce(null)
+    await expect(Promise.resolve(namespaceMiddleware(request('GET')))).rejects.toMatchObject({ statusCode: 404 })
+    expect(userRepo.getAuthAccount).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops trusting a remembered account as soon as this instance removes it', async () => {
+    const { forgetValidatedAccount } = await import('../../server/utils/validated-accounts')
+    const request = (id: string) => ({ path: '/api/rooms', method: 'GET', context: { user: { id, app_metadata: { role: 'owner' } } } })
+    userRepo.getAuthAccount.mockResolvedValue({ role: 'owner', deletedAt: null, bannedUntil: null, tenantOnboardingStage: null })
+    await namespaceMiddleware(request('removed'))
+    await namespaceMiddleware(request('kept'))
+
+    forgetValidatedAccount('removed')
+    userRepo.getAuthAccount.mockClear()
+    userRepo.getAuthAccount.mockResolvedValue(null)
+    await expect(Promise.resolve(namespaceMiddleware(request('removed')))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(Promise.resolve(namespaceMiddleware(request('kept')))).resolves.toBeUndefined()
+    expect(userRepo.getAuthAccount).toHaveBeenCalledTimes(1)
+  })
+
   it('never caches a lookup failure or a rejected account', async () => {
     userRepo.getAuthAccount.mockClear()
     const event = () => ({ path: '/api/rooms', context: { user: { id: 'flaky-owner', app_metadata: { role: 'owner' } } } })

@@ -6,6 +6,7 @@ import type { UserUpdateInput } from '~/utils/validators/users'
 import type { TenantOnboardingStage } from '~/utils/tenant-onboarding'
 import type { AuthAccount } from '~/types/auth'
 import { serverSupabaseClient as serverAuthClient } from '#supabase/server'
+import { forgetValidatedAccount } from '../utils/validated-accounts'
 
 interface AuthUserLike {
   id: string
@@ -335,10 +336,18 @@ export const UserRepository = {
     return mapManagedUser(data.user)
   },
 
+  /**
+   * Supabase Auth ends the user's sessions in both modes: a hard delete cascades to `auth.sessions`, a soft
+   * delete removes them in the same transaction. Access tokens already issued stay valid until they expire,
+   * so the app also drops its remembered account check.
+   */
   async remove(event: H3Event, id: string): Promise<UserRemoveResult> {
     const client = serverSupabaseClient(event)
     const { error } = await client.auth.admin.deleteUser(id)
-    if (!error) return 'deleted'
+    if (!error) {
+      forgetValidatedAccount(id)
+      return 'deleted'
+    }
 
     if (!isDeleteBlockedError(error)) {
       throwDbError(error, 'users.remove')
@@ -348,6 +357,7 @@ export const UserRepository = {
     // Auth row needed by any retained foreign keys.
     const { error: deactivateError } = await client.auth.admin.deleteUser(id, true)
     if (deactivateError) throwDbError(deactivateError, 'users.remove.softDelete')
+    forgetValidatedAccount(id)
     return 'deactivated'
   },
 }
