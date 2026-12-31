@@ -675,3 +675,12 @@ Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việ
   Đọc thẳng `/rest/v1/buildings` bằng token quản lý bị từ chối `42501` cả trước và sau khi xóa (R-019). Không còn tài khoản hay dòng gán tòa nào sót.
 - Chưa thử trực tiếp: soft delete và nhiều instance (có unit test).
 - Ghi nhận: tab đang mở của người bị xóa vẫn ở `/dashboard`, không tự về trang đăng nhập; API không trả dữ liệu.
+
+## Phát hành v1.1.5 (31/12/2026)
+
+Chủ dự án duyệt. PR #77, `main` tại `a4f2b7d4`, Vercel deploy thành công. Code ứng dụng chỉ đổi phần kiểm tài khoản của PR #76.
+
+- Kiểm trên production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất và 9 trang chính đạt; không có lỗi trang hay
+  lỗi API; số Dashboard không đổi so với v1.1.4.
+- Log runtime ngay sau deploy (33 dòng): không có 5xx, `42501`, `SNAPSHOT_V2_MISSING` hay `[runtime-identity]`; 4 dòng cảnh báo, đều HTTP 200.
+- PENDING trên production: thao tác ghi, cổng khách thuê, xóa người dùng (mới thử trên app local với DB production).
