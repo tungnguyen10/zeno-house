@@ -115,6 +115,10 @@ API handlers can also call:
 
 - `server/utils/auth.ts` -> `requireAuth(event)`
 
+For both namespaces, reads may reuse a passed account check for up to 15 seconds per server instance
+(`server/utils/validated-accounts.ts`). Every write re-reads the Auth account, and deleting a user drops the
+remembered check on the instance that handled it. Supabase Auth ends the user's sessions on both hard and soft delete.
+
 `requireAuth` reuses `event.context.user` from middleware and only verifies claims itself when middleware context is absent. It throws `UNAUTHENTICATED` when claims are missing. Building, tenant-housing, tenant-link, and Auth-account lookups are memoized only for the lifetime of the current request; no identity or authorization result is cached across users or requests.
 
 ## Capability Checks

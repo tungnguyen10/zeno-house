@@ -171,14 +171,14 @@ Chênh lệch số Dashboard do loại phòng `archived` trên tòa QA: **PENDIN
 | Báo cáo vận hành đang mở | 15 giây | giá trị trong source (`server/services/operations-report/cache.ts:5`, 15 giây); test: PENDING |
 | Báo cáo đã chốt | 300 giây | test: cũ ở 299 999 ms, mới ở 300 001 ms |
 | Danh mục | 300 giây | giá trị trong source; PENDING test (Task 19 không có test riêng) |
-| Tài khoản (xóa, khóa, đổi role) | 15 giây | test: instance ấm cho qua ở 14 999 ms, 404 ở 15 001 ms; instance lạnh 404 ngay |
+| Tài khoản (xóa, khóa, đổi role) | Đọc: 15 giây; ghi: 0 giây (từ 31/12/2026) | test: đọc trên instance ấm cho qua ở 14 999 ms, 404 ở 15 001 ms; instance lạnh 404 ngay; mọi POST/PUT/PATCH/DELETE kiểm lại tài khoản |
 | Gán tòa của manager | 0 giây | test: request kế tiếp truyền `[]` xuống repository |
 
 Đề xuất cho PR 05: dùng tín hiệu phiên bản dữ liệu chia sẻ (ví dụ phiên bản dữ liệu lưu trong DB), để báo cáo đã chốt và Dashboard không phụ thuộc TTL theo instance.
 
 ### Mục chấp nhận rủi ro chờ chủ dự án quyết định
 
-- **Tài khoản bị xóa, khóa hoặc đổi role vẫn qua được tối đa 15 giây trên instance ấm.** Trạng thái: PENDING owner decision. Lựa chọn: (a) chấp nhận giới hạn 15 giây như đã ghi; (b) kiểm tra lại tài khoản ở mọi mutation; (c) tín hiệu thu hồi chia sẻ giữa instance. Chưa có quyết định, không đổi code.
+- **Tài khoản bị xóa, khóa hoặc đổi role vẫn đọc được tối đa 15 giây trên instance ấm.** Cập nhật 31/12/2026: đã làm (b), xem [Thu hồi phiên khi xóa người dùng](#thu-hồi-phiên-khi-xóa-người-dùng-31122026); phần đọc 15 giây vẫn PENDING owner decision. Ghi chép ban đầu: Lựa chọn: (a) chấp nhận giới hạn 15 giây như đã ghi; (b) kiểm tra lại tài khoản ở mọi mutation; (c) tín hiệu thu hồi chia sẻ giữa instance. Chưa có quyết định, không đổi code.
 
 ### Số route ghi ngoài production (Task 15)
 
@@ -657,4 +657,17 @@ Chủ dự án duyệt. Áp riêng file `20261220150000` lúc 11:52 (giờ Việ
   không có quyền mới. `anon` và `authenticated` không còn quyền trên bảng nào; hàm chỉ còn 4 hàm extension `unaccent`.
 - Production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất, Dashboard, tòa nhà, phòng, khách thuê, hợp đồng,
   hóa đơn, vận hành tháng đều tải được. Log không có `42501`; 4 lượt cron sau khi áp đều thành công.
-- PENDING: rút thời hạn token (C-02-5), thu hồi phiên khi xóa người dùng, kiểm cổng khách thuê trên production.
+- PENDING: rút thời hạn token (C-02-5), kiểm cổng khách thuê trên production.
+
+## Thu hồi phiên khi xóa người dùng (31/12/2026)
+
+- Supabase Auth đã tự xóa phiên ở cả hai cách xóa: xóa hẳn cascade sang `auth.sessions` và `auth.refresh_tokens` (đã xem khóa ngoại trên DB
+  production); soft delete gọi `models.Logout` trong cùng transaction (đọc mã nguồn `supabase/auth`, chưa thử trên production).
+  Không cần thêm lệnh thu hồi phiên.
+- Phần còn hở là access token đã cấp, còn hạn tới khi hết giờ. App chặn bằng cách kiểm tài khoản, nhưng nhớ kết quả 15 giây cho mọi request.
+- Đã sửa: mọi request ghi kiểm lại tài khoản trên mọi instance; instance xử lý việc xóa quên tài khoản đó ngay. Áp dụng cho cả tài khoản
+  nội bộ và người thuê, vì cùng đi qua `UserRepository.remove` và `02.namespace`.
+- Chi phí: thêm một lần đọc Supabase Auth cho mỗi request ghi khi trước đó đã có kết quả nhớ.
+- Còn lại: instance khác vẫn cho **đọc** tối đa 15 giây; token cũ còn dùng được trực tiếp với Storage theo policy của chính người dùng
+  (ảnh đại diện của họ) tới khi hết hạn. Cần rút thời hạn token (C-02-5).
+- PENDING: thử trực tiếp bằng một tài khoản test bị xóa khi đang đăng nhập.
