@@ -138,11 +138,12 @@ export function collectionText(input: { period: PeriodRef, isCurrent: boolean, s
 }
 
 // The Dashboard sends a placeholder `count: 1` per building-period for readings and unissued invoices, so those two
-// use its labels without a number; only the overdue count is real (review I-2).
+// use its labels without a number; the overdue and expired-contract counts are real (review I-2).
 const PENDING_TEXT: Record<PendingOperation['type'], (count: number) => string> = {
   missing_readings: () => 'chưa chốt số',
   unissued_invoices: () => 'chưa phát hành hóa đơn',
   overdue_invoices: count => `${count} hóa đơn quá hạn`,
+  expired_contracts: count => `${count} hợp đồng quá hạn chưa gia hạn hoặc trả phòng`,
 }
 
 export function pendingText(items: PendingOperation[], subject: string): string {

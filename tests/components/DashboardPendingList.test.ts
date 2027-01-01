@@ -89,4 +89,12 @@ describe('DashboardPendingList', () => {
     expect(single).toContain('10/2026')
     expect(single).not.toContain('Từ 10/2026')
   })
+
+  it('names expired contracts and the month the oldest one ended', () => {
+    const wrapper = mountList([buildItem({ type: 'expired_contracts', period: '2026-12', count: 16, amount: undefined })])
+    expect(wrapper.text()).toContain('Hợp đồng quá hạn')
+    expect(wrapper.text()).toContain('Từ 12/2026')
+    expect(wrapper.text()).toContain('16')
+    expect(wrapper.get('a').attributes('href')).toContain('/dashboard/contracts?building_id=b1')
+  })
 })

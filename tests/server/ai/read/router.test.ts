@@ -13,11 +13,12 @@ import {
   stubCapabilities,
   type FakePortsOptions,
 } from './fake-ports'
+import { createFakeSupabase } from '../../performance/fake-supabase'
 
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
-  serverSupabaseClient: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
+  serverSupabaseClient: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
 }))
 
 const now = new Date(BI_AS_OF_INSTANT)
@@ -412,6 +413,26 @@ describe('routeAiQuestion', () => {
     expect(answer.text).toContain(`- ${overdue.building.name} · Tháng 11/2026: chưa phát hành hóa đơn`)
     expect(answer.text).not.toMatch(/thiếu 1 chỉ số|1 hóa đơn chưa phát hành/)
     expect(answer.text).toContain(`${overdue.count} hóa đơn quá hạn`)
+  })
+
+  it('reports expired contracts only to a caller who may read contracts', async () => {
+    const base = dashboards.owner!
+    const building = base.data.pendingOperations[0]!.building
+    const dashboard = {
+      ...base,
+      data: { ...base.data, pendingOperations: [{ type: 'expired_contracts' as const, building, period: '2026-11', count: 16, severity: 'danger' as const }] },
+    }
+    const ask = () => routeAiQuestion(event, owner, { message: 'Hôm nay cần xử lý gì?', now }, makeFakePorts({ dashboards: { owner: dashboard } }))
+    const allowed = await ask()
+    if (allowed.kind === 'llm') throw new Error('unexpected llm')
+    expect(allowed.figures).toMatchObject({ count: 1, expiredContracts: 1 })
+    expect(allowed.text).toContain('16 hợp đồng quá hạn')
+    expect(allowed.links[0]!.href).toContain('/dashboard/contracts?building_id=')
+    stubCapabilities(['contracts.read'])
+    const denied = await ask()
+    if (denied.kind === 'llm') throw new Error('unexpected llm')
+    expect(denied.figures).toMatchObject({ count: 0 })
+    expect(denied.text).not.toContain('hợp đồng quá hạn')
   })
 
   it('scopes a manager aggregate to the assigned building', async () => {

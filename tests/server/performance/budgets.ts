@@ -8,7 +8,8 @@ export const QUERY_BUDGET: Record<
   'dashboard.summary' | 'buildings.get' | 'buildings.summary' | 'buildings.summary.finance' | 'rooms.listByBuilding' | 'invoices.listOverdue',
   number
 > = {
-  'dashboard.summary': 4, // measured 2026-12-21; only allowed to decrease
+  // +1 on 2027-01-01 = hợp đồng quá hạn chưa xử lý, chạy song song với snapshot; only allowed to decrease
+  'dashboard.summary': 5,
   'buildings.get': 3, // measured 2026-12-21; only allowed to decrease
   'buildings.summary': 4, // measured 2026-12-21; only allowed to decrease
   // +2 = hóa đơn trong phạm vi + khoản thu từ đầu kỳ; cờ tắt vẫn 4

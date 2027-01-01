@@ -15,7 +15,7 @@ generated:
 UI spec cho dashboard page (`/dashboard`). Hiển thị stat cards, collection hero, per-building occupancy, billing trend, và pending operations.
 ## Requirements
 ### Requirement: Dashboard stat cards
-The `/dashboard` page SHALL display operational KPI cards for room occupancy, contract status, and current-month billing health. The primary metric for rooms SHALL be the occupancy ratio rendered as a percentage (`occupied / total`), accompanied by per-status counts (available, occupied, maintenance) in a caption. The primary metric for contracts SHALL be the active count, accompanied by `expiringSoon` (≤30 days) and `expiringUrgent` (≤7 days) tiers. Current-month billing health SHALL be expressed primarily through a collection-rate visual rather than a numeric strip. KPI cards SHALL use `UiSurfacePanel` and SHALL show shape-matched loading skeletons while data is fetching.
+The `/dashboard` page SHALL display operational KPI cards for room occupancy, contract status, and current-month billing health. The primary metric for rooms SHALL be the occupancy ratio rendered as a percentage (`occupied / total`), accompanied by per-status counts (available, occupied, maintenance) in a caption. The primary metric for contracts SHALL be the active count, accompanied by `expiringSoon` (≤30 days) and `expiringUrgent` (≤7 days) tiers, plus an `expired` tier shown only when it is above zero. Current-month billing health SHALL be expressed primarily through a collection-rate visual rather than a numeric strip. KPI cards SHALL use `UiSurfacePanel` and SHALL show shape-matched loading skeletons while data is fetching.
 
 #### Scenario: Stats load and display
 - **WHEN** admin navigates to `/dashboard`
@@ -24,6 +24,10 @@ The `/dashboard` page SHALL display operational KPI cards for room occupancy, co
 #### Scenario: Loading state
 - **WHEN** dashboard summary data is being fetched
 - **THEN** skeleton placeholders are shown in place of KPI values, hero donut, and chart areas
+
+#### Scenario: Expired contracts replace the all-clear message
+- **WHEN** `summary.contracts.expired` is above zero
+- **THEN** the contract card shows the expired count in the danger tone and SHALL NOT show "Không có hợp đồng sắp hết hạn"
 
 #### Scenario: Zero rooms shows 0% safely
 - **WHEN** `summary.rooms.total === 0`
@@ -126,6 +130,10 @@ The `/dashboard` page SHALL render `pendingOperations` in the order provided by 
 #### Scenario: Row links via existing helper
 - **WHEN** a pending operation row is rendered
 - **THEN** the link target is built via `pendingOperationPath(item)` from `app/utils/routes/operational.ts`; no `href` field from the API is consumed
+
+#### Scenario: Expired contracts alert opens the contract list
+- **WHEN** an `expired_contracts` row is rendered
+- **THEN** it is labelled "Hợp đồng quá hạn" with the month of the earliest end date, and links to the active contracts of that building sorted by end date ascending
 
 #### Scenario: No pending work
 - **WHEN** `pendingOperations` is empty

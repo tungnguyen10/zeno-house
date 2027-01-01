@@ -105,6 +105,7 @@ const pending = computed(() => (props.summary?.pendingOperations ?? []).filter(i
           v-else
           class="flex-1"
           :active="summary.contracts.active"
+          :expired="summary.contracts.expired"
           :expiring-soon="summary.contracts.expiringSoon"
           :expiring-urgent="summary.contracts.expiringUrgent"
           :tenant-count="summary.tenants.total"

@@ -5,6 +5,7 @@ export const PENDING_OPERATION_LABEL: Record<PendingOperation['type'], string> =
   missing_readings: 'Chưa chốt số',
   unissued_invoices: 'Chưa phát hành',
   overdue_invoices: 'Quá hạn',
+  expired_contracts: 'Hợp đồng quá hạn',
 }
 
 export const PENDING_OPERATION_SEVERITY_DOT_CLASS: Record<PendingOperation['severity'], string> = {
@@ -21,11 +22,11 @@ export function pendingOperationSeverityDotClass(severity: PendingOperation['sev
   return PENDING_OPERATION_SEVERITY_DOT_CLASS[severity]
 }
 
-/** Overdue debt over several periods is labelled from its oldest period, e.g. "Từ 10/2026". */
+/** Overdue debt over several periods and expired contracts are labelled from the oldest month, e.g. "Từ 10/2026". */
 export function pendingOperationPeriodLabel(
   item: Pick<PendingOperation, 'type' | 'period' | 'periodCount'>,
 ): string {
-  if (item.type === 'overdue_invoices' && (item.periodCount ?? 1) > 1) {
+  if (item.type === 'expired_contracts' || (item.type === 'overdue_invoices' && (item.periodCount ?? 1) > 1)) {
     const parsed = parsePeriodString(item.period)
     if (parsed) return `Từ ${String(parsed.month).padStart(2, '0')}/${parsed.year}`
   }
