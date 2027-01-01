@@ -337,7 +337,7 @@ Tiền tố của 110 route residual: `access-requests/` 2, `ai/` 3, `assignment
 
 - [x] Duyệt migration `20261221090000_dashboard_source_snapshot_v2.sql` (sau hoặc độc lập với R-019); chạy `supabase/tests/mm05-dashboard-snapshot-v2.sql` trong transaction rollback trước, rồi mới áp; kiểm kế hoạch truy vấn hóa đơn mang sang.
 - [x] (31/12/2026) Bật `NUXT_DASHBOARD_SNAPSHOT_V2=true`; log không có `[dashboard] SNAPSHOT_V2_MISSING`.
-- [ ] Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2.
+- [x] Trên tòa QA: BI-02 (bấm mục quá hạn của tòa, ra đúng các dòng và kỳ của hóa đơn). BI-06: xem lại Dashboard và danh sách trong khoảng 01–10/01/2027, sau khi đã bật v2. Đạt 01/01/2027, trừ trường hợp hủy rồi phát hành lại, xem [mục dưới](#bi-06-sau-khi-sang-năm-2027-01012027).
 - [ ] Trình duyệt 360 và 1440 px: danh sách hóa đơn với "Tất cả năm", nhãn "Từ MM/YYYY", focus bàn phím; cổng khách thuê hiện "quá hạn" cho hóa đơn trả một phần.
 - [ ] Xác nhận không có tích hợp Supabase GitHub tự động áp `supabase/migrations` khi merge (CI của repo không có); quan trọng cho R-019 và các file migration v2.
 - [ ] Quyết định: `billing.read` có đủ cho Finance không; TTL báo cáo đã chốt; rủi ro thu hồi tài khoản 15 giây.
@@ -629,7 +629,8 @@ Chủ dự án duyệt đặt cờ và merge PR #72 dù chưa đo tải (DEC-08)
   đã được ghi thu ngày 30/12/2026, trước khi deploy.
 - Log runtime ngay sau deploy (26 dòng): không có 5xx, `SNAPSHOT_V2_MISSING` hay `[runtime-identity]`; một dòng `slow`,
   `/api/dashboard/summary` 925 ms.
-- PENDING: BI-06 từ 01/01/2027 (P01 và P02 của tòa QA phải còn trong cảnh báo quá hạn); cổng khách thuê; xuất DOCX.
+- BI-06 (P01 và P02 của tòa QA phải còn trong cảnh báo quá hạn từ 01/01/2027): đạt, xem [mục dưới](#bi-06-sau-khi-sang-năm-2027-01012027).
+- PENDING: cổng khách thuê; xuất DOCX.
 
 ## R-019 chạy thử (31/12/2026)
 
@@ -726,3 +727,22 @@ Chủ dự án duyệt. Áp riêng file `20261231150000`, ghi lịch sử bằng
   sau khi áp đều ra dòng mẫu. Từ khóa không khớp ra 0 dòng. Phân trang 5 dòng một lần: đủ 15 dòng, không trùng, đúng thứ tự.
 - Khác trước: không còn tìm trong dữ liệu trước/sau thay đổi và mã ID (chỉ truy vấn dự phòng có tìm).
 - Kiểm qua API của app; chưa bấm ô tìm kiếm trên giao diện.
+
+## BI-06 sau khi sang năm 2027 (01/01/2027)
+
+Production v1.1.5, snapshot v2 bật, tòa QA, tài khoản E2E admin, chỉ đọc.
+
+- Kỳ hiện tại đã là 1/2027; "Việc cần xử lý" vẫn báo 2 hóa đơn quá hạn kỳ 12/2026, tổng 3.055.000 ₫ (P01 1.765.000 ₫, P02 còn 1.290.000 ₫ sau khi
+  trả 500.000 ₫). Bấm vào ra đúng 2 hóa đơn đó.
+- P03 (hạn 10/01/2027) và hai hóa đơn đã hủy của kỳ 9/2026 không bị tính.
+- Chưa kiểm trên production: hóa đơn hủy rồi phát hành lại (chỉ có unit test).
+
+## Phát hành v1.1.6 (01/01/2027)
+
+Chủ dự án duyệt. PR #83, `main` tại `ecad490d`, Vercel deploy thành công. Thay đổi người dùng thấy: cảnh báo hợp đồng quá hạn còn để `active`
+(PR #82). Không có migration cần chạy.
+
+- Kiểm trên production, chỉ đọc, tài khoản E2E admin: `prod-smoke` 3/3; đăng nhập, đăng xuất và 9 trang chính đạt; không có lỗi trang hay lỗi API.
+- Tòa QA báo 14 hợp đồng quá hạn; bấm vào mở danh sách, 14 hợp đồng đó nằm đầu. Phạm vi `real` báo 0. Không tràn ngang ở 1440, 768, 375 và 320 px.
+- Ngân sách truy vấn `dashboard.summary` tăng từ 4 lên 5, chủ dự án duyệt.
+- Chưa kiểm trên production: cảnh báo trong chuông thông báo và tài khoản quản lý hoặc chủ nhà.
