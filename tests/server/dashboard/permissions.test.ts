@@ -8,7 +8,7 @@ const getSummary = vi.hoisted(() => vi.fn(async () => ({
     buildings: { total: 0 },
     rooms: { total: 0, available: 0, occupied: 0, maintenance: 0 },
     tenants: { total: 0 },
-    contracts: { active: 0, expiringSoon: 0, expiringUrgent: 0 },
+    contracts: { active: 0, expired: 0, expiringSoon: 0, expiringUrgent: 0 },
     billing: {
       currentMonth: {
         period: '2026-06',

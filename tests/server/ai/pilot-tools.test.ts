@@ -11,11 +11,12 @@ import {
   stubCapabilities,
   type FakePortsOptions,
 } from './read/fake-ports'
+import { createFakeSupabase } from '../performance/fake-supabase'
 
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
-  serverSupabaseClient: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
+  serverSupabaseClient: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
 }))
 vi.mock('../../../server/utils/ai-telemetry', () => ({ emitAiTelemetry: vi.fn() }))
 

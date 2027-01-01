@@ -28,6 +28,8 @@ function periodToken(year: number, month: number): string {
 }
 
 const TREND_WINDOW_MONTHS = 12
+/** PostgREST `max_rows` silently truncates a larger page. */
+const EXPIRED_CONTRACTS_PAGE_SIZE = 1000
 
 function trendWindowStart(year: number, _month: number): { startYear: number; startMonth: number } {
   // Window covers the calendar year (Jan–Dec) of the current year
@@ -154,6 +156,58 @@ const SEVERITY_WEIGHT: Record<PendingOperation['severity'], number> = {
   info: 1,
 }
 
+export interface ExpiredContractsByBuilding {
+  count: number
+  /** `YYYY-MM` of the earliest end date. */
+  oldestPeriod: string
+}
+
+type DbClient = ReturnType<typeof db>
+
+async function loadSnapshot(client: DbClient, args: Record<string, unknown>): Promise<DashboardSourceSnapshot> {
+  const useSnapshotV2 = dashboardSnapshotV2Enabled()
+  let { data, error } = useSnapshotV2
+    ? await client.rpc('dashboard_source_snapshot_v2' as never, args as never)
+    : await client.rpc('dashboard_source_snapshot' as never, args as never)
+  if (error && useSnapshotV2 && isMissingFunction(error)) {
+    // Flag on before the v2 migration is applied: serve v1 (prior-year debt is lost, D2) instead of failing.
+    if (!warnedSnapshotV2Missing) {
+      warnedSnapshotV2Missing = true
+      console.warn('[dashboard] SNAPSHOT_V2_MISSING')
+    }
+    ;({ data, error } = await client.rpc('dashboard_source_snapshot' as never, args as never))
+  }
+  if (error) throwInternal(error, 'dashboard.repository.snapshot')
+  return data as unknown as DashboardSourceSnapshot
+}
+
+/**
+ * Contracts past their (inclusive) end date that are still `active`. Nothing expires them automatically, and
+ * billing skips them from the next period on, so they need a renewal or a checkout.
+ */
+async function loadExpiredContracts(
+  client: DbClient,
+  buildingIds: string[] | null,
+  today: string,
+): Promise<Map<string, ExpiredContractsByBuilding>> {
+  const result = new Map<string, ExpiredContractsByBuilding>()
+  for (let from = 0; ; from += EXPIRED_CONTRACTS_PAGE_SIZE) {
+    let query = client.from('contracts').select('building_id, end_date').eq('status', 'active').lt('end_date', today)
+    if (buildingIds) query = query.in('building_id', buildingIds)
+    const { data, error } = await query.order('id').range(from, from + EXPIRED_CONTRACTS_PAGE_SIZE - 1)
+    if (error) throwInternal(error, 'dashboard.repository.expiredContracts')
+    const rows = data ?? []
+    for (const row of rows) {
+      const period = row.end_date.slice(0, 7)
+      const entry = result.get(row.building_id) ?? { count: 0, oldestPeriod: period }
+      entry.count += 1
+      if (period < entry.oldestPeriod) entry.oldestPeriod = period
+      result.set(row.building_id, entry)
+    }
+    if (rows.length < EXPIRED_CONTRACTS_PAGE_SIZE) return result
+  }
+}
+
 export const DashboardRepository = {
   async getSummary(
     event: H3Event,
@@ -169,7 +223,7 @@ export const DashboardRepository = {
           buildings: { total: 0 },
           rooms: emptyRoomStats(),
           tenants: { total: 0 },
-          contracts: { active: 0, expiringSoon: 0, expiringUrgent: 0 },
+          contracts: { active: 0, expired: 0, expiringSoon: 0, expiringUrgent: 0 },
           billing: {
             currentMonth: {
               period: periodToken(empty.year, empty.month),
@@ -207,20 +261,10 @@ export const DashboardRepository = {
       p_expiring_soon: expiringSoonDate,
       p_expiring_urgent: expiringUrgentDate,
     }
-    const useSnapshotV2 = dashboardSnapshotV2Enabled()
-    let { data, error } = useSnapshotV2
-      ? await client.rpc('dashboard_source_snapshot_v2' as never, args as never)
-      : await client.rpc('dashboard_source_snapshot' as never, args as never)
-    if (error && useSnapshotV2 && isMissingFunction(error)) {
-      // Flag on before the v2 migration is applied: serve v1 (prior-year debt is lost, D2) instead of failing.
-      if (!warnedSnapshotV2Missing) {
-        warnedSnapshotV2Missing = true
-        console.warn('[dashboard] SNAPSHOT_V2_MISSING')
-      }
-      ;({ data, error } = await client.rpc('dashboard_source_snapshot' as never, args as never))
-    }
-    if (error) throwInternal(error, 'dashboard.repository.snapshot')
-    const snapshot = data as unknown as DashboardSourceSnapshot
+    const [snapshot, expiredByBuilding] = await Promise.all([
+      loadSnapshot(client, args),
+      loadExpiredContracts(client, scopedBuildingIds, today),
+    ])
     const buildings = snapshot.buildings ?? []
     const allRooms = snapshot.rooms ?? []
     const allPeriods = snapshot.periods ?? []
@@ -382,6 +426,18 @@ export const DashboardRepository = {
       })
     }
 
+    for (const building of buildings) {
+      const expired = expiredByBuilding.get(building.id)
+      if (!expired) continue
+      pendingOperations.push({
+        type: 'expired_contracts',
+        building: { id: building.id, slug: building.slug, name: building.name },
+        period: expired.oldestPeriod,
+        count: expired.count,
+        severity: 'danger',
+      })
+    }
+
     pendingOperations.sort((a, b) => {
       const sev = SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity]
       if (sev !== 0) return sev
@@ -398,6 +454,7 @@ export const DashboardRepository = {
       tenants: { total: Number(snapshot.tenant_count ?? 0) },
       contracts: {
         active: Number(snapshot.active_contract_count ?? 0),
+        expired: [...expiredByBuilding.values()].reduce((total, entry) => total + entry.count, 0),
         expiringSoon: Number(snapshot.expiring_contract_count ?? 0),
         expiringUrgent: Number(snapshot.urgent_contract_count ?? 0),
       },

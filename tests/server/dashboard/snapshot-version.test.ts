@@ -1,12 +1,13 @@
 import { vi } from 'vitest'
 import type { H3Event } from 'h3'
+import { createFakeSupabase } from '../performance/fake-supabase'
 
 // PR 05 Task 31: `dashboard_source_snapshot_v2` behind NUXT_DASHBOARD_SNAPSHOT_V2, falling back to v1.
 const rpc = vi.hoisted(() => vi.fn())
 
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
-  serverSupabaseClient: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
+  serverSupabaseClient: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
 }))
 
 const EMPTY = {

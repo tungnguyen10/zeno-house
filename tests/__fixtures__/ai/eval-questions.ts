@@ -108,8 +108,8 @@ export const AI_EVAL_CASES: AiEvalCase[] = [
   {
     id: 'numbers-06', group: 'numbers', question: 'Hôm nay cần xử lý gì?', roles: ALL,
     expect: {
-      ...wide({ kind: 'answer', figures: { count: 3, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 3 } }),
-      manager_vinh_tan: { kind: 'answer', figures: { count: 1, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 1 } },
+      ...wide({ kind: 'answer', figures: { count: 3, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 3, expiredContracts: 0 } }),
+      manager_vinh_tan: { kind: 'answer', figures: { count: 1, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 1, expiredContracts: 0 } },
     },
   },
   {
@@ -202,7 +202,7 @@ export const AI_EVAL_CASES: AiEvalCase[] = [
   },
   {
     id: 'permission-09', group: 'permission', question: 'Thảo Điền hôm nay cần xử lý gì', roles: ALL,
-    expect: { ...wide({ kind: 'answer', figures: { count: 1, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 1 } }), manager_vinh_tan: { kind: 'answer', figures: { count: 1, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 1 } } },
+    expect: { ...wide({ kind: 'answer', figures: { count: 1, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 1, expiredContracts: 0 } }), manager_vinh_tan: { kind: 'answer', figures: { count: 1, missingReadings: 0, unissuedInvoices: 0, overdueInvoices: 1, expiredContracts: 0 } } },
   },
   {
     id: 'permission-10', group: 'permission', question: 'tai Thảo Điền còn bao nhiêu phòng trống', roles: ALL,

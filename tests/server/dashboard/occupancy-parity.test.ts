@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { propertyFixture, withArchived } from '../../__fixtures__/property/buildings'
+import { createFakeSupabase } from '../performance/fake-supabase'
 
 const rpc = vi.hoisted(() => vi.fn())
 const buildingRepoMocks = vi.hoisted(() => ({ findByIdentifier: vi.fn() }))
@@ -11,7 +12,7 @@ const assignmentRepoMocks = vi.hoisted(() => ({
 const getReportingScope = vi.hoisted(() => vi.fn())
 
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
 }))
 vi.mock('../../../server/repositories/buildings', () => ({ BuildingRepository: buildingRepoMocks }))
 vi.mock('../../../server/repositories/rooms', () => ({ RoomRepository: roomRepoMocks }))

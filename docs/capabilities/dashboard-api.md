@@ -22,7 +22,7 @@ API spec cho dashboard summary endpoint. Trả về aggregate stats toàn hệ t
     buildings: { total: number }
     rooms: { total: number; available: number; occupied: number; maintenance: number }
     tenants: { total: number }
-    contracts: { active: number; expiringSoon: number; expiringUrgent: number }
+    contracts: { active: number; expired: number; expiringSoon: number; expiringUrgent: number }
     billing: {
       currentMonth: {
         period: string
@@ -61,7 +61,7 @@ API spec cho dashboard summary endpoint. Trả về aggregate stats toàn hệ t
       }>
     }
     pendingOperations: Array<{
-      type: 'missing_readings' | 'unissued_invoices' | 'overdue_invoices'
+      type: 'missing_readings' | 'unissued_invoices' | 'overdue_invoices' | 'expired_contracts'
       building: { id: string; slug: string; name: string }
       period: string
       count: number
@@ -105,6 +105,14 @@ The endpoint SHALL require authentication and SHALL gate access by capability `d
 #### Scenario: Urgent expiring contracts counted
 - **WHEN** active contracts exist with `end_date` between today (inclusive) and today + 7 days (inclusive)
 - **THEN** `data.contracts.expiringUrgent` equals that count, and `expiringUrgent` is always less than or equal to `expiringSoon`
+
+#### Scenario: Expired contracts still marked active
+- **WHEN** contracts with status `active` have an `end_date` before the current Vietnam business day
+- **THEN** `data.contracts.expired` equals that count across the authorized scope, and `data.pendingOperations` has one `expired_contracts` item per affected building with `severity: 'danger'`, `count` equal to its expired contracts, `period` equal to the month of the earliest `end_date`, and no `amount`
+
+#### Scenario: Contract on its last day
+- **WHEN** an active contract has `end_date` equal to the current Vietnam business day
+- **THEN** it counts toward `expiringUrgent` and NOT toward `expired`
 
 #### Scenario: Pending operations include building object instead of href
 - **WHEN** current-month operational blockers exist

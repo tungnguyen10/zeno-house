@@ -9,8 +9,9 @@ export interface BuildingRoomStats {
 }
 
 export interface PendingOperation {
-  type: 'missing_readings' | 'unissued_invoices' | 'overdue_invoices'
+  type: 'missing_readings' | 'unissued_invoices' | 'overdue_invoices' | 'expired_contracts'
   building: { id: string; slug: string; name: string }
+  /** Billing period; for `expired_contracts`, the month the earliest contract ended. */
   period: string
   /** Overdue items only: number of distinct billing periods with overdue debt (`period` is the oldest). */
   periodCount?: number
@@ -62,7 +63,8 @@ export interface DashboardSummary {
   buildings: { total: number }
   rooms: BuildingRoomStats
   tenants: { total: number }
-  contracts: { active: number; expiringSoon: number; expiringUrgent: number }
+  /** `expired`: past the end date but still `active`; also counted in `active`. */
+  contracts: { active: number; expired: number; expiringSoon: number; expiringUrgent: number }
   billing: {
     currentMonth: {
       period: string
