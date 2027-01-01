@@ -35,12 +35,14 @@ const PENDING_CAPABILITY: Record<PendingOperation['type'], string> = {
   missing_readings: 'meter-readings.read',
   unissued_invoices: 'billing.read',
   overdue_invoices: 'billing.read',
+  expired_contracts: 'contracts.read',
 }
 
 const PENDING_LABEL: Record<PendingOperation['type'], string> = {
   missing_readings: 'Thiếu chỉ số',
   unissued_invoices: 'Chưa phát hành hóa đơn',
   overdue_invoices: 'Hóa đơn quá hạn',
+  expired_contracts: 'Hợp đồng quá hạn',
 }
 
 /** Every link target the read router may show, with the capability it needs. */

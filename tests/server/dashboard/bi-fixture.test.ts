@@ -21,8 +21,8 @@ const rpc = vi.hoisted(() => vi.fn())
 const holder = vi.hoisted(() => ({ fake: null as unknown }))
 
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => holder.fake ?? { rpc }),
-  serverSupabaseClient: vi.fn(() => holder.fake ?? { rpc }),
+  serverSupabaseServiceRole: vi.fn(() => holder.fake ?? { rpc, from: createFakeSupabase().from }),
+  serverSupabaseClient: vi.fn(() => holder.fake ?? { rpc, from: createFakeSupabase().from }),
 }))
 
 type Snapshot = ReturnType<typeof toDashboardSnapshot>

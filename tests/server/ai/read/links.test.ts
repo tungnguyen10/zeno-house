@@ -3,11 +3,12 @@ import { BI_AS_OF_INSTANT } from '../../../__fixtures__/property/finance'
 import { buildLinks } from '../../../../server/services/ai/read/links'
 import { routeAiQuestion } from '../../../../server/services/ai/read'
 import { dashboardFromFixture, event, fixtureRef, makeFakePorts, owner, portCallCount, stubCapabilities, type FakePortsOptions } from './fake-ports'
+import { createFakeSupabase } from '../../performance/fake-supabase'
 
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
-  serverSupabaseClient: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
+  serverSupabaseClient: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
 }))
 
 const now = new Date(BI_AS_OF_INSTANT)

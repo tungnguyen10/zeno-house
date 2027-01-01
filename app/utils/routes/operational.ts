@@ -99,6 +99,10 @@ export function pendingOperationPath(item: PendingOperationLike): string {
     // Overdue debt can span several periods and years: open every year of the building, not one period.
     return `/dashboard/invoices?building_id=${encodeURIComponent(item.building.id)}&status=overdue&period_year=all`
   }
+  if (item.type === 'expired_contracts') {
+    // Expired contracts are still `active`, so the earliest end dates come first.
+    return `/dashboard/contracts?building_id=${encodeURIComponent(item.building.id)}&status=active&sort=end_date&order=asc`
+  }
   const [yearStr, monthStr] = item.period.split('-')
   const year = Number(yearStr)
   const month = Number(monthStr)

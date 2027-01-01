@@ -64,6 +64,15 @@ describe('operational route helpers', () => {
     expect(pendingOperationPath(item)).toBe('/dashboard/invoices?building_id=b1&status=overdue&period_year=all')
   })
 
+  it('expired contracts open the active contracts of the building, earliest end date first', () => {
+    const item = {
+      type: 'expired_contracts' as const,
+      building: { id: 'b1', slug: 'toa-a', name: 'Toa A' },
+      period: '2026-12',
+    }
+    expect(pendingOperationPath(item)).toBe('/dashboard/contracts?building_id=b1&status=active&sort=end_date&order=asc')
+  })
+
   it('other operation types keep the billing workspace link', () => {
     const item = {
       type: 'missing_readings' as const,

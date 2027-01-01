@@ -359,7 +359,7 @@ không sinh lại `database.types.ts`.
 | MM-G16 | Manifest phát hiện thiếu bảng, chép thiếu file, cùng số dòng khác nội dung, dữ liệu đổi trong lúc backup; thêm bucket bị sót | Chạy backup và drill thật sau merge: PENDING | bundle `offsite-backup` |
 | MM-G04 | Môi trường ngoài production phải xác nhận DB đích trước khi cho ghi thử; registry chính sách ghi ngoài production cho mọi route ghi | Tách DB phát triển riêng: BLOCKED (DEC-08) | V2 S7 |
 | MM-G11 | Xóa dữ liệu riêng phía client khi logout và khi đổi người dùng trên cùng thiết bị | Thiết bị thật, back/forward, hai tab, service worker cũ: PENDING | V2 P07-2 |
-| MM-G03 | Ma trận actor ở tầng service; file migration thu hồi grant client, fixture SQL, truy vấn chụp grant | Áp migration, rút thời hạn token trên cloud: PENDING, cần chủ dự án duyệt | V2 W5b-4 (R-019) |
+| MM-G03 | Ma trận actor ở tầng service; file migration thu hồi grant client, fixture SQL, truy vấn chụp grant | Đã áp migration và rút thời hạn token còn 900 giây trên cloud (31/12/2026) | V2 W5b-4 (R-019) |
 | MM-G18 | Ma trận quyền tải file; trần thời hạn signed URL dùng một nguồn | Khôi phục Storage đầu cuối: BLOCKED (DEC-08) | V2 P10-3 |
 | MM-G24 | Test hai instance: ghi ở A, đọc ở B, thu hồi quyền; ghi giới hạn trễ | Sửa cache dùng chung: PR 05/07 | V2 P08-1 |
 

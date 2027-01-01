@@ -43,9 +43,10 @@ The Supabase Auth login email and the contact email stored in `tenants.email` ar
 onboarding flow does not change or synchronize either address and does not require Manual Linking or
 email-change configuration. Google can still be enabled as a normal OAuth login provider.
 
-Session policy: keep JWT expiry at Supabase's one-hour default. Configure a 24-hour inactivity
+Session policy: JWT expiry is 900 seconds (15 minutes) in the cloud project since 2026-12-31, so a stolen or
+stale access token expires soon (R-019); clients refresh it automatically. Configure a 24-hour inactivity
 timeout and a seven-day absolute session lifetime in Authentication > Sessions; do not extend JWT
-expiry to 24 hours because refreshed claims and session revocation would take longer to take effect.
+expiry because refreshed claims and session revocation would take longer to take effect.
 
 ## Pending Experience
 

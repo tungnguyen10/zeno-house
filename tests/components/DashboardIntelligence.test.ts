@@ -35,7 +35,7 @@ function summary(): DashboardSummary {
     buildings: { total: 3 },
     rooms: { total: 48, occupied: 42, available: 4, maintenance: 2 },
     tenants: { total: 60 },
-    contracts: { active: 42, expiringSoon: 0, expiringUrgent: 0 },
+    contracts: { active: 42, expired: 0, expiringSoon: 0, expiringUrgent: 0 },
     billing: { currentMonth: { period: '2026-12', invoiceTotal: 27_200_000, paidAmount: 18_500_000, outstandingAmount: 8_700_000, overdueAmount: 0, collectionRate: 0.68 } },
     buildingBreakdown,
     billingTrend: [{

@@ -1,10 +1,11 @@
 import { vi } from 'vitest'
 import type { H3Event } from 'h3'
+import { createFakeSupabase } from '../performance/fake-supabase'
 
 const rpc = vi.hoisted(() => vi.fn())
 
 vi.mock('#supabase/server', () => ({
-  serverSupabaseServiceRole: vi.fn(() => ({ rpc })),
+  serverSupabaseServiceRole: vi.fn(() => ({ rpc, from: createFakeSupabase().from })),
 }))
 
 describe('DashboardRepository snapshot performance', () => {
@@ -30,7 +31,7 @@ describe('DashboardRepository snapshot performance', () => {
     })
   })
 
-  it('keeps results complete beyond the former 2000-row limit with one RPC', async () => {
+  it('keeps results complete beyond the former 2000-row limit with one RPC plus the expired-contract page', async () => {
     const { DashboardRepository } = await import('../../../server/repositories/dashboard')
     const event = { method: 'GET', context: {} } as unknown as H3Event
     const result = await DashboardRepository.getSummary(event, ['building-1'])
@@ -42,6 +43,6 @@ describe('DashboardRepository snapshot performance', () => {
     expect(rpc).toHaveBeenCalledWith('dashboard_source_snapshot', expect.objectContaining({
       p_building_ids: ['building-1'],
     }))
-    expect(event.context.apiPerformance.dbRoundTrips).toBe(1)
+    expect(event.context.apiPerformance.dbRoundTrips).toBe(2)
   })
 })

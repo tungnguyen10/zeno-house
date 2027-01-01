@@ -289,6 +289,7 @@ const PENDING_TYPE_CAPABILITY: Record<PendingOperation['type'], string> = {
   missing_readings: 'meter-readings.read',
   unissued_invoices: 'billing.read',
   overdue_invoices: 'billing.read',
+  expired_contracts: 'contracts.read',
 }
 
 async function answerPending(state: RouteState): Promise<AiReadAnswer> {
@@ -313,6 +314,7 @@ async function answerPending(state: RouteState): Promise<AiReadAnswer> {
       missingReadings: countOf('missing_readings'),
       unissuedInvoices: countOf('unissued_invoices'),
       overdueInvoices: countOf('overdue_invoices'),
+      expiredContracts: countOf('expired_contracts'),
     },
     total: items.length,
     hasMore: items.length > ANSWER_LIST_LIMIT,

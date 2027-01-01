@@ -313,6 +313,7 @@ const previousCollectionRate = computed<number | null>(() => {
               v-else-if="summary"
               class="flex-1"
               :active="summary.contracts.active"
+              :expired="summary.contracts.expired"
               :expiring-soon="summary.contracts.expiringSoon"
               :expiring-urgent="summary.contracts.expiringUrgent"
               :tenant-count="summary.tenants.total"
